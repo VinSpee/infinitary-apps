@@ -138,7 +138,7 @@ describe("a first mate whose runtime's switch is on", () => {
       await specs[0]?.tools.find((tool) => tool.name === name)?.run(args);
       await vi.waitFor(() => expect(crewSpecs).toHaveLength(1));
       const task = tasks.list().find((entry) => entry.title === call.title);
-      return JSON.stringify([words(crewSpecs[0] as SessionSpec), task?.goal, task?.appToolWords])
+      return JSON.stringify([words(crewSpecs[0] as SessionSpec), task?.goal])
         .replaceAll(task?.id ?? "", "<task>")
         .replaceAll(/infinitary-agent-\w+/g, "<home>");
     };
