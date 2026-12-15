@@ -251,6 +251,8 @@ const isolatedUnit = [
   "tests/before-after-pictures-eval.test.ts",
   // It loads the Claude SDK through the eval runner's Claude session factory.
   "tests/tool-arm-eval.test.ts",
+  // It loads the Claude SDK through claudeAuth.ts, which reads the account folder record it seeds.
+  "tests/bench-crew-login.test.ts",
   // It loads the Claude SDK through the next-call fork's live driver.
   "tests/next-call-eval.test.ts",
   // It loads the Claude SDK through claudeCrewmateTools, whose import sets an environment variable.

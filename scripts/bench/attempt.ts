@@ -25,11 +25,15 @@ import type { Card } from "@shared/cards";
 import type { Rigor } from "@shared/rigor";
 import Database from "better-sqlite3";
 import { REPO_ROOT } from "../moduleRunner.ts";
+import { type CrewLogin, seedCrewLogin } from "./crewLogin.ts";
 import { assertIsolatedStateDir, type Care, captainMove, RIGOR_FOR_CARE } from "./policy.ts";
 import type { Reward, Verifier } from "./verifier.ts";
 import { SETTING_PREFIXES } from "../../src/shared/envSettings.ts";
+import { AXI_ADDRESS_ENV, AXI_KEY_ENV, AXI_VERSION_ENV } from "../../src/core/axi/channel.ts";
 import { forkChildProcess } from "../../src/core/sql/forkChildProcess.ts";
+import { CLIENT_ENDED } from "../evals/runner.ts";
 import { applyToolArm, type ToolArm } from "../evals/toolArm.ts";
+import { leaveRunnerSession } from "../../tests/helpers/runnerSession.ts";
 
 export type ModelPin = { provider: string; id: string };
 
@@ -57,10 +61,10 @@ export type AttemptOptions = {
   verifier: Verifier;
   /**
    * The environment the core boots in. `mock` is the e2e mock provider
-   * served at `mockPort` (no model spend); `live` uses this machine's
-   * subscriptions.
+   * served at `mockPort` (no model spend); `live` runs on the Claude login
+   * of the crewmate's client that started it (`crewLogin`).
    */
-  provider: { kind: "mock"; port: number; modelsJson: string } | { kind: "live" };
+  provider: { kind: "mock"; port: number; modelsJson: string } | { kind: "live"; login: CrewLogin };
   /** Hard cap on the attempt (plan: 3 hours). */
   capMs?: number;
   /** How long everything must sit still before an idle attempt is over. */
@@ -96,7 +100,10 @@ export type EndReason =
   /** The Firstmate finished without starting any work. */
   | "no-work"
   | "timeout"
-  /** The attempt never got going: no model to serve it, a refused ask, a boot failure. */
+  /**
+   * The attempt never got going (no model to serve it, a refused ask, a boot failure), or the
+   * crewmate's client it ran under ended.
+   */
   | "infra";
 
 export type UsageRow = {
@@ -367,7 +374,8 @@ function isolateForMock(outDir: string): void {
 /**
  * A live attempt must reach this machine's subscriptions exactly as the app
  * does, and never an API key: refuse to start with any usage-billed key or
- * test isolation in the environment.
+ * test isolation in the environment. `CLAUDE_CONFIG_DIR` is not refused: it
+ * names the folder of the crewmate's client the attempt runs on (`crewLogin`).
  */
 function assertLiveEnvironment(): void {
   const refused = [
@@ -376,7 +384,6 @@ function assertLiveEnvironment(): void {
     "ANTHROPIC_BASE_URL",
     "OPENAI_API_KEY",
     "OPENROUTER_API_KEY",
-    "CLAUDE_CONFIG_DIR",
     "PI_OFFLINE",
     ...SETTING_PREFIXES.flatMap((prefix) => [`${prefix}CLAUDE_CLI`, `${prefix}QUOTA_FIXTURE_DIR`]),
   ].filter((key) => process.env[key] !== undefined);
@@ -384,6 +391,20 @@ function assertLiveEnvironment(): void {
     throw new Error(`A live attempt refuses these environment variables: ${refused.join(", ")}.`);
   }
 }
+
+/**
+ * The core boots in the environment the app has. A crewmate's shell carries
+ * its Claude client's own variables (its messaging socket, session id,
+ * effort and scratch) and its task's channel, which the core's own Claude
+ * clients and shells would otherwise inherit through `hostEnv()`.
+ */
+function leaveCrewShell(env: NodeJS.ProcessEnv = process.env): void {
+  leaveRunnerSession(env);
+  for (const name of [AXI_ADDRESS_ENV, AXI_KEY_ENV, AXI_VERSION_ENV]) delete env[name];
+}
+
+/** How often a live attempt checks it still runs under the crewmate's client; each check reads the process table. */
+const CLIENT_CHECK_MS = 5_000;
 
 async function liveKeychain(): Promise<HostKeychain> {
   if (process.platform !== "darwin") return absentKeychain;
@@ -455,12 +476,15 @@ export async function runAttempt(options: AttemptOptions): Promise<AttemptRow> {
   mkdirSync(stateDir, { recursive: true });
 
   let keychain: HostKeychain = absentKeychain;
+  const login = options.provider.kind === "live" ? options.provider.login : undefined;
   if (options.provider.kind === "mock") {
     isolateForMock(outDir);
     mkdirSync(join(stateDir, "auth"), { recursive: true, mode: 0o700 });
     writeFileSync(join(stateDir, "auth", "models.json"), options.provider.modelsJson);
   } else {
     assertLiveEnvironment();
+    seedCrewLogin(stateDir, options.provider.login);
+    leaveCrewShell();
     keychain = await liveKeychain();
   }
 
@@ -514,12 +538,21 @@ export async function runAttempt(options: AttemptOptions): Promise<AttemptRow> {
 
     const answered = new Set<string>();
     let quietSince: number | null = null;
+    let clientCheckedAt = startedAt;
     for (;;) {
       await sleep(500);
       const now = Date.now();
       if (now - startedAt > capMs) {
         end = { reason: "timeout", detail: `over the ${Math.round(capMs / 60_000)}-minute cap` };
         break;
+      }
+      // Past the client's end the running app may renew the login beside the attempt's clients.
+      if (login && now - clientCheckedAt >= CLIENT_CHECK_MS) {
+        clientCheckedAt = now;
+        if (!login.underClient()) {
+          end = { reason: "infra", detail: CLIENT_ENDED };
+          break;
+        }
       }
       const cards = core.services.supervisor.cards.snapshot();
       let ready: Card | undefined;

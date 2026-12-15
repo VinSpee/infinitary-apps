@@ -706,6 +706,8 @@ The runner scores each tool a stand-in line reached as that tool's call, in orde
 A line of several commands records each one as a step, and the line is a call when any step reached a tool, a help read when every step read help, a home view when every step read help or a home view, and otherwise the first step that failed.
 
 `pnpm bench:attempt --tool-arm tools|commands` runs a DeepSWE attempt in either arm: the driver puts the switch's environment setting on its own process before the core starts, and records the arm on the attempt's row as `tool_arm` (`scripts/bench/README.md`).
+A live attempt holds to the same lease as a live evaluation's Claude role ("The Claude crewmate's client"): a Claude crewmate starts it from its own shell, and the driver gives the attempt's new state one Claude account on the folder that client runs on, so the attempt's core serves Claude with no sign-in of its own (`scripts/bench/crewLogin.ts`).
+The driver refuses an attempt outside that client, or on a client still on the Terminal's `~/.claude`, before the core boots, and ends one whose client stops being its ancestor as `infra`, `Claude crewmate client ended`.
 
 The comparison's pass rules are committed with their scorers, before any live run.
 The next call (below) passes when commands match within 10 points of tools, no miss the command form caused shares its cause with another, no case makes more than one malformed call after a help read, and no case spends more than one request on help at its command's first use or after a compaction hid its command's help, or any while that help is in view (`nextCallVerdict`).
@@ -716,6 +718,8 @@ Commands pass on efficiency on a runtime only when the mean per-case difference 
 A change to what a commands session is served (the prompt's command lines, a verb's call template, a command's help, or the words a command answers with) is screened before any live round that compares the arms by the rules here, the gate.
 The screening runs the commands arm three times, on Codex and on Claude, over the six modules `beforeAfterPictures`, `intakeReplaySend1`, `intakeReplayThankYou`, `intakeSenders`, `planFit` and `progressCadence` (`--module scripts/evals/<name>.ts`), always the whole set, since a call template that hides a flag shows first in progress cadence, whose first progress call then sends no plan.
 It passes when no case that passed in the last gate's tools runs misses in two of its three commands runs, and its report gives the input ledger's reading of its runs beside the last gate's commands runs on the same cases.
+The whole-app smoke runs one attempt per arm on each of 8 DeepSWE tasks, at Default care on one pinned Claude model.
+`node scripts/bench/bench.ts smoke draw` names the 8 from the committed sweep table, the same 8 every round: tasks taken in turn from each language, most tasks first, each language's in a fixed hashed order, leaving out every task whose grade cannot tell work from no work (`drawSmokeTasks` in `scripts/bench/smoke.ts`).
 The whole-app smoke run passes when each commands attempt ends as its tools twin did or better, never on a host card, the three-hour cap or over-asking its twin avoided, even when its twin ended on another of the three, no trace a reader read shows the command form failing, and the commands attempts read fewer input tokens per attempt; a pair either of whose attempts ended `infra` is run again, and solved tasks are recorded, never judged (`smokeVerdict`).
 
 ### Where each arm's input goes

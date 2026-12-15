@@ -7,6 +7,7 @@
  *   node scripts/bench/bench.ts pool sync
  *   node scripts/bench/bench.ts verify <task> --worktree <dir>
  *   node scripts/bench/bench.ts bridge <task> --worktree <dir> -- <command>
+ *   node scripts/bench/bench.ts smoke draw
  */
 
 import { spawnSync } from "node:child_process";
@@ -17,6 +18,7 @@ import { benchContainers, localImages, MAX_TASK_CONTAINERS, pullImage } from "./
 import { refPatch, worktreePatch } from "./patch.ts";
 import { benchDir, loadPool, REPO_ROOT, syncPool, taskById, writeJson } from "./pool.ts";
 import { checkoutTask, openMirror } from "./repos.ts";
+import { drawSmokeTasks, type SweepTable } from "./smoke.ts";
 import { summarize, sweepEmptyPatches } from "./sweep.ts";
 import { runVerifier } from "./verifierRunner.ts";
 
@@ -38,7 +40,11 @@ const USAGE = `usage: node scripts/bench/bench.ts <command>
                                      remove that worktree's task container
   mirror <task> [--owner <login>]    open the task's private GitHub mirror (Careful arm)
   containers                         the task containers this tooling runs
+  smoke draw [--json]                the whole-app smoke's 8 fixed-seed tasks across languages
 `;
+
+/** The committed empty-patch sweep: `sweep` writes it, and `smoke draw` reads it. */
+const SWEEP_TABLE = join(REPO_ROOT, "scripts", "bench", "data", "empty-patch-sweep.json");
 
 /** `verify` exit code when the verifier itself failed (timeout, no reward): an infrastructure failure, not a grade. */
 const VERIFIER_FAILED = 3;
@@ -84,6 +90,8 @@ async function main(argv: string[]): Promise<number> {
     case "containers":
       process.stdout.write(`${JSON.stringify(benchContainers(), null, 2)}\n`);
       return 0;
+    case "smoke":
+      return smoke(rest);
     default:
       process.stderr.write(USAGE);
       return command === "--help" || command === "-h" ? 0 : 2;
@@ -129,6 +137,22 @@ async function pool(args: string[]): Promise<number> {
   return 2;
 }
 
+function smoke(args: string[]): number {
+  const [sub, ...rest] = args;
+  if (sub !== "draw") {
+    process.stderr.write(USAGE);
+    return 2;
+  }
+  const table = JSON.parse(readFileSync(SWEEP_TABLE, "utf8")) as SweepTable;
+  const tasks = drawSmokeTasks(table);
+  process.stdout.write(
+    boolFlag(rest, "--json")
+      ? `${JSON.stringify(tasks, null, 2)}\n`
+      : tasks.map((row) => `${row.task}\t${row.language}\n`).join(""),
+  );
+  return 0;
+}
+
 async function verify(args: string[]): Promise<number> {
   const patchFile = flag(args, "--patch");
   const worktree = flag(args, "--worktree");
@@ -165,10 +189,9 @@ async function sweep(args: string[]): Promise<number> {
   const rowsPath = join(benchDir(), "empty-patch-sweep.jsonl");
   const tasks = only ? only.map(taskById) : loadPool();
   const rows = await sweepEmptyPatches({ tasks, rowsPath, concurrency, keepImages, log });
-  const summaryPath = join(REPO_ROOT, "scripts", "bench", "data", "empty-patch-sweep.json");
-  mkdirSync(dirname(summaryPath), { recursive: true });
-  writeJson(summaryPath, summarize(rows, hostDescription()));
-  log(`${rows.length} rows; summary at ${summaryPath}`);
+  mkdirSync(dirname(SWEEP_TABLE), { recursive: true });
+  writeJson(SWEEP_TABLE, summarize(rows, hostDescription()));
+  log(`${rows.length} rows; summary at ${SWEEP_TABLE}`);
   return rows.some((row) => row.failure !== null) ? VERIFIER_FAILED : 0;
 }
 

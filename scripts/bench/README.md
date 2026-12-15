@@ -44,6 +44,7 @@ Run them from the repository root: `node scripts/bench/bench.ts <command>`. With
 | `pool checkout <task> <dest>` | Clones the task's repository from the image's own `/app`, at the base commit on its default branch, with no remote. This is the host repository a crewmate works in. |
 | `verify <task> <source> [--out <dir>]` | Grades a patch with the task's own verifier and prints the result JSON. For `<source>`, pass exactly one of `--empty`, `--patch <file or ->`, `--worktree <dir>` or `--repo <dir> --ref <ref>`. `verify-task.ts <task> <patch> <out-dir>` does the same behind the driver's verifier seam. See [`INTERFACE.md`](INTERFACE.md). |
 | `sweep [--concurrency N] [--keep-images] [--tasks a,b]` | Runs every verifier on the empty patch and times it. The sweep can be resumed (below). |
+| `smoke draw [--json]` | Prints the whole-app smoke's 8 tasks and their languages, drawn from the committed sweep table with no synced pool (`smoke.ts`). The draw is the same every round: tasks taken in turn from each language, most tasks first, leaving out every task the sweep found its grade cannot tell from no work. |
 | `bridge <task> [--worktree <dir>] [--timeout <s>] -- <command>` | Applies the worktree's patch to `/app` in the task's container and runs the command there. The worktree defaults to the current directory. |
 | `bridge stop <task> [--worktree <dir>]` | Removes that worktree's task container. |
 | `mirror <task> [--owner <login>]` | Opens the task's private GitHub mirror (the Careful arm's pull-request target). |
@@ -96,13 +97,15 @@ It writes one row per attempt.
 # The whole path at no spend: fixture task, e2e mock provider, stub verifier.
 pnpm bench:attempt --dry-run --out /tmp/attempt-1
 
-# A real task (on the machine that runs evals, never this MacBook).
+# A real task, from a Claude crewmate's own shell (below).
 pnpm bench:attempt --task <harbor-task-dir> --task-id <id> \
   --repo <git-source> --base <sha> --care quick|default|careful \
   [--pin <provider>/<model>] [--mirror <url>] \
   --bridge "<command prefix the crew builds and tests through>" \
   --verifier <command> --out <new-dir> [--tool-arm tools|commands]
 ```
+
+A live attempt (any run without `--mock`) runs on the Claude login of the Claude crewmate's client whose shell started it, as a live evaluation's Claude role does (`docs/account-evaluation.md`, "The Claude crewmate's client"). It needs no sign-in: the driver gives the attempt's new state one Claude account on that client's own folder (`crewLogin.ts`). On macOS the attempt's core reads that folder's login from the Keychain silently, as the app does.
 
 `--tool-arm` names how the crew reaches the app's tools: `tools` (the default) or `commands`, with the switch's environment setting on for every runtime (`docs/account-evaluation.md`, "Tools or commands"). Both arms give the core its task-command process, so a crewmate's shell holds the task commands as it does in the app. The row records the arm as `tool_arm`.
 
@@ -156,7 +159,7 @@ Other ends:
 | `host-card` | The host raised a stall or sign-in card. |
 | `over-asking` | The captain was asked more than 6 decisions. |
 | `timeout` | The attempt hit the 3-hour cap. |
-| `infra` | A boot failure, no model available, or a refused ask. |
+| `infra` | A boot failure, no model available, a refused ask, or the Claude crewmate's client the attempt ran under ended (`Claude crewmate client ended`). |
 
 The row records `rigor_asked` (the rigor level) and `rigor_served` (what the host stamped on the graded task). They differ when the Firstmate passes a rigor of its own. The dry run shows this: the mock Firstmate always asks for `quick`.
 
@@ -187,19 +190,18 @@ The real grader is the S0 verifier runner: `--verifier <repo>/scripts/bench/veri
   - a throwaway `HOME`;
   - a Claude client path that does not exist;
   - every provider key variable unset.
-- A live attempt refuses to start with these set: any API-key variable, `ANTHROPIC_BASE_URL`, `CLAUDE_CONFIG_DIR`, `PI_OFFLINE`, `INFINITARY_CLAUDE_CLI` or `INFINITARY_QUOTA_FIXTURE_DIR`.
+- A live attempt refuses to start with these set: any API-key variable, `ANTHROPIC_BASE_URL`, `PI_OFFLINE`, `INFINITARY_CLAUDE_CLI` or `INFINITARY_QUOTA_FIXTURE_DIR`.
+- A live attempt runs only under a Claude crewmate's client, the one its shell names (`CLAUDE_PID`, checked against the process table as the evaluations check it). It refuses before the core boots when it is not, or when that client runs on the Terminal's `~/.claude` rather than an account's own folder, since that account would stop on a sign-in card. While it runs it checks every 5 seconds that the client is still one of its ancestors, and ends as `infra` once it is not.
+- Before the core boots, a live attempt drops the crewmate shell's own variables (its Claude client's session, messaging and scratch variables, git identity and the task's command channel), so the attempt's Claude clients and shells start in the app's environment rather than in that client's session.
 
 ### Live runs: status
 
 The live path is written but not yet exercised. Proving it needs model spend, which S2 authorizes. S1 was proven on the mock provider only.
 
-What code reading found about real sign-ins in a dedicated state directory:
+How each provider's sign-in reaches an attempt's own state directory:
 
-- **Claude:** Infinitary always runs the installed `claude` client on the machine's default login. It clears `CLAUDE_CONFIG_DIR` (`src/core/claude/claudeCli.ts`). A dedicated directory therefore shares the captain's Claude login with no sign-in of its own.
-  - The account row still has to be added once through `inf:accounts:add`. With a working Keychain this adopts the existing login without a browser.
-  - The driver never adds accounts itself. Adding one is an attended step.
-  - With no Keychain, the add path would run `claude auth login` and could sign the captain's sessions out.
-- **Keychain:** the headless host uses the desktop shell's Security.framework lookup (`createDarwinKeychain`). With the absent stub, Claude's quota reads fail and its health can drop to signed-out mid-run.
+- **Claude:** each Claude account runs the installed `claude` client on a folder of its own (`docs/claude-client.md`, "Each Claude account's own folder"). Adding an account through `inf:accounts:add` always starts a browser sign-in into a new folder, so the driver never adds one: it seeds the account on the folder of the Claude crewmate's client instead (above). The running app leases that folder for the client's whole life, so its own token renewal never runs beside the attempt's clients.
+- **Keychain:** the headless host uses the desktop shell's Security.framework lookup (`createDarwinKeychain`). With the absent stub, the seeded account reads as signed out and serves no model.
 - **Codex and Grok (Pi):** stores live under userData, so each state directory needs its own sign-in (`inf:accounts:add` / `inf:accounts:sign-in`, with the URL arriving on `inf:auth:notice`). A fresh directory per attempt suits Claude-only runs (S2). Pi providers would need a persistent signed-in directory.
 - **Token refresh:** two processes on one Claude login can both trigger the client's own token refresh, the same exposure as running two Claude Code sessions.
 

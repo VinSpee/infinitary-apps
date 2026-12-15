@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "bench-attempt-crew-login",
+      "reason": "Developer-only benchmark tooling: a live benchmark attempt now runs on the Claude login of the Claude crewmate's client that starts it, and a committed command names the whole-app smoke's eight tasks; nothing in the app changes."
+    }
+  ]
+}
