@@ -95,15 +95,16 @@ class LanguagesJourney : TalkJourney() {
             fact("The past move card keeps its title, buttons and ending in $tag") {
                 requireSoon("The past move card never showed") { moveCardShown() }
                 requireSoon("The past move card's title read \"${moveCardTitle()}\", not one of $titles") { moveCardTitle() in titles }
+                // Read before the buttons below scroll it away: the ending sits under the title at the card's top.
+                val chose = actions.getString(notNow)
+                val ending = wordsIn(requireVisible(By.res("past-ending"), "the past move card's ending"))
+                requireThat(chose in ending && "Not now" !in ending, "The past move card's ending reads \"$ending\", not the choice \"$chose\" in $tag")
                 for (id in actions.keys()) {
                     // The past card's body draws whole above its buttons, which a small phone shows only scrolled to its foot.
                     reveal(By.res("card-action-$id"), "the past move card's $id button")
                     requireWords(By.res("card-action-$id"), actions.getString(id), "The past move card's $id button")
                     requireThat(!control(requireVisible(By.res("card-action-$id"))).isEnabled, "A past card's $id button is pressable")
                 }
-                val chose = actions.getString(notNow)
-                val ending = wordsIn(reveal(By.res("past-ending"), "the past move card's ending"))
-                requireThat(chose in ending && "Not now" !in ending, "The past move card's ending reads \"$ending\", not the choice \"$chose\" in $tag")
                 requireSoon("No \"$asks\" in the past move card's body", 20_000) { allWords().any { it.first.contains(asks) } }
                 picture("language-$tag-move-card-past")
             }
