@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "verify-reuse-request-group",
+      "reason": "Internal: a requested check that reuses signed installer copies on a branch starts again, since its concurrency group names the reuse only by whether it is set, staying under GitHub's 400-character limit; the app is unchanged."
+    }
+  ]
+}

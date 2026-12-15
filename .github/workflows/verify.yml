@@ -219,6 +219,10 @@ on:
 # that run alone and nothing outside it cancels it - a rehearsal of the same
 # commit must never cancel a live release. (In a called workflow,
 # github.workflow is the caller's name.)
+# The group reads only whether a request reuses signed copies: GitHub fails
+# a run at creation, with no job, once its group name reaches 400
+# characters, and a reuse declaration lists every changed path and names its
+# version, as `ref` does (INF-4178).
 # The Mac installer lane reads its caller's run through this token
 # (mac-installer.yml, actions: read); nothing here writes.
 permissions:
@@ -226,7 +230,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ${{ github.workflow == 'verify' && github.ref != 'refs/heads/main' && github.run_attempt == '1' && format('verify-request-{0}-profile={1}-full_system={2}-mac_only={3}-installer_only={4}-installer_reuse={5}-perf={6}-all_journeys={7}-mac_runner={8}-linux_only={9}-native_runner={10}', github.ref, inputs.profile || 'stable', inputs.full_system, inputs.mac_only, inputs.installer_only, inputs.installer_reuse, inputs.perf, inputs.all_journeys, inputs.mac_runner, inputs.linux_only, inputs.native_runner) || format('verify-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: ${{ github.workflow == 'verify' && github.ref != 'refs/heads/main' && github.run_attempt == '1' && format('verify-request-{0}-profile={1}-full_system={2}-mac_only={3}-installer_only={4}-installer_reuse={5}-perf={6}-all_journeys={7}-mac_runner={8}-linux_only={9}-native_runner={10}', github.ref, inputs.profile || 'stable', inputs.full_system, inputs.mac_only, inputs.installer_only, inputs.installer_reuse != '', inputs.perf, inputs.all_journeys, inputs.mac_runner, inputs.linux_only, inputs.native_runner) || format('verify-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.workflow == 'verify' }}
 
 jobs:

@@ -43,6 +43,12 @@ const groupOf = (path: string) => (run: Run) =>
 const cancelsIn = (path: string) => (run: Run) =>
   workflowValue(String(concurrency(path)["cancel-in-progress"]), reading(run));
 
+/**
+ * GitHub failed run 42980703839 at creation, with no job, for a 400-character group
+ * and started run 42980783026 for a 399-character one.
+ */
+const refused = 400;
+
 /** A phone request's inputs as GitHub fills the dispatch form's defaults. */
 const phoneRequest = (inputs: Record<string, unknown>) => ({
   affected: false,
@@ -216,9 +222,7 @@ describe("journeys.yml's request replacement", () => {
   };
 
   it("starts a request naming twenty-one journeys, which a group named for them failed", async () => {
-    // GitHub failed run 42980703839 at creation for a 400-character group and started
-    // run 42980783026 for a 399-character one; INF-3538's request named a 461-character one.
-    const refused = 400;
+    // INF-3538's request named a 461-character group.
     const long = branch(recorded.ref, all);
     const { jobs, concurrency: run } = journeys();
     for (const group of [run, ...Object.values(jobs).map((job) => job.concurrency)])
@@ -364,6 +368,49 @@ describe("verify.yml's request group", () => {
     expect(group(linuxOnly)).not.toBe(group(older));
     expect(group(linuxOnly)).not.toBe(group(macOnly));
     expect(group({ ...older, run_attempt: "2" })).not.toBe(group(newer));
+  });
+
+  /**
+   * INF-4178: a task branch's request reusing signed copies, as dispatched (run
+   * 43625935815), which GitHub failed at creation while the group named its
+   * declaration whole; the same inputs on main started (tests/fixtures/verify-request/).
+   */
+  const reused = JSON.parse(read("tests/fixtures/verify-request/installer-reuse.json")) as Run;
+  const reuseRequest = (run: Run): Run => ({
+    ...run,
+    inputs: request(String(run.inputs.ref), run.inputs),
+  });
+
+  it("starts a task branch's request reusing signed copies, which a group naming the declaration failed", () => {
+    const run = reuseRequest(reused);
+    expect(String(run.inputs.installer_reuse).length).toBeGreaterThan(refused);
+    expect(group(run).length).toBeLessThan(refused);
+  });
+
+  it("lets a newer version's request reusing the same copies cancel the older one", () => {
+    // The declaration names the version it checks and every path changed since the
+    // copies' own version, so each version's request carries a declaration of its own.
+    const older = reuseRequest(reused);
+    const declaration = JSON.parse(String(reused.inputs.installer_reuse)) as {
+      checkHead: string;
+      changedPaths: string[];
+    };
+    const version = "d".repeat(40);
+    const newer = reuseRequest({
+      ...reused,
+      run_id: "2",
+      inputs: {
+        ...reused.inputs,
+        ref: version,
+        installer_reuse: JSON.stringify({
+          ...declaration,
+          checkHead: version,
+          changedPaths: [...declaration.changedPaths, "docs/testing.md"].toSorted(),
+        }),
+      },
+    });
+    expect(group(newer)).toBe(group(older));
+    expect(cancels(newer)).toBe(true);
   });
 
   it("keeps main's requests apart", () => {
