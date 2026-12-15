@@ -65129,6 +65129,39 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `It can control your first mate from Infinitary opened on ${here}, and takes no work.`;
   }
+  function devicesTerminalJoinNotSaved(input2) {
+    const here = input2.here;
+    const home = input2.home;
+    switch (currentLanguage()) {
+      case "ar":
+        return `تعذّر على ${here} حفظ ما قدّمه ذلك الأمر، وقد استُخدم الأمر الآن. أنشئ أمرًا جديدًا على ${home}.`;
+      case "de":
+        return `${here} konnte nicht speichern, was dieser Befehl ihm gegeben hat, und der Befehl ist jetzt verbraucht. Erstell einen neuen auf ${home}.`;
+      case "es":
+        return `${here} no pudo guardar lo que le dio ese comando, y el comando ya está usado. Crea uno nuevo en ${home}.`;
+      case "fr":
+        return `${here} n’a pas pu enregistrer ce que cette commande lui a donné, et la commande est maintenant utilisée. Créez-en une nouvelle sur ${home}.`;
+      case "ja":
+        return `${here} はそのコマンドで受け取った内容を保存できませんでした。コマンドはもう使われています。${home} で新しく作成してください。`;
+      case "ko":
+        return `${here}은(는) 그 명령으로 받은 내용을 저장하지 못했어요. 명령은 이미 사용됐어요. ${home}에서 새로 만드세요.`;
+      case "pt-BR":
+        return `${here} não conseguiu salvar o que esse comando deu a ele, e o comando já foi usado. Crie um novo em ${home}.`;
+      case "ru":
+        return `${here}: не удалось сохранить то, что дала эта команда, и она уже использована. Создайте новую на ${home}.`;
+      case "vi":
+        return `${here} không thể lưu những gì lệnh đó cung cấp, và lệnh đã được dùng. Hãy tạo một lệnh mới trên ${home}.`;
+      case "zh-Hans":
+        return `${here} 无法保存该命令提供的内容，且该命令已被使用。请在 ${home} 上生成一个新的。`;
+      case "zh-Hant":
+        return `${here} 無法儲存該指令提供的內容，且該指令已被使用。請在 ${home} 上產生一個新的。`;
+      case "en-XA":
+        return `[${here} çöûļð ñöţ šáṽé ŵĥáţ ţĥáţ çöɱɱáñð ĝáṽé îţ, áñð ţĥé çöɱɱáñð îš ûšéð ñöŵ. Ṁáķé á ñéŵ öñé öñ ${home}. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${here}‮ could not save what that command gave it, and the command is used now. Make a new one on ‬${home}‮.‬`;
+    }
+    return `${here} could not save what that command gave it, and the command is used now. Make a new one on ${home}.`;
+  }
   function devicesTerminalJoinedControlOnly(input2) {
     const here = input2.here;
     const home = input2.home;
@@ -220287,6 +220320,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     devicesSourceWentBack,
     devicesTakesNoWork,
     devicesTerminalControlOnly,
+    devicesTerminalJoinNotSaved,
     devicesTerminalJoinedControlOnly,
     devicesTerminalWorkOnly,
     devicesUpdateApp,
@@ -226577,6 +226611,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "devicesSourceWentBack": ["device"],
     "devicesTakesNoWork": ["device"],
     "devicesTerminalControlOnly": ["here"],
+    "devicesTerminalJoinNotSaved": ["here", "home"],
     "devicesTerminalJoinedControlOnly": ["here", "home"],
     "devicesTerminalWorkOnly": [],
     "devicesUpdateApp": [],
