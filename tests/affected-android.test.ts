@@ -79,7 +79,8 @@ describe("which Android journeys a change reaches", () => {
     expect(journeyReach([`${tests}PhoneWeakLinkTest.kt`], kit).parts).toEqual(["weak-link"]);
     expect(journeyReach([`${tests}PhoneSessionTest.kt`], kit).parts).toEqual([]);
     expect(
-      journeyReach(["android/kit/src/main/kotlin/com/getinfinitary/kit/PhoneSession.kt"], kit).parts,
+      journeyReach(["android/kit/src/main/kotlin/com/getinfinitary/kit/PhoneSession.kt"], kit)
+        .parts,
     ).toEqual(["words", "join-read", "weak-link"]);
   });
 
