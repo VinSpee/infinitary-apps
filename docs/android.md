@@ -608,7 +608,7 @@ A journey back without some of its iPhone part's cards names them here with the 
 | `card-questions` | `testCardQuestionSteps` | `CardQuestionsJourney` |
 | `google` | `testGoogleSignInAndOut` | `GoogleJourney` |
 | `settings-pages` | `testSettingsPages` | Phase 3 |
-| `languages` | `testLanguages` | Phase 1 |
+| `languages` | `testLanguages` | `LanguagesJourney` |
 | `sample` | `testSample` | `SampleJourney` |
 | `panels-files` | `testPanelFiles` | `PanelFilesJourney` |
 | `panels` | `testPanelsTab` | `PanelsTabJourney` |
@@ -623,6 +623,6 @@ A journey back without some of its iPhone part's cards names them here with the 
 | `talk-tasks` | `testTasksAndSteer` | `TalkTasksJourney` |
 | `cards-carried` | `testCardChoiceCarries` | `CardsCarriedJourney` |
 | `talk-compose` | `testComposeAndSend` | `TalkComposeJourney` |
-| `rest` | `testCharacterAndPastChoices` | Phase 1 |
+| `rest` | `testCharacterAndPastChoices` | `CharacterAndPastChoicesJourney` |
 
 The approved exceptions have no part in `PHONE_PARTS` beyond `sample` and `cards-swipe`: the widget and app shortcuts are checked by their own tests in Phase 3, as `PhoneGlanceTests` and `PhoneShortcutTests` check them on the iPhone.
