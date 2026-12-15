@@ -168,9 +168,10 @@ class CardsNotesJourney : Journey() {
     }
 
     /**
-     * Waits until the card a turn made again draws its body at its whole height. Until its page says that height, the body
-     * holds a 48 dp place and the card's foot stands that much higher, so a control scrolled into view then leaves it as
-     * the body draws, and a tap finds nothing: it never scrolls. The body's last line lies past that place on both layouts.
+     * Waits until the card a turn made again draws its body at its whole height. Until its page says that height, the page
+     * holds a 48 dp place and the card's foot stands under the height the body had before the turn, which the new width
+     * changes, so a control scrolled into view then leaves it as the body draws, and a tap finds nothing: it never scrolls.
+     * The body's last line lies past the page's 48 dp place on both layouts.
      */
     private fun bodyDrawnAgain(layout: String) {
         if (!CardNodes.waitUntil(REACH_MS) { CardNodes.reveal(device) { textBounds(LAST_LINE) } != null })
