@@ -2025,6 +2025,7 @@
     <string name="devicesSourceWentBack">%1$s에서 이 컴퓨터의 코드로 만든 빌드가 제때 이 컴퓨터에 연결되지 않아, 이전에 쓰던 사본으로 돌아갔어요.</string>
     <string name="devicesTakesNoWork">%1$s 컴퓨터는 작업을 맡지 않아요. 설정 → 기기에서 작업을 맡을 수 있음을 켜세요.</string>
     <string name="devicesTerminalControlOnly">%1$s에서 연 Infinitary에서 일등항해사를 조작할 수 있고, 작업은 맡지 않아요.</string>
+    <string name="devicesTerminalJoinNotSaved">%1$s은(는) 그 명령으로 받은 내용을 저장하지 못했어요. 명령은 이미 사용됐어요. %2$s에서 새로 만드세요.</string>
     <string name="devicesTerminalJoinedControlOnly">참여했어요. %1$s은(는) %2$s의 작업을 맡지 않아요.</string>
     <string name="devicesTerminalWorkOnly">작업만 맡고 일등항해사는 조작할 수 없어요.</string>
     <string name="devicesUpdateApp">앱 업데이트</string>

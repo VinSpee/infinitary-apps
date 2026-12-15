@@ -1797,6 +1797,7 @@
 "devicesSourceWentBack" = "%1$@ đã quay lại bản sao đã chạy trước đó, vì bản dựng từ mã của máy tính này không kịp liên lạc với máy tính này.";
 "devicesTakesNoWork" = "%1$@ không nhận công việc. Bật Có thể nhận công việc cho máy này trong Cài đặt → Thiết bị.";
 "devicesTerminalControlOnly" = "Máy này có thể điều khiển thuyền phó của bạn từ Infinitary mở trên %1$@, và không nhận công việc.";
+"devicesTerminalJoinNotSaved" = "%1$@ không thể lưu những gì lệnh đó cung cấp, và lệnh đã được dùng. Hãy tạo một lệnh mới trên %2$@.";
 "devicesTerminalJoinedControlOnly" = "Đã tham gia. %1$@ không nhận công việc cho %2$@.";
 "devicesTerminalWorkOnly" = "Máy này chỉ nhận công việc và không thể điều khiển thuyền phó của bạn.";
 "devicesUpdateApp" = "Cập nhật ứng dụng";

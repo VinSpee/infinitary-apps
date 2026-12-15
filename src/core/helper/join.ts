@@ -137,8 +137,9 @@ export type JoinOptions = {
  * the background now - `again` when it found the home it already ran work
  * for, and `left`, how many working copies and leftovers it kept, when it
  * left another home first - or refused, with the reason (`not-a-link`, `kind`, `busy`, `joined`,
- * `unreachable`, `not-that-mac`, `declined`, `not-kept`, or the home's own
- * refusal, such as `used` or `same-user`).
+ * `unreachable`, `not-that-mac`, `declined`, `not-kept`, `not-saved` once the
+ * home spent the link and this computer could not save it, or the home's
+ * own refusal, such as `used` or `same-user`).
  */
 export type JoinOutcome =
   | {
@@ -363,15 +364,16 @@ async function findWithLink(
     ]);
     return joinWithLink(options, link, place, { probed: true, asked: false });
   }
-  joinedHome.dialAt(grant.at, grant.via);
+  // The link's address waits in memory through the dial and goes in with
+  // what the dial heard, in one write, as a new join's grant does.
   const heard = await hearHome(grant, joinHearing(options));
-  return {
-    ok: true,
-    grant: keepHeard(joinedHome, grant, heard),
-    name: heard?.name ?? joined.name,
-    kept: null,
-    again: true,
-  };
+  let found: DeviceGrant;
+  try {
+    found = keepHeard(joinedHome, grant, heard);
+  } catch (error) {
+    return notSaved(io, place, error);
+  }
+  return { ok: true, grant: found, name: heard?.name ?? joined.name, kept: null, again: true };
 }
 
 /**
@@ -512,8 +514,8 @@ function formerHome(
  * Under the folder's lock, with nothing joined: checks the home answers
  * (unless `probed`), asks the person (unless a command fetched this copy, or
  * the person said yes already, `asked`),
- * keeps the copy it fetched, uses the link, keeps the grant and hears the
- * home's name once.
+ * keeps the copy it fetched, uses the link, hears the home's name once and
+ * keeps the grant with it.
  */
 async function joinWithLink(
   options: JoinOptions,
@@ -567,19 +569,33 @@ async function joinWithLink(
     if (kept) rmSync(kept, { recursive: true, force: true });
     return linkRefused(io, error, place);
   }
-  const joinedHome = new JoinedHome(dataDir, () => {});
-  joinedHome.join(grant, (options.now ?? Date.now)());
+  const joinedAt = (options.now ?? Date.now)();
 
   // Once, to hear the home say its own name, and where this computer runs,
-  // before its background is set up.
+  // before its background is set up. The grant waits in memory meanwhile and
+  // then goes in place whole, in one write: Windows refuses to replace a file
+  // another program holds open, as one may the moment it appears, so a second
+  // write could leave the grant nameless and stop the join before its
+  // background. A dial that hears nothing still keeps the grant.
   const heard = await hearHome(grant, joinHearing(options));
-  return {
-    ok: true,
-    grant: keepHeard(joinedHome, grant, heard),
-    name: heard?.name ?? null,
-    kept,
-    again: false,
-  };
+  const joined = heardOn(grant, heard);
+  const name = heard?.name || null;
+  try {
+    new JoinedHome(dataDir, () => {}).join(joined, joinedAt, name);
+  } catch (error) {
+    if (kept) rmSync(kept, { recursive: true, force: true });
+    return notSaved(io, place, error);
+  }
+  return { ok: true, grant: joined, name, kept, again: false };
+}
+
+/**
+ * The home spent the link, and this computer could not save what it gave:
+ * the person reads why, and that only a new command joins.
+ */
+function notSaved(io: HelperIO, place: HomePlace, error: unknown): Refused {
+  const reason = error instanceof Error ? error.message : String(error);
+  return refuser(io)("not-saved", helperWords.notSaved(place, reason));
 }
 
 function linkDial(options: JoinOptions): DialOptions {
@@ -788,19 +804,24 @@ export async function hearHome(grant: DeviceGrant, hearing: Hearing): Promise<Ho
 }
 
 /**
- * Keeps what the home's welcome said - its name, and where this computer
- * runs - and answers `grant` as kept.
+ * Keeps where `grant` dials with what the home's welcome said - its name,
+ * and where this computer runs - in one write, since Windows refuses a
+ * second while anything holds the record open, and answers `grant` as kept.
  */
 export function keepHeard(
   joinedHome: JoinedHome,
   grant: DeviceGrant,
   heard: HomeHeard | null,
 ): DeviceGrant {
-  // One write for both: Windows refuses a second while anything holds the record open.
-  joinedHome.heard({
+  joinedHome.dialAt(grant.at, grant.via, {
     ...(heard?.name ? { name: heard.name } : {}),
     ...(heard?.onHomeMac == null ? {} : { onHomeMac: heard.onHomeMac }),
   });
+  return heardOn(grant, heard);
+}
+
+/** `grant` with where this computer runs, when the welcome said it. */
+function heardOn(grant: DeviceGrant, heard: HomeHeard | null): DeviceGrant {
   if (heard?.onHomeMac == null) return grant;
   return { ...grant, onHomeMac: heard.onHomeMac };
 }

@@ -365,6 +365,7 @@
   "devicesSourceWentBack": "{device} volvió a la copia que usaba antes, porque su compilación del código de este ordenador no llegó a tiempo a este ordenador.",
   "devicesTakesNoWork": "{device} no acepta trabajo. Activa Puede aceptar trabajo para él en Configuración → Dispositivos.",
   "devicesTerminalControlOnly": "Puede controlar a tu primer oficial desde Infinitary abierto en {here} y no acepta trabajo.",
+  "devicesTerminalJoinNotSaved": "{here} no pudo guardar lo que le dio ese comando, y el comando ya está usado. Crea uno nuevo en {home}.",
   "devicesTerminalJoinedControlOnly": "Se unió. {here} no acepta trabajo para {home}.",
   "devicesTerminalWorkOnly": "Solo acepta trabajo y no puede controlar a tu primer oficial.",
   "devicesUpdateApp": "Actualizar app",

@@ -365,6 +365,7 @@
   "devicesSourceWentBack": "{device} voltou para a cópia que usava antes, porque o build do código deste computador não chegou a este computador a tempo.",
   "devicesTakesNoWork": "{device} não aceita trabalho. Ative Pode aceitar trabalho para ele em Ajustes → Dispositivos.",
   "devicesTerminalControlOnly": "Ele pode controlar seu imediato pelo Infinitary aberto em {here} e não aceita trabalho.",
+  "devicesTerminalJoinNotSaved": "{here} não conseguiu salvar o que esse comando deu a ele, e o comando já foi usado. Crie um novo em {home}.",
   "devicesTerminalJoinedControlOnly": "Entrou. {here} não aceita trabalho para {home}.",
   "devicesTerminalWorkOnly": "Ele só aceita trabalho e não pode controlar seu imediato.",
   "devicesUpdateApp": "Atualizar app",

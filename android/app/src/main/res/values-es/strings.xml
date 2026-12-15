@@ -2175,6 +2175,7 @@
     <string name="devicesSourceWentBack">%1$s volvió a la copia que usaba antes, porque su compilación del código de este ordenador no llegó a tiempo a este ordenador.</string>
     <string name="devicesTakesNoWork">%1$s no acepta trabajo. Activa Puede aceptar trabajo para él en Configuración → Dispositivos.</string>
     <string name="devicesTerminalControlOnly">Puede controlar a tu primer oficial desde Infinitary abierto en %1$s y no acepta trabajo.</string>
+    <string name="devicesTerminalJoinNotSaved">%1$s no pudo guardar lo que le dio ese comando, y el comando ya está usado. Crea uno nuevo en %2$s.</string>
     <string name="devicesTerminalJoinedControlOnly">Se unió. %1$s no acepta trabajo para %2$s.</string>
     <string name="devicesTerminalWorkOnly">Solo acepta trabajo y no puede controlar a tu primer oficial.</string>
     <string name="devicesUpdateApp">Actualizar app</string>

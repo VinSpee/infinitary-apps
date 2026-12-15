@@ -2175,6 +2175,7 @@
     <string name="devicesSourceWentBack">%1$s voltou para a cópia que usava antes, porque o build do código deste computador não chegou a este computador a tempo.</string>
     <string name="devicesTakesNoWork">%1$s não aceita trabalho. Ative Pode aceitar trabalho para ele em Ajustes → Dispositivos.</string>
     <string name="devicesTerminalControlOnly">Ele pode controlar seu imediato pelo Infinitary aberto em %1$s e não aceita trabalho.</string>
+    <string name="devicesTerminalJoinNotSaved">%1$s não conseguiu salvar o que esse comando deu a ele, e o comando já foi usado. Crie um novo em %2$s.</string>
     <string name="devicesTerminalJoinedControlOnly">Entrou. %1$s não aceita trabalho para %2$s.</string>
     <string name="devicesTerminalWorkOnly">Ele só aceita trabalho e não pode controlar seu imediato.</string>
     <string name="devicesUpdateApp">Atualizar app</string>

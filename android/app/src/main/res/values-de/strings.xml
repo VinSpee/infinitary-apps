@@ -2100,6 +2100,7 @@
     <string name="devicesSourceWentBack">%1$s ist zur vorherigen Kopie zurückgekehrt, weil sein Build des Codes dieses Computers diesen Computer nicht rechtzeitig erreicht hat.</string>
     <string name="devicesTakesNoWork">%1$s übernimmt keine Arbeit. Schalte dafür Kann Arbeit übernehmen unter Einstellungen → Geräte ein.</string>
     <string name="devicesTerminalControlOnly">Er kann deinen ersten Offizier über das auf %1$s geöffnete Infinitary steuern und übernimmt keine Arbeit.</string>
+    <string name="devicesTerminalJoinNotSaved">%1$s konnte nicht speichern, was dieser Befehl ihm gegeben hat, und der Befehl ist jetzt verbraucht. Erstell einen neuen auf %2$s.</string>
     <string name="devicesTerminalJoinedControlOnly">Beigetreten. %1$s übernimmt keine Arbeit für %2$s.</string>
     <string name="devicesTerminalWorkOnly">Er übernimmt nur Arbeit und kann deinen ersten Offizier nicht steuern.</string>
     <string name="devicesUpdateApp">App aktualisieren</string>

@@ -177,6 +177,9 @@ const joinedSchema = z.strictObject({
 });
 export type Joined = Omit<z.infer<typeof joinedSchema>, "grant"> & { grant: DeviceGrant };
 
+/** What the home's welcome said and the record keeps: its own name, and whether this computer runs on its Mac. */
+export type HomeSaid = { name?: string; onHomeMac?: boolean };
+
 const addressesSchema = z.strictObject({
   version: z.literal(1),
   /** The grant these addresses lead to; another grant's are none. */
@@ -355,11 +358,11 @@ export class JoinedHome {
    * the home again"): the grant dials there from now on, with the same key,
    * name and joining time. With `via`, it reaches that Mac only through that
    * Mac's own SSH connection until a confirmed move brings the home here.
+   * With `said`, what that Mac's welcome said goes in the same write
+   * (`heard`).
    */
-  dialAt(at: string, via?: DeviceGrant["via"]): void {
-    const joined = this.read();
-    if (!joined || (joined.grant.at === at && (!via || joined.grant.via === via))) return;
-    this.writeHome({ ...joined, grant: { ...joined.grant, at, ...(via ? { via } : {}) } });
+  dialAt(at: string, via?: DeviceGrant["via"], said: HomeSaid = {}): void {
+    this.keep({ ...said, at, ...(via ? { via } : {}) });
   }
 
   /** Only the confirmed destination replaces its tunnel, and only with loopback, never an advertised address. */
@@ -443,16 +446,34 @@ export class JoinedHome {
    * after the first could find the file held open by another program, which
    * Windows refuses to replace. What was not said, or is kept already, stays.
    */
-  heard(said: { name?: string; onHomeMac?: boolean }): void {
+  heard(said: HomeSaid): void {
+    this.keep(said);
+  }
+
+  /** One write of whatever `change` moves; none when nothing is joined or nothing kept moves. */
+  private keep(change: HomeSaid & { at?: string; via?: DeviceGrant["via"] }): void {
     const joined = this.read();
     if (!joined) return;
-    const name = said.name ?? joined.name;
-    const onHomeMac = said.onHomeMac ?? joined.grant.onHomeMac;
-    if (name === joined.name && onHomeMac === joined.grant.onHomeMac) return;
+    const name = change.name ?? joined.name;
+    const at = change.at ?? joined.grant.at;
+    const via = change.via ?? joined.grant.via;
+    const onHomeMac = change.onHomeMac ?? joined.grant.onHomeMac;
+    if (
+      name === joined.name &&
+      at === joined.grant.at &&
+      via === joined.grant.via &&
+      onHomeMac === joined.grant.onHomeMac
+    )
+      return;
     this.writeHome({
       ...joined,
       name,
-      grant: onHomeMac === undefined ? joined.grant : { ...joined.grant, onHomeMac },
+      grant: {
+        ...joined.grant,
+        at,
+        ...(via ? { via } : {}),
+        ...(onHomeMac === undefined ? {} : { onHomeMac }),
+      },
     });
   }
 

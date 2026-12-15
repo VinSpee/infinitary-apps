@@ -1797,6 +1797,7 @@
 "devicesSourceWentBack" = "%1$@ 已回到先前執行的副本，因為它用這台電腦的程式碼建置的版本沒有及時連上這台電腦。";
 "devicesTakesNoWork" = "%1$@ 不接工作。請在設定 → 裝置中為它開啟「可以接工作」。";
 "devicesTerminalControlOnly" = "它可以在 %1$@ 上開啟的 Infinitary 中控制你的大副，不接工作。";
+"devicesTerminalJoinNotSaved" = "%1$@ 無法儲存該指令提供的內容，且該指令已被使用。請在 %2$@ 上產生一個新的。";
 "devicesTerminalJoinedControlOnly" = "已加入。%1$@ 不為 %2$@ 接工作。";
 "devicesTerminalWorkOnly" = "它只接工作，無法控制你的大副。";
 "devicesUpdateApp" = "更新應用程式";

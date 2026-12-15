@@ -1871,6 +1871,7 @@ devicesSourceTooOldNext
 devicesSourceWentBack	device	
 devicesTakesNoWork	device	
 devicesTerminalControlOnly	here	
+devicesTerminalJoinNotSaved	here,home	
 devicesTerminalJoinedControlOnly	here,home	
 devicesTerminalWorkOnly		
 devicesUpdateApp		

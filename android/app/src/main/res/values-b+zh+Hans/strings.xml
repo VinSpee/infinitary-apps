@@ -2025,6 +2025,7 @@
     <string name="devicesSourceWentBack">%1$s 已回到之前运行的副本，因为它用这台电脑的代码构建的版本没有及时连上这台电脑。</string>
     <string name="devicesTakesNoWork">%1$s 不接工作。请在设置 → 设备中为它打开“可以接工作”。</string>
     <string name="devicesTerminalControlOnly">它可以在 %1$s 上打开的 Infinitary 中控制你的大副，不接工作。</string>
+    <string name="devicesTerminalJoinNotSaved">%1$s 无法保存该命令提供的内容，且该命令已被使用。请在 %2$s 上生成一个新的。</string>
     <string name="devicesTerminalJoinedControlOnly">已加入。%1$s 不为 %2$s 接工作。</string>
     <string name="devicesTerminalWorkOnly">它只接工作，无法控制你的大副。</string>
     <string name="devicesUpdateApp">更新应用</string>

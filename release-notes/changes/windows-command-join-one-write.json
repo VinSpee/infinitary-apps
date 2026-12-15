@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-command-join-one-write",
+      "reason": "Windows is not a supported platform yet: a command's join on a Windows PC now saves the home's record once, after its one dial, with the home's name, so a program holding the file can no longer stop it before its work is set up. On a Mac or Linux computer the join ends the same; only a record it cannot save now says why instead of failing with an error."
+    }
+  ]
+}

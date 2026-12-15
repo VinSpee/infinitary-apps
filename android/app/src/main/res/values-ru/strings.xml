@@ -2250,6 +2250,7 @@
     <string name="devicesSourceWentBack">Компьютер %1$s вернулся к прежней копии, потому что его сборка кода этого компьютера не вышла на связь с этим компьютером вовремя.</string>
     <string name="devicesTakesNoWork">Компьютер %1$s не берёт задачи. Включите для него «Может брать задачи» в разделе Настройки → Устройства.</string>
     <string name="devicesTerminalControlOnly">Из Infinitary здесь можно будет управлять старпомом, а %1$s не будет брать работу.</string>
+    <string name="devicesTerminalJoinNotSaved">%1$s: не удалось сохранить то, что дала эта команда, и она уже использована. Создайте новую на %2$s.</string>
     <string name="devicesTerminalJoinedControlOnly">Подключено. %1$s не берёт работу для %2$s.</string>
     <string name="devicesTerminalWorkOnly">Он только берёт работу и не может управлять старпомом.</string>
     <string name="devicesUpdateApp">Обновить приложение</string>

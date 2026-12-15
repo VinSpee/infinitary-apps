@@ -1797,6 +1797,7 @@
 "devicesSourceWentBack" = "%1$@ voltou para a cópia que usava antes, porque o build do código deste computador não chegou a este computador a tempo.";
 "devicesTakesNoWork" = "%1$@ não aceita trabalho. Ative Pode aceitar trabalho para ele em Ajustes → Dispositivos.";
 "devicesTerminalControlOnly" = "Ele pode controlar seu imediato pelo Infinitary aberto em %1$@ e não aceita trabalho.";
+"devicesTerminalJoinNotSaved" = "%1$@ não conseguiu salvar o que esse comando deu a ele, e o comando já foi usado. Crie um novo em %2$@.";
 "devicesTerminalJoinedControlOnly" = "Entrou. %1$@ não aceita trabalho para %2$@.";
 "devicesTerminalWorkOnly" = "Ele só aceita trabalho e não pode controlar seu imediato.";
 "devicesUpdateApp" = "Atualizar app";

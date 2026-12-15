@@ -353,6 +353,7 @@
   "devicesSourceWentBack": "{device} đã quay lại bản sao đã chạy trước đó, vì bản dựng từ mã của máy tính này không kịp liên lạc với máy tính này.",
   "devicesTakesNoWork": "{device} không nhận công việc. Bật Có thể nhận công việc cho máy này trong Cài đặt → Thiết bị.",
   "devicesTerminalControlOnly": "Máy này có thể điều khiển thuyền phó của bạn từ Infinitary mở trên {here}, và không nhận công việc.",
+  "devicesTerminalJoinNotSaved": "{here} không thể lưu những gì lệnh đó cung cấp, và lệnh đã được dùng. Hãy tạo một lệnh mới trên {home}.",
   "devicesTerminalJoinedControlOnly": "Đã tham gia. {here} không nhận công việc cho {home}.",
   "devicesTerminalWorkOnly": "Máy này chỉ nhận công việc và không thể điều khiển thuyền phó của bạn.",
   "devicesUpdateApp": "Cập nhật ứng dụng",

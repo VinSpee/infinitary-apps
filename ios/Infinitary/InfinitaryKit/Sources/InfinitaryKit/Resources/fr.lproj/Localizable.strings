@@ -1797,6 +1797,7 @@
 "devicesSourceWentBack" = "%1$@ est revenu à la copie qu’il utilisait avant, car sa compilation du code de cet ordinateur n’a pas joint cet ordinateur à temps.";
 "devicesTakesNoWork" = "%1$@ ne prend pas de travail. Activez Peut prendre du travail pour lui dans Réglages → Appareils.";
 "devicesTerminalControlOnly" = "Il peut contrôler votre second depuis Infinitary ouvert sur %1$@, et ne prend aucun travail.";
+"devicesTerminalJoinNotSaved" = "%1$@ n’a pas pu enregistrer ce que cette commande lui a donné, et la commande est maintenant utilisée. Créez-en une nouvelle sur %2$@.";
 "devicesTerminalJoinedControlOnly" = "Rejoint. %1$@ ne prend aucun travail pour %2$@.";
 "devicesTerminalWorkOnly" = "Il prend seulement du travail et ne peut pas contrôler votre second.";
 "devicesUpdateApp" = "Mettre à jour l’app";

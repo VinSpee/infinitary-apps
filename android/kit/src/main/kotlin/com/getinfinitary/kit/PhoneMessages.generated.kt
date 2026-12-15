@@ -1877,6 +1877,7 @@ object PhoneMessages {
     fun `devicesSourceWentBack`(`device`: String): String = PhoneWords.format("devicesSourceWentBack", listOf(`device`))
     fun `devicesTakesNoWork`(`device`: String): String = PhoneWords.format("devicesTakesNoWork", listOf(`device`))
     fun `devicesTerminalControlOnly`(`here`: String): String = PhoneWords.format("devicesTerminalControlOnly", listOf(`here`))
+    fun `devicesTerminalJoinNotSaved`(`here`: String, `home`: String): String = PhoneWords.format("devicesTerminalJoinNotSaved", listOf(`here`, `home`))
     fun `devicesTerminalJoinedControlOnly`(`here`: String, `home`: String): String = PhoneWords.format("devicesTerminalJoinedControlOnly", listOf(`here`, `home`))
     fun `devicesTerminalWorkOnly`(): String = PhoneWords.format("devicesTerminalWorkOnly", listOf())
     fun `devicesUpdateApp`(): String = PhoneWords.format("devicesUpdateApp", listOf())

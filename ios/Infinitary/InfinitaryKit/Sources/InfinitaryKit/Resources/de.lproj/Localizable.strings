@@ -1797,6 +1797,7 @@
 "devicesSourceWentBack" = "%1$@ ist zur vorherigen Kopie zurückgekehrt, weil sein Build des Codes dieses Computers diesen Computer nicht rechtzeitig erreicht hat.";
 "devicesTakesNoWork" = "%1$@ übernimmt keine Arbeit. Schalte dafür Kann Arbeit übernehmen unter Einstellungen → Geräte ein.";
 "devicesTerminalControlOnly" = "Er kann deinen ersten Offizier über das auf %1$@ geöffnete Infinitary steuern und übernimmt keine Arbeit.";
+"devicesTerminalJoinNotSaved" = "%1$@ konnte nicht speichern, was dieser Befehl ihm gegeben hat, und der Befehl ist jetzt verbraucht. Erstell einen neuen auf %2$@.";
 "devicesTerminalJoinedControlOnly" = "Beigetreten. %1$@ übernimmt keine Arbeit für %2$@.";
 "devicesTerminalWorkOnly" = "Er übernimmt nur Arbeit und kann deinen ersten Offizier nicht steuern.";
 "devicesUpdateApp" = "App aktualisieren";

@@ -1797,6 +1797,7 @@
 "devicesSourceWentBack" = "%1$@ は以前のコピーに戻りました。このコンピュータのコードからのビルドが時間内にこのコンピュータに届かなかったためです。";
 "devicesTakesNoWork" = "%1$@ は作業を引き受けません。「設定 → デバイス」で「作業を引き受けられる」をオンにしてください。";
 "devicesTerminalControlOnly" = "%1$@ で開いた Infinitary から一等航海士を操作でき、作業は引き受けません。";
+"devicesTerminalJoinNotSaved" = "%1$@ はそのコマンドで受け取った内容を保存できませんでした。コマンドはもう使われています。%2$@ で新しく作成してください。";
 "devicesTerminalJoinedControlOnly" = "参加しました。%1$@ は %2$@ の作業を引き受けません。";
 "devicesTerminalWorkOnly" = "作業を引き受けるだけで、一等航海士は操作できません。";
 "devicesUpdateApp" = "アプリをアップデート";

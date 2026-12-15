@@ -1877,6 +1877,7 @@ public enum PhoneMessages {
     public static func `devicesSourceWentBack`(`device`: String) -> String { PhoneWords.format("devicesSourceWentBack", [`device`]) }
     public static func `devicesTakesNoWork`(`device`: String) -> String { PhoneWords.format("devicesTakesNoWork", [`device`]) }
     public static func `devicesTerminalControlOnly`(`here`: String) -> String { PhoneWords.format("devicesTerminalControlOnly", [`here`]) }
+    public static func `devicesTerminalJoinNotSaved`(`here`: String, `home`: String) -> String { PhoneWords.format("devicesTerminalJoinNotSaved", [`here`, `home`]) }
     public static func `devicesTerminalJoinedControlOnly`(`here`: String, `home`: String) -> String { PhoneWords.format("devicesTerminalJoinedControlOnly", [`here`, `home`]) }
     public static func `devicesTerminalWorkOnly`() -> String { PhoneWords.format("devicesTerminalWorkOnly", []) }
     public static func `devicesUpdateApp`() -> String { PhoneWords.format("devicesUpdateApp", []) }
@@ -9487,6 +9488,7 @@ extension PhoneWords {
         "devicesSourceWentBack": ["device"],
         "devicesTakesNoWork": ["device"],
         "devicesTerminalControlOnly": ["here"],
+        "devicesTerminalJoinNotSaved": ["here", "home"],
         "devicesTerminalJoinedControlOnly": ["here", "home"],
         "devicesTerminalWorkOnly": [],
         "devicesUpdateApp": [],

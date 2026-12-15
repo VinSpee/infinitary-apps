@@ -2175,6 +2175,7 @@
     <string name="devicesSourceWentBack">%1$s est revenu à la copie qu’il utilisait avant, car sa compilation du code de cet ordinateur n’a pas joint cet ordinateur à temps.</string>
     <string name="devicesTakesNoWork">%1$s ne prend pas de travail. Activez Peut prendre du travail pour lui dans Réglages → Appareils.</string>
     <string name="devicesTerminalControlOnly">Il peut contrôler votre second depuis Infinitary ouvert sur %1$s, et ne prend aucun travail.</string>
+    <string name="devicesTerminalJoinNotSaved">%1$s n’a pas pu enregistrer ce que cette commande lui a donné, et la commande est maintenant utilisée. Créez-en une nouvelle sur %2$s.</string>
     <string name="devicesTerminalJoinedControlOnly">Rejoint. %1$s ne prend aucun travail pour %2$s.</string>
     <string name="devicesTerminalWorkOnly">Il prend seulement du travail et ne peut pas contrôler votre second.</string>
     <string name="devicesUpdateApp">Mettre à jour l’app</string>

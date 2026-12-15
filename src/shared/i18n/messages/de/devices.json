@@ -359,6 +359,7 @@
   "devicesSourceWentBack": "{device} ist zur vorherigen Kopie zurückgekehrt, weil sein Build des Codes dieses Computers diesen Computer nicht rechtzeitig erreicht hat.",
   "devicesTakesNoWork": "{device} übernimmt keine Arbeit. Schalte dafür Kann Arbeit übernehmen unter Einstellungen → Geräte ein.",
   "devicesTerminalControlOnly": "Er kann deinen ersten Offizier über das auf {here} geöffnete Infinitary steuern und übernimmt keine Arbeit.",
+  "devicesTerminalJoinNotSaved": "{here} konnte nicht speichern, was dieser Befehl ihm gegeben hat, und der Befehl ist jetzt verbraucht. Erstell einen neuen auf {home}.",
   "devicesTerminalJoinedControlOnly": "Beigetreten. {here} übernimmt keine Arbeit für {home}.",
   "devicesTerminalWorkOnly": "Er übernimmt nur Arbeit und kann deinen ersten Offizier nicht steuern.",
   "devicesUpdateApp": "App aktualisieren",

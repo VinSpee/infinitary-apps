@@ -1797,6 +1797,7 @@
 "devicesSourceWentBack" = "%1$@ volvió a la copia que usaba antes, porque su compilación del código de este ordenador no llegó a tiempo a este ordenador.";
 "devicesTakesNoWork" = "%1$@ no acepta trabajo. Activa Puede aceptar trabajo para él en Configuración → Dispositivos.";
 "devicesTerminalControlOnly" = "Puede controlar a tu primer oficial desde Infinitary abierto en %1$@ y no acepta trabajo.";
+"devicesTerminalJoinNotSaved" = "%1$@ no pudo guardar lo que le dio ese comando, y el comando ya está usado. Crea uno nuevo en %2$@.";
 "devicesTerminalJoinedControlOnly" = "Se unió. %1$@ no acepta trabajo para %2$@.";
 "devicesTerminalWorkOnly" = "Solo acepta trabajo y no puede controlar a tu primer oficial.";
 "devicesUpdateApp" = "Actualizar app";

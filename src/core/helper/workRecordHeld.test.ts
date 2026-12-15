@@ -1,12 +1,21 @@
 import { join } from "node:path";
 import type { DeviceGrant } from "@shared/devices";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { claimedPort } from "../../../tests/helpers/claimedPort";
+import {
+  ANOTHER_USER,
+  home as homeAt,
+  open,
+  standInCore,
+} from "../../../tests/helpers/connectionHome";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { startConnection } from "../connection/connection";
 import { createKeyIdentity } from "../devices/identity";
 import { JoinedHome } from "../devices/joinedHome";
 import { adoptWindowGrant } from "./fromWindow";
-import { keepHeard } from "./join";
+import { type HelperIO, joinHome, keepHeard } from "./join";
 import { lockFolder } from "./lock";
+import { helperWords } from "./words";
 import { setUpWork } from "./workSetup";
 
 /**
@@ -100,8 +109,8 @@ describe("the work folder's record, held open by another program from the moment
     const grant = grantFor("pc");
     const joinedHome = new JoinedHome(dataDir);
     joinedHome.join(grant, 1_000);
-    // Held from the hearing's write on: this case is the welcome's two fields
-    // only, not the record the join put in place before its dial.
+    // Held from the hearing's write on: the record it replaces was in place
+    // before anything held it, as a record from an earlier join is.
     holdAsItAppears();
     const heard = { name: "MacBook Pro", onHomeMac: false };
     expect(keepHeard(joinedHome, grant, heard)).toEqual({ ...grant, onHomeMac: false });
@@ -110,4 +119,99 @@ describe("the work folder's record, held open by another program from the moment
       name: "MacBook Pro",
     });
   });
+
+  it("puts a command's fresh join in place once, with the grant and what the home's welcome said, and sets the work up", async () => {
+    const at = await homeAt({ name: () => "MacBook Pro" });
+    const link = await linkFrom(at);
+    const dataDir = join(scratchDir("infinitary-held-join-"), "work");
+    const background = vi.fn(async () => {
+      lockFolder(dataDir);
+      return "running" as const;
+    });
+    holdAsItAppears();
+    const outcome = await joinHome({ ...command(link, dataDir), background });
+    expect(outcome).toMatchObject({ ok: true, name: "MacBook Pro", background: "running" });
+    expect(new JoinedHome(dataDir).read()).toMatchObject({
+      name: "MacBook Pro",
+      grant: { deviceId: at.pairing.list()[0]?.id, onHomeMac: true },
+    });
+    expect(background).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the address a command finds its home at again with what that dial heard, in one write", async () => {
+    let name = "MacBook Pro";
+    const at = await homeAt({ name: () => name });
+    const dataDir = join(scratchDir("infinitary-held-again-"), "work");
+    expect(await joinHome(command(await linkFrom(at), dataDir))).toMatchObject({ ok: true });
+    const { deviceId } = new JoinedHome(dataDir).read()?.grant ?? {};
+    // The home's computer is renamed and answers at another address.
+    name = "Studio";
+    const there = await moveHome(at, () => name);
+    holdAsItAppears();
+    expect(await joinHome(command(there.link, dataDir))).toMatchObject({
+      ok: true,
+      again: true,
+      name: "Studio",
+    });
+    expect(new JoinedHome(dataDir).read()).toMatchObject({
+      name: "Studio",
+      grant: { deviceId, at: there.at },
+    });
+  });
+
+  it("says why a found home's new address could not be saved, and starts the paused run again", async () => {
+    let name = "MacBook Pro";
+    const at = await homeAt({ name: () => name });
+    const dataDir = join(scratchDir("infinitary-held-unsaved-"), "work");
+    const link = await linkFrom(at);
+    // Held from the moment the join put it in place, and still held.
+    holdAsItAppears();
+    expect(await joinHome(command(link, dataDir))).toMatchObject({ ok: true });
+    const kept = new JoinedHome(dataDir).read();
+    name = "Studio";
+    const there = await moveHome(at, () => name);
+    const resume = vi.fn(async () => {});
+    const said: string[] = [];
+    const outcome = await joinHome({
+      ...command(there.link, dataDir, (lines) => said.push(...lines)),
+      pauseBackground: async () => resume,
+    });
+    expect(outcome).toEqual({ ok: false, reason: "not-saved" });
+    expect(said).toEqual([
+      helperWords.notSaved({ thisMac: true, host: "127.0.0.1" }, "")[0],
+      expect.stringMatching(/^EPERM: operation not permitted, rename .*home\.json'$/),
+    ]);
+    expect(resume).toHaveBeenCalledOnce();
+    expect(new JoinedHome(dataDir).read()).toEqual(kept);
+  });
 });
+
+/** A command's join of `link`, by a person who types yes. */
+function command(link: string, dataDir: string, say: HelperIO["say"] = () => {}) {
+  return {
+    text: link,
+    dataDir,
+    io: { say, ask: async () => "yes" },
+    device: { name: "Windows PC", user: ANOTHER_USER },
+    timeoutMs: 2_000,
+  };
+}
+
+/** A link for a computer that runs work, once the home listens for it. */
+async function linkFrom(at: Awaited<ReturnType<typeof homeAt>>): Promise<string> {
+  const link = at.link("work");
+  await at.connection.settled();
+  return link;
+}
+
+/** The home answers at another port from now on, with the same key, as after its address changed, and its link from there. */
+async function moveHome(at: Awaited<ReturnType<typeof homeAt>>, name: () => string) {
+  await at.connection.close();
+  const port = await claimedPort();
+  const connection = startConnection({ ...standInCore(), name, devices: at.pairing, port });
+  open.push(connection);
+  const there = `127.0.0.1:${port}`;
+  const { link } = at.pairing.invite({ kind: "work", at: there });
+  await connection.settled();
+  return { at: there, link };
+}

@@ -162,6 +162,12 @@ export const helperWords = {
 
   notKept: [`Could not keep Infinitary on ${HERE.this}.`, NOTHING_CHANGED],
 
+  /** The home spent the link and this computer could not save its grant; `reason` is the system's own. */
+  notSaved: (place: HomePlace, reason: string) => [
+    m.devicesTerminalJoinNotSaved({ here: HERE.This, home: there(place) }),
+    reason,
+  ],
+
   sameUser: [
     `This is the user Infinitary already runs as. Log in as another user on ${HERE.this}, and run it there.`,
     NOTHING_CHANGED_HERE,

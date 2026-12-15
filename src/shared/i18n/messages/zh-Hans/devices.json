@@ -353,6 +353,7 @@
   "devicesSourceWentBack": "{device} 已回到之前运行的副本，因为它用这台电脑的代码构建的版本没有及时连上这台电脑。",
   "devicesTakesNoWork": "{device} 不接工作。请在设置 → 设备中为它打开“可以接工作”。",
   "devicesTerminalControlOnly": "它可以在 {here} 上打开的 Infinitary 中控制你的大副，不接工作。",
+  "devicesTerminalJoinNotSaved": "{here} 无法保存该命令提供的内容，且该命令已被使用。请在 {home} 上生成一个新的。",
   "devicesTerminalJoinedControlOnly": "已加入。{here} 不为 {home} 接工作。",
   "devicesTerminalWorkOnly": "它只接工作，无法控制你的大副。",
   "devicesUpdateApp": "更新应用",
