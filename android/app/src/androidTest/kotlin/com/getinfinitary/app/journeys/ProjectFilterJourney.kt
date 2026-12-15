@@ -5,7 +5,6 @@ import android.view.KeyEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.UiObject2
 import com.getinfinitary.kit.PhoneMessages
 import org.json.JSONObject
@@ -230,29 +229,6 @@ class ProjectFilterJourney : Journey() {
     }
 
     /**
-     * A row of the open Filter sheet, scrolled to as a person scrolls down it. Only downward: a swipe down at the
-     * sheet's top would drag the sheet closed.
-     */
-    private fun sheetRow(selector: BySelector, why: String): UiObject2 {
-        repeat(SHEET_SCROLLS) {
-            waitFor(selector, 1_000)?.let { return it }
-            scrollSheet()
-        }
-        return requireVisible(selector, why)
-    }
-
-    /**
-     * Moves the open Filter sheet a step down its rows, as a person's quick swipe up does: it first raises a half-open
-     * sheet, then scrolls its rows. A fling, since Material's half-open sheet settles back after a drag that stops
-     * short of halfway before it lets go, and UiAutomator's scroll is such a drag. The swipe starts a quarter of the
-     * sheet above its bottom edge: from UiAutomator's default tenth, a small screen's sheet starts it in the system's
-     * gesture strip, which sends the app to the launcher.
-     */
-    private fun scrollSheet() {
-        waitFor(By.res("filter-sheet"), 1_000)?.apply { setGestureMarginPercentage(0.25f) }?.fling(Direction.DOWN)
-    }
-
-    /**
      * Closes the sheet with Back as a person does. Material's sheet, once raised past half, lowers to half on the first
      * Back and closes on the next; a sheet still open after the second is the failure.
      */
@@ -293,7 +269,6 @@ class ProjectFilterJourney : Journey() {
     }
 
     private companion object {
-        const val SHEET_SCROLLS = 6
         const val SWIPE_STEPS = 40
     }
 }

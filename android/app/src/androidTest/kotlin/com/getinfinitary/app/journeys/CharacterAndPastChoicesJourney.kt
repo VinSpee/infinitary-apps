@@ -291,7 +291,8 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
     /** A crewmate's description is its key, then its title. */
     private fun titleIn(description: String) = description.substringAfter(", ")
 
-    private fun mateWidth() = device.findObject(By.res("phone-character")).visibleBounds.width()
+    /** The first mate's square is as tall as it is wide, and a pinch can leave the stage's edge cutting one side of it. */
+    private fun mateWidth() = device.findObject(By.res("phone-character")).visibleBounds.let { maxOf(it.width(), it.height()) }
 
     private fun browse() {
         pressCtrl(KeyEvent.KEYCODE_C, shift = true)
@@ -382,8 +383,7 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         }
         backToScene()
         fact("Pinching out returns to the opening size") {
-            // One pinch across a 320 dp window falls short of the whole way back from the smallest size.
-            repeat(4) { if (mateWidth() < full - 1) requireVisible(By.res("crew-scene"), "the crew scene").pinchOpen(1f) }
+            requireVisible(By.res("crew-scene"), "the crew scene").pinchOpen(1f)
             requireSoon("The first mate is ${mateWidth()} wide, $full at the opening size") { abs(mateWidth() - full) <= 1 }
         }
         runCatching { openingView() }
@@ -502,7 +502,7 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         fact("The project in focus sits with the first mate and names the ring, and the other keeps its group") {
             tap(By.res("project-filter"))
             val offshoreRow = By.res("filter-${projects.getString("offshore-survey")}")
-            reveal(offshoreRow, "offshore-survey in Filter") { device.findObject(By.res("filter-sheet")) }.click()
+            sheetRow(offshoreRow, "offshore-survey in Filter").click()
             requireThat(waitForGone(By.res("filter-sheet")), "The Filter stayed open")
             requireVisible(By.res("focus-row"), "the project in focus")
             wholeScene()

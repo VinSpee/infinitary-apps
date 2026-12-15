@@ -4,7 +4,6 @@ import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
-import androidx.test.uiautomator.Direction
 import com.getinfinitary.kit.PhoneMessages
 import org.junit.Assert.fail
 import org.junit.Test
@@ -123,19 +122,8 @@ class ProjectFilterCardsJourney : Journey() {
         tap(By.res("project-filter"))
         requireVisible(By.res("filter-sheet"), "Filter opens")
         val row = By.res("filter-$id")
-        var scrolls = 0
-        while (waitFor(row, 1_000) == null && scrolls++ < SHEET_SCROLLS) scrollSheet()
-        tap(row)
+        sheetRow(row, "the Filter sheet's row for $id").click()
         requireGone(row, "A pick closes the sheet")
-    }
-
-    /**
-     * Moves the open Filter sheet a step down its rows, as a person's swipe up does: it first raises a half-open sheet,
-     * then scrolls its rows. The swipe starts a quarter of the sheet above its bottom edge: from UiAutomator's default
-     * tenth, a small screen's sheet starts it in the system's gesture strip, which sends the app to the launcher.
-     */
-    private fun scrollSheet() {
-        waitFor(By.res("filter-sheet"), 1_000)?.apply { setGestureMarginPercentage(0.25f) }?.scroll(Direction.DOWN, 0.8f)
     }
 
     /** Waits for the pager to end with `count`, such as " of 3", and fails with the screen when it never does. */
@@ -196,6 +184,5 @@ class ProjectFilterCardsJourney : Journey() {
 
     private companion object {
         const val MOST_CARDS = 12
-        const val SHEET_SCROLLS = 6
     }
 }

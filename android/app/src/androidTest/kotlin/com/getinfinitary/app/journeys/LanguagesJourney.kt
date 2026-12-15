@@ -102,8 +102,8 @@ class LanguagesJourney : TalkJourney() {
                     requireThat(!control(requireVisible(By.res("card-action-$id"))).isEnabled, "A past card's $id button is pressable")
                 }
                 val chose = actions.getString(notNow)
-                requireSoon("No line names the choice in $tag") { allWords().any { it.first.contains(chose) && it.first != chose } }
-                requireAbsent(By.textContains("Not now"), "The past move card's ending reads the saved English")
+                val ending = wordsIn(reveal(By.res("past-ending"), "the past move card's ending"))
+                requireThat(chose in ending && "Not now" !in ending, "The past move card's ending reads \"$ending\", not the choice \"$chose\" in $tag")
                 requireSoon("No \"$asks\" in the past move card's body", 20_000) { allWords().any { it.first.contains(asks) } }
                 picture("language-$tag-move-card-past")
             }
