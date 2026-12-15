@@ -1101,6 +1101,24 @@
       <string>%1$@ tem %2$ld redefinições salvas que você pode usar agora para renovar a franquia.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%3$@ informa que seu login está isento do conjunto de regras %2$@, então nenhuma das regras dele se aplica a esta mesclagem.</string>
+      <key>many</key>
+      <string>%3$@ informa que seu login está isento dos conjuntos de regras %2$@, então nenhuma das regras deles se aplica a esta mesclagem.</string>
+      <key>other</key>
+      <string>%3$@ informa que seu login está isento dos conjuntos de regras %2$@, então nenhuma das regras deles se aplica a esta mesclagem.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

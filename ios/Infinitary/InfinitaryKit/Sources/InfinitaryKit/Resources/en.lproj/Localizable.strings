@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "You approved an earlier version · %1$@";
 "cardSinceSeenChose" = "You chose “%1$@” · %2$@";
 "cardSinceSeenSaw" = "Since the card you saw · %1$@";
+"cardSkipStripFailedCheck" = "failed check";
+"cardSkipStripHeading" = "Your click merges this on %1$@, once";
+"cardSkipStripMaySkip" = "%1$@ says your sign-in may skip each rule.";
+"cardSkipStripNothingBefore" = "Nothing merges before your click, and a changed pull request merges nothing.";
+"cardSkipStripRuleSet" = "rule set %1$@";
 "cardSoundUnplayable" = "This sound could not be played.";
 "cardSoundWord" = "Sound";
 "cardSpentStartAgain" = "Some stopped work is not listed here: start it again after you choose, and it runs on that model.";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "Merge after fixing errors";
 "mergeButtonBatch" = "Merge in the next batch";
 "mergeButtonBranch" = "Merge the branch";
+"mergeButtonFailedChecks" = "Merge with failed checks";
 "mergeButtonOnceApproved" = "Merge once approved";
 "mergeButtonPullRequest" = "Merge the pull request";
 "mergeButtonSendForReview" = "Send for review";

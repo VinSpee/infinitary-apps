@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "skip-card-exempt-sign-in",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge card no longer says it skips rules your sign-in is exempt from",
+      "body": "When GitHub exempts your sign-in from a project's branch rules, a merge past those rules now says your sign-in is exempt and names the failed checks it merges past, and its button reads Merge with failed checks. Before, the card said it skipped rules that GitHub never applied to you.",
+      "picture": {
+        "dark": "skip-card-exempt-sign-in-dark.webp",
+        "light": "skip-card-exempt-sign-in-light.webp",
+        "alt": "A merge card for a release pull request: the part that says what the click does names one failed check and says GitHub exempts the sign-in from the rule set main, above a Merge with failed checks button"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

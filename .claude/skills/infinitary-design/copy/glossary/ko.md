@@ -83,6 +83,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | End access (on a secret's row) | 접근 끝내기 | Ends what Allow for this task allowed. |
 | evidence | 근거 | "Differing evidence" is 엇갈리는 근거 |
 | exclusive full screen (a game's display mode) | 독점 전체 화면 | As games name it in their display settings. |
+| exempt (from a host's rule set) | 면제 | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | 추가 사용량 | |
 | feed / activity | 활동 | |
 | feedback (/feedback, to Infinitary's maker) | 피드백 | "피드백 보내기"; the card's button is "피드백 제출". |
@@ -200,6 +201,7 @@ Particles after a filled value are avoided by word order, or written in the pair
 | revision (of a knowledge entry) | 수정본 | 수정본 {revision}; 버전 stays for a project version |
 | rigor levels | 주의 수준 | "{care} rigor" is 주의 수준: {care} |
 | risk | 위험도 | low / medium / high are 낮음 / 중간 / 높음 |
+| rule set (the host's own) | 규칙 세트 | GitHub's Korean docs. |
 | Runbooks | 런북 | |
 | Runs on | 실행 위치 | |
 | Save secret / Don't save (an ask for a secret) | 비밀 정보 저장 / 저장 안 함 | The ask card's buttons; never the word for keep. |

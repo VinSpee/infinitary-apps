@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "Nach dem Beheben der Fehler zusammenführen",
   "mergeButtonBatch": "Im nächsten Bündel zusammenführen",
   "mergeButtonBranch": "Branch zusammenführen",
+  "mergeButtonFailedChecks": "Mit fehlgeschlagenen Überprüfungen zusammenführen",
   "mergeButtonOnceApproved": "Zusammenführen, sobald genehmigt",
   "mergeButtonPullRequest": "Pull Request zusammenführen",
   "mergeButtonSendForReview": "Zum Review senden",

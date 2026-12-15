@@ -36,6 +36,7 @@ import { opensPullRequest, type RepoDelivery } from "@shared/repos";
 import type { RiskAssessment } from "@shared/risk";
 import {
   CHECK_WORDS,
+  failedChecksMergeWords,
   MERGE_NOT_NOW_WORDS,
   MERGE_WORDS,
   mergeWordsFor,
@@ -1537,7 +1538,9 @@ export class CrewmateCards {
     const merge: EmittedAction = {
       id: "merge",
       label: review?.skips
-        ? SKIP_RULES_MERGE_WORDS
+        ? review.skips.rules.length
+          ? SKIP_RULES_MERGE_WORDS
+          : failedChecksMergeWords()
         : reviewed?.batch
           ? MERGE_WORDS.batch
           : declaredMerge.review

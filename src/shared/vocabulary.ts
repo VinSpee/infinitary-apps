@@ -117,6 +117,15 @@ export const MERGE_ANYWAY_WORDS = "Merge anyway";
 /** The host's button on a card that merges past the branch rules (FI3-1571 piece 2). */
 export const SKIP_RULES_MERGE_WORDS = "Merge, skipping the rules";
 
+/**
+ * The host's button in its place when that merge skips no rule, only failed
+ * checks: the sign-in is exempt from every rule set holding the branch, or
+ * none holds it (docs/forge.md, "A merge past the branch rules").
+ */
+export function failedChecksMergeWords(): string {
+  return m.mergeButtonFailedChecks();
+}
+
 /** The host's button on a card that asks to send a write (FI3-1571 piece 4), naming where it goes. */
 export function sendWriteWords(place: string): string {
   return `Send it to ${place}`;

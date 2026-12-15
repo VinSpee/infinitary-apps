@@ -558,6 +558,15 @@
   "cardSinceSeenApproved": "이전 버전을 승인함 · {when}",
   "cardSinceSeenChose": "“{button}”을(를) 고름 · {when}",
   "cardSinceSeenSaw": "확인한 카드 이후 · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "other": "{place}에 따르면 이 로그인은 규칙 세트 {names}에서 면제되어 있어서, 이 병합에는 그 규칙이 하나도 적용되지 않아요."
+  },
+  "cardSkipStripFailedCheck": "실패한 검사",
+  "cardSkipStripHeading": "클릭하면 {place}에서 이것을 한 번 병합해요",
+  "cardSkipStripMaySkip": "{place}에 따르면 이 로그인으로 각 규칙을 건너뛸 수 있어요.",
+  "cardSkipStripNothingBefore": "클릭하기 전에는 아무것도 병합되지 않고, 끌어오기 요청이 바뀌면 아무것도 병합되지 않아요.",
+  "cardSkipStripRuleSet": "규칙 세트 {name}",
   "cardSoundUnplayable": "이 소리를 재생할 수 없습니다.",
   "cardSoundWord": "소리",
   "cardSpentStartAgain": "멈춘 작업 중 일부는 여기에 나열되지 않았어요. 선택한 뒤 다시 시작하면 그 모델로 실행돼요.",

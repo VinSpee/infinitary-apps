@@ -857,6 +857,20 @@
       <string>%1$@ có %2$ld lượt đặt lại đã lưu mà bạn có thể dùng ngay để nạp lại hạn mức.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>other</key>
+      <string>%3$@ cho biết tài khoản đăng nhập của bạn được miễn khỏi bộ quy tắc %2$@, nên không quy tắc nào của chúng được áp dụng cho lần gộp này.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

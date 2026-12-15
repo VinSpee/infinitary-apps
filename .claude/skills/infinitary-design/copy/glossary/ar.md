@@ -89,6 +89,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | estimated (Usage) | تقديري | |
 | evidence | الأدلة | "أدلة متعارضة" for differing evidence. |
 | exclusive full screen (a game's display mode) | ملء الشاشة الحصري | As games name it in their display settings. |
+| exempt (from a host's rule set) | معفى | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | الاستخدام الإضافي | |
 | feed / activity | النشاط | |
 | feedback (/feedback, to Infinitary's maker) | ملاحظات | Plural, as in "إرسال ملاحظات"; the card's button is "تقديم الملاحظات". |
@@ -206,6 +207,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | revision (of a knowledge entry) | التعديل | "التعديل 3"; kept apart from "نسخة" and from "المراجعة" (review). |
 | revision (of a knowledge entry) | التعديل | "التعديل {revision}"; "المراجعة" is the review and "نسخة" a version. |
 | rigor | العناية | Written as "العناية: {care}" so the rigor label needs no agreement. |
+| rule set (the host's own) | مجموعة القواعد | |
 | Runbooks | أدلة التشغيل | |
 | save point (never said) | إيداع | |
 | Save secret / Don't save (an ask for a secret) | حفظ السر / عدم الحفظ | The ask card's buttons; never the word for keep. |

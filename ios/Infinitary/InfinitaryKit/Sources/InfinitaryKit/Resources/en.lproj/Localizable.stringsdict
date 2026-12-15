@@ -979,6 +979,22 @@
       <string>%1$@ has %2$ld saved resets you can use now to refill its allowance.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%3$@ says your sign-in is exempt from the rule set %2$@, so it applies none of its rules to this merge.</string>
+      <key>other</key>
+      <string>%3$@ says your sign-in is exempt from the rule sets %2$@, so it applies none of their rules to this merge.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

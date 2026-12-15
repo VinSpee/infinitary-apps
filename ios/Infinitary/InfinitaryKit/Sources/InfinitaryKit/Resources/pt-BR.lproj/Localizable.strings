@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "Você aprovou uma versão anterior · %1$@";
 "cardSinceSeenChose" = "Você escolheu “%1$@” · %2$@";
 "cardSinceSeenSaw" = "Desde o cartão que você viu · %1$@";
+"cardSkipStripFailedCheck" = "verificação que falhou";
+"cardSkipStripHeading" = "Seu clique mescla isto em %1$@, uma única vez";
+"cardSkipStripMaySkip" = "%1$@ informa que seu login pode ignorar cada regra.";
+"cardSkipStripNothingBefore" = "Nada é mesclado antes do seu clique, e uma solicitação de pull alterada não mescla nada.";
+"cardSkipStripRuleSet" = "conjunto de regras %1$@";
 "cardSoundUnplayable" = "Não foi possível tocar este som.";
 "cardSoundWord" = "Som";
 "cardSpentStartAgain" = "Parte do trabalho parado não está listada aqui: inicie-a de novo depois de escolher, e ela roda nesse modelo.";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "Mesclar depois de corrigir os erros";
 "mergeButtonBatch" = "Mesclar no próximo lote";
 "mergeButtonBranch" = "Mesclar o branch";
+"mergeButtonFailedChecks" = "Mesclar com as verificações que falharam";
 "mergeButtonOnceApproved" = "Mesclar quando for aprovada";
 "mergeButtonPullRequest" = "Mesclar a solicitação de pull";
 "mergeButtonSendForReview" = "Enviar para revisão";

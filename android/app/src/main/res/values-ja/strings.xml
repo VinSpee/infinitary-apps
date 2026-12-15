@@ -1189,6 +1189,14 @@
     <string name="cardSinceSeenApproved">以前のバージョンを承認しました · %1$s</string>
     <string name="cardSinceSeenChose">「%1$s」を選択しました · %2$s</string>
     <string name="cardSinceSeenSaw">前に見たカードから · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="other">%3$s によると、あなたのサインインはルールセット %2$s の適用を免除されているため、そのルールはこのマージに一切適用されません。</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">失敗したチェック</string>
+    <string name="cardSkipStripHeading">クリックすると、これを %1$s で一度だけマージします</string>
+    <string name="cardSkipStripMaySkip">%1$s によると、あなたのサインインは各ルールをスキップできます。</string>
+    <string name="cardSkipStripNothingBefore">クリックするまで何もマージされません。プルリクエストが変更された場合は何もマージされません。</string>
+    <string name="cardSkipStripRuleSet">ルールセット %1$s</string>
     <string name="cardSoundUnplayable">このサウンドを再生できませんでした。</string>
     <string name="cardSoundWord">サウンド</string>
     <string name="cardSpentStartAgain">止まった作業の一部はここに挙がっていません。選んだあとでもう一度始めると、そのモデルで実行されます。</string>
@@ -2876,6 +2884,7 @@
     <string name="mergeButtonAfterFixing">エラーを修正してからマージ</string>
     <string name="mergeButtonBatch">次の一括プルリクエストでマージ</string>
     <string name="mergeButtonBranch">ブランチをマージ</string>
+    <string name="mergeButtonFailedChecks">失敗したチェックのままマージ</string>
     <string name="mergeButtonOnceApproved">承認されたらマージ</string>
     <string name="mergeButtonPullRequest">プルリクエストをマージ</string>
     <string name="mergeButtonSendForReview">レビューに送る</string>

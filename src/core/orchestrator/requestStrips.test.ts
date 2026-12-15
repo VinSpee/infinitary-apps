@@ -1,6 +1,7 @@
+import type { MergeReview, MergeSkips } from "@shared/mergeReview";
 import type { ForgeWriteAsk } from "@shared/writeAsk";
 import { describe, expect, it } from "vitest";
-import { writeAskStrip } from "./requestStrips";
+import { skipRulesStrip, writeAskStrip } from "./requestStrips";
 
 /**
  * Intent: the approved /feedback plan's review strip - the captain reads the
@@ -71,5 +72,73 @@ describe("a feedback write's strip", () => {
     expect(strip).toContain("A comment on issue #412");
     expect(strip).not.toContain("data-inf-call-title");
     expect(strip).toContain("It goes under your GitHub account.");
+  });
+});
+
+/**
+ * Intent: a merge past the branch rules names on its card only the rules the
+ * click skips; a rule set the sign-in is exempt from, which GitHub applies to
+ * it not at all, is named as exempt, so the card never claims to skip it.
+ */
+function skipReview(skips: MergeSkips): MergeReview {
+  return {
+    id: "mr3c90977adb1e",
+    kind: "github",
+    host: "github.com",
+    owner: "octo",
+    name: "shipyard",
+    number: 500,
+    headSha: "31b7187af3ffc29b3fa917286f5c18747ecdea47",
+    headRepo: "octo/shipyard",
+    base: "main",
+    branch: "release-please--branches--main",
+    method: "squash",
+    title: "chore(main): release 0.4.0",
+    at: 1,
+    skips,
+  };
+}
+
+describe("a merge past the branch rules' strip", () => {
+  it("names a rule set the sign-in is exempt from, and only the failed check it merges past", () => {
+    const strip = skipRulesStrip(
+      skipReview({ rules: [], failedChecks: ["critical-path"], exempt: ["main"] }),
+      "GitHub",
+    );
+    expect(strip).toContain(
+      '<li data-inf-skip="check">failed check <span class="inf-mono">critical-path</span></li>',
+    );
+    expect(strip).not.toContain('data-inf-skip="rule"');
+    expect(strip).toContain(
+      '<p class="inf-muted">GitHub says your sign-in is exempt from the rule set main, so it applies none of its rules to this merge. Nothing merges before your click, and a changed pull request merges nothing.</p>',
+    );
+  });
+
+  it("names several exempt rule sets together", () => {
+    const strip = skipRulesStrip(
+      skipReview({ rules: [], failedChecks: ["critical-path"], exempt: ["main", "release"] }),
+      "GitHub",
+    );
+    expect(strip).toContain(
+      "GitHub says your sign-in is exempt from the rule sets main and release, so it applies none of their rules to this merge.",
+    );
+  });
+
+  it("says the sign-in may skip each rule it names, beside a rule set it is exempt from", () => {
+    const strip = skipRulesStrip(
+      skipReview({
+        rules: [{ ruleset: "main checks", rule: "required checks" }],
+        failedChecks: [],
+        exempt: ["reviews"],
+      }),
+      "GitHub",
+    );
+    expect(strip).toContain(
+      '<li data-inf-skip="rule">required checks <span class="inf-muted">· rule set main checks</span></li>',
+    );
+    expect(strip).not.toContain('data-inf-skip="check"');
+    expect(strip).toContain(
+      '<p class="inf-muted">GitHub says your sign-in may skip each rule. GitHub says your sign-in is exempt from the rule set reviews, so it applies none of its rules to this merge. Nothing merges before your click, and a changed pull request merges nothing.</p>',
+    );
   });
 });

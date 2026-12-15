@@ -1494,6 +1494,19 @@
     <string name="cardSinceSeenApproved">وافقت على نسخة سابقة · %1$s</string>
     <string name="cardSinceSeenChose">اخترت «%1$s» · %2$s</string>
     <string name="cardSinceSeenSaw">منذ البطاقة التي رأيتها · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="zero">يقول %3$s إن تسجيل دخولك معفى من مجموعات القواعد %2$s، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</item>
+        <item quantity="one">يقول %3$s إن تسجيل دخولك معفى من مجموعة القواعد %2$s، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</item>
+        <item quantity="two">يقول %3$s إن تسجيل دخولك معفى من مجموعتي القواعد %2$s، لذا لا يطبق أيًا من قواعدهما على هذا الدمج.</item>
+        <item quantity="few">يقول %3$s إن تسجيل دخولك معفى من مجموعات القواعد %2$s، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</item>
+        <item quantity="many">يقول %3$s إن تسجيل دخولك معفى من مجموعات القواعد %2$s، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</item>
+        <item quantity="other">يقول %3$s إن تسجيل دخولك معفى من مجموعات القواعد %2$s، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">فحص فاشل</string>
+    <string name="cardSkipStripHeading">نقرتك تدمج هذا على %1$s مرة واحدة</string>
+    <string name="cardSkipStripMaySkip">يقول %1$s إن تسجيل دخولك يمكنه تخطي كل قاعدة.</string>
+    <string name="cardSkipStripNothingBefore">لا يُدمج شيء قبل نقرتك، وطلب السحب الذي تغيّر لا يُدمج منه شيء.</string>
+    <string name="cardSkipStripRuleSet">مجموعة القواعد %1$s</string>
     <string name="cardSoundUnplayable">تعذّر تشغيل هذا الصوت.</string>
     <string name="cardSoundWord">الصوت</string>
     <string name="cardSpentStartAgain">بعض العمل المتوقف غير مدرج هنا: ابدأه من جديد بعد أن تختار، وسيعمل على ذلك النموذج.</string>
@@ -3391,6 +3404,7 @@
     <string name="mergeButtonAfterFixing">الدمج بعد إصلاح الأخطاء</string>
     <string name="mergeButtonBatch">الدمج في الدفعة التالية</string>
     <string name="mergeButtonBranch">دمج الفرع</string>
+    <string name="mergeButtonFailedChecks">الدمج مع الفحوصات الفاشلة</string>
     <string name="mergeButtonOnceApproved">الدمج بعد الموافقة</string>
     <string name="mergeButtonPullRequest">دمج طلب السحب</string>
     <string name="mergeButtonSendForReview">الإرسال للمراجعة</string>

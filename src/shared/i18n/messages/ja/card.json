@@ -558,6 +558,15 @@
   "cardSinceSeenApproved": "以前のバージョンを承認しました · {when}",
   "cardSinceSeenChose": "「{button}」を選択しました · {when}",
   "cardSinceSeenSaw": "前に見たカードから · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "other": "{place} によると、あなたのサインインはルールセット {names} の適用を免除されているため、そのルールはこのマージに一切適用されません。"
+  },
+  "cardSkipStripFailedCheck": "失敗したチェック",
+  "cardSkipStripHeading": "クリックすると、これを {place} で一度だけマージします",
+  "cardSkipStripMaySkip": "{place} によると、あなたのサインインは各ルールをスキップできます。",
+  "cardSkipStripNothingBefore": "クリックするまで何もマージされません。プルリクエストが変更された場合は何もマージされません。",
+  "cardSkipStripRuleSet": "ルールセット {name}",
   "cardSoundUnplayable": "このサウンドを再生できませんでした。",
   "cardSoundWord": "サウンド",
   "cardSpentStartAgain": "止まった作業の一部はここに挙がっていません。選んだあとでもう一度始めると、そのモデルで実行されます。",

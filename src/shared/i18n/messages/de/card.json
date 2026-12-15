@@ -591,6 +591,16 @@
   "cardSinceSeenApproved": "Du hast eine frühere Version genehmigt · {when}",
   "cardSinceSeenChose": "Du hast „{button}“ gewählt · {when}",
   "cardSinceSeenSaw": "Seit der Karte, die du gesehen hast · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "one": "{place} sagt, dass deine Anmeldung vom Regelsatz {names} ausgenommen ist, daher wendet es keine seiner Regeln auf dieses Zusammenführen an.",
+    "other": "{place} sagt, dass deine Anmeldung von den Regelsätzen {names} ausgenommen ist, daher wendet es keine ihrer Regeln auf dieses Zusammenführen an."
+  },
+  "cardSkipStripFailedCheck": "fehlgeschlagene Überprüfung",
+  "cardSkipStripHeading": "Dein Klick führt dies einmal auf {place} zusammen",
+  "cardSkipStripMaySkip": "{place} sagt, dass deine Anmeldung jede Regel überspringen darf.",
+  "cardSkipStripNothingBefore": "Vor deinem Klick wird nichts zusammengeführt, und ein geänderter Pull Request führt nichts zusammen.",
+  "cardSkipStripRuleSet": "Regelsatz {name}",
   "cardSoundUnplayable": "Dieser Ton konnte nicht abgespielt werden.",
   "cardSoundWord": "Ton",
   "cardSpentStartAgain": "Manche angehaltene Arbeit ist hier nicht aufgeführt: Starte sie nach deiner Wahl erneut, dann läuft sie mit diesem Modell.",

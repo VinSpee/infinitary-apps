@@ -1,4 +1,5 @@
 import type { ChangeRequestKind } from "@shared/forgeKinds";
+import { formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type { MergeReview } from "@shared/mergeReview";
 import type { FeedbackAskFacts, ForgeWriteAsk, IntegrationAsk, WriteAsk } from "@shared/writeAsk";
@@ -63,25 +64,37 @@ export function gateStrip(label: string, call: { tool: string; input: string }):
   ].join("");
 }
 
-/** A merge past the branch rules: the version, the method, every rule it may skip and every failed check. */
+/**
+ * A merge past the branch rules: the version, the method, every rule it
+ * skips, every failed check, and the rule sets the sign-in is exempt from,
+ * whose rules it never skips because GitHub applies none of them to it.
+ */
 export function skipRulesStrip(review: MergeReview, place: string): string {
   const skips = review.skips ?? { rules: [], failedChecks: [] };
+  const exempt = skips.exempt ?? [];
   const rows = [
     ...skips.rules.map(
       (rule) =>
-        `<li data-inf-skip="rule">${escapeCardText(rule.rule)} <span class="inf-muted">· rule set ${escapeCardText(rule.ruleset)}</span></li>`,
+        `<li data-inf-skip="rule">${escapeCardText(rule.rule)} <span class="inf-muted">· ${escapeCardText(m.cardSkipStripRuleSet({ name: rule.ruleset }))}</span></li>`,
     ),
     ...skips.failedChecks.map(
       (name) =>
-        `<li data-inf-skip="check">failed check <span class="inf-mono">${escapeCardText(name)}</span></li>`,
+        `<li data-inf-skip="check">${escapeCardText(m.cardSkipStripFailedCheck())} <span class="inf-mono">${escapeCardText(name)}</span></li>`,
     ),
+  ];
+  const notes = [
+    ...(skips.rules.length ? [m.cardSkipStripMaySkip({ place })] : []),
+    ...(exempt.length
+      ? [m.cardSkipStripExempt({ place, names: formatList(exempt), count: exempt.length })]
+      : []),
+    m.cardSkipStripNothingBefore(),
   ];
   return [
     '<div class="inf-call" data-inf-call="merge">',
-    `<div class="inf-call-k">Your click merges this on ${escapeCardText(place)}, once</div>`,
+    `<div class="inf-call-k">${escapeCardText(m.cardSkipStripHeading({ place }))}</div>`,
     `<div class="inf-call-line" data-inf-call-line>#${review.number} at ${escapeCardText(review.headSha.slice(0, 7))} · squash · skipping</div>`,
     rows.length ? `<ul>${rows.join("")}</ul>` : "",
-    `<p class="inf-muted">${escapeCardText(place)} says your sign-in may skip each rule. Nothing merges before your click, and a changed pull request merges nothing.</p>`,
+    `<p class="inf-muted">${escapeCardText(notes.join(" "))}</p>`,
     "</div>",
   ].join("");
 }

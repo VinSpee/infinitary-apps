@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "修复错误后合并",
   "mergeButtonBatch": "随下一批改动合并",
   "mergeButtonBranch": "合并分支",
+  "mergeButtonFailedChecks": "检查未通过仍合并",
   "mergeButtonOnceApproved": "批准后合并",
   "mergeButtonPullRequest": "合并拉取请求",
   "mergeButtonSendForReview": "送去审查",

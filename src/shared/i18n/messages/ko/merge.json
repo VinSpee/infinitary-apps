@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "오류를 고친 뒤 병합",
   "mergeButtonBatch": "다음 일괄 끌어오기 요청으로 병합",
   "mergeButtonBranch": "분기 병합",
+  "mergeButtonFailedChecks": "실패한 검사가 있어도 병합",
   "mergeButtonOnceApproved": "승인되면 병합",
   "mergeButtonPullRequest": "끌어오기 요청 병합",
   "mergeButtonSendForReview": "검토 요청 보내기",

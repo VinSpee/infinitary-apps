@@ -1467,6 +1467,30 @@
       <string>لدى %1$@ إعادات تعيين محفوظة (%2$ld) يمكنك استخدام إحداها الآن لتجديد رصيده.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>zero</key>
+      <string>يقول %3$@ إن تسجيل دخولك معفى من مجموعات القواعد %2$@، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</string>
+      <key>one</key>
+      <string>يقول %3$@ إن تسجيل دخولك معفى من مجموعة القواعد %2$@، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</string>
+      <key>two</key>
+      <string>يقول %3$@ إن تسجيل دخولك معفى من مجموعتي القواعد %2$@، لذا لا يطبق أيًا من قواعدهما على هذا الدمج.</string>
+      <key>few</key>
+      <string>يقول %3$@ إن تسجيل دخولك معفى من مجموعات القواعد %2$@، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</string>
+      <key>many</key>
+      <string>يقول %3$@ إن تسجيل دخولك معفى من مجموعات القواعد %2$@، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</string>
+      <key>other</key>
+      <string>يقول %3$@ إن تسجيل دخولك معفى من مجموعات القواعد %2$@، لذا لا يطبق أيًا من قواعدها على هذا الدمج.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

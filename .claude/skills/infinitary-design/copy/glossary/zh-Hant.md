@@ -83,6 +83,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | estimate / estimated (cost) | 估計 | As in 估計美元. |
 | evidence / source | 證據 / 來源 | A finding's support and what it cites. |
 | exclusive full screen (a game's display mode) | 獨佔全螢幕 | As games name it in their display settings. |
+| exempt (from a host's rule set) | 不受……約束 | 「不受規則集 X 約束」; the rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | 額外用量 | |
 | feed / activity | 動態 | The Activity label. |
 | feedback (/feedback, to Infinitary's maker) | 意見回饋 | 「傳送意見回饋」; the card's button is 「送出意見回饋」. |
@@ -199,6 +200,7 @@ Words the person meets on GitHub follow what Taiwan's developers and Microsoft's
 | reviewer (Automatic review's) | 審查者 | The decision model that checks an action under Automatic review. |
 | revision (of a record) | 修訂 | 修訂 {revision}. |
 | rigor levels (Quick, Default, Careful) | 快速、預設、謹慎 | The dimension itself is 謹慎度, as in 謹慎度：快速. |
+| rule set (the host's own) | 規則集 | |
 | Runbooks | 作業手冊 | Plain word for the guidance folder. |
 | save point (never said) | 提交 | Never 存檔點. |
 | Save secret / Don't save (an ask for a secret) | 儲存機密 / 不儲存 | The ask card's buttons; never the word for keep. |

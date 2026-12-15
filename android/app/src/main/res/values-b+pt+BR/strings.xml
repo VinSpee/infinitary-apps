@@ -1311,6 +1311,16 @@
     <string name="cardSinceSeenApproved">Você aprovou uma versão anterior · %1$s</string>
     <string name="cardSinceSeenChose">Você escolheu “%1$s” · %2$s</string>
     <string name="cardSinceSeenSaw">Desde o cartão que você viu · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="one">%3$s informa que seu login está isento do conjunto de regras %2$s, então nenhuma das regras dele se aplica a esta mesclagem.</item>
+        <item quantity="many">%3$s informa que seu login está isento dos conjuntos de regras %2$s, então nenhuma das regras deles se aplica a esta mesclagem.</item>
+        <item quantity="other">%3$s informa que seu login está isento dos conjuntos de regras %2$s, então nenhuma das regras deles se aplica a esta mesclagem.</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">verificação que falhou</string>
+    <string name="cardSkipStripHeading">Seu clique mescla isto em %1$s, uma única vez</string>
+    <string name="cardSkipStripMaySkip">%1$s informa que seu login pode ignorar cada regra.</string>
+    <string name="cardSkipStripNothingBefore">Nada é mesclado antes do seu clique, e uma solicitação de pull alterada não mescla nada.</string>
+    <string name="cardSkipStripRuleSet">conjunto de regras %1$s</string>
     <string name="cardSoundUnplayable">Não foi possível tocar este som.</string>
     <string name="cardSoundWord">Som</string>
     <string name="cardSpentStartAgain">Parte do trabalho parado não está listada aqui: inicie-a de novo depois de escolher, e ela roda nesse modelo.</string>
@@ -3082,6 +3092,7 @@
     <string name="mergeButtonAfterFixing">Mesclar depois de corrigir os erros</string>
     <string name="mergeButtonBatch">Mesclar no próximo lote</string>
     <string name="mergeButtonBranch">Mesclar o branch</string>
+    <string name="mergeButtonFailedChecks">Mesclar com as verificações que falharam</string>
     <string name="mergeButtonOnceApproved">Mesclar quando for aprovada</string>
     <string name="mergeButtonPullRequest">Mesclar a solicitação de pull</string>
     <string name="mergeButtonSendForReview">Enviar para revisão</string>

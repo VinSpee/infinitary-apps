@@ -1472,9 +1472,11 @@ function changeOf(pull: PullJson, branch: string): ForgeChange {
 
 /**
  * GitHub's `mergeable_state` in the seam's terms. `clean`, `unstable` (a
- * check that is not required failed - the app's own all-checks rule
- * decides that) and `has_hooks` may merge only once GitHub has computed
- * `mergeable`; a state the app does not know reads `computing`.
+ * check failed that GitHub does not hold this sign-in to: one no rule
+ * requires, or a required one under a rule set the sign-in is exempt from -
+ * the app's own all-checks rule decides either) and `has_hooks` may merge
+ * only once GitHub has computed `mergeable`; a state the app does not know
+ * reads `computing`.
  */
 function readinessOf(pull: PullStateJson): ForgeReadiness {
   if (pull.draft === true || pull.mergeable_state === "draft") return "draft";

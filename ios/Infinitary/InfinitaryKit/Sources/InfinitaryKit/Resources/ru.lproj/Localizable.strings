@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "Вы одобрили более раннюю версию · %1$@";
 "cardSinceSeenChose" = "Вы выбрали «%1$@» · %2$@";
 "cardSinceSeenSaw" = "После карточки, которую вы видели · %1$@";
+"cardSkipStripFailedCheck" = "непройденная проверка";
+"cardSkipStripHeading" = "Ваше нажатие один раз сливает это на %1$@";
+"cardSkipStripMaySkip" = "%1$@ сообщает, что ваш вход может обходить каждое правило.";
+"cardSkipStripNothingBefore" = "До вашего нажатия ничего не сливается, а изменённый пул-реквест ничего не сольёт.";
+"cardSkipStripRuleSet" = "набор правил %1$@";
 "cardSoundUnplayable" = "Этот звук не удалось воспроизвести.";
 "cardSoundWord" = "Звук";
 "cardSpentStartAgain" = "Часть остановленной работы здесь не указана: запустите её снова после выбора, и она пойдёт на этой модели.";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "Слить после исправления ошибок";
 "mergeButtonBatch" = "Слить в следующем пакете";
 "mergeButtonBranch" = "Слить ветку";
+"mergeButtonFailedChecks" = "Слить с непройденными проверками";
 "mergeButtonOnceApproved" = "Слить после одобрения";
 "mergeButtonPullRequest" = "Слить пул-реквест";
 "mergeButtonSendForReview" = "Отправить на ревью";

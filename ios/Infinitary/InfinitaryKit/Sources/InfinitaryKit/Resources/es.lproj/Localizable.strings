@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "Aprobaste una versión anterior · %1$@";
 "cardSinceSeenChose" = "Elegiste «%1$@» · %2$@";
 "cardSinceSeenSaw" = "Desde la tarjeta que viste · %1$@";
+"cardSkipStripFailedCheck" = "comprobación fallida";
+"cardSkipStripHeading" = "Tu clic fusiona esto en %1$@, una sola vez";
+"cardSkipStripMaySkip" = "%1$@ indica que tu inicio de sesión puede omitir cada regla.";
+"cardSkipStripNothingBefore" = "Nada se fusiona antes de tu clic, y una solicitud de incorporación de cambios modificada no fusiona nada.";
+"cardSkipStripRuleSet" = "conjunto de reglas %1$@";
 "cardSoundUnplayable" = "No se pudo reproducir este sonido.";
 "cardSoundWord" = "Sonido";
 "cardSpentStartAgain" = "Parte del trabajo detenido no aparece aquí: inícialo de nuevo después de elegir y se ejecutará con ese modelo.";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "Fusionar tras corregir los errores";
 "mergeButtonBatch" = "Fusionar en el próximo lote";
 "mergeButtonBranch" = "Fusionar la rama";
+"mergeButtonFailedChecks" = "Fusionar con las comprobaciones fallidas";
 "mergeButtonOnceApproved" = "Fusionar cuando se apruebe";
 "mergeButtonPullRequest" = "Fusionar la solicitud de incorporación de cambios";
 "mergeButtonSendForReview" = "Enviar a revisión";

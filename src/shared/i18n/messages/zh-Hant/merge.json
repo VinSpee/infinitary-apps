@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "修正錯誤後合併",
   "mergeButtonBatch": "隨下一個批次合併",
   "mergeButtonBranch": "合併分支",
+  "mergeButtonFailedChecks": "檢查未通過仍合併",
   "mergeButtonOnceApproved": "核准後合併",
   "mergeButtonPullRequest": "合併 pull request",
   "mergeButtonSendForReview": "送交審查",

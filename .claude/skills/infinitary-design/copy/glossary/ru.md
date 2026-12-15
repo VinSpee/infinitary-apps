@@ -97,6 +97,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | estimated (Usage) | оценка | "≈ оценка" |
 | evidence | свидетельства | "Противоречивые свидетельства" |
 | exclusive full screen (a game's display mode) | эксклюзивный полноэкранный режим | As games name it in their display settings. |
+| exempt (from a host's rule set) | освобождён | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | дополнительное использование | |
 | feed / activity | Активность | |
 | feedback (/feedback, to Infinitary's maker) | отзыв | "Отправить отзыв". |
@@ -218,6 +219,7 @@ The plural forms are "one", "few", "many" and "other": "one" for 1, 21, 31, "few
 | reviewer | ревьюер | The person asked to review a pull request. |
 | revision (of a knowledge entry) | редакция | "Редакция 3"; kept apart from "версия". |
 | rigor levels: Quick, Default, Careful | Быстро, Стандартно, Тщательно | Adverbs, so no gender agreement; "{care} rigor" is "Тщательность: {care}". |
+| rule set (the host's own) | набор правил | GitHub's Russian docs. |
 | run (of an automation) | запуск | "Следующий запуск", "Последний запуск", "Выполняется". |
 | Runbooks | Руководства | A plain word for a settings section a non-developer reads. |
 | Runs on | Работает на | |

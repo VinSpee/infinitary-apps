@@ -89,6 +89,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | estimated (Usage) | geschätzt | |
 | evidence | Belege | "Widersprüchliche Belege" |
 | exclusive full screen (a game's display mode) | exklusives Vollbild | As games name it in their display settings. |
+| exempt (from a host's rule set) | ausgenommen | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | zusätzliche Nutzung | |
 | feed / activity | Aktivität | |
 | feedback (/feedback, to Infinitary's maker) | Feedback | "Feedback senden"; the card's button is "Feedback absenden". |
@@ -192,6 +193,7 @@ The plural forms are "one" and "other"; menu items that open a dialog end in a s
 | reviewer (the one Automatic review uses) | Reviewer | Masculine ("der Reviewer"), matching "das Review". |
 | revision (of a knowledge entry) | Revision | "Revision 3"; kept apart from "Version" |
 | rigor levels: Quick, Default, Careful | Schnell, Standard, Sorgfältig | "{care} rigor" is "Sorgfalt: {care}". |
+| rule set (the host's own) | Regelsatz | GitHub's German docs. |
 | run (of an automation) | Lauf, laufen | "Nächster Lauf", "Zuletzt gelaufen", "Läuft". |
 | Runbooks | Leitfäden | Plain word for a settings section a non-developer reads. |
 | Runs on | Läuft auf | |

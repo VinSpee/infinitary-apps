@@ -624,6 +624,17 @@
   "cardSinceSeenApproved": "Vous avez approuvé une version précédente · {when}",
   "cardSinceSeenChose": "Vous avez choisi « {button} » · {when}",
   "cardSinceSeenSaw": "Depuis la carte que vous avez vue · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "one": "{place} indique que votre connexion est exemptée de l’ensemble de règles {names} : il n’applique donc aucune de ses règles à cette fusion.",
+    "many": "{place} indique que votre connexion est exemptée des ensembles de règles {names} : il n’applique donc aucune de leurs règles à cette fusion.",
+    "other": "{place} indique que votre connexion est exemptée des ensembles de règles {names} : il n’applique donc aucune de leurs règles à cette fusion."
+  },
+  "cardSkipStripFailedCheck": "vérification en échec",
+  "cardSkipStripHeading": "Votre clic fusionne ceci sur {place}, une seule fois",
+  "cardSkipStripMaySkip": "{place} indique que votre connexion peut ignorer chaque règle.",
+  "cardSkipStripNothingBefore": "Rien n’est fusionné avant votre clic, et une demande de tirage modifiée ne fusionne rien.",
+  "cardSkipStripRuleSet": "ensemble de règles {name}",
   "cardSoundUnplayable": "Ce son n’a pas pu être lu.",
   "cardSoundWord": "Son",
   "cardSpentStartAgain": "Une partie du travail arrêté n’est pas listée ici : relancez-la après avoir choisi, et elle s’exécutera avec ce modèle.",

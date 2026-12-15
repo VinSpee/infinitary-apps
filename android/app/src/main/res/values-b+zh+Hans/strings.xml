@@ -1189,6 +1189,14 @@
     <string name="cardSinceSeenApproved">你批准了较早的版本 · %1$s</string>
     <string name="cardSinceSeenChose">你选择了“%1$s” · %2$s</string>
     <string name="cardSinceSeenSaw">自你看过的卡片以来 · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="other">%3$s 表示你的登录不受规则集 %2$s 约束，因此其中的规则都不会用于这次合并。</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">未通过的检查</string>
+    <string name="cardSkipStripHeading">点击后会在 %1$s 上合并一次</string>
+    <string name="cardSkipStripMaySkip">%1$s 表示你的登录可以跳过每条规则。</string>
+    <string name="cardSkipStripNothingBefore">点击之前不会合并任何内容；拉取请求一旦改动，就不会合并任何内容。</string>
+    <string name="cardSkipStripRuleSet">规则集 %1$s</string>
     <string name="cardSoundUnplayable">无法播放这段声音。</string>
     <string name="cardSoundWord">声音</string>
     <string name="cardSpentStartAgain">有些停下的工作没有列在这里：选择之后请重新开始，它会在那个模型上运行。</string>
@@ -2876,6 +2884,7 @@
     <string name="mergeButtonAfterFixing">修复错误后合并</string>
     <string name="mergeButtonBatch">随下一批改动合并</string>
     <string name="mergeButtonBranch">合并分支</string>
+    <string name="mergeButtonFailedChecks">检查未通过仍合并</string>
     <string name="mergeButtonOnceApproved">批准后合并</string>
     <string name="mergeButtonPullRequest">合并拉取请求</string>
     <string name="mergeButtonSendForReview">送去审查</string>

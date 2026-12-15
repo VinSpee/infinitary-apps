@@ -1250,6 +1250,15 @@
     <string name="cardSinceSeenApproved">Du hast eine frühere Version genehmigt · %1$s</string>
     <string name="cardSinceSeenChose">Du hast „%1$s“ gewählt · %2$s</string>
     <string name="cardSinceSeenSaw">Seit der Karte, die du gesehen hast · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="one">%3$s sagt, dass deine Anmeldung vom Regelsatz %2$s ausgenommen ist, daher wendet es keine seiner Regeln auf dieses Zusammenführen an.</item>
+        <item quantity="other">%3$s sagt, dass deine Anmeldung von den Regelsätzen %2$s ausgenommen ist, daher wendet es keine ihrer Regeln auf dieses Zusammenführen an.</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">fehlgeschlagene Überprüfung</string>
+    <string name="cardSkipStripHeading">Dein Klick führt dies einmal auf %1$s zusammen</string>
+    <string name="cardSkipStripMaySkip">%1$s sagt, dass deine Anmeldung jede Regel überspringen darf.</string>
+    <string name="cardSkipStripNothingBefore">Vor deinem Klick wird nichts zusammengeführt, und ein geänderter Pull Request führt nichts zusammen.</string>
+    <string name="cardSkipStripRuleSet">Regelsatz %1$s</string>
     <string name="cardSoundUnplayable">Dieser Ton konnte nicht abgespielt werden.</string>
     <string name="cardSoundWord">Ton</string>
     <string name="cardSpentStartAgain">Manche angehaltene Arbeit ist hier nicht aufgeführt: Starte sie nach deiner Wahl erneut, dann läuft sie mit diesem Modell.</string>
@@ -2979,6 +2988,7 @@
     <string name="mergeButtonAfterFixing">Nach dem Beheben der Fehler zusammenführen</string>
     <string name="mergeButtonBatch">Im nächsten Bündel zusammenführen</string>
     <string name="mergeButtonBranch">Branch zusammenführen</string>
+    <string name="mergeButtonFailedChecks">Mit fehlgeschlagenen Überprüfungen zusammenführen</string>
     <string name="mergeButtonOnceApproved">Zusammenführen, sobald genehmigt</string>
     <string name="mergeButtonPullRequest">Pull Request zusammenführen</string>
     <string name="mergeButtonSendForReview">Zum Review senden</string>

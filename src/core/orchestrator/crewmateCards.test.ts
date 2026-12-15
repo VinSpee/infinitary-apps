@@ -557,6 +557,43 @@ describe("a crewmate's merge cards and refusals", () => {
     );
   });
 
+  // Intent: a merge past the branch rules whose sign-in is exempt from every
+  // rule set holding the branch skips no rule, only failed checks, so its
+  // button never says it skips the rules; one that skips a rule still does.
+  it("labels a merge past the rules by what its click skips: the rules, or only failed checks", async () => {
+    for (const [skips, label] of [
+      [{ rules: [], failedChecks: ["critical-path"], exempt: ["main"] }, "Merge with failed checks"],
+      [
+        { rules: [{ ruleset: "main", rule: "required checks" }], failedChecks: ["critical-path"] },
+        "Merge, skipping the rules",
+      ],
+    ] as const) {
+      const h = await crewmateOn();
+      seedDelivery(h.tasks, h.taskId, {
+        mergeReviews: [
+          {
+            id: "mr-1",
+            kind: "github",
+            host: "github.com",
+            owner: "o",
+            name: "r",
+            number: 23,
+            headSha: "4f2a9c1d7e3b8a6f5c0d2e9b1a7c4f3e8d6b2a10",
+            headRepo: "o/r",
+            base: "main",
+            branch: "release",
+            method: "squash",
+            title: "chore(main): release 0.4.0",
+            skips: { ...skips, rules: [...skips.rules], failedChecks: [...skips.failedChecks] },
+            at: 1,
+          },
+        ],
+      });
+      await h.emitCard.run(MERGE_REQUEST);
+      expect(h.own()[0]?.actions.find((action) => action.id === "merge")?.label).toBe(label);
+    }
+  });
+
   it("keeps a refused completion card on a task that owes one, and nothing on a task that ships no change", async () => {
     const h = await crewmateOn();
     const merge = {

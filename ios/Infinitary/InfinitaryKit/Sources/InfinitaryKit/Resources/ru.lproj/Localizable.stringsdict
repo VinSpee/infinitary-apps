@@ -1223,6 +1223,26 @@
       <string>У аккаунта %1$@ есть %2$ld сохранённых сброса, которыми можно сейчас восполнить лимит.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от набора правил %2$@, поэтому ни одно из его правил к этому слиянию не применяется.</string>
+      <key>few</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от наборов правил %2$@, поэтому ни одно из их правил к этому слиянию не применяется.</string>
+      <key>many</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от наборов правил %2$@, поэтому ни одно из их правил к этому слиянию не применяется.</string>
+      <key>other</key>
+      <string>%3$@ сообщает, что ваш вход освобождён от наборов правил %2$@, поэтому ни одно из их правил к этому слиянию не применяется.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

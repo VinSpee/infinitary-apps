@@ -30,9 +30,17 @@ export type SkippedRule = { ruleset: string; rule: string };
 
 /** What a merge past the branch rules skips, as its review read it. */
 export type MergeSkips = {
+  /** Rules this sign-in skips: only those of rule sets GitHub applies to it. */
   rules: SkippedRule[];
   /** Checks that failed at the reviewed version, by name. */
   failedChecks: string[];
+  /**
+   * Rule sets holding the branch that this sign-in is exempt from, by name:
+   * GitHub applies none of their rules to it, so the merge skips none of
+   * them and GitHub records no bypass. Absent on reviews read before
+   * exemptions were told apart, which list those rules among `rules`.
+   */
+  exempt?: string[];
 };
 
 /**

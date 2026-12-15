@@ -79,6 +79,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | early run (a held batch's checks run with its fix before the fix is approved) | execução antecipada | |
 | End access (on a secret's row) | Encerrar acesso | Ends what Allow for this task allowed. |
 | exclusive full screen (a game's display mode) | tela cheia exclusiva | As games name it in their display settings. |
+| exempt (from a host's rule set) | isento | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | uso extra | |
 | feed / activity | Atividade | |
 | feedback (/feedback, to Infinitary's maker) | feedback | Masculine: "Enviar feedback", "o feedback". |
@@ -189,6 +190,7 @@ The plural forms are "one", "many" and "other"; "many" repeats the "other" wordi
 | reviewer (the automatic review's) | revisor | The model that checks each action under Revisão automática, as Settings calls it. |
 | revision (of a knowledge record) | versão | Kept apart from "revisão", which is review. |
 | rigor levels | Rápido, Padrão, Cuidadoso | "{care} rigor" is "Cuidado {care}"; the feed says "cuidado: Rápido". |
+| rule set (the host's own) | conjunto de regras | GitHub's Portuguese docs. |
 | run (an automation's) | execução, executar | "Próxima execução", "Última execução"; an automation that is on is "em execução". |
 | Runbooks | Manuais | |
 | Runs on | Roda em | |

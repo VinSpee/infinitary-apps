@@ -558,6 +558,15 @@
   "cardSinceSeenApproved": "你核准了較早的版本 · {when}",
   "cardSinceSeenChose": "你選擇了「{button}」 · {when}",
   "cardSinceSeenSaw": "自你看過的卡片以來 · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "other": "{place} 表示你的登入不受規則集 {names} 約束，因此其中的規則都不會套用到這次合併。"
+  },
+  "cardSkipStripFailedCheck": "未通過的檢查",
+  "cardSkipStripHeading": "點擊後會在 {place} 上合併一次",
+  "cardSkipStripMaySkip": "{place} 表示你的登入可以略過每條規則。",
+  "cardSkipStripNothingBefore": "點擊之前不會合併任何內容；pull request 一旦變更，就不會合併任何內容。",
+  "cardSkipStripRuleSet": "規則集 {name}",
   "cardSoundUnplayable": "無法播放這段聲音。",
   "cardSoundWord": "聲音",
   "cardSpentStartAgain": "有些停下的工作沒有列在這裡：選擇之後請重新開始，它會在那個模型上執行。",

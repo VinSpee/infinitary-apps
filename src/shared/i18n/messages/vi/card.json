@@ -558,6 +558,15 @@
   "cardSinceSeenApproved": "Bạn đã duyệt một phiên bản trước · {when}",
   "cardSinceSeenChose": "Bạn đã chọn “{button}” · {when}",
   "cardSinceSeenSaw": "Kể từ thẻ bạn đã xem · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "other": "{place} cho biết tài khoản đăng nhập của bạn được miễn khỏi bộ quy tắc {names}, nên không quy tắc nào của chúng được áp dụng cho lần gộp này."
+  },
+  "cardSkipStripFailedCheck": "kiểm tra bị thất bại",
+  "cardSkipStripHeading": "Cú nhấp của bạn gộp mục này trên {place}, một lần",
+  "cardSkipStripMaySkip": "{place} cho biết tài khoản đăng nhập của bạn có thể bỏ qua từng quy tắc.",
+  "cardSkipStripNothingBefore": "Không có gì được gộp trước khi bạn nhấp, và một pull request đã thay đổi sẽ không gộp gì cả.",
+  "cardSkipStripRuleSet": "bộ quy tắc {name}",
   "cardSoundUnplayable": "Không thể phát âm thanh này.",
   "cardSoundWord": "Âm thanh",
   "cardSpentStartAgain": "Một số công việc đã dừng không được liệt kê ở đây: hãy khởi chạy lại sau khi bạn chọn, và công việc sẽ chạy trên mô hình đó.",

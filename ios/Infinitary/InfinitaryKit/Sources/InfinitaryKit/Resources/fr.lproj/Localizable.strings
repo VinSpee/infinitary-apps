@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "Vous avez approuvé une version précédente · %1$@";
 "cardSinceSeenChose" = "Vous avez choisi « %1$@ » · %2$@";
 "cardSinceSeenSaw" = "Depuis la carte que vous avez vue · %1$@";
+"cardSkipStripFailedCheck" = "vérification en échec";
+"cardSkipStripHeading" = "Votre clic fusionne ceci sur %1$@, une seule fois";
+"cardSkipStripMaySkip" = "%1$@ indique que votre connexion peut ignorer chaque règle.";
+"cardSkipStripNothingBefore" = "Rien n’est fusionné avant votre clic, et une demande de tirage modifiée ne fusionne rien.";
+"cardSkipStripRuleSet" = "ensemble de règles %1$@";
 "cardSoundUnplayable" = "Ce son n’a pas pu être lu.";
 "cardSoundWord" = "Son";
 "cardSpentStartAgain" = "Une partie du travail arrêté n’est pas listée ici : relancez-la après avoir choisi, et elle s’exécutera avec ce modèle.";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "Fusionner après correction des erreurs";
 "mergeButtonBatch" = "Fusionner dans le prochain lot";
 "mergeButtonBranch" = "Fusionner la branche";
+"mergeButtonFailedChecks" = "Fusionner avec les vérifications en échec";
 "mergeButtonOnceApproved" = "Fusionner une fois approuvée";
 "mergeButtonPullRequest" = "Fusionner la demande de tirage";
 "mergeButtonSendForReview" = "Envoyer en revue";

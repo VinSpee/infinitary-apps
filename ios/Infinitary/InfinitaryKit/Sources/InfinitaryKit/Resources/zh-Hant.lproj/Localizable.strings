@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "你核准了較早的版本 · %1$@";
 "cardSinceSeenChose" = "你選擇了「%1$@」 · %2$@";
 "cardSinceSeenSaw" = "自你看過的卡片以來 · %1$@";
+"cardSkipStripFailedCheck" = "未通過的檢查";
+"cardSkipStripHeading" = "點擊後會在 %1$@ 上合併一次";
+"cardSkipStripMaySkip" = "%1$@ 表示你的登入可以略過每條規則。";
+"cardSkipStripNothingBefore" = "點擊之前不會合併任何內容；pull request 一旦變更，就不會合併任何內容。";
+"cardSkipStripRuleSet" = "規則集 %1$@";
 "cardSoundUnplayable" = "無法播放這段聲音。";
 "cardSoundWord" = "聲音";
 "cardSpentStartAgain" = "有些停下的工作沒有列在這裡：選擇之後請重新開始，它會在那個模型上執行。";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "修正錯誤後合併";
 "mergeButtonBatch" = "隨下一個批次合併";
 "mergeButtonBranch" = "合併分支";
+"mergeButtonFailedChecks" = "檢查未通過仍合併";
 "mergeButtonOnceApproved" = "核准後合併";
 "mergeButtonPullRequest" = "合併 pull request";
 "mergeButtonSendForReview" = "送交審查";

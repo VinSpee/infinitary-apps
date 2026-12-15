@@ -89,6 +89,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | estimate / estimated (cost) | 推定 | As in 推定値 and 推定（米ドル）; the command search keeps 見積もり as a search word. |
 | evidence / source | 根拠 / 出典 | A finding's support and what it cites. |
 | exclusive full screen (a game's display mode) | 排他的フルスクリーン | As games name it in their display settings. |
+| exempt (from a host's rule set) | 免除 | 「適用を免除されている」; the rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | 追加使用量 | |
 | feed / activity | アクティビティ | The pane's name. |
 | feedback (/feedback, to Infinitary's maker) | フィードバック | 「フィードバックを送信」. |
@@ -199,6 +200,7 @@ A number placeholder sits directly against its counter with no space (「{count}
 | reviewer (the automatic review's) | レビュー担当 | The model that checks each action under 自動レビュー, as Settings calls it. |
 | revision (of a record) | 改訂 | 「改訂 {revision}」. |
 | rigor (the level) | 慎重さ | 「慎重さ：{care}」 replaces "{care} rigor". |
+| rule set (the host's own) | ルールセット | GitHub Japanese docs. |
 | Runbooks | ランブック | Settings section name. |
 | Runs on | 実行先 | Record label. |
 | Save secret / Don't save (an ask for a secret) | シークレットを保存 / 保存しない | The ask card's buttons; never the word for keep. |

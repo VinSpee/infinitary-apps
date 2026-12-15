@@ -1189,6 +1189,14 @@
     <string name="cardSinceSeenApproved">이전 버전을 승인함 · %1$s</string>
     <string name="cardSinceSeenChose">“%1$s”을(를) 고름 · %2$s</string>
     <string name="cardSinceSeenSaw">확인한 카드 이후 · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="other">%3$s에 따르면 이 로그인은 규칙 세트 %2$s에서 면제되어 있어서, 이 병합에는 그 규칙이 하나도 적용되지 않아요.</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">실패한 검사</string>
+    <string name="cardSkipStripHeading">클릭하면 %1$s에서 이것을 한 번 병합해요</string>
+    <string name="cardSkipStripMaySkip">%1$s에 따르면 이 로그인으로 각 규칙을 건너뛸 수 있어요.</string>
+    <string name="cardSkipStripNothingBefore">클릭하기 전에는 아무것도 병합되지 않고, 끌어오기 요청이 바뀌면 아무것도 병합되지 않아요.</string>
+    <string name="cardSkipStripRuleSet">규칙 세트 %1$s</string>
     <string name="cardSoundUnplayable">이 소리를 재생할 수 없습니다.</string>
     <string name="cardSoundWord">소리</string>
     <string name="cardSpentStartAgain">멈춘 작업 중 일부는 여기에 나열되지 않았어요. 선택한 뒤 다시 시작하면 그 모델로 실행돼요.</string>
@@ -2876,6 +2884,7 @@
     <string name="mergeButtonAfterFixing">오류를 고친 뒤 병합</string>
     <string name="mergeButtonBatch">다음 일괄 끌어오기 요청으로 병합</string>
     <string name="mergeButtonBranch">분기 병합</string>
+    <string name="mergeButtonFailedChecks">실패한 검사가 있어도 병합</string>
     <string name="mergeButtonOnceApproved">승인되면 병합</string>
     <string name="mergeButtonPullRequest">끌어오기 요청 병합</string>
     <string name="mergeButtonSendForReview">검토 요청 보내기</string>

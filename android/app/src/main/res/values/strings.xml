@@ -1250,6 +1250,15 @@
     <string name="cardSinceSeenApproved">You approved an earlier version · %1$s</string>
     <string name="cardSinceSeenChose">You chose “%1$s” · %2$s</string>
     <string name="cardSinceSeenSaw">Since the card you saw · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="one">%3$s says your sign-in is exempt from the rule set %2$s, so it applies none of its rules to this merge.</item>
+        <item quantity="other">%3$s says your sign-in is exempt from the rule sets %2$s, so it applies none of their rules to this merge.</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">failed check</string>
+    <string name="cardSkipStripHeading">Your click merges this on %1$s, once</string>
+    <string name="cardSkipStripMaySkip">%1$s says your sign-in may skip each rule.</string>
+    <string name="cardSkipStripNothingBefore">Nothing merges before your click, and a changed pull request merges nothing.</string>
+    <string name="cardSkipStripRuleSet">rule set %1$s</string>
     <string name="cardSoundUnplayable">This sound could not be played.</string>
     <string name="cardSoundWord">Sound</string>
     <string name="cardSpentStartAgain">Some stopped work is not listed here: start it again after you choose, and it runs on that model.</string>
@@ -2979,6 +2988,7 @@
     <string name="mergeButtonAfterFixing">Merge after fixing errors</string>
     <string name="mergeButtonBatch">Merge in the next batch</string>
     <string name="mergeButtonBranch">Merge the branch</string>
+    <string name="mergeButtonFailedChecks">Merge with failed checks</string>
     <string name="mergeButtonOnceApproved">Merge once approved</string>
     <string name="mergeButtonPullRequest">Merge the pull request</string>
     <string name="mergeButtonSendForReview">Send for review</string>

@@ -624,6 +624,17 @@
   "cardSinceSeenApproved": "Aprobaste una versión anterior · {when}",
   "cardSinceSeenChose": "Elegiste «{button}» · {when}",
   "cardSinceSeenSaw": "Desde la tarjeta que viste · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "one": "{place} indica que tu inicio de sesión está exento del conjunto de reglas {names}, así que no aplica ninguna de sus reglas a esta fusión.",
+    "many": "{place} indica que tu inicio de sesión está exento de los conjuntos de reglas {names}, así que no aplica ninguna de sus reglas a esta fusión.",
+    "other": "{place} indica que tu inicio de sesión está exento de los conjuntos de reglas {names}, así que no aplica ninguna de sus reglas a esta fusión."
+  },
+  "cardSkipStripFailedCheck": "comprobación fallida",
+  "cardSkipStripHeading": "Tu clic fusiona esto en {place}, una sola vez",
+  "cardSkipStripMaySkip": "{place} indica que tu inicio de sesión puede omitir cada regla.",
+  "cardSkipStripNothingBefore": "Nada se fusiona antes de tu clic, y una solicitud de incorporación de cambios modificada no fusiona nada.",
+  "cardSkipStripRuleSet": "conjunto de reglas {name}",
   "cardSoundUnplayable": "No se pudo reproducir este sonido.",
   "cardSoundWord": "Sonido",
   "cardSpentStartAgain": "Parte del trabajo detenido no aparece aquí: inícialo de nuevo después de elegir y se ejecutará con ese modelo.",

@@ -1101,6 +1101,24 @@
       <string>%1$@ tiene %2$ld restablecimientos guardados que puedes usar ahora para renovar su asignación.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%3$@ indica que tu inicio de sesión está exento del conjunto de reglas %2$@, así que no aplica ninguna de sus reglas a esta fusión.</string>
+      <key>many</key>
+      <string>%3$@ indica que tu inicio de sesión está exento de los conjuntos de reglas %2$@, así que no aplica ninguna de sus reglas a esta fusión.</string>
+      <key>other</key>
+      <string>%3$@ indica que tu inicio de sesión está exento de los conjuntos de reglas %2$@, así que no aplica ninguna de sus reglas a esta fusión.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

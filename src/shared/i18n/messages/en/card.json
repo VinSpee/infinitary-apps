@@ -591,6 +591,16 @@
   "cardSinceSeenApproved": "You approved an earlier version · {when}",
   "cardSinceSeenChose": "You chose “{button}” · {when}",
   "cardSinceSeenSaw": "Since the card you saw · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "one": "{place} says your sign-in is exempt from the rule set {names}, so it applies none of its rules to this merge.",
+    "other": "{place} says your sign-in is exempt from the rule sets {names}, so it applies none of their rules to this merge."
+  },
+  "cardSkipStripFailedCheck": "failed check",
+  "cardSkipStripHeading": "Your click merges this on {place}, once",
+  "cardSkipStripMaySkip": "{place} says your sign-in may skip each rule.",
+  "cardSkipStripNothingBefore": "Nothing merges before your click, and a changed pull request merges nothing.",
+  "cardSkipStripRuleSet": "rule set {name}",
   "cardSoundUnplayable": "This sound could not be played.",
   "cardSoundWord": "Sound",
   "cardSpentStartAgain": "Some stopped work is not listed here: start it again after you choose, and it runs on that model.",

@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "Слить после исправления ошибок",
   "mergeButtonBatch": "Слить в следующем пакете",
   "mergeButtonBranch": "Слить ветку",
+  "mergeButtonFailedChecks": "Слить с непройденными проверками",
   "mergeButtonOnceApproved": "Слить после одобрения",
   "mergeButtonPullRequest": "Слить пул-реквест",
   "mergeButtonSendForReview": "Отправить на ревью",

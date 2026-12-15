@@ -84,6 +84,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | estimate / estimated (cost) | 估算 | As in 估算美元. |
 | evidence / source | 证据 / 来源 | A finding's support and what it cites. |
 | exclusive full screen (a game's display mode) | 独占全屏 | As games name it in their display settings. |
+| exempt (from a host's rule set) | 不受……约束 | 「不受规则集 X 约束」; the rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | 额外用量 | |
 | feed / activity | 动态 | |
 | feedback (/feedback, to Infinitary's maker) | 反馈 | “发送反馈”; the card's button is “提交反馈”. |
@@ -196,6 +197,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | reviewer (Automatic review's) | 审查者 | The decision model that checks an action under Automatic review. |
 | revision (of a record) | 修订 | 修订 {revision}. |
 | rigor levels: Quick, Default, Careful | 快速、默认、谨慎 | A record cell reads 快速把关, and a settings line reads 把关：谨慎. |
+| rule set (the host's own) | 规则集 | GitHub's Chinese docs. |
 | Runbooks | 操作手册 | |
 | Runs on | 运行于 | |
 | Save secret / Don't save (an ask for a secret) | 保存机密 / 不保存 | The ask card's buttons; never the word for keep. |

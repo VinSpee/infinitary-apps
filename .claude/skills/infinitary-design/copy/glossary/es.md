@@ -79,6 +79,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | End access (on a secret's row) | Terminar acceso | Ends what Allow for this task allowed. |
 | escalate (never said) | un modelo más potente | |
 | exclusive full screen (a game's display mode) | pantalla completa exclusiva | As games name it in their display settings. |
+| exempt (from a host's rule set) | exento | The rule set applies none of its rules to that sign-in. |
 | extra usage (Claude's credits past the allowance) | uso adicional | |
 | feed / activity | Actividad | |
 | feedback (/feedback, to Infinitary's maker) | comentarios | Plural: "Enviar comentarios"; a comment on a card part stays "comentario" in the singular. |
@@ -187,6 +188,7 @@ A count in a message without a plural form sits after a colon ("nuevos: 3", "eli
 | reviewer (the one Automatic review uses) | revisor | As Settings' Crew actions description says it. |
 | revision (of a knowledge record) | versión | Kept apart from "revisión", which is review. |
 | rigor levels: Quick, Default, Careful | Rápido, Predeterminado, Cuidadoso | Masculine, agreeing with "cuidado": "Cuidado: Rápido". |
+| rule set (the host's own) | conjunto de reglas | GitHub's Spanish docs. |
 | run (an automation's) | ejecución, ejecutarse | "Próxima ejecución", "Se ejecuta"; the verb is "ejecutar" everywhere. |
 | Runbooks | Manuales | A Settings tab and the folder of guidance it opens. |
 | Save secret / Don't save (an ask for a secret) | Guardar secreto / No guardar | The ask card's buttons; never the word for keep. |

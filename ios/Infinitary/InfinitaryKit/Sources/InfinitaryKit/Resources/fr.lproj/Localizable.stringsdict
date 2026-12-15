@@ -1101,6 +1101,24 @@
       <string>%1$@ a %2$ld réinitialisations enregistrées que vous pouvez utiliser maintenant pour renouveler son allocation.</string>
     </dict>
   </dict>
+  <key>cardSkipStripExempt</key>
+  <dict>
+    <key>NSStringLocalizedFormatKey</key>
+    <string>%1$#@count@</string>
+    <key>count</key>
+    <dict>
+      <key>NSStringFormatSpecTypeKey</key>
+      <string>NSStringPluralRuleType</string>
+      <key>NSStringFormatValueTypeKey</key>
+      <string>ld</string>
+      <key>one</key>
+      <string>%3$@ indique que votre connexion est exemptée de l’ensemble de règles %2$@ : il n’applique donc aucune de ses règles à cette fusion.</string>
+      <key>many</key>
+      <string>%3$@ indique que votre connexion est exemptée des ensembles de règles %2$@ : il n’applique donc aucune de leurs règles à cette fusion.</string>
+      <key>other</key>
+      <string>%3$@ indique que votre connexion est exemptée des ensembles de règles %2$@ : il n’applique donc aucune de leurs règles à cette fusion.</string>
+    </dict>
+  </dict>
   <key>cardThreadJumpNew</key>
   <dict>
     <key>NSStringLocalizedFormatKey</key>

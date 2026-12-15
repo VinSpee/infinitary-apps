@@ -1372,6 +1372,17 @@
     <string name="cardSinceSeenApproved">Вы одобрили более раннюю версию · %1$s</string>
     <string name="cardSinceSeenChose">Вы выбрали «%1$s» · %2$s</string>
     <string name="cardSinceSeenSaw">После карточки, которую вы видели · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="one">%3$s сообщает, что ваш вход освобождён от набора правил %2$s, поэтому ни одно из его правил к этому слиянию не применяется.</item>
+        <item quantity="few">%3$s сообщает, что ваш вход освобождён от наборов правил %2$s, поэтому ни одно из их правил к этому слиянию не применяется.</item>
+        <item quantity="many">%3$s сообщает, что ваш вход освобождён от наборов правил %2$s, поэтому ни одно из их правил к этому слиянию не применяется.</item>
+        <item quantity="other">%3$s сообщает, что ваш вход освобождён от наборов правил %2$s, поэтому ни одно из их правил к этому слиянию не применяется.</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">непройденная проверка</string>
+    <string name="cardSkipStripHeading">Ваше нажатие один раз сливает это на %1$s</string>
+    <string name="cardSkipStripMaySkip">%1$s сообщает, что ваш вход может обходить каждое правило.</string>
+    <string name="cardSkipStripNothingBefore">До вашего нажатия ничего не сливается, а изменённый пул-реквест ничего не сольёт.</string>
+    <string name="cardSkipStripRuleSet">набор правил %1$s</string>
     <string name="cardSoundUnplayable">Этот звук не удалось воспроизвести.</string>
     <string name="cardSoundWord">Звук</string>
     <string name="cardSpentStartAgain">Часть остановленной работы здесь не указана: запустите её снова после выбора, и она пойдёт на этой модели.</string>
@@ -3185,6 +3196,7 @@
     <string name="mergeButtonAfterFixing">Слить после исправления ошибок</string>
     <string name="mergeButtonBatch">Слить в следующем пакете</string>
     <string name="mergeButtonBranch">Слить ветку</string>
+    <string name="mergeButtonFailedChecks">Слить с непройденными проверками</string>
     <string name="mergeButtonOnceApproved">Слить после одобрения</string>
     <string name="mergeButtonPullRequest">Слить пул-реквест</string>
     <string name="mergeButtonSendForReview">Отправить на ревью</string>

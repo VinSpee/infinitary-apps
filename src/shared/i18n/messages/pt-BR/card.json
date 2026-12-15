@@ -624,6 +624,17 @@
   "cardSinceSeenApproved": "Você aprovou uma versão anterior · {when}",
   "cardSinceSeenChose": "Você escolheu “{button}” · {when}",
   "cardSinceSeenSaw": "Desde o cartão que você viu · {when}",
+  "cardSkipStripExempt": {
+    "plural": "count",
+    "one": "{place} informa que seu login está isento do conjunto de regras {names}, então nenhuma das regras dele se aplica a esta mesclagem.",
+    "many": "{place} informa que seu login está isento dos conjuntos de regras {names}, então nenhuma das regras deles se aplica a esta mesclagem.",
+    "other": "{place} informa que seu login está isento dos conjuntos de regras {names}, então nenhuma das regras deles se aplica a esta mesclagem."
+  },
+  "cardSkipStripFailedCheck": "verificação que falhou",
+  "cardSkipStripHeading": "Seu clique mescla isto em {place}, uma única vez",
+  "cardSkipStripMaySkip": "{place} informa que seu login pode ignorar cada regra.",
+  "cardSkipStripNothingBefore": "Nada é mesclado antes do seu clique, e uma solicitação de pull alterada não mescla nada.",
+  "cardSkipStripRuleSet": "conjunto de regras {name}",
   "cardSoundUnplayable": "Não foi possível tocar este som.",
   "cardSoundWord": "Som",
   "cardSpentStartAgain": "Parte do trabalho parado não está listada aqui: inicie-a de novo depois de escolher, e ela roda nesse modelo.",

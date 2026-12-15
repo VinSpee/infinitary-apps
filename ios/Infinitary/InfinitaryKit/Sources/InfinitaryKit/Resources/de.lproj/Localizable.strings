@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "Du hast eine frühere Version genehmigt · %1$@";
 "cardSinceSeenChose" = "Du hast „%1$@“ gewählt · %2$@";
 "cardSinceSeenSaw" = "Seit der Karte, die du gesehen hast · %1$@";
+"cardSkipStripFailedCheck" = "fehlgeschlagene Überprüfung";
+"cardSkipStripHeading" = "Dein Klick führt dies einmal auf %1$@ zusammen";
+"cardSkipStripMaySkip" = "%1$@ sagt, dass deine Anmeldung jede Regel überspringen darf.";
+"cardSkipStripNothingBefore" = "Vor deinem Klick wird nichts zusammengeführt, und ein geänderter Pull Request führt nichts zusammen.";
+"cardSkipStripRuleSet" = "Regelsatz %1$@";
 "cardSoundUnplayable" = "Dieser Ton konnte nicht abgespielt werden.";
 "cardSoundWord" = "Ton";
 "cardSpentStartAgain" = "Manche angehaltene Arbeit ist hier nicht aufgeführt: Starte sie nach deiner Wahl erneut, dann läuft sie mit diesem Modell.";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "Nach dem Beheben der Fehler zusammenführen";
 "mergeButtonBatch" = "Im nächsten Bündel zusammenführen";
 "mergeButtonBranch" = "Branch zusammenführen";
+"mergeButtonFailedChecks" = "Mit fehlgeschlagenen Überprüfungen zusammenführen";
 "mergeButtonOnceApproved" = "Zusammenführen, sobald genehmigt";
 "mergeButtonPullRequest" = "Pull Request zusammenführen";
 "mergeButtonSendForReview" = "Zum Review senden";

@@ -1310,8 +1310,9 @@ export class ChangeMerge {
    * What a merge past the rules would skip, read fresh: the pull request
    * must be able to merge but for its rules and checks, every check must
    * have finished, and GitHub must say this sign-in may skip every rule set
-   * holding the default branch, with squash allowed. Undefined text when it
-   * may; otherwise why not, in the host's words.
+   * holding the default branch, with squash allowed. `rules` names only the
+   * rules of rule sets GitHub applies to this sign-in; `exempt` names the
+   * rule sets it is exempt from. Otherwise why not, in the host's words.
    */
   async skipState(
     taskId: string,
@@ -1319,7 +1320,7 @@ export class ChangeMerge {
     pull: ForgePull,
     project: { project?: string },
   ): Promise<
-    | { ok: true; rules: SkippedRule[]; failedChecks: string[] }
+    | { ok: true; rules: SkippedRule[]; failedChecks: string[]; exempt: string[] }
     | { ok: false; text: string; stop?: MergeStop }
   > {
     const place = forge.place ?? "GitHub";
@@ -1407,20 +1408,30 @@ export class ChangeMerge {
         stop: "protected",
       };
     }
-    if ((pull.readiness === "blocked" || pull.readiness === "behind") && holding.length === 0) {
+    // GitHub applies no rule of a rule set this sign-in is exempt from: its
+    // pull request reads `unstable`, not `blocked`, with a required check
+    // failed, and the merge logs as passing the rules, never as a bypass
+    // (docs/forge.md, "A merge past the branch rules"). Such a merge skips
+    // none of its rules, and a hold it cannot explain lies outside it.
+    const applying = holding.filter((set) => set.bypass !== "exempt");
+    const exempt = holding.filter((set) => set.bypass === "exempt").map((set) => set.name);
+    if ((pull.readiness === "blocked" || pull.readiness === "behind") && applying.length === 0) {
+      const outside = `${place} holds it by a rule outside its rule sets, such as classic branch protection, which the app cannot skip.`;
       return {
         ok: false,
-        text: `${place} holds it by a rule outside its rule sets, such as classic branch protection, which the app cannot skip.`,
+        text: exempt.length
+          ? `${outside} Your sign-in is exempt from ${exempt.map((name) => `the rule set ${name}`).join(", ")}, so ${place} applies none of ${exempt.length === 1 ? "its" : "their"} rules to it.`
+          : outside,
         stop: "protected",
       };
     }
-    const rules = holding.flatMap((set) =>
+    const rules = applying.flatMap((set) =>
       set.rules.flatMap((rule) => {
         const words = mergeRuleWords(rule);
         return words ? [{ ruleset: set.name, rule: words }] : [];
       }),
     );
-    return { ok: true, rules, failedChecks };
+    return { ok: true, rules, failedChecks, exempt };
   }
 
   /**

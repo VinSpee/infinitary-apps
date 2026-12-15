@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "Fusionner après correction des erreurs",
   "mergeButtonBatch": "Fusionner dans le prochain lot",
   "mergeButtonBranch": "Fusionner la branche",
+  "mergeButtonFailedChecks": "Fusionner avec les vérifications en échec",
   "mergeButtonOnceApproved": "Fusionner une fois approuvée",
   "mergeButtonPullRequest": "Fusionner la demande de tirage",
   "mergeButtonSendForReview": "Envoyer en revue",

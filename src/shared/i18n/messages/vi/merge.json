@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "Gộp sau khi sửa các sự cố",
   "mergeButtonBatch": "Gộp trong lô tiếp theo",
   "mergeButtonBranch": "Gộp nhánh",
+  "mergeButtonFailedChecks": "Gộp dù có kiểm tra thất bại",
   "mergeButtonOnceApproved": "Gộp ngay khi được phê duyệt",
   "mergeButtonPullRequest": "Gộp pull request",
   "mergeButtonSendForReview": "Gửi đi rà soát",

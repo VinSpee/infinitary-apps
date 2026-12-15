@@ -1311,6 +1311,16 @@
     <string name="cardSinceSeenApproved">Aprobaste una versión anterior · %1$s</string>
     <string name="cardSinceSeenChose">Elegiste «%1$s» · %2$s</string>
     <string name="cardSinceSeenSaw">Desde la tarjeta que viste · %1$s</string>
+    <plurals name="cardSkipStripExempt">
+        <item quantity="one">%3$s indica que tu inicio de sesión está exento del conjunto de reglas %2$s, así que no aplica ninguna de sus reglas a esta fusión.</item>
+        <item quantity="many">%3$s indica que tu inicio de sesión está exento de los conjuntos de reglas %2$s, así que no aplica ninguna de sus reglas a esta fusión.</item>
+        <item quantity="other">%3$s indica que tu inicio de sesión está exento de los conjuntos de reglas %2$s, así que no aplica ninguna de sus reglas a esta fusión.</item>
+    </plurals>
+    <string name="cardSkipStripFailedCheck">comprobación fallida</string>
+    <string name="cardSkipStripHeading">Tu clic fusiona esto en %1$s, una sola vez</string>
+    <string name="cardSkipStripMaySkip">%1$s indica que tu inicio de sesión puede omitir cada regla.</string>
+    <string name="cardSkipStripNothingBefore">Nada se fusiona antes de tu clic, y una solicitud de incorporación de cambios modificada no fusiona nada.</string>
+    <string name="cardSkipStripRuleSet">conjunto de reglas %1$s</string>
     <string name="cardSoundUnplayable">No se pudo reproducir este sonido.</string>
     <string name="cardSoundWord">Sonido</string>
     <string name="cardSpentStartAgain">Parte del trabajo detenido no aparece aquí: inícialo de nuevo después de elegir y se ejecutará con ese modelo.</string>
@@ -3082,6 +3092,7 @@
     <string name="mergeButtonAfterFixing">Fusionar tras corregir los errores</string>
     <string name="mergeButtonBatch">Fusionar en el próximo lote</string>
     <string name="mergeButtonBranch">Fusionar la rama</string>
+    <string name="mergeButtonFailedChecks">Fusionar con las comprobaciones fallidas</string>
     <string name="mergeButtonOnceApproved">Fusionar cuando se apruebe</string>
     <string name="mergeButtonPullRequest">Fusionar la solicitud de incorporación de cambios</string>
     <string name="mergeButtonSendForReview">Enviar a revisión</string>

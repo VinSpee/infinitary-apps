@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "الدمج بعد إصلاح الأخطاء",
   "mergeButtonBatch": "الدمج في الدفعة التالية",
   "mergeButtonBranch": "دمج الفرع",
+  "mergeButtonFailedChecks": "الدمج مع الفحوصات الفاشلة",
   "mergeButtonOnceApproved": "الدمج بعد الموافقة",
   "mergeButtonPullRequest": "دمج طلب السحب",
   "mergeButtonSendForReview": "الإرسال للمراجعة",

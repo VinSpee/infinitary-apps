@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "Merge after fixing errors",
   "mergeButtonBatch": "Merge in the next batch",
   "mergeButtonBranch": "Merge the branch",
+  "mergeButtonFailedChecks": "Merge with failed checks",
   "mergeButtonOnceApproved": "Merge once approved",
   "mergeButtonPullRequest": "Merge the pull request",
   "mergeButtonSendForReview": "Send for review",

@@ -2,6 +2,7 @@
   "mergeButtonAfterFixing": "Mesclar depois de corrigir os erros",
   "mergeButtonBatch": "Mesclar no próximo lote",
   "mergeButtonBranch": "Mesclar o branch",
+  "mergeButtonFailedChecks": "Mesclar com as verificações que falharam",
   "mergeButtonOnceApproved": "Mesclar quando for aprovada",
   "mergeButtonPullRequest": "Mesclar a solicitação de pull",
   "mergeButtonSendForReview": "Enviar para revisão",

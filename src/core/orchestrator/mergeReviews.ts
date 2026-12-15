@@ -204,7 +204,8 @@ export class MergeReviews {
    * squash only, at the version the crewmate read. It is stored only when
    * something holds the pull request - a rule, or a failed check - and
    * GitHub says this sign-in may skip every rule set holding the default
-   * branch. The review names each rule and failed check; nothing is merged.
+   * branch. The review names each rule it skips, each rule set the sign-in
+   * is exempt from, and each failed check; nothing is merged.
    */
   async prepareSkipReview(
     taskId: string,
@@ -242,7 +243,7 @@ export class MergeReviews {
     const { pull, branch } = opened;
     const read = await this.merges.skipState(taskId, forge, pull, projectOf(located));
     if (!read.ok) return `Merge review refused: ${read.text}`;
-    const { rules, failedChecks } = read;
+    const { rules, failedChecks, exempt } = read;
     if (pull.readiness === "clean" && failedChecks.length === 0) {
       return `Merge review refused: nothing holds pull request ${number}: GitHub reports no rule or terminal failure to skip. Prepare an ordinary review with pull alone.`;
     }
@@ -251,20 +252,34 @@ export class MergeReviews {
       { host: origin.host, owner: origin.owner, name: origin.name },
       { ...pull, branch },
       this.context.now(),
-      { skips: { rules, failedChecks } },
+      { skips: { rules, failedChecks, ...(exempt.length ? { exempt } : {}) } },
     );
     this.context.select(record, review, pull.url ?? null);
     const checks = await this.checks.run(taskId, "crewmate");
     const where = forge.place ?? "GitHub";
+    // With no rule to skip, skipState has refused a pull request held
+    // otherwise, so its failed checks are all that hold it.
     return [
       checks.text,
-      `Merge review ${review.id} for #${number} at ${pull.headSha} into ${pull.base} on ${where}, skipping the branch rules.`,
+      rules.length
+        ? `Merge review ${review.id} for #${number} at ${pull.headSha} into ${pull.base} on ${where}, skipping the branch rules.`
+        : // i18n-exempt: served to the crewmate as check_change's answer
+          `Merge review ${review.id} for #${number} at ${pull.headSha} into ${pull.base} on ${where}, past its failed checks.`,
       "Your merge card merges it, its review naming this review.",
+      ...(exempt.length
+        ? [
+            // i18n-exempt: served to the crewmate as check_change's answer
+            `${where} says your sign-in is exempt from ${exempt.map((name) => `the rule set ${name}`).join(", ")}: ${where} applies none of ${exempt.length === 1 ? "its" : "their"} rules to it, so this merge skips none of them and ${where} records no bypass. Your card says so, not that it skips them.`,
+          ]
+        : []),
       rules.length
         ? `It may skip these rules, each of which ${where} says your sign-in may skip: ${rules.map((rule) => `${rule.rule} (${rule.ruleset})`).join("; ")}.`
         : "No branch rule holds it.",
       failedChecks.length
-        ? `It merges with these checks failed: ${failedChecks.join(", ")}.`
+        ? rules.length
+          ? `It merges with these checks failed: ${failedChecks.join(", ")}.`
+          : // i18n-exempt: served to the crewmate as check_change's answer
+            `Only these failed checks hold it, which an ordinary merge waits on: ${failedChecks.join(", ")}.`
         : "No terminal check failures were reported.",
       "The merge card names this review; the app names each rule and failed check on the card. Only the captain's click on that card sends it, once, at this version; the who-merges setting and every other path never do. A new version needs a new review.",
     ].join("\n");

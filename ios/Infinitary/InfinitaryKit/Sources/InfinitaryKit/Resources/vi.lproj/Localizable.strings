@@ -1003,6 +1003,11 @@
 "cardSinceSeenApproved" = "Bạn đã duyệt một phiên bản trước · %1$@";
 "cardSinceSeenChose" = "Bạn đã chọn “%1$@” · %2$@";
 "cardSinceSeenSaw" = "Kể từ thẻ bạn đã xem · %1$@";
+"cardSkipStripFailedCheck" = "kiểm tra bị thất bại";
+"cardSkipStripHeading" = "Cú nhấp của bạn gộp mục này trên %1$@, một lần";
+"cardSkipStripMaySkip" = "%1$@ cho biết tài khoản đăng nhập của bạn có thể bỏ qua từng quy tắc.";
+"cardSkipStripNothingBefore" = "Không có gì được gộp trước khi bạn nhấp, và một pull request đã thay đổi sẽ không gộp gì cả.";
+"cardSkipStripRuleSet" = "bộ quy tắc %1$@";
 "cardSoundUnplayable" = "Không thể phát âm thanh này.";
 "cardSoundWord" = "Âm thanh";
 "cardSpentStartAgain" = "Một số công việc đã dừng không được liệt kê ở đây: hãy khởi chạy lại sau khi bạn chọn, và công việc sẽ chạy trên mô hình đó.";
@@ -2564,6 +2569,7 @@
 "mergeButtonAfterFixing" = "Gộp sau khi sửa các sự cố";
 "mergeButtonBatch" = "Gộp trong lô tiếp theo";
 "mergeButtonBranch" = "Gộp nhánh";
+"mergeButtonFailedChecks" = "Gộp dù có kiểm tra thất bại";
 "mergeButtonOnceApproved" = "Gộp ngay khi được phê duyệt";
 "mergeButtonPullRequest" = "Gộp pull request";
 "mergeButtonSendForReview" = "Gửi đi rà soát";

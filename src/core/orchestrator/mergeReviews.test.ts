@@ -826,6 +826,108 @@ describe("preparing a merge past the branch rules (FI3-1571 piece 2)", () => {
     );
     expect(lines).toContain("It merges with these checks failed: critical-path.");
   });
+
+  // Intent: a rule set whose skip right is exempt applies none of its rules to
+  // the app's sign-in (GitHub reads the pull request `unstable` with a required
+  // check failed, which is `clean` here, and logs the merge as passing the
+  // rules), so the review says the sign-in is exempt and names the failed
+  // checks as all that holds the merge, never rules it would skip.
+  const EXEMPT: ForgeRuleset = {
+    id: 9,
+    name: "main",
+    bypass: "exempt",
+    rules: ["pull_request", "required_status_checks"],
+  };
+
+  it("names a rule set the sign-in is exempt from, and its failed checks as all that holds the merge", async () => {
+    const { service, task, host, forge, skipInput, reviews } = await onGitHub();
+    host.pull = openPull({ readiness: "clean" });
+    host.rules = [EXEMPT];
+    forge.names = ["typecheck-lint-build", "critical-path"];
+    forge.states = ["success", "failure"];
+    const lines = (await service.checkTool.checkForCrew(task.id, skipInput())).split("\n");
+    expect(lines.find((line) => line.startsWith("Merge review mr"))).toMatch(
+      new RegExp(
+        `^Merge review mr[0-9a-f]{12} for #23 at ${HEAD} into main on GitHub, past its failed checks\\.$`,
+      ),
+    );
+    expect(lines).toContain(
+      "GitHub says your sign-in is exempt from the rule set main: GitHub applies none of its rules to it, so this merge skips none of them and GitHub records no bypass. Your card says so, not that it skips them.",
+    );
+    expect(lines).toContain("No branch rule holds it.");
+    expect(lines).toContain(
+      "Only these failed checks hold it, which an ordinary merge waits on: critical-path.",
+    );
+    expect(lines.some((line) => line.startsWith("It may skip these rules"))).toBe(false);
+    expect(reviews().find((review) => review.skips)?.skips).toEqual({
+      rules: [],
+      failedChecks: ["critical-path"],
+      exempt: ["main"],
+    });
+  });
+
+  it("refuses under rule sets the sign-in is exempt from when no failed check holds the merge", async () => {
+    const { service, task, host, skipInput, reviews } = await onGitHub();
+    const ask = () => service.checkTool.checkForCrew(task.id, skipInput());
+    host.rules = [EXEMPT];
+    host.pull = openPull({ readiness: "clean" });
+    expect(await ask()).toBe(
+      "Merge review refused: nothing holds pull request 23: GitHub reports no rule or terminal failure to skip. Prepare an ordinary review with pull alone.",
+    );
+    for (const readiness of ["blocked", "behind"] as const) {
+      host.pull = openPull({ readiness });
+      expect(await ask()).toBe(
+        "Merge review refused: GitHub holds it by a rule outside its rule sets, such as classic branch protection, which the app cannot skip. Your sign-in is exempt from the rule set main, so GitHub applies none of its rules to it.",
+      );
+    }
+    expect(reviews().some((review) => review.skips)).toBe(false);
+  });
+
+  it("skips only the rules of a rule set GitHub applies to the sign-in, naming the one it is exempt from apart", async () => {
+    const { service, task, host, forge, skipInput, reviews } = await onGitHub();
+    host.pull = openPull({ readiness: "blocked" });
+    host.rules = [SKIPPABLE, { ...EXEMPT, name: "reviews", rules: ["pull_request"] }];
+    forge.names = ["critical-path"];
+    forge.states = ["failure"];
+    const lines = (await service.checkTool.checkForCrew(task.id, skipInput())).split("\n");
+    expect(lines.find((line) => line.startsWith("Merge review mr"))).toMatch(
+      /, skipping the branch rules\.$/,
+    );
+    expect(lines).toContain(
+      "GitHub says your sign-in is exempt from the rule set reviews: GitHub applies none of its rules to it, so this merge skips none of them and GitHub records no bypass. Your card says so, not that it skips them.",
+    );
+    expect(lines).toContain(
+      "It may skip these rules, each of which GitHub says your sign-in may skip: required checks (main checks).",
+    );
+    expect(lines).toContain("It merges with these checks failed: critical-path.");
+    expect(reviews().find((review) => review.skips)?.skips).toEqual({
+      rules: [{ ruleset: "main checks", rule: "required checks" }],
+      failedChecks: ["critical-path"],
+      exempt: ["reviews"],
+    });
+  });
+
+  // Intent: the captain's click covers only the rules the card named; a rule
+  // set that stops being exempt after the review would make the merge skip
+  // its rules, so the click sends nothing.
+  it("sends nothing when a rule set the review read as exempt can be skipped by the click", async () => {
+    const { service, task, host, forge, skipInput, reviews, putInSkippingRules } =
+      await onGitHub();
+    host.pull = openPull({ readiness: "clean" });
+    host.rules = [EXEMPT];
+    forge.names = ["critical-path"];
+    forge.states = ["failure"];
+    await service.checkTool.checkForCrew(task.id, skipInput());
+    const review = reviews().find((item) => item.skips);
+    if (!review) throw new Error("no review stored");
+    host.rules = [{ ...EXEMPT, bypass: "always" }];
+    host.pull = openPull({ readiness: "blocked" });
+    expect(await service.reviews.mergeReview(task.id, review.id)).toMatchObject({
+      ok: false,
+      text: "Cannot merge: it would now also skip a review before merging (main), which the review did not name. Nothing merged. Prepare a new review.",
+    });
+    expect(putInSkippingRules).not.toHaveBeenCalled();
+  });
 });
 
 describe("the captain's click on a merge past the rules: sent once, never again", () => {
