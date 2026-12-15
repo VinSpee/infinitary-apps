@@ -409,7 +409,7 @@ private fun InfoContent(session: PhoneSession, task: PhoneTask, now: Double, ope
     val palette = LocalPalette.current
     val board by session.taskBoard.collectAsState()
     val attention = PhoneRecord.attention(task, now)
-    val facts = PhoneTaskFacts(task, modelName = { task.modelLabel ?: it })
+    val facts = PhoneTaskFacts(task, modelName = { task.modelLabel ?: modelTail(it) })
     Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
         if (attention != null) {
             Column(

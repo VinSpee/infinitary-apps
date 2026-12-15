@@ -168,7 +168,7 @@ fun CrewSummary(
 }
 
 /** The host's own name for a model the catalog does not name: the id after its provider. */
-private fun modelTail(model: String): String = model.substringAfter('/')
+internal fun modelTail(model: String): String = model.substringAfter('/')
 
 /** One fact: its small label in a fixed column on the first line of its value, as the iPhone sets it, its value beside it. */
 @Composable

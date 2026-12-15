@@ -415,7 +415,10 @@ class PhoneScreensTest : PhoneScreenFixture() {
         picture("task-record")
     }
 
-    /** The iPhone's fact strip (`PhoneTaskRecord.strip`), each value typed from what the recorded row holds. */
+    /**
+     * The iPhone's fact strip (`PhoneTaskRecord.strip`), each value typed from what the recorded row holds. The row serves
+     * no name for its model, so the record says the model's own without its provider.
+     */
     @Test fun aRecordSaysHowItsTaskRunsAndWhereItsChangeStands() {
         val case = StandInComputer.recorded("PhoneTaskFacts.generated.json")["cases"].list.single { it["name"].text == "waiting for your merge" }
         // With no card waiting, pressing the row opens its record.
@@ -427,7 +430,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("task-record").assertIsDisplayed()
         picture("task-record-facts")
         for ((tag, words) in listOf(
-            "model" to "GPT-6.1 Terra", "reasoning" to "High", "change" to "#612", "checks" to "2 passed · 1 skipped in 14m",
+            "model" to "gpt-6.1-terra", "reasoning" to "High", "change" to "#612", "checks" to "2 passed · 1 skipped in 14m",
             "reasoning-note" to "Reasoning one step lower for Quick rigor.",
         )) compose.onNodeWithTag("task-record-$tag").assertTextEquals(words)
     }
