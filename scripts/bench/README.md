@@ -97,7 +97,7 @@ It writes one row per attempt.
 # The whole path at no spend: fixture task, e2e mock provider, stub verifier.
 pnpm bench:attempt --dry-run --out /tmp/attempt-1
 
-# A real task, from a Claude crewmate's own shell (below).
+# A real task (on the machine that runs evals, never this MacBook), from a Claude crewmate's own shell (below).
 pnpm bench:attempt --task <harbor-task-dir> --task-id <id> \
   --repo <git-source> --base <sha> --care quick|default|careful \
   [--pin <provider>/<model>] [--mirror <url>] \
