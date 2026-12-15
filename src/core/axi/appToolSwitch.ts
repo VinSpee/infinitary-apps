@@ -10,8 +10,8 @@ import {
 import type { AppToolWordsMode } from "./appToolWords";
 
 /**
- * Whether a crewmate's bridged app tools reach it as task commands instead of
- * tools (INF-9584 part 6, `switch`; docs/axi-commands.md, "The switch"). Each
+ * Whether a crewmate's bridged app tools, and the first mate's tools, reach it
+ * as commands instead of tools (docs/axi-commands.md, "The switch"). Each
  * runtime has its own switch with an alpha setting and a release setting: an
  * alpha build is one whose version `isAlphaVersion` reads as an alpha, the
  * test the freeze recorder uses, and every other build reads the release
@@ -21,7 +21,7 @@ import type { AppToolWordsMode } from "./appToolWords";
  * them (part 10).
  */
 
-/** The runtimes a crewmate runs on, each with its own switch. */
+/** The runtimes a crewmate or the first mate runs on, each with its own switch. */
 export type AppToolRuntime = "claude" | "pi" | "antigravity";
 
 export type AppToolSwitch = Readonly<
@@ -47,7 +47,7 @@ function runtimeOf(backend: string): AppToolRuntime | undefined {
     : undefined;
 }
 
-/** Whether `backend`'s crewmates are served commands on a build of `version`. */
+/** Whether `backend` serves its crewmates and the first mate commands on a build of `version`. */
 export function appToolCommandsOn(
   backend: string,
   build: { version: string; env: Readonly<Record<string, string | undefined>> },

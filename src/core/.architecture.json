@@ -165,7 +165,7 @@
     {
       "name": "axi",
       "path": "src/core/axi",
-      "about": "The task channel behind a crewmate's commands",
+      "about": "The task channel behind a crewmate's commands, and the first mate's command tool",
       "group": "A crewmate's reach"
     },
     {
@@ -444,6 +444,11 @@
       "why": "turns Keep going on credits where the account lives"
     },
     {
+      "from": "quota",
+      "to": "axi",
+      "why": "names the first mate's tools in an allowance reader offer"
+    },
+    {
       "from": "computers",
       "to": "devices",
       "why": "reads and changes a computer's own sign-ins"
@@ -487,6 +492,11 @@
       "from": "workspace",
       "to": "computers",
       "why": "retires a closed task's copy by the one rule"
+    },
+    {
+      "from": "workspace",
+      "to": "axi",
+      "why": "names the first mate's tools in a project refusal"
     },
     {
       "from": "computers",
@@ -541,7 +551,7 @@
     {
       "from": "orchestrator",
       "to": "axi",
-      "why": "grants a session's bound app tools to the task channel, reads each runtime's commands switch and names bridged app tools through the words helper"
+      "why": "grants a session's bound app tools to the task channel, serves the first mate its command tool, reads each runtime's commands switch and names app tools through the words helper"
     },
     {
       "from": "storage",
@@ -624,6 +634,11 @@
       "why": "raises correction cards on the host's clock"
     },
     {
+      "from": "decisions",
+      "to": "axi",
+      "why": "names the first mate's tools in a correction's case"
+    },
+    {
       "from": "orchestrator",
       "to": "decisions",
       "why": "screens automation events, reads cards and judges offered merges against standing directions"
@@ -652,6 +667,11 @@
       "from": "devices",
       "to": "connection",
       "why": "reaches paired computers"
+    },
+    {
+      "from": "devices",
+      "to": "axi",
+      "why": "names the first mate's tools in a pairing refusal"
     },
     {
       "from": "devices",
@@ -856,7 +876,7 @@
     {
       "from": "integrations",
       "to": "axi",
-      "why": "checks the task channel's key"
+      "why": "checks the task channel's key and names the first mate's tools in wakes"
     },
     {
       "from": "integrations",
@@ -906,7 +926,7 @@
     {
       "from": "knowledge",
       "to": "axi",
-      "why": "names bridged crewmate tools in brief text"
+      "why": "names bridged crewmate tools in brief text and the first mate's in refusals"
     },
     {
       "from": "knowledge",
@@ -1391,7 +1411,7 @@
     {
       "from": "tasks",
       "to": "axi",
-      "why": "names task commands in transcripts and bridged app tools in validation refusals"
+      "why": "names task commands in transcripts, and app tools in the crew's and the first mate's refusals"
     },
     {
       "from": "forge",
@@ -1406,7 +1426,7 @@
     {
       "from": "pi",
       "to": "axi",
-      "why": "names bridged app tools in crewmate prompts and tool descriptions"
+      "why": "names app tools in the crew's and the first mate's prompts, tool descriptions and refusals"
     },
     {
       "from": "prompts",
@@ -1891,7 +1911,7 @@
     {
       "from": "axi",
       "to": "session",
-      "why": "checks an app tool's arguments against its schema"
+      "why": "checks an app tool's arguments against its schema and pages the first mate's command answers"
     },
     {
       "from": "task commands",
@@ -2576,7 +2596,7 @@
     {
       "from": "policy",
       "to": "axi",
-      "why": "recognizes bridged app tool commands"
+      "why": "recognizes bridged app tool commands and names the first mate's in refusals"
     },
     {
       "from": "policy",

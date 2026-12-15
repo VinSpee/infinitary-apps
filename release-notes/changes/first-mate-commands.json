@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "first-mate-commands",
+      "reason": "Changes only how the first mate reaches the app's own tools in alpha builds: as commands through one tool instead of a tool each. Cards, tasks and every view stay the same, and release builds are unchanged."
+    }
+  ]
+}
