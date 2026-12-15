@@ -267,6 +267,9 @@ export function servedContext(body: string): Record<string, unknown> | undefined
   return undefined;
 }
 
+/** The block Claude's client puts before the host's own words in a conversation's first message. */
+const CLIENT_REMINDER = /^<system-reminder>\n[\s\S]*?\n<\/system-reminder>\s*/;
+
 /**
  * The request's latest input, as the host framed it, and the results of
  * its tool loop so far. Only the newest user message is read: an earlier
@@ -279,7 +282,8 @@ export function latestServedTurn(body: string): ServedTurn | undefined {
   const messages = providerMessages(body);
   let at = messages.length - 1;
   while (at >= 0 && messages[at]?.role !== "user") at -= 1;
-  const segments = at >= 0 ? parseServedInput((messages[at] as ProviderMessage).text) : null;
+  const text = (messages[at]?.text ?? "").replace(CLIENT_REMINDER, "");
+  const segments = parseServedInput(text);
   if (!segments) return undefined;
   return {
     segments,
