@@ -118,6 +118,41 @@ describe("a first mate whose runtime's switch is on", () => {
     );
   });
 
+  it("reads no bare tool name in its instructions, a verb's help or a refusal", async () => {
+    const { agent, specs } = setup({ appToolCommands: () => true });
+    await agent.converse("what is open?");
+    const spec = specs[0] as SessionSpec;
+    const run = async (command: string) => {
+      const tool = spec.tools.find((entry) => entry.name === "app_command");
+      try {
+        return (await tool?.run({ command }))?.text ?? "";
+      } catch (error) {
+        return (error as Error).message;
+      }
+    };
+    const refused = {
+      "infinitary-crew-axi steer --task-id INF-9 --message 'go on'": "infinitary-crew-axi status",
+      "infinitary-task-axi update --task INF-9 --title 'New name'": "infinitary-task-axi tasks",
+      "infinitary-card-axi emit --title 'Done' --body '<p>Done.</p>' --task-id INF-9":
+        "infinitary-task-axi tasks",
+      "infinitary-crew-axi spawn --title 'A page' --goal 'Add it' --user-words 'what is open?' --shape '{\"runs_on_ask\":\"nowhere\"}'":
+        "infinitary-app-axi state",
+    };
+    const refusals: string[] = [];
+    for (const [line, way] of Object.entries(refused)) {
+      const refusal = await run(line);
+      expect(refusal, line).toContain(way);
+      refusals.push(refusal);
+    }
+    const help = await run("infinitary-task-axi update --help");
+    expect(help).toContain("infinitary-task-axi tasks with projects");
+    // The instructions' list gives each command beside its tool's name, as "tool: `command`".
+    for (const text of [spec.instructions.base, help, ...refusals])
+      expect(text).not.toMatch(
+        /(?<!-axi )\b(?:(?:tasks|knowledge|integrations) (?:tool|query)|tasks (?:by key|with projects)|(?:one|never|[Uu]se) personalize|crew_status|app_state|update_task)\b(?!: `)/,
+      );
+  });
+
   it("starts a crewmate on the brief it would have had", async () => {
     const start = async (commands: boolean) => {
       const { agent, specs, crewSpecs, tasks } = setup({ appToolCommands: () => commands });

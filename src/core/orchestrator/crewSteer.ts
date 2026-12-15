@@ -78,6 +78,9 @@ import {
  * crew's state through `CrewCore`.
  */
 /** A steer's source once checked: its card reference names a lifecycle. */
+/** A steer the task cannot take now, in `steerRefusal`'s words. */
+class SteerRefused extends Error {}
+
 type CheckedSteerSource = Omit<
   NonNullable<Parameters<CrewSteer["steerCrewmate"]>[3]>,
   "response"
@@ -579,7 +582,11 @@ export class CrewSteer {
         onHeld,
         attachedFiles,
       ),
-    );
+    ).catch((caught: unknown) => {
+      // A refusal answers the sender, so it is worded again outside the task's words.
+      if (!(caught instanceof SteerRefused)) throw caught;
+      throw new Error(this.steerRefusal(taskId, given.actor) ?? caught.message);
+    });
   }
 
   private async steerInWords(
@@ -961,7 +968,7 @@ export class CrewSteer {
     if (held) {
       if (!task?.session || task.turn.closing) {
         const refused = this.steerRefusal(taskId, given.actor);
-        if (refused) throw new Error(refused);
+        if (refused) throw new SteerRefused(refused);
       }
       noteSend(this.core, taskId, sender);
       const id = enqueue();
@@ -1051,7 +1058,7 @@ export class CrewSteer {
     }
     const refused = this.steerRefusal(taskId, given.actor);
     const record = this.core.options.tasks.get(taskId);
-    if (refused || !record) throw new Error(refused);
+    if (refused || !record) throw new SteerRefused(refused);
     noteSend(this.core, taskId, sender);
     if (given.actor !== "supervisor" && (this.waitsToStart(record) || this.opensNow(record))) {
       const queued = enqueue();

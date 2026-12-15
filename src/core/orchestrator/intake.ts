@@ -12,7 +12,7 @@ import {
 } from "@shared/routingPolicy";
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { shortTaskTitle, shortTitleRefusal, taskTitleRefusal } from "@shared/taskTitle";
-import { keepAppToolMentions, seatTool } from "../axi/appToolWords";
+import { keepAppToolMentions, seatTool, seatWords } from "../axi/appToolWords";
 import type { MessageFile } from "../overflow";
 import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
@@ -949,7 +949,7 @@ export class TaskIntake {
     const record = this.options.tasks.resolve(ref);
     if (!record) {
       throw new Error(
-        `Unknown task "${ref}" in ${param}. Use a task id or key from the context's crew, ${seatTool("crew_status")}, or the tasks tool.`,
+        `Unknown task "${ref}" in ${param}. Use a task id or key from the context's crew, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`,
       );
     }
     return record;

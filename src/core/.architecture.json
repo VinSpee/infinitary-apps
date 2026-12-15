@@ -926,7 +926,7 @@
     {
       "from": "knowledge",
       "to": "axi",
-      "why": "names bridged crewmate tools in brief text and the first mate's in refusals"
+      "why": "names bridged crewmate tools in brief text and the first mate's in context and refusals"
     },
     {
       "from": "knowledge",
@@ -2596,7 +2596,7 @@
     {
       "from": "policy",
       "to": "axi",
-      "why": "recognizes bridged app tool commands and names the first mate's in refusals"
+      "why": "recognizes bridged app tool commands"
     },
     {
       "from": "policy",

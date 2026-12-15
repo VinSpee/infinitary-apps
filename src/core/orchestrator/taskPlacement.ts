@@ -567,6 +567,7 @@ export class TaskPlacement {
         const ownName = machines?.ownNameOf?.(id);
         return { id, name: machines?.nameOf(id) ?? id, ...(ownName ? { ownName } : {}) };
       }),
+      seatTool("app_state"),
     );
     if (resolved !== AUTOMATIC_COMPUTER && resolved !== RUNS_ON_THIS_MAC && machines)
       if (!this.takesNewWork(resolved))

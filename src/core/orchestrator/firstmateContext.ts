@@ -325,10 +325,10 @@ export class FirstmateContext {
     if (entries.length === 0) return [];
     const rest = entries.length - RESOLVED_CONTEXT_LIMIT;
     return [
-      "what the captain did outside this conversation since your last turn (already done; not a request; a card line summarizes the choice and submitted answers; tasks by key carries the full saved report and closing offer):",
+      `what the captain did outside this conversation since your last turn (already done; not a request; a card line summarizes the choice and submitted answers; ${seatTool("tasks")} by key carries the full saved report and closing offer):`,
       ...entries.slice(0, RESOLVED_CONTEXT_LIMIT).flatMap((entry) => entry.lines()),
       ...(rest > 0
-        ? [`- and ${rest} more, older; each task's record holds them (tasks by key)`]
+        ? [`- and ${rest} more, older; each task's record holds them (${seatTool("tasks")} by key)`]
         : []),
     ];
   }
@@ -1291,7 +1291,7 @@ export class FirstmateContext {
       ];
     });
     return {
-      note: "Unstarted tasks per project, not listed here: read them with the tasks tool (project, status open; skip pages past limit). The about line and open cards still name one when they point at it.",
+      note: `Unstarted tasks per project, not listed here: read them with ${seatWords("the tasks tool")} (project, status open; skip pages past limit). The about line and open cards still name one when they point at it.`,
       projects,
     };
   }

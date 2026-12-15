@@ -7,7 +7,7 @@ What the first mate is now told, while its runtime's switch is on (alpha builds;
 
 - It holds `app_command`, which runs the app's own commands and no other program, and `read_more`.
 - The prompt lists each command's verb with its call template and what it is for, beside the tool's name that a saved direction or an older message may use.
-- It reads a verb's whole help before that verb's first call in a conversation, and again after a summary. The help is the tool's own description and parameters, word for word.
+- It reads a verb's whole help before that verb's first call in a conversation, and again after a summary. The help is the tool's own description and parameters, with each tool they name written as its command.
 - Every sentence that named a tool names its command: the prompt, the tools' own words, wakes, context and refusals.
 
 No rule is added, dropped or moved: each stays in the core, its tool's description, now read as help, or the refusal that states it.

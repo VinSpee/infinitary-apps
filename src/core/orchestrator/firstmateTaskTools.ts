@@ -3,7 +3,7 @@ import { standingOverride } from "@shared/holds";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import type { BacklogStart } from "@shared/taskQueue";
 import { cutText } from "@shared/textCut";
-import { seatTool } from "../axi/appToolWords";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import type { TaskToolsDelegate } from "../pi/taskTools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { tagWaitWords } from "../tasks/planChain";
@@ -89,7 +89,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
     const record = tasks.resolve(ref);
     if (!record) {
       throw new Error(
-        `Unknown task "${ref}". Use a task id or key from the context's crew, ${seatTool("crew_status")}, or the tasks tool.`,
+        `Unknown task "${ref}". Use a task id or key from the context's crew, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`,
       );
     }
     return record;

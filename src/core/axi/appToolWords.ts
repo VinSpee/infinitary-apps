@@ -81,15 +81,32 @@ export function seatTool(tool: SeatToolName): string {
   return storedMode() === "seat" ? (seatCommandWords(tool) ?? tool) : tool;
 }
 
-/** Names prose also uses as ordinary words, which `inSeatCommands` therefore leaves alone. */
-const DISTINCTIVE_SEAT_TOOL = new RegExp(
-  `(?<![\\w{:/.-])(?:${SEAT_TOOL_NAMES.filter((name) => name.includes("_")).join("|")})(?!\\w)`,
+/**
+ * A first mate tool named in fixed text. Prose also uses `tasks`, `knowledge`
+ * and `integrations` as ordinary words, so those count only in wording that
+ * can mean nothing but the tool; other text names them through `seatTool`.
+ * A name already written as its command's verb is left alone, so rewording
+ * twice changes nothing.
+ */
+const NAMED_SEAT_TOOL = new RegExp(
+  [
+    "(?:[Tt]he )?(?<named>tasks|knowledge|integrations) (?:tool|query)(?!\\w)",
+    "tasks(?= by key\\b| with projects\\b| key read\\b|/crew_status\\b)",
+    "(?<=\\w_\\w+, or )tasks(?!\\w)",
+    "integrations(?= shows only\\b| read the same\\b)",
+    `(?:personalize|${SEAT_TOOL_NAMES.filter((name) => name.includes("_")).join("|")})(?!\\w)`,
+  ]
+    .map((wording) => `(?<![\\w{:.-]|(?<!tasks)/)(?<!-axi )${wording}`)
+    .join("|"),
   "g",
 );
 
 /** Fixed app text, such as a prompt or a tool's description, with each first mate tool it names as its command. */
 export function inSeatCommands(text: string): string {
-  return text.replace(DISTINCTIVE_SEAT_TOOL, (tool) => seatCommandWords(tool) ?? tool);
+  return text.replace(
+    NAMED_SEAT_TOOL,
+    (mention, named?: string) => seatCommandWords(named ?? mention) ?? mention,
+  );
 }
 
 /**

@@ -10,6 +10,7 @@ import type { FmEvent } from "@shared/events";
 import { HEARTBEAT_RULE_ID } from "@shared/heartbeat";
 import type { DecisionRecord } from "@shared/provenance";
 import { cutText } from "@shared/textCut";
+import { seatWords } from "../axi/appToolWords";
 import type { InboxRow } from "../storage/inboxStore";
 import type {
   CarriedNotes,
@@ -1363,7 +1364,7 @@ export class Scheduler {
     const found = this.options.events?.find(spec.integration, spec.event);
     if (!found) {
       throw new Error(
-        `Nothing connected tells "${spec.event}" from "${spec.integration}". The integrations tool lists each one's events.`,
+        `Nothing connected tells "${spec.event}" from "${spec.integration}". ${seatWords("The integrations tool")} lists each one's events.`,
       );
     }
     if (

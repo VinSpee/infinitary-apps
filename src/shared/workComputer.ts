@@ -13,6 +13,7 @@ import { RUNS_ON_THIS_MAC } from "./repos";
 export function resolveWorkComputer(
   asked: string,
   computers: readonly (Pick<DeviceView, "id" | "name"> & { ownName?: string | undefined })[],
+  stateTool = "app_state",
 ): string {
   const selector = asked.trim();
   if (
@@ -29,7 +30,7 @@ export function resolveWorkComputer(
     throw new Error(
       `More than one computer that runs work is named "${selector}". Use its deviceId: ${matches.map((computer) => `${computer.name} (${computer.id})`).join(", ")}.`,
     );
-  throw new Error("No computer that runs work has that deviceId. Look with app_state.");
+  throw new Error(`No computer that runs work has that deviceId. Look with ${stateTool}.`);
 }
 
 /**

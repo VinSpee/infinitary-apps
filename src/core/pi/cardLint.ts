@@ -838,7 +838,7 @@ export const NOTE_NAMES_TASK_REFUSAL =
 
 /** A typed fact: a related task must name a record. */
 export function unknownRelatedRefusal(ref: string): string {
-  return `unknown related task "${ref}"; use a task id or key from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or the tasks tool.`;
+  return `unknown related task "${ref}"; use a task id or key from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`;
 }
 
 /**
@@ -898,7 +898,7 @@ export function steerNotAnswerRefusal(
     ? // i18n-exempt: a refusal served to the first mate model alone, which stays English
       " When this card answers the message the captain typed to you, send it again with answering true instead."
     : "";
-  return `task ${taskId} already has its crewmate's card "${card.title}" (${card.id}) on screen: write on that card instead of a second one beside it. Read it with tasks card, then ${seatTool("emit_card")} with id ${card.id}: with its expected_revision to revise it, or with reply alone to answer in its thread. Steer the crewmate with ${seatTool("steer_crewmate")} when the work is its to do.${answer}`;
+  return `task ${taskId} already has its crewmate's card "${card.title}" (${card.id}) on screen: write on that card instead of a second one beside it. Read it with ${seatTool("tasks")} card, then ${seatTool("emit_card")} with id ${card.id}: with its expected_revision to revise it, or with reply alone to answer in its thread. Steer the crewmate with ${seatTool("steer_crewmate")} when the work is its to do.${answer}`;
 }
 
 /**
@@ -913,7 +913,7 @@ export function lintFirstmateCard(card: EmittedCard, context: CardLintContext): 
   // the first mate's own card and names no task, apart from a review relay
   // (INF-2714); its tasks ride `related`, each of which must name a record.
   if (card.taskId && context.taskExists && !context.taskExists(card.taskId)) {
-    return `unknown task_id "${card.taskId}"; use a task id from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or the tasks tool.`;
+    return `unknown task_id "${card.taskId}"; use a task id from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`;
   }
   if (
     card.actions.length === 0 &&

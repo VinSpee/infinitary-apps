@@ -5,6 +5,7 @@ import {
   appToolWordsMode,
   BRIDGED_APP_TOOL_NAMES,
   DISTINCTIVE_BRIDGED_APP_TOOLS,
+  inSeatCommands,
   keepAppToolMentions,
   renderAppToolMentions,
   renderKeptAppToolMentions,
@@ -103,5 +104,33 @@ describe("a kept brief", () => {
     expect(renderKeptAppToolMentions("They typed {{tool:x}}.", "commands")).toBe(
       "They typed {{tool:x}}.",
     );
+  });
+});
+
+// Intent: INF-10069's approved plan, part `firstmate-commands`: "Served words name commands".
+describe("fixed text in the first mate's commands", () => {
+  it("names a tool by its command where the wording can only mean the tool, once", () => {
+    const REWORDED = {
+      "Use crew_status, or the tasks query, which reads the backlog.":
+        "Use infinitary-crew-axi status, or infinitary-task-axi tasks, which reads the backlog.",
+      "Read saved plans with tasks by key.":
+        "Read saved plans with infinitary-task-axi tasks by key.",
+      "Search it with the knowledge tool.": "Search it with infinitary-knowledge-axi search.",
+      "The integrations tool lists each one's events.":
+        "infinitary-app-axi integrations lists each one's events.",
+      "Read the result through tasks/crew_status.":
+        "Read the result through infinitary-task-axi tasks/infinitary-crew-axi status.",
+      "Use personalize to remove a panel.": "Use infinitary-app-axi personalize to remove a panel.",
+    };
+    for (const [tools, commands] of Object.entries(REWORDED)) {
+      expect(inSeatCommands(tools)).toBe(commands);
+      expect(inSeatCommands(commands)).toBe(commands);
+    }
+  });
+
+  it("leaves the same words alone where they are prose", () => {
+    const prose =
+      "Name the tasks by their keys, move tasks with no project, search their saved knowledge, and open Settings, such as integrations and inbox.";
+    expect(inSeatCommands(prose)).toBe(prose);
   });
 });

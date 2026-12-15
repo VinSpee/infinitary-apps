@@ -324,7 +324,8 @@ The answers are the tools' own, pictures included, and are not reshaped as a cre
 
 The prompt lists each held verb once: the tool's name, its call template and what it is for (`seatCommandsNote`), then asks for `<command> <verb> --help --full` before a verb's first call in a conversation and again after a summary, since that help holds the rules a typed tool's description gave.
 Everything the first mate reads names its commands: the prompt and the tools' descriptions through `inSeatCommands`, and wakes, context and refusals through `seatTool` and `seatWords` (`src/core/axi/appToolWords.ts`), asked at each mention because a wake can be written before the conversation opens.
-`inSeatCommands` rewords only names with an underscore, so text naming `tasks`, `knowledge`, `integrations` or `personalize` calls `seatTool`.
+Prose also uses `tasks`, `knowledge` and `integrations` as ordinary words, so `inSeatCommands` rewords those only in wording that can mean nothing but the tool, such as "the tasks tool" or "tasks by key"; text naming one any other way calls `seatTool`.
+A steer's refusal answers its sender, so it is worded in the sender's words, never in those of the task it was meant for.
 A saved direction, an older message or a wake kept from before the switch may still name a tool; the prompt's list gives its command.
 A person's own words are never reworded.
 

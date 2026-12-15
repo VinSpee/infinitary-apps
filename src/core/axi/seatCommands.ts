@@ -276,7 +276,7 @@ async function runLine(
 
 /**
  * The command tool over the first mate's typed `tools`; `heard` hears each one
- * a line runs. A tool no command names is the caller's to keep serving.
+ * a line runs. It reaches only the tools a command names.
  */
 export function seatCommandTool(tools: readonly BoundTool[], heard?: SeatToolHeard): BoundTool {
   const held = new Map(tools.map((tool) => [tool.name, tool]));
