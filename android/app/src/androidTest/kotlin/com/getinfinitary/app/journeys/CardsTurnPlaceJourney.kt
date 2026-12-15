@@ -108,13 +108,16 @@ class CardsTurnPlaceJourney : CardLayoutJourney() {
         else "on its side, read in its body, the body stands at $body, not at the top of the view $area\n${dump()}"
     }
 
-    /** Runs `change`, which makes the window again, then waits for the new window's card to show `drawn` and rest. */
+    /**
+     * Runs `change`, which makes the window again, then waits for the new window's card to show `drawn` and rest. A card
+     * that came back somewhere else may never show `drawn`; the checks after the wait name where it stands.
+     */
     private fun remade(card: Listed, why: String, drawn: BySelector, change: () -> Unit) {
         val before = resumed()
         change()
         if (!CardNodes.waitUntil(REACH_MS) { resumed().let { it != null && it !== before } })
             fail("The window was never made again after $why\n${dump()}")
-        requireVisible(By.res("card-${card.id}").hasDescendant(drawn), "the card drawn after $why", REACH_MS)
+        waitFor(By.res("card-${card.id}").hasDescendant(drawn), REACH_MS)
         settled(card)
     }
 
