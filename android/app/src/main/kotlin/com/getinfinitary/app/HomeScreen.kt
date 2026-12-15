@@ -418,10 +418,10 @@ private fun CardRow(
 }
 
 /**
- * The key Home's pager keeps a card's page under, and with it the page's saved state, the card's scroll among it, for as
- * long as Home lives. A card that comes back to the stack under its id is a new opening with a new lifecycle
- * (docs/card-evidence.md), so keying by the opening too opens it at its top, as the iPhone draws it anew, while a revision
- * in place and a turn of the phone keep its place.
+ * The key Home's pager keeps a card's page under, and with it the page's saved state, the card's place and its body's last
+ * height among it (`KeepCardPlace`), for as long as Home lives. A card that comes back to the stack under its id is a new
+ * opening with a new lifecycle (docs/card-evidence.md), so keying by the opening too opens it at its top, as the iPhone
+ * draws it anew, while a revision in place and a turn of the phone keep its place.
  */
 private fun pageKey(card: PhoneCard): Any = "${card.id} ${card.lifecycleId.orEmpty()}"
 
@@ -518,6 +518,9 @@ private fun CardPage(
     val sets by session.homeTakesPictureSets.collectAsState()
     val threads by session.threads.collectAsState()
     var height by remember { mutableIntStateOf(0) }
+    // The body's height as it last drew, kept with the page: a page made again holds the body's place at that height until
+    // its body draws, so the card is as tall as it was when its place comes back (`KeepCardPlace`).
+    var keptHeight by rememberSaveable { mutableIntStateOf(0) }
     var reading by remember { mutableStateOf<JsonElement?>(null) }
     var busy by remember { mutableStateOf(false) }
     // A picture, diagram, recording or proof log the body asked to open.
@@ -536,7 +539,7 @@ private fun CardPage(
     // The body view that drew, while the card still holds it: a body built again, or put down and built later, draws again
     // before the card counts as drawn.
     var drewBody by remember { mutableStateOf<CardBody?>(null) }
-    val bodyDrawn: (Int) -> Unit = { bodies[card.id] = (it * density).toInt(); height = it }
+    val bodyDrawn: (Int) -> Unit = { bodies[card.id] = (it * density).toInt(); height = it; keptHeight = it }
     // The version whose body stopped answering while shown, as the iPhone keeps a body by its offer: the card shows that it
     // stopped, with Retry, until Retry or a new version of the card, and its choices send the last saved answers until then.
     var retries by remember { mutableIntStateOf(0) }
@@ -559,6 +562,13 @@ private fun CardPage(
     val scroll = rememberScrollState()
     // Where the body starts in the scroller's content, in pixels, as last placed.
     val bodyTop = remember { floatArrayOf(0f) }
+    // Where the body's place, the body or what holds its place, starts and ends in the scroller's content, in pixels.
+    var bodySpan by remember { mutableStateOf(0 to 0) }
+    val placesBody = Modifier.onPlaced {
+        val top = it.positionInParent().y
+        bodyTop[0] = top
+        bodySpan = top.toInt() to top.toInt() + it.size.height
+    }
     // A place in the body, in its dp from the body's top: the question a step went to or a note revealed from the thread,
     // brought to the middle of the scroller's room, or to its top when taller than the room, as the iPhone's
     // `CardBodyView.reveal` and its note reveal do.
@@ -698,6 +708,7 @@ private fun CardPage(
         if (typingHere) typing.card = card.id
         onDispose { if (typing.card == card.id) typing.card = null }
     }
+    KeepCardPlace(scroll, typingHere) { bodySpan }
     // Turning the phone makes the activity again, which drops the focus: a reply that held the keyboard as the window went
     // takes it back. The focus comes before the new window holds the window's focus: a window that gains it with no text
     // field focused has the system put the keyboard down, and a show asked before the field's input reaches the system
@@ -1123,18 +1134,21 @@ private fun CardPage(
                 }
                 if (card.isPast) PastEnding(card)
                 val bodyHeight = if (height > 0) height.dp else 48.dp
+                // Until the body draws in this page, its place stands at the height it last drew; the WebView itself keeps the
+                // placeholder's height until then, since Home's frost counts only the heights bodies drew (`PhoneGpu`).
+                val bodyPlace = if (height > 0) 0.dp else keptHeight.dp
                 // A revision keeps the card's id, and the body is built with the card it mounts and the offer its own choices
                 // send. The computer gives a card a new offer whenever anything it shows changes, so a new offer, lifecycle,
                 // ending or marks build the body again; the drafts' fill carries the answers already given across.
                 // A card past the cap holds its body's last height with no page, so the row keeps its place without a WebView.
                 // A stopped body's notice takes its place, and Retry builds the body again from the drafts' fill.
                 val bodyKey = listOf(card.offerId, card.lifecycleId, card.body, card.actions, card.isPast, card.value["changes"], dark, colorTheme, WebRenderer.generation)
-                if (!keepsBody) Box(Modifier.fillMaxWidth().height(bodyHeight).testTag("card-body-held"))
+                if (!keepsBody) Box(placesBody.fillMaxWidth().height(maxOf(bodyHeight, bodyPlace)).testTag("card-body-held"))
                 else if (stopped) CardStopped(saved = reading["of"].numeric != null, enabled = !busy) { reading = null; retries += 1 }
                 // The key wraps the Box holding the body and the note editor, so a body drawn again replaces the whole Box in the
                 // column. A Box that stayed while its keyed body left it crashed Compose's next placement ("LayoutNode should be
                 // attached to an owner") as a card drew its body again.
-                else if (CardBody.supported) key(bodyKey) { Box(Modifier.onPlaced { bodyTop[0] = it.positionInParent().y }.fillMaxWidth()) { AndroidView(
+                else if (CardBody.supported) key(bodyKey) { Box(placesBody.fillMaxWidth().heightIn(min = bodyPlace)) { AndroidView(
                     modifier = Modifier.fillMaxWidth().height(bodyHeight).padding(horizontal = PhoneTheme.space4)
                         .onSizeChanged { bodyWidth = it.width / density }.testTag("card-body")
                         .onGloballyPositioned { placed -> placedIn(placed)?.let { bodyAt = it.top } }

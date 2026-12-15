@@ -89,6 +89,9 @@ export const ANDROID_PARTS = [
   // A card's live reads: it reads the shown card's body through `CardBodyJourney`, which it shares only with the keyboard parts.
   { name: "cards-reads", test: "com.getinfinitary.app.journeys.CardsReadsJourney", iphone: "cards-reads", owns: [CARD_BODY] },
   { name: "cards-place", test: "com.getinfinitary.app.journeys.CardsPlaceJourney", iphone: "cards-place" },
+  // A card's place through a turn and a new look, each of which makes Android's window again while the iPhone keeps its
+  // own: an Android-only device check.
+  { name: "cards-turn-place", test: "com.getinfinitary.app.journeys.CardsTurnPlaceJourney" },
   // The iPhone's file parts: they share `TalkJourney`, which stands the emulator's night mode, rotation and app language
   // in for the simulator controls, so a change to it reaches these parts alone.
   { name: "cards-files", test: "com.getinfinitary.app.journeys.CardsFilesJourney", iphone: "cards-files", owns: [TALK_JOURNEY] },

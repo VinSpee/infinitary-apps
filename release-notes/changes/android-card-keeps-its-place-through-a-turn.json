@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-card-keeps-its-place-through-a-turn",
+      "reason": "On Android, a Home card read part way down keeps its place when the phone turns and turns back or its look changes to dark or light, and when the pager or a refusal brings its page back, instead of falling back toward its top; no Android build is released to anyone yet, so nobody using Infinitary can see it."
+    }
+  ]
+}

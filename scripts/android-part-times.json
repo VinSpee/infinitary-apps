@@ -34,6 +34,7 @@
   "cards-run": 73587,
   "cards-reads": 46684,
   "cards-place": 69311,
+  "cards-turn-place": 150000,
   "cards-files": 53120,
   "task-files": 121239,
   "sent-rows": 63922,
