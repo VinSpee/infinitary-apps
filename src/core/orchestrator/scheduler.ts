@@ -1364,6 +1364,7 @@ export class Scheduler {
     const found = this.options.events?.find(spec.integration, spec.event);
     if (!found) {
       throw new Error(
+        // i18n-exempt: served to the first mate in English
         `Nothing connected tells "${spec.event}" from "${spec.integration}". ${seatWords("The integrations tool")} lists each one's events.`,
       );
     }

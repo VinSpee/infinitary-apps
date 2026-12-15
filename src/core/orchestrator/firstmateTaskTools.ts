@@ -89,6 +89,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
     const record = tasks.resolve(ref);
     if (!record) {
       throw new Error(
+        // i18n-exempt: served to the first mate in English
         `Unknown task "${ref}". Use a task id or key from the context's crew, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`,
       );
     }

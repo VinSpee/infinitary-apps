@@ -838,6 +838,7 @@ export const NOTE_NAMES_TASK_REFUSAL =
 
 /** A typed fact: a related task must name a record. */
 export function unknownRelatedRefusal(ref: string): string {
+  // i18n-exempt: served to the first mate in English
   return `unknown related task "${ref}"; use a task id or key from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`;
 }
 
@@ -913,6 +914,7 @@ export function lintFirstmateCard(card: EmittedCard, context: CardLintContext): 
   // the first mate's own card and names no task, apart from a review relay
   // (INF-2714); its tasks ride `related`, each of which must name a record.
   if (card.taskId && context.taskExists && !context.taskExists(card.taskId)) {
+    // i18n-exempt: served to the first mate in English
     return `unknown task_id "${card.taskId}"; use a task id from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or ${seatWords("the tasks tool")}.`;
   }
   if (

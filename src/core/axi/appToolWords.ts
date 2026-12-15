@@ -88,6 +88,7 @@ export function seatTool(tool: SeatToolName): string {
  * A name already written as its command's verb is left alone, so rewording
  * twice changes nothing.
  */
+// i18n-exempt: matches wording served to the first mate in English
 const NAMED_SEAT_TOOL = new RegExp(
   [
     "(?:[Tt]he )?(?<named>tasks|knowledge|integrations) (?:tool|query)(?!\\w)",
