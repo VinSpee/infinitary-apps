@@ -94,7 +94,9 @@ const NAMED_SEAT_TOOL = new RegExp(
     "(?:[Tt]he )?(?<named>tasks|knowledge|integrations) (?:tool|query)(?!\\w)",
     "tasks(?= by key\\b| with projects\\b| key read\\b|/crew_status\\b)",
     "(?<=\\w_\\w+, or )tasks(?!\\w)",
-    "integrations(?= shows only\\b| read the same\\b)",
+    "(?<=the task board or )tasks(?!\\w)",
+    "integrations(?= shows only\\b| read the same\\b| lists it\\b)",
+    "(?<=event_filter from )integrations(?!\\w)",
     `(?:personalize|${SEAT_TOOL_NAMES.filter((name) => name.includes("_")).join("|")})(?!\\w)`,
   ]
     .map((wording) => `(?<![\\w{:.-]|(?<!tasks)/)(?<!-axi )${wording}`)

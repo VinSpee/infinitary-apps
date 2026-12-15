@@ -77,10 +77,10 @@ import {
  * reach line a task's own computer coming back announces. Shares the
  * crew's state through `CrewCore`.
  */
-/** A steer's source once checked: its card reference names a lifecycle. */
 /** A steer the task cannot take now, in `steerRefusal`'s words. */
 class SteerRefused extends Error {}
 
+/** A steer's source once checked: its card reference names a lifecycle. */
 type CheckedSteerSource = Omit<
   NonNullable<Parameters<CrewSteer["steerCrewmate"]>[3]>,
   "response"

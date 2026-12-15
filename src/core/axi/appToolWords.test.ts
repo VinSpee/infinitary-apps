@@ -118,6 +118,12 @@ describe("fixed text in the first mate's commands", () => {
       "Search it with the knowledge tool.": "Search it with infinitary-knowledge-axi search.",
       "The integrations tool lists each one's events.":
         "infinitary-app-axi integrations lists each one's events.",
+      "Linear is already connected; integrations lists it.":
+        "Linear is already connected; infinitary-app-axi integrations lists it.",
+      "on_event (integration/event; event_filter from integrations).":
+        "on_event (integration/event; event_filter from infinitary-app-axi integrations).",
+      "Read its key from the task board or tasks.":
+        "Read its key from the task board or infinitary-task-axi tasks.",
       "Read the result through tasks/crew_status.":
         "Read the result through infinitary-task-axi tasks/infinitary-crew-axi status.",
       "Use personalize to remove a panel.": "Use infinitary-app-axi personalize to remove a panel.",
