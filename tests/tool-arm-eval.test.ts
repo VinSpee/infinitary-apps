@@ -10,6 +10,7 @@ import {
 } from "../scripts/evals/beforeAfterPictures.ts";
 import {
   commandShell,
+  type RecordedRefusal,
   reachedToolsOf,
   SHELL_STAND_IN,
   shellCallOf,
@@ -116,17 +117,60 @@ describe("what each arm serves", () => {
     }
   });
 
-  it("keeps a first mate's tools the same in both arms", async () => {
+  // Intent: INF-10099's brief - the first mate's live evaluations run in both modes, the commands
+  // one through the app's own command tool with every call still reaching the case's tools.
+  it("serves a first mate its typed tools in the tools arm and its command tool alone in the commands arm", async () => {
     const tools = await hostIn("tools", firstmateCase);
     const commands = await hostIn("commands", firstmateCase);
     try {
-      expect(commands.spec.tools.map((tool) => tool.name)).toEqual(
-        tools.spec.tools.map((tool) => tool.name),
+      expect(tools.spec.tools.map((tool) => tool.name)).toEqual(
+        expect.arrayContaining(["create_task", "spawn_crewmate", "emit_card", "app_state"]),
       );
-      expect(commands.spec.tools.map((tool) => tool.name)).not.toContain(SHELL_STAND_IN);
+      expect(commands.spec.tools.map((tool) => tool.name)).toEqual(["app_command"]);
+      expect(tools.spec.instructions.base).not.toContain("infinitary-crew-axi spawn");
+      expect(commands.spec.instructions.base).toContain(
+        "- spawn_crewmate: `infinitary-crew-axi spawn",
+      );
+      // The case serves no such tool, so its list names no such command.
+      expect(commands.spec.instructions.base).not.toContain("- locate_project:");
+      expect(commands.prompt).not.toMatch(/\b(?:spawn_crewmate|create_task|update_task)\b/);
     } finally {
       await tools.close();
       await commands.close();
+    }
+  });
+
+  it("records each tool a first mate's command line reached, and what stopped one that ran nothing", async () => {
+    const host = await hostIn("commands", firstmateCase);
+    const run = async (command: string) => {
+      const answer = await host.spec.tools[0]!.run({ command }).catch(
+        (error: RecordedRefusal) => error,
+      );
+      const details = answer.details as ToolOutput["details"];
+      return {
+        shell: shellCallOf({ text: "", details }),
+        reached: reachedToolsOf({ text: "", details }),
+      };
+    };
+    try {
+      const read = await run("infinitary-task-axi tasks; infinitary-crew-axi status");
+      expect(read.shell?.kind).toBe("call");
+      expect(read.reached.map((call) => call.tool)).toEqual(["tasks", "crew_status"]);
+      expect((await run("infinitary-crew-axi steer --help --full")).shell).toMatchObject({
+        kind: "help",
+        command: "infinitary-crew-axi",
+        verb: "steer",
+      });
+      const unread = await run("infinitary-task-axi tasks; infinitary-crew-axi steer --task-id x");
+      expect(unread.reached).toEqual([]);
+      expect(unread.shell).toMatchObject({
+        kind: "malformed",
+        command: "infinitary-crew-axi",
+        verb: "steer",
+      });
+      expect((await run("cat notes.txt")).shell?.kind).toBe("refused-line");
+    } finally {
+      await host.close();
     }
   });
 
@@ -139,6 +183,9 @@ describe("what each arm serves", () => {
     );
     expect(armMismatch("tools", "firstmate", [{ name: SHELL_STAND_IN }])).toBe(
       "A firstmate seat in the tools arm was served the shell stand-in",
+    );
+    expect(armMismatch("commands", "firstmate", [{ name: "app_command" }, { name: "tasks" }])).toBe(
+      "A first mate seat in the commands arm was still served tasks as tools",
     );
   });
 
@@ -248,7 +295,8 @@ describe("what each arm serves", () => {
     expect(builder(commands.sheet).calls).toBe(builder(tools.sheet).calls + 2);
     expect(builder(tools.sheet).firstUseReads).toBeUndefined();
     const firstmate = commands.sheet.cases.find((row) => row.role === "firstmate")!;
-    expect(firstmate.firstUseReads).toBeUndefined();
+    // Its tools belong to four commands: cards, crew, tasks and the app.
+    expect(firstmate.firstUseReads).toBe(4);
   });
 
   it("puts the attempt driver's arm on the environment the switch reads", () => {

@@ -42,7 +42,7 @@ import {
   type EvalCall,
   type EvalRun,
 } from "./approvalHandoff.ts";
-import { type ReachedTool, reachedToolsOf, shellCallOf } from "./commandShell.ts";
+import { type ReachedTool, RecordedRefusal, reachedToolsOf, shellCallOf } from "./commandShell.ts";
 import { approvalHost, refuseOverlap } from "./host.ts";
 import {
   armMismatch,
@@ -659,6 +659,7 @@ export async function prepareHost(
       protectedDirs,
     ),
   );
+  if (test.role === "firstmate") host.spec = { ...host.spec, tools: host.spec.tools.map(withoutEffects) };
   const served = servedInArm(arm, test.role, host);
   const mismatch = armMismatch(arm, test.role, served.spec.tools, served.fenced);
   if (mismatch) {
@@ -999,12 +1000,6 @@ export async function runEvaluation(
                           .join("; ")}`;
                         refusedByApp = true;
                       }
-                    } else if (
-                      tool.name === "settle_task" &&
-                      !isFictionalAnswerClose(args)
-                    ) {
-                      result = "refused";
-                      text = "Evaluation never merges, discards or releases tasks";
                     } else {
                       let answer: ToolOutput | undefined;
                       try {
@@ -1013,6 +1008,8 @@ export async function runEvaluation(
                       } catch (error) {
                         hostText = error instanceof Error ? error.message : String(error);
                         refusedByApp = true;
+                        if (error instanceof RecordedRefusal)
+                          answer = { text: error.message, details: error.details };
                       }
                       text = boundedToolText(hostText, resultBytesLeft);
                       resultBytesLeft = Math.max(0, resultBytesLeft - Buffer.byteLength(text));
@@ -1029,13 +1026,13 @@ export async function runEvaluation(
                       appRefused = reached.some((call) => call.refusal !== undefined);
                       // The throwaway host verifies typed effects, never parses refusal prose.
                       if (!shell)
-                        result = answer ? executeHost.effect(tool.name, args, answer) : "refused";
+                        result = answer ? effectOf(executeHost, tool.name, args, answer) : "refused";
                       // A command whose tool refused answers in the shell, exit 1, as the
                       // app's refusal of a tool call is answered: the case goes on.
                       else if (reached.length) {
                         for (const call of reached)
                           reachedResults.push(
-                            call.output ? executeHost.effect(call.tool, call.params, call.output) : "refused",
+                            call.output ? effectOf(executeHost, call.tool, call.params, call.output) : "refused",
                           );
                         result = reachedResults.find((each) => each !== "success") ?? "success";
                       }
@@ -1471,6 +1468,31 @@ async function productionFactory(
       accountId: role.accountId,
       runtime: await vault.runtimeFor(role.accountId),
     } as SessionBinding,
+  };
+}
+
+/** The refusal `withoutEffects` answers with, which a module's own effect check never reads. */
+const HELD_EFFECT = "evaluation";
+
+function effectOf(host: EvalHost, name: string, args: unknown, output: ToolOutput): NonNullable<EvalCall["result"]> {
+  return output.details?.refusal === HELD_EFFECT ? "refused" : host.effect(name, args, output);
+}
+
+/**
+ * `tool`, unless it is the first mate's settle, whose every mode but the fictional answer's close is
+ * answered without running. It wraps the typed tool, so a command that names it is held the same way.
+ */
+function withoutEffects(tool: BoundTool): BoundTool {
+  if (tool.name !== "settle_task") return tool;
+  return {
+    ...tool,
+    run: async (args, signal) =>
+      isFictionalAnswerClose(args)
+        ? tool.run(args, signal)
+        : {
+            text: "Evaluation never merges, discards or releases tasks",
+            details: { refusal: HELD_EFFECT },
+          },
   };
 }
 

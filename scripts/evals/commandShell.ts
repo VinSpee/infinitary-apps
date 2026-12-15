@@ -6,6 +6,11 @@ import { withAppToolWords } from "../../src/core/axi/appToolWords.ts";
 import { runTaskAxiCli } from "../../src/core/axi/cli.ts";
 import type { BoundTool, ToolOutput } from "../../src/core/session/tools.ts";
 import { NotPlainCommand, type PlainCommand, shellCommands } from "../../src/core/axi/commandLine.ts";
+import {
+  SeatCommandRefusal,
+  type SeatCommandStep,
+  seatServing,
+} from "../../src/core/axi/seatCommands.ts";
 import { bridgedCommandOf } from "./commandCalls.ts";
 
 /**
@@ -169,6 +174,71 @@ function answer(text: string, shell: ShellCall, reached: ReachedTool[]): ToolOut
     text: shell.exitCode === 0 ? text : `${text}\nCommand exited with code ${shell.exitCode}`,
     details: { shell, ...(reached.length ? { reached } : {}) },
   };
+}
+
+/** A refusal of the first mate's command tool with what its line did, which the runner reads before handing it on. */
+export class RecordedRefusal extends Error {
+  constructor(
+    message: string,
+    readonly details: { shell: ShellCall; reached: ReachedTool[] },
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * The first mate's own command tool over its typed `tools`, as the app serves it, each answer
+ * recorded as the shell stand-in records a crewmate's, so one runner and one scorer read both.
+ */
+export function seatShell(tools: readonly BoundTool[]): BoundTool {
+  return {
+    ...(seatServing(tools, undefined).tools[0] as BoundTool),
+    run: async (raw, signal) => {
+      const reached: ReachedTool[] = [];
+      const recorded = tools.map(
+        (tool): BoundTool => ({
+          ...tool,
+          run: async (params, inner) => {
+            const call: ReachedTool = { tool: tool.name, params: params as Record<string, unknown> };
+            reached.push(call);
+            try {
+              call.output = await tool.run(params, inner);
+              return call.output;
+            } catch (error) {
+              call.refusal = error instanceof Error ? error.message : String(error);
+              throw error;
+            }
+          },
+        }),
+      );
+      const command = seatServing(recorded, undefined).tools[0] as BoundTool;
+      try {
+        const output = await command.run(raw, signal);
+        const steps = output.details?.commands as SeatCommandStep[];
+        return { ...output, details: { ...output.details, shell: seatCall(steps), reached } };
+      } catch (error) {
+        if (!(error instanceof SeatCommandRefusal)) throw error;
+        throw new RecordedRefusal(error.message, { shell: seatCall(error.steps), reached });
+      }
+    },
+  };
+}
+
+/** What one line of the first mate's commands was, in the stand-in's own terms. */
+function seatCall(steps: readonly SeatCommandStep[]): ShellCall {
+  const calls = steps.map(
+    ({ kind, command, verb, tool, params, refused }): ShellCall => ({
+      exitCode: kind === "malformed" || refused ? 1 : 0,
+      kind,
+      command,
+      ...(verb ? { verb } : {}),
+      ...(tool ? { tool } : {}),
+      ...(params ? { params } : {}),
+    }),
+  );
+  if (calls.length === 0) return { exitCode: 2, kind: "refused-line" };
+  if (calls.length === 1) return calls[0]!;
+  return { exitCode: calls.at(-1)!.exitCode, kind: lineKind(calls), steps: calls };
 }
 
 /** The run of the command before this one; the next waits for it (see `runCli`). */

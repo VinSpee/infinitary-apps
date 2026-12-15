@@ -20,7 +20,10 @@ import {
   isBridgedAppTool,
 } from "../../src/core/axi/appToolRegistry.ts";
 import { parseAxiArguments, type TaskAxiCli } from "../../src/core/axi/cli.ts";
+import { SEAT_COMMAND_TOOL_NAME } from "../../src/core/axi/seatCommands.ts";
+import { SEAT_TOOL_NAMES, seatCommandWords } from "../../src/core/axi/seatRegistry.ts";
 import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools.ts";
+import type { BoundTool } from "../../src/core/session/tools.ts";
 import { cardIdFromEmitResult } from "../dispatch-corpus/cards.ts";
 import type { JsonRecord } from "./recording.ts";
 
@@ -34,6 +37,30 @@ const BRIDGED_SPECS_BY_TOOL = new Map<string, BridgeToolSpec>(
     },
   ]),
 );
+
+/** What a recorded call is played into: a served tool, or the command line it is written as. */
+export type PlayedTool = Pick<BoundTool, "run">;
+
+/**
+ * The tools a first mate's recorded calls play into, by the name the recording gives them. A
+ * first mate served commands (docs/axi-commands.md, "The first mate's commands") holds one tool, so
+ * each recorded call is written as its command's line and run through that tool.
+ */
+export function playedTools(
+  served: readonly BoundTool[],
+): Map<string, PlayedTool> {
+  const tools = new Map<string, PlayedTool>(served.map((tool) => [tool.name, tool]));
+  const command = tools.get(SEAT_COMMAND_TOOL_NAME);
+  if (!command) return tools;
+  for (const name of SEAT_TOOL_NAMES)
+    tools.set(name, {
+      run: (args) => {
+        const input = JSON.stringify(args).replaceAll("'", "'\\''");
+        return command.run({ command: `${seatCommandWords(name)} --input '${input}'` });
+      },
+    });
+  return tools;
+}
 
 const CLI_CACHE = new Map<string, TaskAxiCli<never>>();
 

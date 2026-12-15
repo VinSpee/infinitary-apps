@@ -38,7 +38,8 @@ export const SEAT_COMMAND_TOOL_NAME = "app_command";
 
 /** What one command of a line did, kept on the answer's `details.commands`. */
 export type SeatCommandStep = {
-  kind: "call" | "help";
+  /** `malformed`: the command the bridge could not read, which kept its whole line from running. */
+  kind: "call" | "help" | "malformed";
   command: string;
   verb?: string;
   /** The typed tool the verb ran, and what it was handed. */
@@ -47,7 +48,7 @@ export type SeatCommandStep = {
   refused?: boolean;
 };
 
-/** A line that ran nothing, or whose every command was refused by its tool. */
+/** A line that ran nothing, whose `steps` name the command at fault, or whose every command was refused by its tool. */
 export class SeatCommandRefusal extends Error {
   constructor(
     message: string,
@@ -120,7 +121,11 @@ function planLine(tools: ReadonlyMap<string, BoundTool>, line: string) {
       const lines = [error instanceof Error ? error.message : String(error), ...help];
       // i18n-exempt: served to the first mate in English
       if (commands.length > 1) lines.push("Nothing on this line ran.");
-      throw new SeatCommandRefusal(lines.join("\n").trimEnd(), [], { cause: error });
+      const [named = "", verb] = command.words;
+      const unread: SeatCommandStep[] = appToolCommandSpec(named, SEAT_COMMAND_TABLE)
+        ? [{ kind: "malformed", command: named, ...(verb ? { verb } : {}) }]
+        : [];
+      throw new SeatCommandRefusal(lines.join("\n").trimEnd(), unread, { cause: error });
     }
   });
 }

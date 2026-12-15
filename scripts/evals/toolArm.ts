@@ -13,7 +13,11 @@ import {
 } from "../../src/core/axi/appToolWords.ts";
 import type { BoundTool } from "../../src/core/session/tools.ts";
 import { SETTING_PREFIXES } from "../../src/shared/envSettings.ts";
-import { commandShell, SHELL_STAND_IN } from "./commandShell.ts";
+import { SEAT_COMMAND_TOOL_NAME, seatCommandsNote } from "../../src/core/axi/seatCommands.ts";
+import { SEAT_COMMAND_TABLE, seatCommandWords } from "../../src/core/axi/seatRegistry.ts";
+import { inSeatCommands } from "../../src/core/axi/appToolWords.ts";
+import { buildFirstmateSystemPrompt } from "../../src/core/pi/piResources.ts";
+import { commandShell, SHELL_STAND_IN, seatShell } from "./commandShell.ts";
 
 /**
  * Which way an evaluated crewmate reaches the app's tools (docs/account-evaluation.md, "Tools or
@@ -64,9 +68,9 @@ export function toolArm(): ToolArm {
 }
 
 /**
- * Why a prepared builder seat does not serve `arm`, or undefined when it does: in `commands` the
- * stand-in and no bridged app tool. A first mate and a fenced reader keep their tools and get no
- * stand-in in either arm. A tools-arm builder gains its stand-in in `servedInArm` itself, whatever
+ * Why a prepared seat does not serve `arm`, or undefined when it does: in `commands` a builder has
+ * the stand-in and no bridged app tool, and a first mate its command tool alone. A fenced reader
+ * keeps its tools in either arm, and neither it nor a first mate gets the stand-in. A tools-arm builder gains its stand-in in `servedInArm` itself, whatever
  * its module did, so only the commands arm can be ignored by a module, and is refused here rather
  * than run as tools twice.
  */
@@ -79,8 +83,13 @@ export function armMismatch(
   const shell = tools.some((tool) => tool.name === SHELL_STAND_IN);
   const bridged = tools.filter((tool) => isBridgedAppTool(tool.name)).map((tool) => tool.name);
   const seat = fenced ? "fenced reader" : role;
-  if (role === "firstmate" || fenced)
-    return shell ? `A ${seat} seat in the ${arm} arm was served the shell stand-in` : undefined;
+  if (role === "firstmate" || fenced) {
+    if (shell) return `A ${seat} seat in the ${arm} arm was served the shell stand-in`;
+    if (fenced || arm === "tools") return undefined;
+    const typed = tools.filter((tool) => tool.name !== SEAT_COMMAND_TOOL_NAME).map((tool) => tool.name);
+    if (typed.length === 0) return undefined;
+    return `A first mate seat in the commands arm was still served ${typed.join(", ")} as tools`;
+  }
   if (arm === "tools") return undefined;
   if (!shell) return "A builder seat in the commands arm was not served the shell stand-in";
   if (bridged.length > 0)
@@ -122,6 +131,21 @@ type ArmSeat = {
   commands?: { home?: AppToolGrant["appHome"] | undefined; note?: string | undefined } | undefined;
 };
 
+/** The commands a seat's tools belong to, with the verbs it holds of each. */
+function heldVerbs(role: "firstmate" | "builder", host: ArmSeat): Map<string, string[]> {
+  const verbs = new Map<string, string[]>();
+  for (const tool of host.spec.tools) {
+    const owner =
+      role === "firstmate"
+        ? appCommandForTool(tool.name, SEAT_COMMAND_TABLE)
+        : isBridgedAppTool(tool.name)
+          ? appCommandForTool(tool.name)
+          : undefined;
+    if (owner) verbs.set(owner.command, [...(verbs.get(owner.command) ?? []), owner.verb]);
+  }
+  return verbs;
+}
+
 /**
  * The help reads a seat's first use of its task commands may take: one per command its bridged
  * tools belong to, in the commands arm only. INF-9584's approved plan counts one extra request at a
@@ -129,12 +153,8 @@ type ArmSeat = {
  * cutting a commands case short of what its tools twin could finish.
  */
 export function firstUseReads(arm: ToolArm, role: "firstmate" | "builder", host: ArmSeat): number {
-  if (arm === "tools" || role === "firstmate" || host.fenced) return 0;
-  const commands = host.spec.tools.flatMap((tool) => {
-    const owner = isBridgedAppTool(tool.name) ? appCommandForTool(tool.name) : undefined;
-    return owner ? [owner.command] : [];
-  });
-  return new Set(commands).size;
+  if (arm === "tools" || host.fenced) return 0;
+  return heldVerbs(role, host).size;
 }
 
 /**
@@ -150,19 +170,49 @@ export async function commandHelpBytes(
   host: ArmSeat,
   served: ArmSeat,
 ): Promise<number> {
-  if (arm === "tools" || role === "firstmate" || host.fenced) return 0;
-  const shell = served.spec.tools.find((tool) => tool.name === SHELL_STAND_IN);
+  if (arm === "tools" || host.fenced) return 0;
+  const seat = role === "firstmate";
+  const shell = served.spec.tools.find(
+    (tool) => tool.name === (seat ? SEAT_COMMAND_TOOL_NAME : SHELL_STAND_IN),
+  );
   if (!shell) return 0;
-  const verbs = new Map<string, string[]>();
-  for (const tool of host.spec.tools) {
-    const owner = isBridgedAppTool(tool.name) ? appCommandForTool(tool.name) : undefined;
-    if (owner) verbs.set(owner.command, [...(verbs.get(owner.command) ?? []), owner.verb]);
-  }
+  // The first mate's prompt asks for a verb's whole help before its first call.
+  const whole = seat ? " --full" : "";
   let bytes = 0;
-  for (const [command, held] of verbs)
-    for (const line of [`${command} --help`, ...held.map((verb) => `${command} ${verb} --help`)])
+  for (const [command, held] of heldVerbs(role, host))
+    for (const line of [`${command} --help`, ...held.map((verb) => `${command} ${verb} --help${whole}`)])
       bytes += Buffer.byteLength((await shell.run({ command: line })).text);
   return bytes;
+}
+
+/**
+ * A first mate seat as the app serves it with its commands on (docs/axi-commands.md, "The first
+ * mate's commands"): its one command tool over the tools the case holds, after its module wrapped
+ * them, the app's prompt listing exactly those, and the module's own words naming them as commands.
+ */
+function firstmateInCommands<H extends ArmSeat>(host: H): H {
+  const held = host.spec.tools.filter((tool) => seatCommandWords(tool.name) !== undefined);
+  const note = seatCommandsNote(held);
+  const { base } = host.spec.instructions;
+  // Pi's prompt opens both of the others, so it is the last one tried.
+  const backend = (["claude", "antigravity", "pi"] as const).find((each) =>
+    base.includes(buildFirstmateSystemPrompt(each)),
+  );
+  if (!backend) throw new Error("The first mate's case host does not serve the app's own prompt");
+  const served = (host.spec.instructions as { served?: { text: string; sha: string } }).served;
+  const instructions = {
+    ...host.spec.instructions,
+    base: base
+      .split(buildFirstmateSystemPrompt(backend))
+      .map(inSeatCommands)
+      .join(buildFirstmateSystemPrompt(backend, note)),
+    ...(served ? { served: { ...served, text: inSeatCommands(served.text) } } : {}),
+  };
+  return {
+    ...host,
+    spec: { ...host.spec, instructions, tools: [seatShell(held)] },
+    prompt: inSeatCommands(host.prompt),
+  };
 }
 
 /**
@@ -170,10 +220,12 @@ export async function commandHelpBytes(
  * arm it keeps every tool and gains the shell stand-in, which runs no program; in the commands arm
  * every bridged tool the seat holds, the shared host's and the module's alike, moves into the
  * stand-in, the commands note names exactly those, and the module's own words name them as commands.
- * A first mate and a fenced reader pass unchanged in both arms.
+ * A first mate keeps its tools in the tools arm and is served its own commands in the other
+ * (`firstmateInCommands`); a fenced reader passes unchanged in both.
  */
 export function servedInArm<H extends ArmSeat>(arm: ToolArm, role: "firstmate" | "builder", host: H): H {
-  if (role === "firstmate" || host.fenced) return host;
+  if (host.fenced) return host;
+  if (role === "firstmate") return arm === "commands" ? firstmateInCommands(host) : host;
   const held = host.spec.tools.filter((tool) => isBridgedAppTool(tool.name));
   if (held.length === 0) return host;
   // The tools arm's stand-in holds no tool, so every line it is handed answers as a shell without

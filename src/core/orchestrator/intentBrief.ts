@@ -101,6 +101,17 @@ const CONSTRAINT_TEXT: Record<Exclude<SpawnConstraintKind, "free">, string> = {
   "minimal-diff": "minimal diff: the smallest change that meets the goal",
 };
 
+/** A constraint of a retired kind as the free constraint saying the same; undefined for any other. */
+export function currentConstraint(constraint: {
+  kind: string;
+  text?: string;
+}): (SpawnConstraint & { kind: "free" }) | undefined {
+  if (!Object.hasOwn(RETIRED_CONSTRAINT_TEXT, constraint.kind)) return undefined;
+  const retired = RETIRED_CONSTRAINT_TEXT[constraint.kind as RetiredConstraintKind];
+  const qualifier = constraint.text?.trim();
+  return { kind: "free", text: qualifier ? `${retired} (${qualifier})` : retired };
+}
+
 /** Fail-loud validation at the tool boundary; returns the normalized intent. */
 export function parseSpawnIntent(input: {
   goal: string;
@@ -116,13 +127,8 @@ export function parseSpawnIntent(input: {
   // ask; its brief says so and its goal stands in.
   const userWords = input.user_words?.trim() ?? "";
   const constraints = (input.constraints ?? []).map((constraint): SpawnConstraint => {
-    const retired = Object.hasOwn(RETIRED_CONSTRAINT_TEXT, constraint.kind)
-      ? RETIRED_CONSTRAINT_TEXT[constraint.kind as RetiredConstraintKind]
-      : undefined;
-    if (retired) {
-      const qualifier = constraint.text?.trim();
-      return { kind: "free", text: qualifier ? `${retired} (${qualifier})` : retired };
-    }
+    const current = currentConstraint(constraint);
+    if (current) return current;
     const kind = constraint.kind as SpawnConstraintKind;
     if (!(kind in CONSTRAINT_TEXT) && kind !== "free") {
       throw new Error(

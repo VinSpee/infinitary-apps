@@ -39,7 +39,7 @@
     "derive:misses": "node scripts/derive-miss-candidates.ts",
     "derive:duplicates": "node scripts/derive-duplicate-candidates.ts",
     "replay:captain": "node scripts/replay-captain-session.ts",
-    "replay:gate": "node scripts/checks-mode.ts replay-gate && node scripts/replay-captain-session.ts --fixtures tests/fixtures/replay --baseline tests/fixtures/replay/baseline.json --out replay-report.json",
+    "replay:gate": "node scripts/checks-mode.ts replay-gate && node scripts/replay-captain-session.ts --fixtures tests/fixtures/replay --baseline tests/fixtures/replay/baseline.json --commands --out replay-report.json",
     "export:tasks": "node scripts/export-tasks.ts",
     "eval:accounts": "node scripts/evals/account-eval.ts",
     "eval:approval": "node scripts/evals/approval-handoff.ts",

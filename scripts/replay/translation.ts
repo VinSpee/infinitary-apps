@@ -4,6 +4,7 @@
  * it meant through today's tools and today's schema.
  */
 
+import { currentConstraint } from "../../src/core/orchestrator/intentBrief.ts";
 import {
   preansweredQuestions,
   unmarkedSkippableQuestions,
@@ -61,6 +62,13 @@ export function recordedShape(args: JsonRecord): void {
   const grouped = groupSpawnArgs(args);
   for (const key of Object.keys(args)) delete args[key];
   Object.assign(args, grouped);
+  // A live runtime checks a call's arguments against today's schema, which no
+  // longer lists a kind that retired.
+  if (Array.isArray(args.constraints)) {
+    args.constraints = (args.constraints as { kind: string; text?: string }[]).map(
+      (constraint) => currentConstraint(constraint) ?? constraint,
+    );
+  }
   // A recorded session predates delivery rigor (phase 2): nothing derived a
   // tier and no reviewer ran, so the spawn replays as the quick work it was
   // - through the one ask channel the tool has - rather than as a reviewed
