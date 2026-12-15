@@ -103,11 +103,6 @@ fun JoinScreen(home: PhoneHome) {
     // Once the computer answers its link, the sheet closes and the phone joins with it.
     LaunchedEffect(joining) { if (joining) addressing = false }
 
-    DisposableEffect(Unit) {
-        home.nearby.start()
-        onDispose { home.nearby.stop() }
-    }
-
     if (scanning) {
         ScanScreen(onCode = { scanning = false; home.offer(it) }, onPaste = { scanning = false; pasting = true }, onClose = { scanning = false })
         return

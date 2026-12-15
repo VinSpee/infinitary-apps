@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-phase1-checks",
+      "reason": "On Android a joined phone also tries the addresses its computer announces on this network, keeps a live connection through a slow reply instead of cutting it, and names the address it reached; a task's record shows its reasoning level, change, checks, review and computer, and a card's choices go quiet while a reply is typed, as on the iPhone; no Android build is released to anyone until the Play setup's first upload, so nobody using Infinitary can see it yet."
+    }
+  ]
+}

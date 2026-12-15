@@ -64,6 +64,25 @@ describe("which Android journeys a change reaches", () => {
     ).toEqual([]);
   });
 
+  // INF-13694: the weak-link part is a kit test, not a journey, and its edit must still run it.
+  it("reaches a kit part through its own JVM test and the app's code, not through another JVM test", () => {
+    const kit: AndroidPartRow[] = [
+      ...parts,
+      {
+        name: "weak-link",
+        test: "com.getinfinitary.kit.PhoneWeakLinkTest",
+        iphone: "weak-link",
+        kit: true,
+      },
+    ];
+    const tests = "android/kit/src/test/kotlin/com/getinfinitary/kit/";
+    expect(journeyReach([`${tests}PhoneWeakLinkTest.kt`], kit).parts).toEqual(["weak-link"]);
+    expect(journeyReach([`${tests}PhoneSessionTest.kt`], kit).parts).toEqual([]);
+    expect(
+      journeyReach(["android/kit/src/main/kotlin/com/getinfinitary/kit/PhoneSession.kt"], kit).parts,
+    ).toEqual(["words", "join-read", "weak-link"]);
+  });
+
   it("reaches every part for the app's code, a phone generator, or an unreadable change", () => {
     const every = ["words", "join-read"];
     expect(

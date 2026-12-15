@@ -1019,6 +1019,10 @@ private fun CardPage(
     // Once the back has turned in the face's foot leaves, so the field and choices are only ever the back's.
     val faceAway = showsBack && angle >= 180f
     val enabled = !busy && refusal == null
+    // INF-5448's plan, as the iPhone's `PhoneCardPane.replyTyping`: while the reply holds the software keyboard and holds
+    // words or a photo, the choices draw quiet in place and a tap on one only puts the keyboard down, so a tap meant for
+    // send never decides the card. With a hardware keyboard and no software keyboard up they stay lit.
+    val replyTyping = (replyFocused || backReplyFocused) && keyboardUp && (reply.isNotBlank() || photos.isNotEmpty())
     val use = if (card.isPast) null else secrets?.use(card.id, reading?.get("answers").list)
 
     /** The choices, on either side: Chat leads them on a secret ask's face, and the back leaves Save secret and Bring on the face. */
@@ -1030,7 +1034,9 @@ private fun CardPage(
             // The line names what goes with a button, so it shows only over a foot that has one.
             if (card.actions.isNotEmpty() || card.value["noteDone"]["label"].text != null) CarriedLine(carry)
             CardChoices(
-                card, reading, enabled = enabled && !carry.holds, onChoose = ::choose, onNoteDone = ::noteDone,
+                card, reading, enabled = enabled && !carry.holds,
+                onChoose = { if (replyTyping) keyboardDown() else choose(it) }, onNoteDone = { if (replyTyping) keyboardDown() else noteDone() },
+                quiet = replyTyping,
                 waiting = if (bring != null && ticks.isEmpty()) card.actions.filter(PhoneSecretBring::isBring).mapNotNull { it["id"].text }.toSet() else emptySet(),
                 // Chat turns an ask to its back with the caret in the back's field, as Chat opens the Mac's thread.
                 leading = if (!back && ask != null) {
@@ -1303,6 +1309,8 @@ internal fun CardChoices(
     enabled: Boolean,
     onChoose: (JsonElement) -> Unit,
     onNoteDone: () -> Unit,
+    /** The reply is typing, so every choice draws muted in its place. */
+    quiet: Boolean = false,
     /** Choices that wait for something on the card first, such as Bring into Secrets for a tick. */
     waiting: Set<String> = emptySet(),
     /** A control at the row's leading end, such as an ask card's Chat. */
@@ -1326,14 +1334,14 @@ internal fun CardChoices(
         // The count takes the rest of its line, so it starts the line at the leading edge and the choices after it keep the
         // trailing edge, as the iPhone's `PhoneChoiceRow.Leading` places it.
         if (actions.isNotEmpty() && CardAnswers.counts(card, reading)) CardAnswersCount(reading, onStep, Modifier.weight(1f))
-        noteLabel?.let { label -> PhoneButton(label, primary = true, enabled = enabled, tag = "note-done", onClick = onNoteDone) }
+        noteLabel?.let { label -> PhoneButton(label, primary = true, muted = quiet, enabled = enabled, tag = "note-done", onClick = onNoteDone) }
         // The iPhone's footer order (`PhoneSwipeDecision.footerOrder`): quiet choices such as the app's Decline lead, and
         // the default goes last, at the trailing edge.
         for (action in actions.sortedBy { if (it["variant"].text == "ghost") 0 else if (it["default"].flag) 2 else 1 }) {
             val default = action["default"].flag
             PhoneButton(
                 card.label(action) ?: PhoneMessages.`phoneCardsChooseFallback`(),
-                primary = default, danger = action["danger"].flag, muted = default && waits,
+                primary = default, danger = action["danger"].flag, muted = quiet || (default && waits),
                 enabled = enabled && !card.isPast && action["id"].text !in waiting, tag = "card-action-${action["id"].text}",
                 chosen = chosen != null && action["id"].text == chosen,
             ) { onChoose(action) }
@@ -1416,6 +1424,7 @@ internal fun ComputerPanel(home: PhoneHome, session: PhoneSession, onClose: () -
     val mac by session.mac.collectAsState()
     val reach by session.reach.collectAsState()
     val overTailscale by session.overTailscale.collectAsState()
+    val reached by session.reachedAddress.collectAsState()
     val kept by home.kept.collectAsState()
     val answering by home.answering.collectAsState()
     val lost by session.homeLost.collectAsState()
@@ -1451,7 +1460,10 @@ internal fun ComputerPanel(home: PhoneHome, session: PhoneSession, onClose: () -
                             style = PhoneFonts.micro, color = palette.text,
                         )
                         Spacer(Modifier.size(PhoneTheme.space2))
-                        Text(mac.addresses.firstOrNull().orEmpty(), style = PhoneFonts.micro, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        reached?.let {
+                            Text(it, style = PhoneFonts.micro, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.testTag("reached-address"))
+                        }
                     }
                 }
                 PhoneButton(

@@ -10,6 +10,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -65,6 +66,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -469,10 +471,7 @@ private fun InfoContent(session: PhoneSession, task: PhoneTask, now: Double, ope
                 }
             }
         }
-        facts.model?.let { model -> Fact(PhoneMessages.`phoneRecordModel`(), "task-record-model") { Text(model, style = PhoneFonts.callout, color = palette.text) } }
-        PhoneRecord.deliveryWords(task).takeIf { it.isNotEmpty() }?.let { delivery ->
-            Fact(PhoneMessages.`phoneRecordDelivery`(), "task-record-delivery") { Text(delivery, style = PhoneFonts.callout, color = palette.text) }
-        }
+        FactStrip(task, facts, now)
         PhoneRecord.more(task)?.let { more ->
             Fold(PhoneMessages.`phoneRecordMore`(), preview = more.preview, tag = "task-record-more") {
                 for (fact in more.facts) {
@@ -483,6 +482,69 @@ private fun InfoContent(session: PhoneSession, task: PhoneTask, now: Double, ope
                 if (more.helper.isNotEmpty()) Text(more.helper, style = PhoneFonts.caption, color = palette.muted)
             }
         }
+    }
+}
+
+/**
+ * The record's row of facts in the iPhone's order (`PhoneTaskRecord.strip`): the model with its level, the reasoning
+ * level, the change with its checks and their counts, a review's verdict, how the work lands and where it runs, then the
+ * reasoning's footnote.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FactStrip(task: PhoneTask, facts: PhoneTaskFacts, now: Double) {
+    val palette = LocalPalette.current
+    val links = LocalUriHandler.current
+    val delivery = PhoneRecord.deliveryWords(task)
+    val change = facts.delivery?.change
+    val checks = facts.delivery?.checks
+    val review = facts.delivery?.review
+    if (facts.model == null && facts.reasoning == null && change == null && checks == null && review == null && delivery.isEmpty() && task.runsOn == null) return
+    @Composable
+    fun Words(words: String, tag: String, modifier: Modifier = Modifier) =
+        Text(words, style = PhoneFonts.callout, color = palette.text, modifier = modifier.testTag(tag))
+    Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(palette.line))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space4), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
+            facts.model?.let { model ->
+                FactCell(PhoneMessages.`phoneRecordModel`()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
+                        Words(model, "task-record-model", Modifier.weight(1f, fill = false))
+                        facts.tier?.let { SlotBadge(it) }
+                    }
+                }
+            }
+            facts.reasoning?.let { FactCell(PhoneMessages.`phoneRecordReasoning`()) { Words(it, "task-record-reasoning") } }
+            if (change != null || checks != null) FactCell(change?.noun ?: PhoneMessages.`phoneRecordChecks`()) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), itemVerticalAlignment = Alignment.CenterVertically) {
+                    change?.let {
+                        val url = it.url
+                        Text(
+                            it.label ?: it.noun, style = PhoneFonts.callout, color = if (url != null) palette.accent else palette.text,
+                            modifier = (if (url != null) Modifier.clickable(role = Role.Button) { runCatching { links.openUri(url) } } else Modifier)
+                                .testTag("task-record-change"),
+                        )
+                    }
+                    checks?.let {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FactDot(it.dot)
+                            Words(it.spanWords(now), "task-record-checks")
+                        }
+                    }
+                }
+            }
+            review?.let {
+                FactCell(PhoneMessages.`phoneRecordReview`()) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        FactDot(it.dot)
+                        Words(it.words, "task-record-review")
+                    }
+                }
+            }
+            if (delivery.isNotEmpty()) FactCell(PhoneMessages.`phoneRecordDelivery`()) { Words(delivery, "task-record-delivery") }
+            task.runsOn?.let { runsOn -> FactCell(PhoneMessages.`phoneRecordRunsOn`()) { Words(runsOn.label, "task-record-runs-on") } }
+        }
+        facts.reason?.let { Text(it, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("task-record-reasoning-note")) }
     }
 }
 

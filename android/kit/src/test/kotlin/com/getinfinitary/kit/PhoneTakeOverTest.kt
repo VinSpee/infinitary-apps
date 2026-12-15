@@ -81,6 +81,7 @@ class PhoneTakeOverTest {
         var cancelled = false
         override fun send(text: String) { PhoneJson.parse(text).also { sent += it; inbox.trySend(reply(it)) } }
         override suspend fun receive(): String = inbox.receive()
+        override val pings = 0
         override val pongs = 0
         override val closeCode: Int? = null
         override fun cancel(code: Int) { cancelled = true }

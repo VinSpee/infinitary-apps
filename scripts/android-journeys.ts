@@ -13,8 +13,9 @@
  * the test home start it first, so its link's and control's ports are forwarded too; the journey's own `second-home`
  * then answers with that same computer. A part that starts a computer that keeps a copy (`standby`) learns its port only
  * once the journey starts it, so while that class runs the runner reads `standby-state` each second and forwards each
- * port it lists. The last lines name the build's milliseconds and each class's; a class's are the times
- * `scripts/android-part-times.json` keeps.
+ * port it lists. A part that is a kit test (`kit`) installs no app: the class runs as a JVM test on this computer with
+ * its home's control address in `PHONE_TEST_HOME`, and a test of it that skipped fails the part. The last lines name the
+ * build's milliseconds and each class's; a class's are the times `scripts/android-part-times.json` keeps.
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -75,16 +76,16 @@ function stopHome(child: ChildProcess): Promise<void> {
 }
 
 /** Gradle rewrites its results for each class, so each class's are copied where the workflow keeps them. */
-function keepResults(testClass: string) {
-  const build = join(REPO, "android/app/build");
-  const kept = join(build, "journey-results", testClass.split(".").at(-1)!);
+function keepResults(testClass: string, kit = false) {
+  const kept = join(REPO, "android/app/build/journey-results", testClass.split(".").at(-1)!);
+  const build = join(REPO, kit ? "android/kit/build" : "android/app/build");
   mkdirSync(kept, { recursive: true });
-  for (const folder of ["reports/androidTests", "outputs/androidTest-results"])
+  for (const folder of kit ? ["reports/tests", "test-results/test"] : ["reports/androidTests", "outputs/androidTest-results"])
     if (existsSync(join(build, folder))) cpSync(join(build, folder), join(kept, folder), { recursive: true });
 }
 
-function gradle(args: string[]): Promise<number> {
-  const child = spawn("./gradlew", ["--stacktrace", ...args], { cwd: join(REPO, "android"), stdio: "inherit" });
+function gradle(args: string[], env: NodeJS.ProcessEnv = process.env): Promise<number> {
+  const child = spawn("./gradlew", ["--stacktrace", ...args], { cwd: join(REPO, "android"), stdio: "inherit", env });
   return new Promise((done) => {
     child.once("error", () => done(1));
     child.once("exit", (code) => done(code ?? 1));
@@ -105,6 +106,24 @@ function runClass(testClass: string, link: string, control: string): Promise<num
     `${prefix}.joinLink=${link}`,
     `${prefix}.control=${control}`,
   ]);
+}
+
+/** Gradle's arguments for one kit class. It tracks no environment, so without `--rerun` a new home could read as done. */
+const kitTest = (testClass: string) => [":kit:test", "--rerun", "--tests", testClass];
+
+/** Whether a JUnit report shows every test of a class run: a kit class that met no home skips its tests and passes. */
+export function everyTestRan(report: string): boolean {
+  const suite = /<testsuite [^>]*>/.exec(report)?.[0] ?? "";
+  return Number(/ tests="(\d+)"/.exec(suite)?.[1] ?? 0) > 0 && / skipped="0"/.test(suite);
+}
+
+/** A kit class beside its home, offline for the reason `runClass` gives. */
+async function runKitClass(testClass: string, control: string): Promise<number> {
+  const code = await gradle(["--offline", ...kitTest(testClass)], { ...process.env, PHONE_TEST_HOME: control });
+  if (code !== 0) return code;
+  if (everyTestRan(readFileSync(join(REPO, `android/kit/build/test-results/test/TEST-${testClass}.xml`), "utf8"))) return 0;
+  console.error(`${testClass} skipped a test beside its home`);
+  return 1;
 }
 
 /**
@@ -134,7 +153,12 @@ async function main() {
   const classes = (process.argv[2] ?? "").split(",").filter(Boolean);
   if (classes.length === 0) throw new Error("usage: node scripts/android-journeys.ts <class>[,<class>...]");
   const building = Date.now();
-  if ((await gradle([":app:fetchJourneyInputs"])) !== 0) {
+  const rowOf = (testClass: string): AndroidPartRow | undefined => ANDROID_PARTS.find((part) => part.test === testClass);
+  const { PHONE_TEST_HOME: _, ...homeless } = process.env;
+  // A kit class with no home skips its tests, so running it once here only fetches and builds what it reads.
+  let built = classes.every((each) => rowOf(each)?.kit) || (await gradle([":app:fetchJourneyInputs"])) === 0;
+  for (const each of classes) if (rowOf(each)?.kit) built = built && (await gradle(kitTest(each), homeless)) === 0;
+  if (!built) {
     console.error("The journeys' build failed, so no journey ran");
     process.exit(1);
   }
@@ -144,9 +168,15 @@ async function main() {
   const failed: string[] = [];
   for (const testClass of classes) {
     const started = Date.now();
-    const row: AndroidPartRow | undefined = ANDROID_PARTS.find((part) => part.test === testClass);
+    const row = rowOf(testClass);
     const { child, control } = await startHome(scratch, row?.live === true);
     try {
+      if (row?.kit) {
+        if ((await runKitClass(testClass, control)) !== 0) failed.push(testClass);
+        keepResults(testClass, true);
+        times[testClass] = Date.now() - started;
+        continue;
+      }
       const answer = await fetch(`${control}/link`, { method: "POST" });
       const { link } = (await answer.json()) as { link: string };
       // The stalled endpoint a `link-with-unreachable` names is the home's own for its whole life, so asking once

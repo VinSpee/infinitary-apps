@@ -96,6 +96,8 @@ class LanguagesJourney : TalkJourney() {
                 requireSoon("The past move card never showed") { moveCardShown() }
                 requireSoon("The past move card's title read \"${moveCardTitle()}\", not one of $titles") { moveCardTitle() in titles }
                 for (id in actions.keys()) {
+                    // The past card's body draws whole above its buttons, which a small phone shows only scrolled to its foot.
+                    reveal(By.res("card-action-$id"), "the past move card's $id button")
                     requireWords(By.res("card-action-$id"), actions.getString(id), "The past move card's $id button")
                     requireThat(!control(requireVisible(By.res("card-action-$id"))).isEnabled, "A past card's $id button is pressable")
                 }
@@ -104,8 +106,10 @@ class LanguagesJourney : TalkJourney() {
                 requireAbsent(By.textContains("Not now"), "The past move card's ending reads the saved English")
                 requireSoon("No \"$asks\" in the past move card's body", 20_000) { allWords().any { it.first.contains(asks) } }
                 picture("language-$tag-move-card-past")
-                tap(By.res("card-aside"))
             }
+            // Outside the fact: a past card left standing in front would hide the plan card from the last step.
+            tap(By.res("card-aside"))
+            requireSoon("The past move card stayed after Hide") { !moveCardShown() }
         }
         tab("tasks"); picture("language-$tag-tasks")
         tab("activity"); picture("language-$tag-activity")

@@ -25,6 +25,9 @@ interface PhoneSocket {
     /** The next text message, in arrival order; throws `PhoneSocketEnded` once the socket ended. */
     suspend fun receive(): String
 
+    /** How many pings the phone sent so far; pongs answer them in order, so the nth pong answers the nth ping. */
+    val pings: Int
+
     /** How many pongs the computer answered so far: hearing one counts as hearing the computer. */
     val pongs: Int
 
@@ -96,9 +99,30 @@ internal class OkHttpPhoneSocket(private val maxBytes: Int) : PhoneSocket {
         throw PhoneSocketEnded(code, ended)
     }
 
-    // OkHttp sends the pings itself (`pingInterval`) and fails the socket when a pong is late past the next ping; its
-    // count of the pongs that came back is public on its own socket class.
-    override val pongs: Int get() = (socket as? RealWebSocket)?.receivedPongCount() ?: 0
+    /** The pings whose wait this socket ended itself, each counted by OkHttp as one pong the computer never sent. */
+    private var excused = 0
+    private var excusedPing = 0
+
+    /**
+     * OkHttp sends the pings itself (`pingInterval`) and fails the socket when one is unanswered at the next ping, though
+     * the pong of a slow path waits behind an answer on its way and the session's silence watch alone owns that deadline.
+     * Its socket is told of a pong once per ping, so it never fails one, and those are taken off its count. The session
+     * reads this every second, well inside the interval, and OkHttp's own lock holds the two counts together.
+     */
+    private fun answered(): Int {
+        val socket = socket as? RealWebSocket ?: return 0
+        return synchronized(socket) {
+            if (socket.sentPingCount() > excusedPing) {
+                excusedPing = socket.sentPingCount()
+                excused += 1
+                socket.onReadPong(ByteString.EMPTY)
+            }
+            socket.receivedPongCount() - excused
+        }
+    }
+
+    override val pings: Int get() = (socket as? RealWebSocket)?.sentPingCount() ?: 0
+    override val pongs: Int get() = answered()
 
     override val closeCode: Int? get() = code
 

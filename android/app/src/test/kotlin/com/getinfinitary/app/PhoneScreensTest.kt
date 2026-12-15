@@ -69,6 +69,7 @@ import com.getinfinitary.kit.PhoneTaskGroup
 import com.getinfinitary.kit.PhoneTaskList
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -412,6 +413,23 @@ class PhoneScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("task-record-title").assertIsDisplayed()
         compose.onNodeWithTag("task-record-title").assertTextEquals(task["title"].text!!)
         picture("task-record")
+    }
+
+    /** The iPhone's fact strip (`PhoneTaskRecord.strip`), each value typed from what the recorded row holds. */
+    @Test fun aRecordSaysHowItsTaskRunsAndWhereItsChangeStands() {
+        val case = StandInComputer.recorded("PhoneTaskFacts.generated.json")["cases"].list.single { it["name"].text == "waiting for your merge" }
+        // With no card waiting, pressing the row opens its record.
+        val task = JsonObject(case["row"]!!.jsonObject + ("waitingCardId" to JsonNull))
+        val board = JsonObject(reading("one project")["board"]!!.jsonObject + ("tasks" to JsonArray(listOf(task))))
+        inReach(StandInComputer(mapOf(PhoneRequest.`board`.raw to board, PhoneRequest.`detail`.raw to task)))
+        compose.onNodeWithTag("tab-tasks").performClick()
+        compose.onNodeWithTag("task-${task["id"].text}").performClick()
+        compose.onNodeWithTag("task-record").assertIsDisplayed()
+        picture("task-record-facts")
+        for ((tag, words) in listOf(
+            "model" to "GPT-6.1 Terra", "reasoning" to "High", "change" to "#612", "checks" to "2 passed · 1 skipped in 14m",
+            "reasoning-note" to "Reasoning one step lower for Quick rigor.",
+        )) compose.onNodeWithTag("task-record-$tag").assertTextEquals(words)
     }
 
     // The iPhone's priority mark on Android (INF-10606's mark, ported after INF-10377 merged): an urgent, high or low open

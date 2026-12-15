@@ -16,7 +16,8 @@ data class NearbyComputer(val name: String, val address: String, val port: Int =
 
 /**
  * Computers that announce Infinitary (`_infinitary._tcp`) on this network, found through Android's network service
- * discovery while the joining screen shows. An announcement says where to try, never who to trust: picking one opens the
+ * discovery while the app is on screen, as the iPhone's does: the joining screen lists them, and a joined session tries
+ * their addresses beside its saved ones. An announcement says where to try, never who to trust: picking one opens the
  * scanner, and only the pin in the computer's code says which computer answered.
  */
 class NearbyComputers(context: Context, private val service: String = SERVICE, private val limit: Int = LIMIT) {
@@ -26,7 +27,6 @@ class NearbyComputers(context: Context, private val service: String = SERVICE, p
     private val _refused = MutableStateFlow(false)
     val refused: StateFlow<Boolean> = _refused.asStateFlow()
     private var listener: NsdManager.DiscoveryListener? = null
-    private var seen = 0
     // Android before 14 resolves one service at a time and refuses a second resolve while one runs, so found services
     // wait their turn here and every computer on the network is listed.
     private val waiting = ArrayDeque<NsdServiceInfo>()
@@ -34,7 +34,6 @@ class NearbyComputers(context: Context, private val service: String = SERVICE, p
 
     fun start() {
         if (listener != null) return
-        seen = 0
         synchronized(this) { waiting.clear(); resolving = false }
         val next = object : NsdManager.DiscoveryListener {
             override fun onDiscoveryStarted(serviceType: String) { _refused.value = false }
@@ -43,12 +42,15 @@ class NearbyComputers(context: Context, private val service: String = SERVICE, p
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
             override fun onServiceFound(info: NsdServiceInfo) {
                 // A network that announces without end never grows the list past what the iPhone keeps.
-                if (listener !== this || seen >= limit) return
-                seen += 1
-                synchronized(this@NearbyComputers) { waiting.addLast(info) }
+                if (listener !== this) return
+                synchronized(this@NearbyComputers) {
+                    if (_found.value.size + waiting.size >= limit) return
+                    waiting.addLast(info)
+                }
                 resolveNext(this)
             }
             override fun onServiceLost(info: NsdServiceInfo) {
+                synchronized(this@NearbyComputers) { waiting.removeAll { it.serviceName == info.serviceName } }
                 _found.value = _found.value.filter { it.name != info.serviceName }
             }
         }

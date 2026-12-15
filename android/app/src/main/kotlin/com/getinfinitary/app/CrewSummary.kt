@@ -270,7 +270,7 @@ private fun Strip(facts: PhoneTaskFacts, now: Double) {
             if (facts.model != null || change != null || checks != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
                     facts.model?.let { model ->
-                        Cell(PhoneMessages.`uiTaskFactsModel`(), Modifier.weight(1f, fill = false)) {
+                        FactCell(PhoneMessages.`uiTaskFactsModel`(), Modifier.weight(1f, fill = false)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
                                 Text(model, style = PhoneFonts.subheadline, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false).testTag("crew-summary-model"))
@@ -279,7 +279,7 @@ private fun Strip(facts: PhoneTaskFacts, now: Double) {
                         }
                     }
                     if (change != null || checks != null) {
-                        Cell(change?.noun ?: PhoneMessages.`uiTaskFactsChecks`(), Modifier.weight(1f, fill = false)) {
+                        FactCell(change?.noun ?: PhoneMessages.`uiTaskFactsChecks`(), Modifier.weight(1f, fill = false)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
                                 change?.let {
                                     Text(it.label ?: it.noun, style = PhoneFonts.subheadline, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -299,12 +299,12 @@ private fun Strip(facts: PhoneTaskFacts, now: Double) {
             if (facts.priority != null || review != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space4)) {
                     facts.priority?.let { priority ->
-                        Cell(PhoneMessages.`uiTaskFactsPriority`()) {
+                        FactCell(PhoneMessages.`uiTaskFactsPriority`()) {
                             Text(priority, style = PhoneFonts.subheadline, color = palette.secondary, modifier = Modifier.testTag("crew-summary-priority"))
                         }
                     }
                     review?.let {
-                        Cell(PhoneMessages.`uiTaskFactsReview`()) {
+                        FactCell(PhoneMessages.`uiTaskFactsReview`()) {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 FactDot(it.dot)
                                 Text(it.words, style = PhoneFonts.subheadline, color = palette.secondary, modifier = Modifier.testTag("crew-summary-review"))
@@ -318,7 +318,7 @@ private fun Strip(facts: PhoneTaskFacts, now: Double) {
 }
 
 @Composable
-private fun Cell(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
+internal fun FactCell(label: String, modifier: Modifier = Modifier, value: @Composable () -> Unit) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         FactLabel(label)
         value()
@@ -327,7 +327,7 @@ private fun Cell(label: String, modifier: Modifier = Modifier, value: @Composabl
 
 /** A fact cell's state at 10 dp, as the Mac's FactDot: a disc with a tick, cross or bang, or a ring. */
 @Composable
-private fun FactDot(state: String) {
+internal fun FactDot(state: String) {
     val palette = LocalPalette.current
     Canvas(Modifier.size(10.dp).clearAndSetSemantics {}) {
         val unit = size.width / 10f
@@ -357,7 +357,7 @@ private fun FactDot(state: String) {
 
 /** The level - Premium, Hard, Normal, Simple - as four rising bars and its word, in the level's own color. */
 @Composable
-private fun SlotBadge(slot: String) {
+internal fun SlotBadge(slot: String) {
     val palette = LocalPalette.current
     val (label, color, bars) = when (slot) {
         "premium" -> Triple(PhoneMessages.`uiSlotPremium`(), palette.slotPremium, 4)

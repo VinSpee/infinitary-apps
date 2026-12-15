@@ -127,6 +127,12 @@ class PhoneSession(
     private val _overTailscale = MutableStateFlow(false)
     /** Whether the connection in use goes through the phone's own Tailscale device, which the reach words name. */
     val overTailscale: StateFlow<Boolean> = _overTailscale.asStateFlow()
+    private val _reachedAddress = MutableStateFlow<String?>(null)
+    /**
+     * The address the last connection in reach was dialed at, apart from the saved preference; none before the first. It
+     * changes before contact says In reach, so no screen shows In reach beside the previous connection's address.
+     */
+    val reachedAddress: StateFlow<String?> = _reachedAddress.asStateFlow()
     private val _homeTakesTailscale = MutableStateFlow(false)
     /** Whether the computer takes the phone's Tailscale reading (`phone-tailscale`), as its last welcome said. */
     val homeTakesTailscale: StateFlow<Boolean> = _homeTakesTailscale.asStateFlow()
@@ -134,7 +140,9 @@ class PhoneSession(
     private val _reach = MutableStateFlow(PhoneReach.Reaching)
     /** The words the reach line says; In reach stays until the computer was last heard `PATIENCE` ago. */
     val reach: StateFlow<PhoneReach> = _reach.asStateFlow()
-    private var contact = PhoneReach.Lost
+    /** Where the connection is, which gates reads and changes; the weak-link tests read it beside the words. */
+    internal var contact = PhoneReach.Lost
+        private set
     private val _catchingUp = MutableStateFlow<PhoneCatchUp?>(null)
     val catchingUp: StateFlow<PhoneCatchUp?> = _catchingUp.asStateFlow()
     private val _heardAt = MutableStateFlow<Long?>(null)
@@ -458,6 +466,12 @@ class PhoneSession(
     private var pause: CompletableDeferred<Unit>? = null
     private var woken = false
     private var checking: PhoneSocket? = null
+    /** The kept connection that answered nothing after a reopen, the dial of its replacement, and that one once it opened. */
+    private var doubted: PhoneSocket? = null
+    private var replacing: Job? = null
+    private var replacement: Dialed? = null
+    /** The addresses found on this network, tried beside the saved ones with the same pin and never saved until reached. */
+    private var discoveries = emptyList<String>()
     private var cutting: Cut? = null
     private var leave: CompletableDeferred<Unit>? = null
     private var leaveStarted: Long? = null
@@ -482,7 +496,8 @@ class PhoneSession(
             if (sceneObservations) listOf(PhoneRequest.`conversationState`.raw, PhoneRequest.`computers`.raw) else emptyList()
     private val initialReads: List<String> get() = reachReads + PhoneRequest.`board`.raw
 
-    private val awaitsAnswer: Boolean get() = contact != PhoneReach.InReach || waitingSince.isNotEmpty()
+    /** Whether a greeting or a read is still out, which gives a quiet connection `ANSWER_WAIT_MS` rather than `PATIENCE_MS`. */
+    internal val awaitsAnswer: Boolean get() = contact != PhoneReach.InReach || waitingSince.isNotEmpty()
 
     // MARK: the loop
 
@@ -497,6 +512,9 @@ class PhoneSession(
         setContact(PhoneReach.Reaching)
         loop = scope.launch { run(current) }
     }
+
+    /** The addresses computers announce on this network now, which the next dial round tries beside the saved ones. */
+    fun found(addresses: List<String>) { discoveries = addresses.distinct().sorted() }
 
     /**
      * The app left the screen: the connection stays for `AWAY_KEEP_MS`, so a short trip away comes back in reach on it
@@ -520,6 +538,8 @@ class PhoneSession(
         generation += 1
         loop?.cancel(); loop = null
         endPause()
+        endDoubt()
+        replacement?.socket?.cancel(1001); replacement = null
         finishLeave(PhoneError.Unavailable)
         failCalls()
         _notice.value = null
@@ -543,7 +563,8 @@ class PhoneSession(
             // Out of reach stays while later rounds try again on their own; a reopen says it is reaching.
             if (attempt == 0 || woken) setContact(PhoneReach.Reaching)
             woken = false
-            val dialed = dial(PhoneAddresses.preferred(_mac.value.addresses), current)
+            // A replacement that opened while its doubted connection was cut is served without dialing again.
+            val dialed = replacement.also { replacement = null } ?: dial(PhoneAddresses.preferred(_mac.value.addresses + discoveries), current)
             if (!alive(current)) { dialed?.socket?.cancel(); return }
             if (dialed != null) _overTailscale.value = dialed.overTailscale
             if (dialed != null && serve(dialed.address, dialed.socket, current)) { attempt = 0; continue }
@@ -636,21 +657,60 @@ class PhoneSession(
         gate?.complete(Unit)
     }
 
-    /** A reopen ends a wait between rounds now, and a kept connection must show it still answers within a ping. */
+    /**
+     * A reopen ends a wait between rounds now, and a kept connection must answer a ping sent after the reopen. One still
+     * receiving is answering, however slowly, so the check goes on from what it last heard; a frame already on its way at
+     * the reopen proves nothing about the path after it, so it only moves the window and never ends the check.
+     */
     private fun lookAgain() {
         if (pause != null) { woken = true; setContact(PhoneReach.Reaching) }
         endPause()
         val socket = socket ?: return
-        if (contact != PhoneReach.InReach || checking === socket) return
+        if (contact != PhoneReach.InReach || checking === socket || doubted != null) return
         checking = socket
-        val since = heard ?: now()
+        val asked = socket.pings
         scope.launch {
-            // OkHttp pings on its own clock, so a kept connection has its next ping's interval plus the reopen's answer.
-            delay(PinnedTransport.PING_EVERY_MS + REOPEN_ANSWER_MS)
-            if (this@PhoneSession.socket !== socket || checking !== socket) return@launch
-            checking = null
-            if ((heard ?: 0) <= since) cut(socket, Cut.Unanswered)
+            // The socket pings on its own clock, so the window is its next ping's interval plus the reopen's answer.
+            val window = PinnedTransport.PING_EVERY_MS + REOPEN_ANSWER_MS
+            var since = now()
+            while (true) {
+                delay(since + window - now())
+                if (this@PhoneSession.socket !== socket || checking !== socket) return@launch
+                if (socket.pongs > asked) { checking = null; return@launch }
+                val last = heard ?: since
+                if (last > since) { since = last; continue }
+                checking = null
+                doubt(socket)
+                return@launch
+            }
         }
+    }
+
+    /**
+     * Keeps a doubted connection while its replacement dials, and cuts it only once the replacement opened. Hearing the
+     * kept connection first ends the doubt and the dial; a replacement that does not open leaves it to the silence watch.
+     */
+    private fun doubt(socket: PhoneSocket) {
+        doubted = socket
+        val current = generation
+        replacing = scope.launch {
+            val dialed = dial(PhoneAddresses.preferred(_mac.value.addresses + discoveries), current)
+            if (!isActive || !alive(current) || doubted !== socket || this@PhoneSession.socket !== socket) {
+                dialed?.socket?.cancel(1001)
+                // Two refusals in a row as a phone it no longer lists end the kept connection too.
+                if (removed) socket.cancel(1001)
+                return@launch
+            }
+            replacing = null; doubted = null
+            if (dialed == null) return@launch
+            replacement = dialed
+            cut(socket, Cut.Unanswered)
+        }
+    }
+
+    private fun endDoubt() {
+        doubted = null
+        replacing?.cancel(); replacing = null
     }
 
     // MARK: one connection
@@ -711,6 +771,7 @@ class PhoneSession(
         failCalls(); _firstmateBusy.value = false; _firstmateObserved.value = false
         socket.cancel(1001)
         if (current != generation) return reached
+        if (doubted === socket) endDoubt()
         this.socket = null; serving = null; checking = null
         return reached
     }
@@ -740,6 +801,7 @@ class PhoneSession(
     /** Anything from the computer: a frame or a pong. */
     private fun hear() {
         heard = now(); _heardAt.value = wall()
+        endDoubt()
         settleReach()
     }
 
@@ -1053,6 +1115,7 @@ class PhoneSession(
         if (initialReads.all { it in ready }) caughtUp = true
         if (!reachReads.all { it in ready }) return
         val reached = contact != PhoneReach.InReach
+        serving?.let { _reachedAddress.value = it }
         setContact(PhoneReach.InReach)
         if (missed) { missed = false; _taps.tryEmit(Unit) }
         if (reached) {

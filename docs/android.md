@@ -3,7 +3,7 @@
 The Android app is the second phone app beside the iPhone and iPad app (`docs/ios.md`), built from INF-10335's approved plan.
 Like the iPhone app, it is a view of a computer, not a separate first mate or a place that runs work: it reads a computer through the published connection contract (`docs/contract.md`, `docs/connection.md`).
 Its code lives in `android/`, which Phase 0 adds, and it reaches parity with the iPhone app in four phases, each ending at a gate the crew checks before the next phase starts.
-The parity ledger at the end of this page names, for every part of the iPhone's check, its Android journey or the phase that builds it.
+The parity ledger at the end of this page names, for every part of the iPhone's check, its Android journey or kit test, or the phase that builds it.
 
 Each piece of this work is either an app change, which every Infinitary user meets, or a repo rule, which changes only how this project is built, checked and released.
 The Android app, the desktop's knowledge of an Android phone and the phone generators' Android outputs are app changes.
@@ -103,6 +103,12 @@ The device runs while the app is in front and stops 30 seconds after it leaves, 
 The dropped-messages job ("Card alerts") also dials through it while it reads the kept computers with the app closed, and stops it when the reads end.
 On an ABI the library is not built for (32-bit x86), the section says Tailscale is not available on this phone.
 
+The app looks for computers on this network (`_infinitary._tcp`) while it is in front, as the iPhone does: the joining screen lists them, and a joined phone tries their addresses beside its saved ones, with the same pinned key, so a computer whose address changed is found without a new link.
+Your computer names the address the connection in use was dialed at (`PhoneSession.reachedAddress`).
+Coming back to the app, a kept connection must answer a ping sent after the return within the next ping's interval plus `REOPEN_ANSWER_MS`: anything already on its way only starts that wait again.
+One that stays quiet is doubted, never cut at once: the phone dials a replacement and cuts the kept connection only once the replacement opened, unless the kept one is heard first.
+OkHttp fails a socket whose pong is later than its next ping, though on a slow path the pong waits behind a long answer, so the phone's socket takes that deadline away (`OkHttpPhoneSocket`) and the session's own silence watch alone decides.
+`PhoneSessionTest` holds the return's rule over every order of an earlier frame, a ping's answer and the replacement; `PhoneWeakLinkTest` holds the iPhone's weak link checks against a real test home through its relay, which slows, stalls and drops the path, and the check's plain JVM tests skip it.
 A dial round dials saved and nearby addresses directly first; when Tailscale in this app is on, it asks for the device's loopback SOCKS5 port after a 1.5 s lead (`PhoneTailscaleRoutePolicy.TAILSCALE_LEAD_MS`), waiting for a starting device until the round's 10 seconds end, and dials the computer's Tailscale addresses (`100.64.0.0/10` or `.ts.net`) through it; the first to open wins.
 The SOCKS5 port is shared by every app on the phone, so the device asks for the user `tsnet` and a password made for each start, which `PhoneSocks5Sockets` sends; TLS 1.3, the phone's client key and the computer's pinned key ride inside it unchanged.
 When connected through it, the reach line reads **Live over Tailscale**.
@@ -177,6 +183,7 @@ Lines that come while the reader's own scroll is under way, a finger still dragg
 While the reply on a card's face or its back, or a text box in its body, holds the on-screen keyboard, the pager and the message box step aside, the box keeping its draft and photos, and the card grows down to the keyboard; they come back as the keyboard closes.
 The card's scroller keeps the field wholly in view with 16 dp under it wherever its shown height holds both (`PhoneTyping.rest`), and a person's own scroll while typing stays where they put it; the reply sits above the card's choices, so it always has room to rest by that margin.
 A reply holding the keyboard grows no taller than the card shows, scrolling its own lines past that.
+While the reply holds the software keyboard with words or a photo in it, the card's choices and Got it draw quiet in their places and a tap on one only puts the keyboard down, as the iPhone's do (INF-5448), so a tap meant for send never decides the card.
 While a field types in a card that runs past its scroller, the card runs 16 dp further at its end, so a field at the foot can rest with that margin too.
 The body's focused text box comes from a script WebView starts in every frame of the card's page, as the iPhone's `CardFocus` reads it (`CardBody.FOCUS`); the trusted page adds where the frame sits and passes it to native code.
 On a phone on its side the keyboard leaves Home about two lines, so while it is up there the status bar, the bar, the reach line and the focus row step aside too, as an iPhone on its side shows no status bar, the pager steps aside, the card drops the 8 dp above and under it, and the message box drops its update controls and grows to two lines at most; a swipe from the screen's edge shows the status bar for a moment.
@@ -241,6 +248,7 @@ The record draws `PhoneRecord`'s bar, status, attention, facts and tabs: Info, T
 Its top row is the Mac's status pill, then the pill's reason, the priority mark of an urgent, high or low open or active task named by its word, and the key.
 Timeline draws the detail read's `time` (`PhoneTaskTime`) as the iPhone's does: one row per lane on one shared track with its total, and a press on a lane lists its stretches; a home that sends no `time` shows no Timeline tab.
 Info folds the captain's words, why the task was filed and why it has no plan under the goal, shows its tags, and closes the crewmate, branch and policies in a More row.
+Above More, under a rule, Info sets the iPhone's row of facts (`FactStrip`): the model with its level, the reasoning level, the change and its checks with their counts and time, a review's verdict, how the work lands and where it runs, then why that reasoning level was picked; the change opens its page, and the crew summary leaves the reasoning and the counts to this row.
 Its bar offers Drop, Dismiss and the next step (Start, Try again, Continue, Start again, Show the card or Done), and the Crewmate tab shows the transcript, Stop and the Steer box with photos; a steer's sent pictures and files show under its words.
 A steer shows at the end of the transcript marked Sending… as its draft clears (`PhoneIntentFold.crew`), until the transcript read carries it, as the iPhone's does.
 The Crewmate tab opens at its end and follows it while the reader stays there, keeping the newest line in sight as the keyboard shortens the record, and stays where the reader scrolled otherwise; the other tabs open at their top.
@@ -553,11 +561,11 @@ Once a production move is live in Play, `GOOGLE_PLAY_PAGE` in `src/shared/sitePa
 ## The parity ledger
 
 Every part of the iPhone's check (`PHONE_PARTS` in `scripts/phone-test-plan.ts`) has a row here.
-The Android column names the part's Android journey once it exists, or the phase that builds it until then.
-A part the iPhone gains adds a row in the same change, and a part the Android app gains replaces its phase with its journey.
+The Android column names the part's Android journey once it exists, or the phase that builds it until then; `weak-link` drives no screen on either phone, so its row names a kit test (`kit` in `ANDROID_PARTS`).
+A part the iPhone gains adds a row in the same change, and a part the Android app gains replaces its phase with its journey or kit test.
 If the journey needs a feature another task has not built, keep the phase first in the Android cell, then write `pending` and the owning task's key.
 That task adds the passing emulator journey with its feature and replaces the pending entry with the journey's class name.
-The ledger is empty when every row names a journey, which is the Phase 3 gate.
+The ledger is empty when every row names a journey or kit test, which is the Phase 3 gate.
 A row marked pending names the feature tasks that build what its journey checks; the journey's test class waits on the branch `inf/android-journeys-pending-features` and returns with its feature, in the same change that replaces the row's pending mark with its name.
 A journey back without some of its iPhone part's cards names them here with the task that owns them, which brings them back from that branch.
 
@@ -617,7 +625,7 @@ A journey back without some of its iPhone part's cards names them here with the 
 | `move-reach` | `testMoveReachFromThePhone` | `MoveReachJourney` |
 | `push` | `testCardPushes` | `PushJourney` |
 | `homes` | `testSeveralComputers` | `HomesJourney` |
-| `weak-link` | `PhoneWeakLinkTests` (kit tests) | Phase 1, as JVM kit tests |
+| `weak-link` | `PhoneWeakLinkTests` (kit tests) | `PhoneWeakLinkTest` |
 | `sent-rows` | `testSentPicturesAndFiles` | `SentRowsJourney` |
 | `tailscale` | `testTailscaleInApp` | `TailscaleJourney` |
 | `talk-tasks` | `testTasksAndSteer` | `TalkTasksJourney` |

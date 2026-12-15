@@ -17,6 +17,7 @@ class StandInComputer(private val served: Map<String, JsonElement> = emptyMap())
     val inbox = Channel<String>(Channel.UNLIMITED)
     val sent = mutableListOf<JsonObject>()
     var cancelled: Int? = null
+    override var pings = 0
     override var pongs = 0
     override var closeCode: Int? = null
     private var answered = 0

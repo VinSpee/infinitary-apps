@@ -194,6 +194,7 @@ class PhoneHome(
         }
         _kept.value = store.read()
         _kept.value.shown?.let { open(it) }
+        scope.launch { nearby.found.collect { found -> (_screen.value as? Screen.Joined)?.session?.found(found.map { it.address }) } }
         alerts?.let { alerts ->
             alerts.inFront = ::inFront
             // Each kept computer has its own sealing key; one left or forgotten gets a stop letter before its key goes.
@@ -224,6 +225,7 @@ class PhoneHome(
         // A sign-in waiting on another computer ends with that computer's connection.
         if (google?.first !== session) closeGoogle()
         _screen.value = Screen.Joined(session)
+        session.found(nearby.found.value.map { it.address })
         if (onScreen.shown) session.start()
         report(session)
         lookAtOthers()
@@ -320,6 +322,7 @@ class PhoneHome(
     fun front() {
         tailscaleAway?.cancel(); tailscaleAway = null
         tailscale.activate()
+        nearby.start()
         onScreen.started()
         lookAtOthers()
         if (signingIn) returnedFromSignIn()
@@ -333,6 +336,7 @@ class PhoneHome(
     fun back() {
         onScreen.stopped()
         if (onScreen.shown) return
+        nearby.stop()
         tailscaleAway?.cancel()
         tailscaleAway = scope.launch {
             delay(PhoneSession.AWAY_KEEP_MS)
@@ -498,7 +502,6 @@ class PhoneHome(
                 _kept.value = next
                 // A computer joined again starts a new session on its new record.
                 sessions.remove(mac.pin)?.let { it.stop(); secrets.remove(it) }
-                nearby.stop()
                 // The first character a person sees after joining greets them, as on the iPhone.
                 CharacterReactions.greetOnNextSight()
                 open(mac)

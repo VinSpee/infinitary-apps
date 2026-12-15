@@ -246,6 +246,7 @@ class PhoneSampleSocket internal constructor(private val home: PhoneSampleHome) 
 
     // The session's silence watch counts a pong it has not seen before as hearing the computer. The sample is on this
     // phone and always answers, as the iPhone's sample answers each ping at once, so every look finds one more pong.
+    override val pings: Int get() = looked
     override val pongs: Int get() = ++looked
 
     override val closeCode: Int? get() = null

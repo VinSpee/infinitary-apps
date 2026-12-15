@@ -40,7 +40,7 @@ class PhoneSessionTest {
 
     @Before fun words() = EnglishWords.use()
 
-    private inner class Harness(val test: TestScope, val dials: MutableList<() -> PhoneSocket>) {
+    private inner class Harness(val test: TestScope, val dials: MutableList<suspend () -> PhoneSocket>) {
         val computers = mutableListOf<Computer>()
         val session = PhoneSession(
             mac = mac,
@@ -543,6 +543,62 @@ class PhoneSessionTest {
         assertTrue("The reply's words come back", restored)
     }
 
+    /**
+     * docs/ios.md, "Reaching the computer", INF-13694: coming back to the app cuts a kept connection only when it answered
+     * no ping sent after the return for a whole window, and only once a replacement opened. Every order of what was already
+     * on its way, the ping's answer and the replacement runs here, each expected outcome worked out from those times.
+     */
+    @Test fun aReturnCutsAKeptConnectionOnlyOnceItAnsweredNoNewPingAndAReplacementOpened() {
+        // The kept socket pings within 10 s of the return, and the return gives its answer 5 s more.
+        val window = 15_000L
+        for (frameAt in listOf(null, 2_000L, 14_000L)) for (oldPongAt in listOf(null, 6_000L))
+            for (answer in Answer.entries) for (replacementTakes in listOf(0L, 3_000L, null)) runTest {
+                val case = "frame at $frameAt, the earlier ping's pong at $oldPongAt, the new ping's $answer, a replacement in $replacementTakes"
+                val h = harness()
+                val kept = h.computer()
+                h.session.start()
+                runCurrent()
+                h.welcome(kept, 0, "reload")
+                h.answer(kept)
+                // One ping is still out as the person comes back.
+                kept.pings = 1
+                val replacement = Computer()
+                h.dials += { kotlinx.coroutines.delay(replacementTakes ?: Long.MAX_VALUE); replacement }
+                h.session.start()
+                val back = testScheduler.currentTime
+
+                // The session looks for pongs each second, so one is heard up to a second after it arrives; `oldPongAt` is when
+                // it is heard.
+                val quietFrom = maxOf(frameAt ?: 0, oldPongAt ?: 0)
+                val doubtedAt = quietFrom + window
+                val answeredAt = when (answer) { Answer.Never -> null; Answer.InTheWindow -> 8_500L; Answer.WhileDoubted -> doubtedAt + 500 }
+                val cutAt = replacementTakes?.let { doubtedAt + it }
+                val expectCut = cutAt != null && (answeredAt == null || answeredAt > cutAt)
+
+                val events = buildList {
+                    frameAt?.let { add(it to { kept.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to home) }) }
+                    oldPongAt?.let { add(it - 500 to { kept.pongs = 1 }) }
+                    add(9_000L.coerceAtMost(answeredAt ?: 9_000L) - 500 to { kept.pings = 2 })
+                    answeredAt?.let { add(it to { kept.pongs = 2 }) }
+                }.sortedBy { it.first }
+                suspend fun until(at: Long) { advanceTimeBy(back + at - testScheduler.currentTime); runCurrent() }
+                val before = (cutAt ?: (doubtedAt + 4_000)) - 1
+                for ((at, happen) in events.filter { it.first <= before }) { until(at); happen(); runCurrent() }
+                until(before)
+                assertNull("$case: cut early", kept.cancelled)
+                for ((at, happen) in events.filter { it.first > before }) { until(at); happen(); runCurrent() }
+                // Short of the silence watch's own 20 s, which would cut a quiet connection whatever the return found.
+                until(quietFrom + 19_000)
+                assertEquals(case, if (expectCut) 1001 else null, kept.cancelled)
+                if (expectCut) {
+                    assertEquals(case, PhoneSession.Cut.Unanswered, h.session.lastCut)
+                    assertEquals("$case: the replacement takes over", "hello", replacement.sent.firstOrNull()?.get("t").text)
+                } else assertTrue("$case: greeted a replacement nobody needed", replacement.sent.isEmpty())
+            }
+    }
+
+    private enum class Answer { Never, InTheWindow, WhileDoubted }
+
     /** Review finding: a dial that opened just after the round's limit closed its channel crashed the app. */
     @Test fun aDialThatOpensAfterTheRoundsLimitIsClosedAndNothingCrashes() = runTest {
         val late = Computer()
@@ -568,6 +624,33 @@ class PhoneSessionTest {
         assertEquals("The late socket is closed, never kept", 1001, late.cancelled)
         assertTrue(late.sent.isEmpty())
         assertEquals(PhoneReach.Lost, session.reach.value)
+    }
+
+    /** docs/ios.md, "Reaching the computer": each round dials every saved and nearby address together (INF-2157). */
+    @Test fun aComputerFoundOnThisNetworkAtANewAddressIsReachedAndNamedThere() = runTest {
+        val computer = Computer()
+        val session = PhoneSession(
+            mac = mac,
+            dialer = { address -> if (address == "192.168.1.44:47623") computer else throw PhoneSocketEnded(null) },
+            scope = backgroundScope,
+            appVersion = "1.0.0",
+            now = { testScheduler.currentTime },
+            wall = { testScheduler.currentTime },
+            random = { 1.0 },
+            decoding = StandardTestDispatcher(testScheduler),
+        )
+        session.start()
+        runCurrent()
+        assertEquals("Its saved address no longer answers", PhoneReach.Lost, session.reach.value)
+        session.found(listOf("192.168.1.44:47623"))
+        advanceTimeBy(PhoneSession.wait(1, 1.0) + 1)
+        runCurrent()
+        computer.welcome(0, "reload")
+        runCurrent()
+        computer.answer(home)
+        runCurrent()
+        assertEquals(PhoneReach.InReach, session.reach.value)
+        assertEquals("192.168.1.44:47623", session.reachedAddress.value)
     }
 
     @Test fun roundsWaitLongerEachTimeUpToFourteenSeconds() {
