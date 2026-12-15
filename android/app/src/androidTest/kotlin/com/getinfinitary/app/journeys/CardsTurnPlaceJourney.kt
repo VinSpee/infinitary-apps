@@ -6,6 +6,8 @@ import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
 import androidx.test.runner.lifecycle.Stage
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
 import org.junit.After
 import org.junit.Assert.fail
 import org.junit.Test
@@ -40,11 +42,11 @@ class CardsTurnPlaceJourney : CardLayoutJourney() {
 
         // The legend comes into view from below, with several screens of body above it, so the view's top stands in the body.
         if (CardNodes.reveal(device) { inScroller(card) { words(LEGEND) } } == null) fail("The question's legend never showed\n${dump()}")
-        problems += kept(card, "the question's legend, read in the body", "body") { words(LEGEND) }
+        problems += kept(card, "the question's legend, read in the body", "body", body().hasDescendant(By.text(WORDS))) { words(LEGEND) }
 
         settle(card, up = true)
         if (inScroller(card) { send() } == null) fail("Send is not in view at the card's end\n${dump()}")
-        problems += kept(card, "Send, read at the card's end", "end") { send() }
+        problems += kept(card, "Send, read at the card's end", "end", By.res("card-action-both")) { send() }
 
         requireNoProblems(problems)
     }
@@ -57,9 +59,11 @@ class CardsTurnPlaceJourney : CardLayoutJourney() {
 
     /**
      * Reads where `place` shows, then makes the window again three ways, a dark look, a light look and a turn onto the side
-     * and back, and answers each way that showed it somewhere else.
+     * and back, and answers each way that showed it somewhere else. `drawn` shows on the card once the part read is drawn
+     * again: the body's words while it is read in the body, and the last choice while it is read at its end, where the body
+     * is scrolled away.
      */
-    private fun kept(card: Listed, what: String, step: String, place: () -> Rect?): List<String> {
+    private fun kept(card: Listed, what: String, step: String, drawn: BySelector, place: () -> Rect?): List<String> {
         settled(card)
         val read = inScroller(card, place) ?: return listOf("$what is not in view before the window is made again\n${dump()}")
         picture("turn-place-$step-0-read")
@@ -70,16 +74,16 @@ class CardsTurnPlaceJourney : CardLayoutJourney() {
             if (now == null) problems += "after $after, $what left the view; it stood at $read\n${dump()}"
             else if (abs(now.top - read.top) > SLACK_PX) problems += "after $after, $what stands at $now; it stood at $read\n${dump()}"
         }
-        remade(card, "the look turned dark") { device.executeShellCommand("cmd uimode night yes") }
+        remade(card, "the look turned dark", drawn) { device.executeShellCommand("cmd uimode night yes") }
         picture("turn-place-$step-1-dark")
         check("the look turned dark")
-        remade(card, "the look turned light") { device.executeShellCommand("cmd uimode night no") }
+        remade(card, "the look turned light", drawn) { device.executeShellCommand("cmd uimode night no") }
         check("the look turned light")
         try {
-            remade(card, "the turn onto its side") { device.setOrientationLeft() }
+            remade(card, "the turn onto its side", drawn) { device.setOrientationLeft() }
             picture("turn-place-$step-2-on-its-side")
             onItsSide(card, step)?.let { problems += it }
-            remade(card, "the turn back upright") { device.setOrientationNatural() }
+            remade(card, "the turn back upright", drawn) { device.setOrientationNatural() }
         } finally {
             device.unfreezeRotation()
         }
@@ -104,13 +108,13 @@ class CardsTurnPlaceJourney : CardLayoutJourney() {
         else "on its side, read in its body, the body stands at $body, not at the top of the view $area\n${dump()}"
     }
 
-    /** Runs `change`, which makes the window again, then waits for the new window's card to draw its body and rest. */
-    private fun remade(card: Listed, why: String, change: () -> Unit) {
+    /** Runs `change`, which makes the window again, then waits for the new window's card to show `drawn` and rest. */
+    private fun remade(card: Listed, why: String, drawn: BySelector, change: () -> Unit) {
         val before = resumed()
         change()
         if (!CardNodes.waitUntil(REACH_MS) { resumed().let { it != null && it !== before } })
             fail("The window was never made again after $why\n${dump()}")
-        waitForBody(card, REACH_MS)
+        requireVisible(By.res("card-${card.id}").hasDescendant(drawn), "the card drawn after $why", REACH_MS)
         settled(card)
     }
 
