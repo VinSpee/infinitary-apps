@@ -366,6 +366,8 @@ export function setup(
     /** A Claude seat factory's open beside the Pi one (the seat seam); absent = none. */
     claudeSeat?: (spec: SessionSpec) => Promise<ModelSession>;
     piSeat?: (spec: SessionSpec) => Promise<ModelSession>;
+    /** Which backends serve commands in place of tools; absent, none does. */
+    appToolCommands?: ConstructorParameters<typeof FirstmateAgent>[0]["appToolCommands"];
     /** The home's captain-turn level, as its settings file names it; absent = medium. */
     captainThinking?: ConstructorParameters<typeof FirstmateAgent>[0]["captainThinking"];
     /** Where the seat records a typed cut-off on its account. */
@@ -481,6 +483,7 @@ export function setup(
       ...(options.computerVersions ? { computerVersions: options.computerVersions } : {}),
       inbox: new InboxStore(db),
       settings,
+      ...(options.appToolCommands ? { appToolCommands: options.appToolCommands } : {}),
       ...(options.captainThinking ? { captainThinking: options.captainThinking } : {}),
       onTurnSettled: (outcome) => {
         turns.push(outcome);
