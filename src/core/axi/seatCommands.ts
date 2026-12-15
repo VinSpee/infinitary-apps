@@ -255,7 +255,7 @@ async function runLine(
           ),
           // i18n-exempt: served to the first mate in English
           ...(answers.length < plan.length
-            ? [`The last ${plan.length - answers.length} did not run: && waits on the one before.`]
+            ? [`${plan.length - answers.length} did not run: && waits on the one before.`]
             : []),
         ].join("\n\n");
   // A runtime marks a thrown answer as an error, as it did when the tool itself threw.

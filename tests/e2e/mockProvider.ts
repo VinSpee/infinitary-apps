@@ -9,6 +9,8 @@ import { zstdDecompressSync } from "node:zlib";
 import type { ServedSegment } from "@shared/servedFrame";
 import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { cutText } from "@shared/textCut";
+import { SEAT_COMMAND_TOOL_NAME } from "../../src/core/axi/seatCommands";
+import { seatCommandWords } from "../../src/core/axi/seatRegistry";
 import { CORRECTION_QUESTION } from "../../src/core/decisions/correctionQuestion";
 import { ATTRIBUTING_TOOLS } from "../../src/core/orchestrator/askAttribution";
 import {
@@ -51,6 +53,7 @@ import {
   holdsSegment,
   latestServedTurn,
   providerMessages,
+  requestToolNames,
   type ServedTurn,
   scriptedResponseInput,
 } from "./providerRequest";
@@ -354,6 +357,21 @@ function servedToolName(body: string, name: string): string {
   if (body.includes(`"name":"${prefixed}"`)) return prefixed;
   if (name === "bash" && body.includes(`"name":"${CLAUDE_SHELL}"`)) return CLAUDE_SHELL;
   return name;
+}
+
+/**
+ * A scripted first mate call as the request serves it: while the request
+ * offers the command tool (docs/axi-commands.md, "The first mate's
+ * commands"), the app tool the script names goes out as that tool's command.
+ */
+function asServedToSeat(body: string, call: ScriptedCall): ScriptedCall {
+  const served = requestToolNames(body);
+  const offers = (name: string) =>
+    served.includes(name) || served.includes(`${CLAUDE_SEAT_TOOL_PREFIX}${name}`);
+  const words = seatCommandWords(call.name);
+  if (!words || offers(call.name) || !offers(SEAT_COMMAND_TOOL_NAME)) return call;
+  const input = JSON.stringify(call.args).replaceAll("'", "'\\''");
+  return { name: SEAT_COMMAND_TOOL_NAME, args: { command: `${words} --input '${input}'` } };
 }
 
 /** Work whose title carries this is sorted as a chore by the mock classifier. */
@@ -676,9 +694,10 @@ export async function startMockProvider(
           // the prompt asks beside any wake (INF-11307); a spec's scripted
           // calls go as written.
           const calls = isFirstmate
-            ? asWritten || !captainAsk
-              ? scripted
-              : scripted.map((call) => namingAsk(call, captainAsk))
+            ? (asWritten || !captainAsk
+                ? scripted
+                : scripted.map((call) => namingAsk(call, captainAsk))
+              ).map((call) => asServedToSeat(rawBody, call))
             : scripted.map(withDeclaredRisk);
           if (responsesDialect) {
             beginResponsesStream(res, requestNumber);
