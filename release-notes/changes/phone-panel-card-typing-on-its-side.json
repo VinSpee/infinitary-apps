@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "phone-panel-card-typing-on-its-side",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A panel's card you type in on an iPhone on its side shows the text box above the keyboard",
+      "body": "With an iPhone on its side, the keyboard leaves only a short strip under the top bar, and typing in a text box inside a panel's own card on Home left the card's title under the bar and the box half behind the keyboard's own bar. On an iPhone on its side, a panel's card now scrolls its title with the card, as a card from your computer does, so while you type the text box with your words fills the strip above the keyboard.",
+      "picture": {
+        "dark": "phone-panel-card-typing-on-its-side-dark.webp",
+        "light": "phone-panel-card-typing-on-its-side-light.webp",
+        "alt": "An iPhone on its side with a panel's note on Home, its text box typed in and filling the strip between the top bar and the keyboard"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

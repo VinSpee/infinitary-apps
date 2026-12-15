@@ -11,20 +11,31 @@ struct PhonePanelCardPane: View {
     let visible: Bool
     let row: PhoneCardRow
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.verticalSizeClass) private var verticalSize
     @Environment(PhoneMessageContext.self) private var messageContext
     /// The page's height as drawn, which a card that fills gives its page.
     @State private var pageHeight: CGFloat = 0
+    /// What the page's scroller holds: the page, and while the title row scrolls with it, that row and the card's foot.
+    @State private var scrolledHeight: CGFloat = 0
     /// The card's surface as drawn, which the plain edges beside it take while it is the shown card.
     @State private var cardHeight: CGFloat = 0
 
     private var entry: PhonePanelCardEntry? { model.cards.entry(entryID) }
     private var host: PanelWebHost? { model.cardHosts[entryID] }
+    /// INF-6926: an iPhone on its side leaves about 23 points between the bar and the keyboard while a text box in the
+    /// page types, less than the title row, so there the row scrolls with the page, as a computer card's bar does on its
+    /// side (`PhoneCardPane.barStays`), and the page's scroller brings the box into that room (`PhoneTypingWebView`).
+    /// The row stays in the scroller with the keyboard down too, so the keyboard closing leaves the page where it was.
+    private var headScrolls: Bool {
+        guard let host, phoneOnItsSide(verticalSize) else { return false }
+        return host.stand == .loading || host.stand == .drawn
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if let entry {
                 VStack(alignment: .leading, spacing: 0) {
-                    head(entry)
+                    if !headScrolls { head(entry) }
                     page(entry)
                 }
                 .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -38,6 +49,9 @@ struct PhonePanelCardPane: View {
             Spacer(minLength: 0)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        // A scroller at the card's top or foot runs under the bar or the keyboard; the card is cut at the room it stands
+        // in, as a computer card taller than its pane is.
+        .clipShape(PhonePaneClip(clips: headScrolls))
         .onChange(of: shown, initial: true) { _, shown in if shown { _ = model.cardHost(entryID) } }
         .onChange(of: shown ? cardHeight : nil, initial: true) { _, height in if let height { row.height = height } }
         .onChange(of: visible, initial: true) { _, visible in if visible { model.seen(entryID) } }
@@ -81,30 +95,37 @@ struct PhonePanelCardPane: View {
             if let host {
                 switch host.stand {
                 case .couldNotOpen(let failure):
-                    line(PhonePanelWords.couldNotOpen(failure))
+                    line(PhonePanelWords.couldNotOpen(failure)).padding(.horizontal, PhoneTheme.space4)
                 case .unresponsive:
                     VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                         line(PhonePanelWords.unresponsive)
                         Button(PhonePanelWords.retry, action: host.retry).buttonStyle(PhoneChoiceStyle(.secondary))
                     }
+                    .padding(.horizontal, PhoneTheme.space4)
                 default:
                     let fills = entry.height == "fill"
                     ScrollView {
-                        PanelWebView(host: host, theme: scheme == .dark ? "dark" : "light")
-                            .id(host.generation)
-                            .frame(height: fills ? pageHeight : host.contentHeight)
-                            .opacity(host.stand != .drawn ? 0 : 1)
+                        VStack(alignment: .leading, spacing: 0) {
+                            if headScrolls { head(entry) }
+                            PanelWebView(host: host, theme: scheme == .dark ? "dark" : "light")
+                                .id(host.generation)
+                                .frame(height: fills ? pageHeight : host.contentHeight)
+                                .opacity(host.stand != .drawn ? 0 : 1)
+                                .padding(.horizontal, PhoneTheme.space4)
+                            if headScrolls { Color.clear.frame(height: PhoneTheme.space3) }
+                        }
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { scrolledHeight = $0 }
                     }
-                    .scrollDisabled(fills || host.contentHeight <= pageHeight + 0.5)
-                    .frame(minHeight: 0, maxHeight: fills ? .infinity : host.contentHeight)
+                    .scrollDisabled(max(scrolledHeight, fills ? pageHeight : host.contentHeight) <= pageHeight + 0.5)
+                    .frame(minHeight: 0, maxHeight: fills ? .infinity : max(host.contentHeight, scrolledHeight))
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
                 }
-                PhonePanelFileStrip(opening: host.files)
+                PhonePanelFileStrip(opening: host.files).padding(.horizontal, PhoneTheme.space4)
             } else {
                 Color.clear.frame(height: 48)
             }
         }
-        .padding(.horizontal, PhoneTheme.space4).padding(.bottom, PhoneTheme.space3)
+        .padding(.bottom, headScrolls ? 0 : PhoneTheme.space3)
     }
 
     private func line(_ words: String) -> some View {

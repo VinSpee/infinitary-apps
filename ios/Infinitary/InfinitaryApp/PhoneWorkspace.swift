@@ -254,6 +254,9 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
             && !messageContext.keyboardUp && !composerSeparate
     }
     private var composerSeparate: Bool { composerUnderPanel && !panelsFolded }
+    /// INF-6926: an iPhone on its side leaves about 23 points between the bar and the keyboard's form bar, and those
+    /// 8 points would leave a panel's card less room than the line its text box types on, cut at the card's foot.
+    private var panelCardReachesKeyboard: Bool { messageContext.panelCardTyping && phoneOnItsSide(verticalSize) }
     /// The captain's Approve and build on comfortable Apple Pencil input: with a Pencil in hand and the switch on, the
     /// message box stands at the top of Home's column, upright or beside the sidebar. A window with a fold, a Duo's, keeps
     /// today's placement.
@@ -578,11 +581,11 @@ struct PhoneWorkspace<Tasks: View, Composer: View>: View {
                     // INF-2568 and INF-3468, the captain: "hide pager and everything below the card (the main chat
                     // input etc) to make more space". While a text box in a card holds the keyboard, the message box,
                     // the last turn and its notes step aside, kept in place so the draft stays, and the card keeps
-                    // the message box's 8 points above the keyboard.
+                    // the message box's 8 points above the keyboard, except where a panel's card reaches it.
                     .frame(height: messageContext.composerAside ? 0 : nil, alignment: .top)
                     .opacity(messageContext.composerAside ? 0 : 1).allowsHitTesting(!messageContext.composerAside)
                     .accessibilityHidden(messageContext.composerAside)
-                    .padding(.bottom, messageContext.composerAside ? PhoneTheme.space2 : 0)
+                    .padding(.bottom, messageContext.composerAside && !panelCardReachesKeyboard ? PhoneTheme.space2 : 0)
                     // INF-1208's direction A: the layout keeps the message box to the card's side of the fold.
                     // Under a maximized card the message box waits hidden, its draft kept, as the Mac's main message does.
                     .phoneWaits(pages.homeWaits || maximized)
