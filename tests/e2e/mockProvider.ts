@@ -364,7 +364,10 @@ function servedToolName(body: string, name: string): string {
  * offers the command tool (docs/axi-commands.md, "The first mate's
  * commands"), the app tool the script names goes out as that tool's command.
  */
-function asServedToSeat(body: string, call: ScriptedCall): ScriptedCall {
+function asServedToSeat(
+  body: string,
+  call: ScriptedCall,
+): Pick<ScriptedCall, "args"> & { name: string } {
   const served = requestToolNames(body);
   const offers = (name: string) =>
     served.includes(name) || served.includes(`${CLAUDE_SEAT_TOOL_PREFIX}${name}`);
