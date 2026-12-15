@@ -21,8 +21,8 @@ import { DECLINE_ACTION_ID } from "@shared/cardLeave";
 import { LIVE_ATTACHMENT_LABEL_MAX, MERGE_NOT_NOW_ID } from "@shared/cards";
 import type { ChangePresentation } from "@shared/changePresentation";
 import type { LiveValidation } from "@shared/liveValidation";
-import type { MergeSkips } from "@shared/mergeReview";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
+import type { MergeSkips } from "@shared/mergeReview";
 import { presentationValidation } from "@shared/presentationValidation";
 import { PROJECT_PAGE_RULE } from "@shared/projectPage";
 import { MERGE_NOT_NOW_WORDS, sendWriteWords, submitFeedbackWords } from "@shared/vocabulary";
@@ -563,7 +563,10 @@ describe("a crewmate's merge cards and refusals", () => {
   // button never says it skips the rules; one that skips a rule still does.
   it("labels a merge past the rules by what its click skips: the rules, or only failed checks", async () => {
     const cases: [MergeSkips, string][] = [
-      [{ rules: [], failedChecks: ["critical-path"], exempt: ["main"] }, "Merge with failed checks"],
+      [
+        { rules: [], failedChecks: ["critical-path"], exempt: ["main"] },
+        "Merge with failed checks",
+      ],
       [
         { rules: [{ ruleset: "main", rule: "required checks" }], failedChecks: ["critical-path"] },
         "Merge, skipping the rules",

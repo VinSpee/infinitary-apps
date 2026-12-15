@@ -911,8 +911,7 @@ describe("preparing a merge past the branch rules (FI3-1571 piece 2)", () => {
   // set that stops being exempt after the review would make the merge skip
   // its rules, so the click sends nothing.
   it("sends nothing when a rule set the review read as exempt can be skipped by the click", async () => {
-    const { service, task, host, forge, skipInput, reviews, putInSkippingRules } =
-      await onGitHub();
+    const { service, task, host, forge, skipInput, reviews, putInSkippingRules } = await onGitHub();
     host.pull = openPull({ readiness: "clean" });
     host.rules = [EXEMPT];
     forge.names = ["critical-path"];
