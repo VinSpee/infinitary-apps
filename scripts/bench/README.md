@@ -196,7 +196,7 @@ The real grader is the S0 verifier runner: `--verifier <repo>/scripts/bench/veri
 
 ### Live runs: status
 
-The live path is written but not yet exercised. Proving it needs model spend, which S2 authorizes. S1 was proven on the mock provider only.
+A live attempt runs on Claude, on the crewmate client's login above. Live attempts on the Pi providers are written but not exercised.
 
 How each provider's sign-in reaches an attempt's own state directory:
 

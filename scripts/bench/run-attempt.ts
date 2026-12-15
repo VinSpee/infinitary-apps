@@ -215,3 +215,8 @@ async function main(): Promise<void> {
 }
 
 await main();
+// The app ends its own process rather than waiting for the core to let go of every handle, and a
+// live core keeps one past its dispose (the disk reader's kept thread), so the driver ends its
+// process once the row is written. Standard output is a pipe here, which macOS writes
+// asynchronously: the exit waits for what is already written.
+process.stdout.write("", () => process.exit());
