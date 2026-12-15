@@ -190,6 +190,24 @@ object CardNodes {
     }
 
     /**
+     * Scrolls the shown card, the widest card scroller on the row, to its top, and answers whether it moved. A card back on
+     * the stage under the opening it had keeps the place it was read at (docs/android.md, "Home"), which can leave its
+     * title above the card's view. The scroller is found by its own name, not through its page as `scroller` does: a
+     * page is named by its card's id, and only the first mate's and a crewmate's card ids match `CARD_PAGE`.
+     */
+    fun toTop(device: UiDevice): Boolean {
+        var moved = false
+        repeat(MOST_SCROLLS) {
+            val frame = runCatching {
+                device.findObjects(By.res("card-scroll")).maxByOrNull { it.visibleBounds.width() }?.visibleBounds
+            }.getOrNull() ?: return moved
+            if (!drag(device, frame, -frame.height() * 3 / 5)) return moved
+            moved = true
+        }
+        return moved
+    }
+
+    /**
      * The shown card's scroller, `card-scroll` inside the card page most of the screen shows: the card's bar stays above
      * it, so a drag that starts on the bar moves nothing, and what the card shows lies between the scroller's top and foot.
      */

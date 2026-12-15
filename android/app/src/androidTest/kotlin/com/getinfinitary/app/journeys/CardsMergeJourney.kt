@@ -360,12 +360,15 @@ class CardsMergeJourney : Journey() {
 
     /**
      * The card titled so, reached through the pager's chevrons. The pager is read afresh for each press: cards arriving
-     * from the computer redraw it between a read and a press, which the harness's showCard does not survive.
+     * from the computer redraw it between a read and a press, which the harness's showCard does not survive. A card put
+     * aside and shown again keeps the place it was read at, so a shown card with no title in view is read at its top
+     * first, as showCard does (`CardNodes.toTop`).
      */
     private fun pageTo(title: String) {
         val shown = By.res("card-title").text(title)
         repeat(MOST_PRESSES) {
             if (device.wait(Until.hasObject(shown), 1_500)) return
+            if (!device.hasObject(By.res("card-title")) && CardNodes.toTop(device) && device.hasObject(shown)) return
             runCatching { device.findObject(By.res("card-pager"))?.children?.lastOrNull { it.isClickable }?.click() }
             device.waitForIdle()
         }

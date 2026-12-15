@@ -165,7 +165,11 @@ abstract class Journey {
     /** The card whose title is on the stage, reached through the pager's chevrons the way a person pages. */
     protected fun showCard(title: String) {
         repeat(MOST_CARDS) {
-            if (runCatching { card()?.text }.getOrNull() == title) return
+            val shown = runCatching { card()?.text }.getOrNull()
+            if (shown == title) return
+            // A card back on the stage under its opening keeps the place it was read at, which can hold its title above
+            // its view (docs/android.md, "Home"): a shown card with no title in view is read at its top.
+            if (shown == null && CardNodes.toTop(device) && runCatching { card()?.text }.getOrNull() == title) return
             val pager = waitFor(By.res("card-pager"), 2_000) ?: return@repeat
             val before = rowPlace()
             val chevrons = pager.children.filter { it.isClickable }
