@@ -358,8 +358,7 @@ export class JoinedHome {
    * the home again"): the grant dials there from now on, with the same key,
    * name and joining time. With `via`, it reaches that Mac only through that
    * Mac's own SSH connection until a confirmed move brings the home here.
-   * With `said`, what that Mac's welcome said goes in the same write
-   * (`heard`).
+   * With `said`, what that Mac's welcome said goes in the same write.
    */
   dialAt(at: string, via?: DeviceGrant["via"], said: HomeSaid = {}): void {
     this.keep({ ...said, at, ...(via ? { via } : {}) });
@@ -403,7 +402,7 @@ export class JoinedHome {
 
   /** The other Mac said its own name; kept so it is said while that Mac is out of reach. */
   name(name: string): void {
-    this.heard({ name });
+    this.keep({ name });
   }
 
   /**
@@ -412,7 +411,7 @@ export class JoinedHome {
    * of reach (docs/helper.md, "In the background").
    */
   onHomeMac(onHomeMac: boolean): void {
-    this.heard({ onHomeMac });
+    this.keep({ onHomeMac });
   }
 
   /** Keeps what the home allows this computer, as its work heard it; nothing without a grant. */
@@ -441,16 +440,12 @@ export class JoinedHome {
   }
 
   /**
-   * What the home said at once, its own name and whether this computer runs
-   * on its Mac, kept in one write (`name`, `onHomeMac`): a second write right
-   * after the first could find the file held open by another program, which
-   * Windows refuses to replace. What was not said, or is kept already, stays.
+   * One write of whatever `change` moves, so what the home said at once goes
+   * in together: a second write right after the first could find the file
+   * held open by another program, which Windows refuses to replace. What was
+   * not said, or is kept already, stays, and nothing is written then or with
+   * nothing joined.
    */
-  heard(said: HomeSaid): void {
-    this.keep(said);
-  }
-
-  /** One write of whatever `change` moves; none when nothing is joined or nothing kept moves. */
   private keep(change: HomeSaid & { at?: string; via?: DeviceGrant["via"] }): void {
     const joined = this.read();
     if (!joined) return;
