@@ -38636,6 +38636,276 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     }
     return `Since the card you saw · ${when}`;
   }
+  function cardSkipStripExempt(input2) {
+    formatNumber(input2.count);
+    const names = input2.names;
+    const place = input2.place;
+    switch (currentLanguage()) {
+      case "ar":
+        switch (pluralCategory(input2.count)) {
+          case "zero":
+            return `يقول ${place} إن تسجيل دخولك معفى من مجموعات القواعد ${names}، لذا لا يطبق أيًا من قواعدها على هذا الدمج.`;
+          case "one":
+            return `يقول ${place} إن تسجيل دخولك معفى من مجموعة القواعد ${names}، لذا لا يطبق أيًا من قواعدها على هذا الدمج.`;
+          case "two":
+            return `يقول ${place} إن تسجيل دخولك معفى من مجموعتي القواعد ${names}، لذا لا يطبق أيًا من قواعدهما على هذا الدمج.`;
+          case "few":
+            return `يقول ${place} إن تسجيل دخولك معفى من مجموعات القواعد ${names}، لذا لا يطبق أيًا من قواعدها على هذا الدمج.`;
+          case "many":
+            return `يقول ${place} إن تسجيل دخولك معفى من مجموعات القواعد ${names}، لذا لا يطبق أيًا من قواعدها على هذا الدمج.`;
+          default:
+            return `يقول ${place} إن تسجيل دخولك معفى من مجموعات القواعد ${names}، لذا لا يطبق أيًا من قواعدها على هذا الدمج.`;
+        }
+      case "de":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${place} sagt, dass deine Anmeldung vom Regelsatz ${names} ausgenommen ist, daher wendet es keine seiner Regeln auf dieses Zusammenführen an.`;
+          default:
+            return `${place} sagt, dass deine Anmeldung von den Regelsätzen ${names} ausgenommen ist, daher wendet es keine ihrer Regeln auf dieses Zusammenführen an.`;
+        }
+      case "es":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${place} indica que tu inicio de sesión está exento del conjunto de reglas ${names}, así que no aplica ninguna de sus reglas a esta fusión.`;
+          case "many":
+            return `${place} indica que tu inicio de sesión está exento de los conjuntos de reglas ${names}, así que no aplica ninguna de sus reglas a esta fusión.`;
+          default:
+            return `${place} indica que tu inicio de sesión está exento de los conjuntos de reglas ${names}, así que no aplica ninguna de sus reglas a esta fusión.`;
+        }
+      case "fr":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${place} indique que votre connexion est exemptée de l’ensemble de règles ${names} : il n’applique donc aucune de ses règles à cette fusion.`;
+          case "many":
+            return `${place} indique que votre connexion est exemptée des ensembles de règles ${names} : il n’applique donc aucune de leurs règles à cette fusion.`;
+          default:
+            return `${place} indique que votre connexion est exemptée des ensembles de règles ${names} : il n’applique donc aucune de leurs règles à cette fusion.`;
+        }
+      case "ja":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${place} によると、あなたのサインインはルールセット ${names} の適用を免除されているため、そのルールはこのマージに一切適用されません。`;
+        }
+      case "ko":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${place}에 따르면 이 로그인은 규칙 세트 ${names}에서 면제되어 있어서, 이 병합에는 그 규칙이 하나도 적용되지 않아요.`;
+        }
+      case "pt-BR":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${place} informa que seu login está isento do conjunto de regras ${names}, então nenhuma das regras dele se aplica a esta mesclagem.`;
+          case "many":
+            return `${place} informa que seu login está isento dos conjuntos de regras ${names}, então nenhuma das regras deles se aplica a esta mesclagem.`;
+          default:
+            return `${place} informa que seu login está isento dos conjuntos de regras ${names}, então nenhuma das regras deles se aplica a esta mesclagem.`;
+        }
+      case "ru":
+        switch (pluralCategory(input2.count)) {
+          case "one":
+            return `${place} сообщает, что ваш вход освобождён от набора правил ${names}, поэтому ни одно из его правил к этому слиянию не применяется.`;
+          case "few":
+            return `${place} сообщает, что ваш вход освобождён от наборов правил ${names}, поэтому ни одно из их правил к этому слиянию не применяется.`;
+          case "many":
+            return `${place} сообщает, что ваш вход освобождён от наборов правил ${names}, поэтому ни одно из их правил к этому слиянию не применяется.`;
+          default:
+            return `${place} сообщает, что ваш вход освобождён от наборов правил ${names}, поэтому ни одно из их правил к этому слиянию не применяется.`;
+        }
+      case "vi":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${place} cho biết tài khoản đăng nhập của bạn được miễn khỏi bộ quy tắc ${names}, nên không quy tắc nào của chúng được áp dụng cho lần gộp này.`;
+        }
+      case "zh-Hans":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${place} 表示你的登录不受规则集 ${names} 约束，因此其中的规则都不会用于这次合并。`;
+        }
+      case "zh-Hant":
+        switch (pluralCategory(input2.count)) {
+          default:
+            return `${place} 表示你的登入不受規則集 ${names} 約束，因此其中的規則都不會套用到這次合併。`;
+        }
+      case "en-XA":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `[${place} šáýš ýöûŕ šîĝñ-îñ îš éẋéɱþţ ƒŕöɱ ţĥé ŕûļé šéţ ${names}, šö îţ áþþļîéš ñöñé öƒ îţš ŕûļéš ţö ţĥîš ɱéŕĝé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+          default:
+            return `[${place} šáýš ýöûŕ šîĝñ-îñ îš éẋéɱþţ ƒŕöɱ ţĥé ŕûļé šéţš ${names}, šö îţ áþþļîéš ñöñé öƒ ţĥéîŕ ŕûļéš ţö ţĥîš ɱéŕĝé. ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+        }
+      case "ar-XB":
+        switch (pluralCategory(input2.count, "en")) {
+          case "one":
+            return `${place}‮ says your sign-in is exempt from the rule set ‬${names}‮, so it applies none of its rules to this merge.‬`;
+          default:
+            return `${place}‮ says your sign-in is exempt from the rule sets ‬${names}‮, so it applies none of their rules to this merge.‬`;
+        }
+    }
+    switch (pluralCategory(input2.count)) {
+      case "one":
+        return `${place} says your sign-in is exempt from the rule set ${names}, so it applies none of its rules to this merge.`;
+      default:
+        return `${place} says your sign-in is exempt from the rule sets ${names}, so it applies none of their rules to this merge.`;
+    }
+  }
+  function cardSkipStripFailedCheck() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `فحص فاشل`;
+      case "de":
+        return `fehlgeschlagene Überprüfung`;
+      case "es":
+        return `comprobación fallida`;
+      case "fr":
+        return `vérification en échec`;
+      case "ja":
+        return `失敗したチェック`;
+      case "ko":
+        return `실패한 검사`;
+      case "pt-BR":
+        return `verificação que falhou`;
+      case "ru":
+        return `непройденная проверка`;
+      case "vi":
+        return `kiểm tra bị thất bại`;
+      case "zh-Hans":
+        return `未通过的检查`;
+      case "zh-Hant":
+        return `未通過的檢查`;
+      case "en-XA":
+        return `[ƒáîļéð çĥéçķ ~~~~]`;
+      case "ar-XB":
+        return `‮failed check‬`;
+    }
+    return `failed check`;
+  }
+  function cardSkipStripHeading(input2) {
+    const place = input2.place;
+    switch (currentLanguage()) {
+      case "ar":
+        return `نقرتك تدمج هذا على ${place} مرة واحدة`;
+      case "de":
+        return `Dein Klick führt dies einmal auf ${place} zusammen`;
+      case "es":
+        return `Tu clic fusiona esto en ${place}, una sola vez`;
+      case "fr":
+        return `Votre clic fusionne ceci sur ${place}, une seule fois`;
+      case "ja":
+        return `クリックすると、これを ${place} で一度だけマージします`;
+      case "ko":
+        return `클릭하면 ${place}에서 이것을 한 번 병합해요`;
+      case "pt-BR":
+        return `Seu clique mescla isto em ${place}, uma única vez`;
+      case "ru":
+        return `Ваше нажатие один раз сливает это на ${place}`;
+      case "vi":
+        return `Cú nhấp của bạn gộp mục này trên ${place}, một lần`;
+      case "zh-Hans":
+        return `点击后会在 ${place} 上合并一次`;
+      case "zh-Hant":
+        return `點擊後會在 ${place} 上合併一次`;
+      case "en-XA":
+        return `[Ýöûŕ çļîçķ ɱéŕĝéš ţĥîš öñ ${place}, öñçé ~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Your click merges this on ‬${place}‮, once‬`;
+    }
+    return `Your click merges this on ${place}, once`;
+  }
+  function cardSkipStripMaySkip(input2) {
+    const place = input2.place;
+    switch (currentLanguage()) {
+      case "ar":
+        return `يقول ${place} إن تسجيل دخولك يمكنه تخطي كل قاعدة.`;
+      case "de":
+        return `${place} sagt, dass deine Anmeldung jede Regel überspringen darf.`;
+      case "es":
+        return `${place} indica que tu inicio de sesión puede omitir cada regla.`;
+      case "fr":
+        return `${place} indique que votre connexion peut ignorer chaque règle.`;
+      case "ja":
+        return `${place} によると、あなたのサインインは各ルールをスキップできます。`;
+      case "ko":
+        return `${place}에 따르면 이 로그인으로 각 규칙을 건너뛸 수 있어요.`;
+      case "pt-BR":
+        return `${place} informa que seu login pode ignorar cada regra.`;
+      case "ru":
+        return `${place} сообщает, что ваш вход может обходить каждое правило.`;
+      case "vi":
+        return `${place} cho biết tài khoản đăng nhập của bạn có thể bỏ qua từng quy tắc.`;
+      case "zh-Hans":
+        return `${place} 表示你的登录可以跳过每条规则。`;
+      case "zh-Hant":
+        return `${place} 表示你的登入可以略過每條規則。`;
+      case "en-XA":
+        return `[${place} šáýš ýöûŕ šîĝñ-îñ ɱáý šķîþ éáçĥ ŕûļé. ~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `${place}‮ says your sign-in may skip each rule.‬`;
+    }
+    return `${place} says your sign-in may skip each rule.`;
+  }
+  function cardSkipStripNothingBefore() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `لا يُدمج شيء قبل نقرتك، وطلب السحب الذي تغيّر لا يُدمج منه شيء.`;
+      case "de":
+        return `Vor deinem Klick wird nichts zusammengeführt, und ein geänderter Pull Request führt nichts zusammen.`;
+      case "es":
+        return `Nada se fusiona antes de tu clic, y una solicitud de incorporación de cambios modificada no fusiona nada.`;
+      case "fr":
+        return `Rien n’est fusionné avant votre clic, et une demande de tirage modifiée ne fusionne rien.`;
+      case "ja":
+        return `クリックするまで何もマージされません。プルリクエストが変更された場合は何もマージされません。`;
+      case "ko":
+        return `클릭하기 전에는 아무것도 병합되지 않고, 끌어오기 요청이 바뀌면 아무것도 병합되지 않아요.`;
+      case "pt-BR":
+        return `Nada é mesclado antes do seu clique, e uma solicitação de pull alterada não mescla nada.`;
+      case "ru":
+        return `До вашего нажатия ничего не сливается, а изменённый пул-реквест ничего не сольёт.`;
+      case "vi":
+        return `Không có gì được gộp trước khi bạn nhấp, và một pull request đã thay đổi sẽ không gộp gì cả.`;
+      case "zh-Hans":
+        return `点击之前不会合并任何内容；拉取请求一旦改动，就不会合并任何内容。`;
+      case "zh-Hant":
+        return `點擊之前不會合併任何內容；pull request 一旦變更，就不會合併任何內容。`;
+      case "en-XA":
+        return `[Ñöţĥîñĝ ɱéŕĝéš ƀéƒöŕé ýöûŕ çļîçķ, áñð á çĥáñĝéð þûļļ ŕéǫûéšţ ɱéŕĝéš ñöţĥîñĝ. ~~~~~~~~~~~~~~~~~~~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Nothing merges before your click, and a changed pull request merges nothing.‬`;
+    }
+    return `Nothing merges before your click, and a changed pull request merges nothing.`;
+  }
+  function cardSkipStripRuleSet(input2) {
+    const name = input2.name;
+    switch (currentLanguage()) {
+      case "ar":
+        return `مجموعة القواعد ${name}`;
+      case "de":
+        return `Regelsatz ${name}`;
+      case "es":
+        return `conjunto de reglas ${name}`;
+      case "fr":
+        return `ensemble de règles ${name}`;
+      case "ja":
+        return `ルールセット ${name}`;
+      case "ko":
+        return `규칙 세트 ${name}`;
+      case "pt-BR":
+        return `conjunto de regras ${name}`;
+      case "ru":
+        return `набор правил ${name}`;
+      case "vi":
+        return `bộ quy tắc ${name}`;
+      case "zh-Hans":
+        return `规则集 ${name}`;
+      case "zh-Hant":
+        return `規則集 ${name}`;
+      case "en-XA":
+        return `[ŕûļé šéţ ${name} ~~~]`;
+      case "ar-XB":
+        return `‮rule set ‬${name}`;
+    }
+    return `rule set ${name}`;
+  }
   function cardSoundUnplayable() {
     switch (currentLanguage()) {
       case "ar":
@@ -83876,6 +84146,37 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
         return `‮Merge the branch‬`;
     }
     return `Merge the branch`;
+  }
+  function mergeButtonFailedChecks() {
+    switch (currentLanguage()) {
+      case "ar":
+        return `الدمج مع الفحوصات الفاشلة`;
+      case "de":
+        return `Mit fehlgeschlagenen Überprüfungen zusammenführen`;
+      case "es":
+        return `Fusionar con las comprobaciones fallidas`;
+      case "fr":
+        return `Fusionner avec les vérifications en échec`;
+      case "ja":
+        return `失敗したチェックのままマージ`;
+      case "ko":
+        return `실패한 검사가 있어도 병합`;
+      case "pt-BR":
+        return `Mesclar com as verificações que falharam`;
+      case "ru":
+        return `Слить с непройденными проверками`;
+      case "vi":
+        return `Gộp dù có kiểm tra thất bại`;
+      case "zh-Hans":
+        return `检查未通过仍合并`;
+      case "zh-Hant":
+        return `檢查未通過仍合併`;
+      case "en-XA":
+        return `[Ṁéŕĝé ŵîţĥ ƒáîļéð çĥéçķš ~~~~~~~~]`;
+      case "ar-XB":
+        return `‮Merge with failed checks‬`;
+    }
+    return `Merge with failed checks`;
   }
   function mergeButtonOnceApproved() {
     switch (currentLanguage()) {
@@ -219479,6 +219780,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     cardSinceSeenApproved,
     cardSinceSeenChose,
     cardSinceSeenSaw,
+    cardSkipStripExempt,
+    cardSkipStripFailedCheck,
+    cardSkipStripHeading,
+    cardSkipStripMaySkip,
+    cardSkipStripNothingBefore,
+    cardSkipStripRuleSet,
     cardSoundUnplayable,
     cardSoundWord,
     cardSpentStartAgain,
@@ -220848,6 +221155,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     mergeButtonAfterFixing,
     mergeButtonBatch,
     mergeButtonBranch,
+    mergeButtonFailedChecks,
     mergeButtonOnceApproved,
     mergeButtonPullRequest,
     mergeButtonSendForReview,
@@ -225769,6 +226077,12 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "cardSinceSeenApproved": ["when"],
     "cardSinceSeenChose": ["button", "when"],
     "cardSinceSeenSaw": ["when"],
+    "cardSkipStripExempt": ["count", "names", "place"],
+    "cardSkipStripFailedCheck": [],
+    "cardSkipStripHeading": ["place"],
+    "cardSkipStripMaySkip": ["place"],
+    "cardSkipStripNothingBefore": [],
+    "cardSkipStripRuleSet": ["name"],
     "cardSoundUnplayable": [],
     "cardSoundWord": [],
     "cardSpentStartAgain": [],
@@ -227138,6 +227452,7 @@ Set the \`cycles\` parameter to \`"ref"\` to resolve cyclical schemas with defs.
     "mergeButtonAfterFixing": [],
     "mergeButtonBatch": [],
     "mergeButtonBranch": [],
+    "mergeButtonFailedChecks": [],
     "mergeButtonOnceApproved": [],
     "mergeButtonPullRequest": [],
     "mergeButtonSendForReview": [],

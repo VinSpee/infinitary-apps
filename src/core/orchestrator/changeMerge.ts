@@ -1416,11 +1416,13 @@ export class ChangeMerge {
     const applying = holding.filter((set) => set.bypass !== "exempt");
     const exempt = holding.filter((set) => set.bypass === "exempt").map((set) => set.name);
     if ((pull.readiness === "blocked" || pull.readiness === "behind") && applying.length === 0) {
+      // i18n-exempt: a tool answer, not shown in the window
       const outside = `${place} holds it by a rule outside its rule sets, such as classic branch protection, which the app cannot skip.`;
       return {
         ok: false,
         text: exempt.length
-          ? `${outside} Your sign-in is exempt from ${exempt.map((name) => `the rule set ${name}`).join(", ")}, so ${place} applies none of ${exempt.length === 1 ? "its" : "their"} rules to it.`
+          ? // i18n-exempt: a tool answer, not shown in the window
+            `${outside} Your sign-in is exempt from ${exempt.map((name) => `the rule set ${name}`).join(", ")}, so ${place} applies none of ${exempt.length === 1 ? "its" : "their"} rules to it.`
           : outside,
         stop: "protected",
       };

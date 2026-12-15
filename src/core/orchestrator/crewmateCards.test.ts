@@ -21,6 +21,7 @@ import { DECLINE_ACTION_ID } from "@shared/cardLeave";
 import { LIVE_ATTACHMENT_LABEL_MAX, MERGE_NOT_NOW_ID } from "@shared/cards";
 import type { ChangePresentation } from "@shared/changePresentation";
 import type { LiveValidation } from "@shared/liveValidation";
+import type { MergeSkips } from "@shared/mergeReview";
 import { liveValidationSummary } from "@shared/liveValidationSummary";
 import { presentationValidation } from "@shared/presentationValidation";
 import { PROJECT_PAGE_RULE } from "@shared/projectPage";
@@ -561,13 +562,14 @@ describe("a crewmate's merge cards and refusals", () => {
   // rule set holding the branch skips no rule, only failed checks, so its
   // button never says it skips the rules; one that skips a rule still does.
   it("labels a merge past the rules by what its click skips: the rules, or only failed checks", async () => {
-    for (const [skips, label] of [
+    const cases: [MergeSkips, string][] = [
       [{ rules: [], failedChecks: ["critical-path"], exempt: ["main"] }, "Merge with failed checks"],
       [
         { rules: [{ ruleset: "main", rule: "required checks" }], failedChecks: ["critical-path"] },
         "Merge, skipping the rules",
       ],
-    ] as const) {
+    ];
+    for (const [skips, label] of cases) {
       const h = await crewmateOn();
       seedDelivery(h.tasks, h.taskId, {
         mergeReviews: [
@@ -584,7 +586,7 @@ describe("a crewmate's merge cards and refusals", () => {
             branch: "release",
             method: "squash",
             title: "chore(main): release 0.4.0",
-            skips: { ...skips, rules: [...skips.rules], failedChecks: [...skips.failedChecks] },
+            skips,
             at: 1,
           },
         ],
