@@ -1170,12 +1170,14 @@ class PhoneScreensTest : PhoneScreenFixture() {
     /**
      * INF-11874, as on the iPhone: a closed card the computer opens again stands alone on Home, read-only, with its Past
      * mark, how it ended and the words its choice carried, and a message sent beside it names it as `pastCardId`. Hide
-     * gives the stage back, and the next message names no card.
+     * gives the stage back, and the next message names no card. Once hidden it stays hidden (INF-13694): neither a window
+     * made again nor one opened after the last was closed shows it, as the iPhone's `languages` part goes on past it.
      */
     @Test fun aClosedCardOpenedAgainStandsAloneOnHomeAsAPastCard() {
+        var opened by mutableStateOf(0)
         val computer = StandInComputer(mapOf(PhoneCardRequest.`past`.raw to closedChart()))
         val window = StateRestorationTester(compose)
-        inReach(computer, cards = JsonArray(StandInComputer.home.list.filter { it["id"].text != "c-chart" }), restoration = window)
+        inReach(computer, cards = JsonArray(StandInComputer.home.list.filter { it["id"].text != "c-chart" }), restoration = window, windows = { opened })
         compose.onNodeWithTag("card-c-buoys").assertIsDisplayed()
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:event", "payload" to mapOf("type" to "past_card_shown", "cardId" to "c-chart"))
         until { computer.answer(); compose.onAllNodesWithTag("card-c-chart").fetchSemanticsNodes().isNotEmpty() }
@@ -1213,6 +1215,10 @@ class PhoneScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("card-c-buoys").assertIsDisplayed()
         compose.onNodeWithTag("card-c-chart").assertDoesNotExist()
         assertEquals(null, send()["args"].list[0]["pastCardId"])
+        opened += 1
+        compose.waitForIdle()
+        compose.onNodeWithTag("card-c-buoys").assertIsDisplayed()
+        compose.onNodeWithTag("card-c-chart").assertDoesNotExist()
     }
 
     /**

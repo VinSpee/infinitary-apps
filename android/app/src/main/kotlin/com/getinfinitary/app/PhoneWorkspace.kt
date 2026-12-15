@@ -48,7 +48,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -258,22 +257,17 @@ fun PhoneWorkspace(
     fun openTask(id: String) { record = id }
     // A card shown from a row or a line, or from the computer, is on Home: a compact window turns to it.
     val shownCard by session.shownCard.collectAsState()
-    // Each ask turns the window once: a window made again for a new appearance keeps the tab it was on.
-    var turnedFor by rememberSaveable { mutableLongStateOf(0L) }
-    LaunchedEffect(shownCard) {
-        val ask = shownCard ?: return@LaunchedEffect
-        if (ask.id != turnedFor) { turnedFor = ask.id; tab = PhoneTab.Home; sceneRecord = null }
-    }
     // A closed card the computer opened again stands alone on Home, read-only, until it is hidden, another card is shown or
-    // the stage holds it again (the iPhone's `past`). The session reads it before it shows it. Like the tab, each ask is
-    // answered once, so a window made again for a new appearance or language keeps the past card, or keeps it hidden.
+    // the stage holds it again (the iPhone's `past`). The session reads it before it shows it. Each ask is answered once, and
+    // the session, which outlives a closed window, remembers which: a window made again for a new appearance keeps its tab
+    // and its past card, or keeps it hidden, and a window opened after the last one closed starts on the open cards.
     val pastCards by session.pastCards.collectAsState()
     var pastId by rememberSaveable { mutableStateOf<String?>(null) }
-    var pastFor by rememberSaveable { mutableLongStateOf(0L) }
     LaunchedEffect(shownCard) {
         val ask = shownCard ?: return@LaunchedEffect
-        if (ask.id == pastFor) return@LaunchedEffect
-        pastFor = ask.id
+        if (!session.answerShow(ask)) return@LaunchedEffect
+        tab = PhoneTab.Home
+        sceneRecord = null
         pastId = ask.card.takeIf { id -> id !in stageIds && session.pastCards.value.any { it.id == id } }
     }
     LaunchedEffect(stageIds) { pastId?.let { if (it in stageIds) pastId = null } }

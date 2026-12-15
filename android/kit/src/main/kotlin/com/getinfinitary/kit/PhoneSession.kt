@@ -175,6 +175,7 @@ class PhoneSession(
     /** A card another screen showed, which Home turns to; each show is its own value, so the same card shows again. */
     val shownCard: StateFlow<PhoneShown?> = _shownCard.asStateFlow()
     private var shows = 0L
+    private var answeredShow = 0L
     private val _taps = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     /** The one soft tap, on the iPhone's moments: a footer choice or reply the computer accepted, and a return after the words said out of reach. */
     val taps: SharedFlow<Unit> = _taps.asSharedFlow()
@@ -1415,6 +1416,9 @@ class PhoneSession(
         shows += 1
         _shownCard.value = PhoneShown(card, shows)
     }
+
+    /** True the first time a window answers `ask`; no later window of this app turns to it again. */
+    fun answerShow(ask: PhoneShown): Boolean = (ask.id > answeredShow).also { if (it) answeredShow = ask.id }
 
     /** Brings a card put aside back to Home, on the phone at once and on every computer once it accepts. */
     suspend fun bringBack(card: String) {

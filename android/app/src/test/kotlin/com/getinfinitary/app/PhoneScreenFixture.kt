@@ -2,6 +2,7 @@ package com.getinfinitary.app
 
 import android.app.Application
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
@@ -64,6 +65,7 @@ abstract class PhoneScreenFixture {
         decoding: CoroutineDispatcher = Dispatchers.Default,
         restoration: StateRestorationTester? = null,
         measures: (() -> Boolean)? = null,
+        windows: () -> Int = { 0 },
     ): PhoneSession {
         val session = PhoneSession(mac, { computer }, scope, "1.0.0", now = now, decoding = decoding)
         val host = scene?.invoke(session)
@@ -73,7 +75,8 @@ abstract class PhoneScreenFixture {
                 if (host == null) PhoneWorkspace(home, session, appearance) else PhoneWorkspace(home, session, appearance, host)
             }
         }
-        val content = @Composable { if (measures == null) workspace() else MeasuredWhile(measures, workspace) }
+        // Another number is another window over the same session, with nothing the last one saved.
+        val content = @Composable { key(windows()) { if (measures == null) workspace() else MeasuredWhile(measures, workspace) } }
         // Home is on screen first: the test's main looper runs the session only while Compose has content to idle.
         if (restoration == null) compose.setContent(content) else restoration.setContent(content)
         session.start()

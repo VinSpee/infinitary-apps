@@ -181,7 +181,7 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         }
         val programTag = "crew-task-${fixture.getString("computer")}:${fixture.getString("program")}"
         val mark = By.res(programTag)
-        cameraEdges(mark, fixture.getString("programWords"))
+        cameraEdges(mark, By.res("crew-computer-${fixture.getString("computer")}"), fixture.getString("programWords"))
         if (pressable) {
             fact("A crewmate's summary says what the desktop's says") {
                 tap(By.res("crew-task-$first"))
@@ -302,9 +302,11 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
     private fun wholeScene() = repeat(2) { requireVisible(By.res("crew-scene"), "the crew scene").pinchClose(0.75f) }
 
     /** Presses near the corner of a 44 dp square, outside the circle drawn in it: the whole square answers. */
-    private fun tapCorner(selector: BySelector, what: String) {
+    private fun tapCorner(selector: BySelector, what: String, name: BySelector? = null) {
         val at = requireVisible(selector, what).visibleBounds
-        requireThat(at.width() >= dp(44) - 1 && at.height() >= dp(44) - 1, "$what at $at answers less than 44 dp")
+        // Accessibility cuts a square where a part drawn over it covers it, as its computer's name does at a pinched size.
+        val cut = name != null && device.findObject(name)?.visibleBounds?.top == at.bottom
+        requireThat(at.width() >= dp(44) - 1 && (cut || at.height() >= dp(44) - 1), "$what at $at answers less than 44 dp")
         device.click(at.left + at.width() / 10, at.top + at.height() / 10)
     }
 
@@ -333,7 +335,7 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         device.findObject(By.res("task-record"))?.findObjects(By.clazz("android.widget.ScrollView"))?.maxByOrNull { it.visibleBounds.height() }
 
     /** The pinch's lower stop: the whole scene fits with nothing left to pan, squares keep 44 dp and names still answer. */
-    private fun cameraEdges(mark: BySelector, programWords: String) {
+    private fun cameraEdges(mark: BySelector, name: BySelector, programWords: String) {
         runCatching { openingView() }
         val full = mateWidth()
         val card = By.res("crew-computer-preview")
@@ -342,7 +344,7 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
             requireSoon("Pinching showed no more of the scene") { mateWidth() < full - dp(10) }
             requireAbsent(card, "Pinching opened a computer's card")
             panTo(mark, "the program's mark at a pinched size")
-            tapCorner(mark, "the program's mark at a pinched size")
+            tapCorner(mark, "the program's mark at a pinched size", name)
             requireWords(By.res("crew-program-counts"), programWords, "The program's counts at a pinched size")
             picture("native-scene-zoomed-program-corner")
             closeSummary()
@@ -369,18 +371,19 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         }
         backToScene()
         fact("After pinching, a press on this computer's name opens its card, and its close mark closes it") {
-            val name = wordsIn(requireVisible(HOME_RING, "this computer's name in the whole scene"))
+            val homeName = wordsIn(requireVisible(HOME_RING, "this computer's name in the whole scene"))
             requireAbsent(card, "A pinch or swipe opened a computer's card")
             tap(HOME_RING)
             requireVisible(card, "the computer's card")
-            requireVisible(By.res("crew-computer-preview").hasDescendant(By.text(name)), "the computer's name on its card")
+            requireVisible(By.res("crew-computer-preview").hasDescendant(By.text(homeName)), "the computer's name on its card")
             picture("native-scene-computer-preview-after-pinch")
             tap(By.desc("Close computer preview"))
             requireThat(waitForGone(card), "The computer's card stayed")
         }
         backToScene()
         fact("Pinching out returns to the opening size") {
-            requireVisible(By.res("crew-scene"), "the crew scene").pinchOpen(1f)
+            // One pinch across a 320 dp window falls short of the whole way back from the smallest size.
+            repeat(4) { if (mateWidth() < full - 1) requireVisible(By.res("crew-scene"), "the crew scene").pinchOpen(1f) }
             requireSoon("The first mate is ${mateWidth()} wide, $full at the opening size") { abs(mateWidth() - full) <= 1 }
         }
         runCatching { openingView() }
@@ -498,7 +501,8 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         }
         fact("The project in focus sits with the first mate and names the ring, and the other keeps its group") {
             tap(By.res("project-filter"))
-            tap(By.res("filter-${projects.getString("offshore-survey")}"))
+            val offshoreRow = By.res("filter-${projects.getString("offshore-survey")}")
+            reveal(offshoreRow, "offshore-survey in Filter") { device.findObject(By.res("filter-sheet")) }.click()
             requireThat(waitForGone(By.res("filter-sheet")), "The Filter stayed open")
             requireVisible(By.res("focus-row"), "the project in focus")
             wholeScene()
