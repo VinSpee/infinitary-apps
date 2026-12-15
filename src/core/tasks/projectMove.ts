@@ -1,4 +1,5 @@
 import { deliveryForRecord, opensPullRequest } from "@shared/repos";
+import { seatTool } from "../axi/appToolWords";
 import type { ProjectRecord, ProjectStore } from "../storage/projectStore";
 import type { TaskEventActor } from "../storage/taskEventStore";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -169,7 +170,7 @@ export function refuseApartFromParent(
   const where = writer.projects.get(parent.projectId)?.name ?? parent.projectId;
   const movable = parent.status === "open" && !parent.worktreeDir && !parent.placement;
   // i18n-exempt: a tool answer served to the first mate, not shown to a person
-  const clear = `${part}'s parent in the same update_task (parent "") to move it on its own`;
+  const clear = `${part}'s parent in the same ${seatTool("update_task")} (parent "") to move it on its own`;
   // i18n-exempt: a tool answer served to the first mate, not shown to a person
   throw new TaskGraphRefusal(
     `Refused: ${part} is a part of ${above}, which stays in ${where}, and a part lives in its parent's project. ${

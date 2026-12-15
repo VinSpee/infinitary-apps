@@ -8,6 +8,7 @@ import { englishOf, said } from "@shared/i18n/said";
 import type { MergeReview } from "@shared/mergeReview";
 import { hostedPresentation } from "@shared/presentationDestination";
 import { opensPullRequest } from "@shared/repos";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import type { ForgePull } from "../forge";
 import { currentChange } from "../storage/changeProjection";
 import type { DirectionApproval, TaskRecord } from "../storage/taskRecords";
@@ -175,9 +176,9 @@ export class SettleService {
         // only another commit stops the click.
         const ready = readyPresentation(record.delivery?.presentation);
         if (!ready || !initialStory || ready.head !== at)
-          return `the newest story is not ready at this version. ${softHoldWords("story", "firstmate")}`;
+          return `the newest story is not ready at this version. ${seatWords(softHoldWords("story", "firstmate"))}`;
         if (ready.head !== initialStory.head)
-          return `another commit came after the merge card. ${softHoldWords("story", "firstmate")}`;
+          return `another commit came after the merge card. ${seatWords(softHoldWords("story", "firstmate"))}`;
       }
       if (!clickedByCaptain(record, actor)) {
         const decisions = this.decisionsHold(record, taskId, at);
@@ -244,7 +245,7 @@ export class SettleService {
               ? "the task is waiting for your plan's allowance"
               : "the task is parked on the captain"
           : undefined;
-    return reason ? `${reason}. ${softHoldWords("decisions", "firstmate")}` : undefined;
+    return reason ? `${reason}. ${seatWords(softHoldWords("decisions", "firstmate"))}` : undefined;
   }
 
   /**
@@ -400,7 +401,7 @@ export class SettleService {
     if (!opensPullRequest(this.host.taskDelivery(taskId))) {
       return {
         ok: false,
-        text: `Cannot merge: task ${taskId} does not deliver as a pull request; close it with settle_task land.`,
+        text: `Cannot merge: task ${taskId} does not deliver as a pull request; close it with ${seatTool("settle_task")} land.`,
         plain: "it does not deliver as a pull request",
       };
     }
@@ -1089,7 +1090,7 @@ export class SettleService {
       if (!record) throw new Error(`Unknown task "${taskId}".`);
       return {
         ok: false,
-        text: `Task ${taskId} "${record.title}" builds in place on the personal workspace: its changes are already there and committed, so there is nothing to merge, land, or discard. Close it with settle_task done, why finished and evidence once its report is verified${
+        text: `Task ${taskId} "${record.title}" builds in place on the personal workspace: its changes are already there and committed, so there is nothing to merge, land, or discard. Close it with ${seatTool("settle_task")} done, why finished and evidence once its report is verified${
           this.host.runtimeState(taskId) ? ", or interrupt it with mode cancel to stop it" : ""
         }. ${fixedHoldWords("nothing-to-merge")}`,
         plain: `it builds in place on your personal workspace, so there is nothing to ${mode === "discard" ? "discard" : "merge"}`,
@@ -1120,7 +1121,7 @@ export class SettleService {
       if (this.host.deliverableOf(record) === "answer") {
         return {
           ok: false,
-          text: `Nothing to ${mode === "merge-pr" ? "merge" : "land"}: task ${taskId} "${record.title}" delivers an answer, not a change - it commits nothing and opens no pull request, and its card is the deliverable. It closes when the captain resolves that card, or with settle_task done, why answered once its answer is handed on. ${fixedHoldWords("nothing-to-merge")}`,
+          text: `Nothing to ${mode === "merge-pr" ? "merge" : "land"}: task ${taskId} "${record.title}" delivers an answer, not a change - it commits nothing and opens no pull request, and its card is the deliverable. It closes when the captain resolves that card, or with ${seatTool("settle_task")} done, why answered once its answer is handed on. ${fixedHoldWords("nothing-to-merge")}`,
           plain: "it delivers an answer, not a change, so there is nothing to merge",
         };
       }
@@ -1274,7 +1275,7 @@ export class SettleService {
     return {
       ok: false,
       // i18n-exempt: a refusal served to the first mate, not shown to a person
-      text: `Cannot merge yet: the review's open ${one ? "question" : "questions"} ${names} ${one ? "waits" : "wait"} for the captain's answer, and the merge waits for it. ${softHoldWords("decisions", "firstmate")}`,
+      text: `Cannot merge yet: the review's open ${one ? "question" : "questions"} ${names} ${one ? "waits" : "wait"} for the captain's answer, and the merge waits for it. ${seatWords(softHoldWords("decisions", "firstmate"))}`,
       stop: "questions",
     };
   }

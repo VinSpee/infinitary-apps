@@ -1,6 +1,6 @@
 import { type CardNote, pointedAtLines } from "@shared/cardNotes";
 import { typedWords } from "@shared/servedFrame";
-import { type AppToolWordsMode, appTool } from "../axi/appToolWords";
+import { type AppToolWordsMode, appTool, seatTool } from "../axi/appToolWords";
 
 /**
  * The captain's own moves as a lane hears them: a card's choice, close or
@@ -712,7 +712,7 @@ function standingSendWords(sent: WriteAskOutcome): string {
 function standingText(facts: Extract<WakeFacts, { kind: "card-choice" }>): string {
   if (!facts.standing || !facts.card.id) return "";
   // i18n-exempt: served to the first mate
-  return ` The captain's click ${standingSendWords(facts.standing.sent)} and asked to make that yes standing for project ${facts.standing.project.name} (${facts.standing.project.id}), in the words the card showed: "${facts.standing.covers}". Keep them now as one of that project's directions: app_change direction, op add, scope ${facts.standing.project.id}, those words as text, from ${facts.card.id}. Revise a direction of that project that already says the same instead of adding a second.`;
+  return ` The captain's click ${standingSendWords(facts.standing.sent)} and asked to make that yes standing for project ${facts.standing.project.name} (${facts.standing.project.id}), in the words the card showed: "${facts.standing.covers}". Keep them now as one of that project's directions: ${seatTool("app_change")} direction, op add, scope ${facts.standing.project.id}, those words as text, from ${facts.card.id}. Revise a direction of that project that already says the same instead of adding a second.`;
 }
 
 /**
@@ -887,20 +887,20 @@ function renderAnswerMissing(facts: Extract<WakeFacts, { kind: "answer-missing" 
       : "";
   const refused = facts.refusal
     ? facts.refusal === "crewmate-owns"
-      ? ` Your card was refused because ${facts.ownedBy ? `the crewmate's card ${facts.ownedBy}` : "the crewmate's card"} is already on screen for that work: write on it with emit_card and its id.`
+      ? ` Your card was refused because ${facts.ownedBy ? `the crewmate's card ${facts.ownedBy}` : "the crewmate's card"} is already on screen for that work: write on it with ${seatTool("emit_card")} and its id.`
       : " Your card was refused."
     : "";
   if (facts.workEnded?.length) {
     const work = facts.workEnded.map((task) => `${task.id} "${task.title}"`).join(", ");
-    return `[fm-op] ${ANSWER_MISSING_ENDED_OPENING}: ${work}, so they have no answer yet. Their words, verbatim: "${facts.excerpt}".${about} Show them the answer the work found now with emit_card and answering true, from its record. If another task took the work over, link it as the replacement with link_tasks instead. Starting, steering, stopping or closing work and changing settings are refused this turn.`;
+    return `[fm-op] ${ANSWER_MISSING_ENDED_OPENING}: ${work}, so they have no answer yet. Their words, verbatim: "${facts.excerpt}".${about} Show them the answer the work found now with ${seatTool("emit_card")} and answering true, from its record. If another task took the work over, link it as the replacement with ${seatTool("link_tasks")} instead. Starting, steering, stopping or closing work and changing settings are refused this turn.`;
   }
   // Under a card, its thread is the one place for the answer (INF-5202):
   // a wake naming two places had the first mate answer in both. A refused
   // card already names where its answer goes.
   const answer =
     facts.aboutCard && !facts.refusal
-      ? ` Answer it once, in that card's thread: emit_card with id ${facts.aboutCard.id}, reply and answers_message ${facts.aboutCard.messageId ?? "naming their message"}. Change the card itself only when the answer changes what it says. A reaction may stand in only when the message asks for nothing.`
-      : " Show them the answer now with emit_card and answering true, or answer in the card's thread; a reaction may stand in only when the message asks for nothing.";
+      ? ` Answer it once, in that card's thread: ${seatTool("emit_card")} with id ${facts.aboutCard.id}, reply and answers_message ${facts.aboutCard.messageId ?? "naming their message"}. Change the card itself only when the answer changes what it says. A reaction may stand in only when the message asks for nothing.`
+      : ` Show them the answer now with ${seatTool("emit_card")} and answering true, or answer in the card's thread; a reaction may stand in only when the message asks for nothing.`;
   return `[fm-op] ${ANSWER_MISSING_OPENING}, so they have no answer yet. Their words, verbatim: "${facts.excerpt}".${about}${refused}${answer} Starting, steering, stopping or closing work and changing settings are refused this turn.`;
 }
 

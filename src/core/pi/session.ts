@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import type { ShellAuditBody } from "@shared/auditEvents";
+import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
 import { stageRunbookSkills } from "../runbooks/runbooks";
 import { ShellCalls } from "../session/shellCalls";
 import { clampThinkingLevel } from "./reasoning";
@@ -529,7 +530,7 @@ class PiRollingSession implements ModelSession {
         if (result?.block) return result;
         if (this.stop) return { block: true, reason: SAFE_STOP_BLOCKED_TEXT };
         const { id, name } = context.toolCall;
-        if (name === "emit_card" && options.perTurn)
+        if ((name === "emit_card" || name === SEAT_COMMAND_TOOL_NAME) && options.perTurn)
           this.writer = piCardWriter(
             context.assistantMessage,
             session.modelRuntime,

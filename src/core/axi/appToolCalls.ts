@@ -1,7 +1,12 @@
 import { validateToolArgs } from "../session/toolArgs";
 import type { BoundTool } from "../session/tools";
 import type { AppToolAnswer, AppToolOpInput } from "./appToolCommands";
-import { appCommandForTool, appToolCommandSpec } from "./appToolRegistry";
+import {
+  type AppToolTable,
+  appCommandForTool,
+  appToolCommandSpec,
+  CREW_COMMAND_TABLE,
+} from "./appToolRegistry";
 
 /** What a task's grant holds for its bridged app-tool commands (docs/axi-commands.md). */
 export type AppToolGrant = {
@@ -13,16 +18,17 @@ export type AppToolGrant = {
  * One bridged app-tool operation, dispatched to the session's bound
  * `BoundTool.run` so every refusal stays with its owner. The task channel
  * answers every bridged command with it, and the evaluations' shell stand-in
- * (scripts/evals/commandShell.ts) answers through it too, so both run the
- * same checks.
+ * (scripts/evals/commandShell.ts) and the first mate's command tool
+ * (seatCommands.ts) answer through it too, so all run the same checks.
  */
 export async function answerAppToolOp(
   grant: AppToolGrant,
   commandName: string,
   op: string,
   input: unknown,
+  table: AppToolTable = CREW_COMMAND_TABLE,
 ): Promise<AppToolAnswer> {
-  const def = appToolCommandSpec(commandName);
+  const def = appToolCommandSpec(commandName, table);
   const bound = grant.appTools;
   if (!def || !bound || bound.length === 0) {
     // i18n-exempt: served to the crew in English
@@ -45,7 +51,7 @@ export async function answerAppToolOp(
     return { text: "That is not an app-tool operation.", refused: "invalid" };
   }
   const { tool: toolName, params } = (input ?? {}) as AppToolOpInput["app.call"];
-  const owner = typeof toolName === "string" ? appCommandForTool(toolName) : undefined;
+  const owner = typeof toolName === "string" ? appCommandForTool(toolName, table) : undefined;
   if (!owner || owner.command !== commandName) {
     return {
       // i18n-exempt: served to the crew in English

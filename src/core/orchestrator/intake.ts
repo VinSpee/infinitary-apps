@@ -12,7 +12,7 @@ import {
 } from "@shared/routingPolicy";
 import { tagExpressionRefusal } from "@shared/tagExpression";
 import { shortTaskTitle, shortTitleRefusal, taskTitleRefusal } from "@shared/taskTitle";
-import { keepAppToolMentions } from "../axi/appToolWords";
+import { keepAppToolMentions, seatTool } from "../axi/appToolWords";
 import type { MessageFile } from "../overflow";
 import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
@@ -949,7 +949,7 @@ export class TaskIntake {
     const record = this.options.tasks.resolve(ref);
     if (!record) {
       throw new Error(
-        `Unknown task "${ref}" in ${param}. Use a task id or key from the context's crew, crew_status, or the tasks tool.`,
+        `Unknown task "${ref}" in ${param}. Use a task id or key from the context's crew, ${seatTool("crew_status")}, or the tasks tool.`,
       );
     }
     return record;
@@ -974,7 +974,7 @@ export class TaskIntake {
       const after = this.options.tasks.resolve(startAfter.afterTask);
       if (!after) {
         throw new Error(
-          `Unknown task "${startAfter.afterTask}" in start_after. Use a task id from crew_status.`,
+          `Unknown task "${startAfter.afterTask}" in start_after. Use a task id from ${seatTool("crew_status")}.`,
         );
       }
       if (!blockers.includes(after.id)) blockers.push(after.id);
@@ -1270,7 +1270,7 @@ export class TaskIntake {
     const handle = `${record.key || record.id} "${record.title}"`;
     if (record.status !== "open") {
       return record.status === "active"
-        ? `Cannot drop ${handle} here: a crewmate holds it. Use settle_task (discard) for work that has started, or done with why carried_on when another task carries its work.`
+        ? `Cannot drop ${handle} here: a crewmate holds it. Use ${seatTool("settle_task")} (discard) for work that has started, or done with why carried_on when another task carries its work.`
         : `${handle} is already ${describeStatus(record)}.`;
     }
     const started = this.options.tasks.graph

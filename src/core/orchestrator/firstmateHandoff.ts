@@ -1,5 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
 import type { TASK_CARD_VIA } from "@shared/provenance";
+import { seatWords } from "../axi/appToolWords";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
 import type { CrewCore } from "./crewCore";
@@ -21,7 +22,7 @@ export function handToFirstmate(
   if (!core.options.tasks.starts.handToFirstmate(record.id, by, from, panel))
     return by === "firstmate"
       ? // i18n-exempt: served to the first mate's start tools
-        `${handle} was handed to you already. ${FIRSTMATE_TASK_CLOSE_WORDS}`
+        `${handle} was handed to you already. ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`
       : m.taskStartWithFirstmate({ task: handle });
   if (by !== "firstmate")
     core.hooks().notifyOp(
@@ -40,6 +41,6 @@ export function handToFirstmate(
   core.intake.graphChanged();
   return by === "firstmate"
     ? // i18n-exempt: served to the first mate's start tools
-      `${handle} is assigned to you, so it is yours now and no crewmate starts on it. ${FIRSTMATE_TASK_CLOSE_WORDS}`
+      `${handle} is assigned to you, so it is yours now and no crewmate starts on it. ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`
     : m.taskHandedToFirstmate({ task: handle });
 }

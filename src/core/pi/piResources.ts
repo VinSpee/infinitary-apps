@@ -16,8 +16,10 @@ import {
   appTool,
   appToolWordsMode,
   type BridgedAppToolName,
+  inSeatCommands,
   renderAppToolMentions,
 } from "../axi/appToolWords";
+import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
 import { BROWSER_COMMAND } from "../browser/commandWords";
 import { CREWMATE_INTEGRATIONS_LINE, INFINITARY_COMMAND } from "../integrations";
 import {
@@ -39,6 +41,7 @@ import {
   CREWMATE_SECRETS_LINE,
   CREWMATE_SECRETS_THERE_LINE,
 } from "../secrets/commandWords";
+import { READ_MORE_TOOL_NAME } from "../session/answerPages";
 import { CLAUDE_SEAT_TOOL_PREFIX, CLAUDE_SEAT_TOOL_SERVER } from "../storage/sessionReader";
 
 export { RIGOR_SAFETY } from "../prompts/validationResources";
@@ -67,6 +70,10 @@ const CLAUDE_TOOL_NAMES_RULE = `Wherever these instructions name an app tool by 
  */
 // i18n-exempt: served to the first mate's model, never shown
 const ANTIGRAVITY_SEAT_TOOL_RULE = `Your tools are served by the app's tool server named ${CLAUDE_SEAT_TOOL_SERVER}, and your tool list shows each under a longer name that ends in its short name. Wherever these instructions name an app tool by a short name, call the tool whose listed name ends in that short name.`;
+
+/** The full names of the two tools a first mate on Claude holds while its others are commands. */
+// i18n-exempt: served to the first mate's model, never shown
+const CLAUDE_SEAT_COMMANDS_RULE = `Call ${SEAT_COMMAND_TOOL_NAME} as ${CLAUDE_SEAT_TOOL_PREFIX}${SEAT_COMMAND_TOOL_NAME} and ${READ_MORE_TOOL_NAME} as ${CLAUDE_SEAT_TOOL_PREFIX}${READ_MORE_TOOL_NAME}; you have no other tool.`;
 
 /** The backends a crewmate runs on; each placement renders its own note. */
 export type CrewmateBackend = "pi" | "claude" | "antigravity";
@@ -610,8 +617,10 @@ WHEN IN DOUBT: read the record or delegate a read, and ask the captain only what
 export { FIRSTMATE_CONTRACT_VERSION } from "../prompts/contractVersion";
 
 /** sha256 of the served Firstmate prompt, the dispatch corpus's provenance stamp. */
-export function firstmatePromptSha(backend: CrewmateBackend = "pi"): string {
-  return createHash("sha256").update(buildFirstmateSystemPrompt(backend)).digest("hex");
+export function firstmatePromptSha(backend: CrewmateBackend = "pi", commandsNote?: string): string {
+  return createHash("sha256")
+    .update(buildFirstmateSystemPrompt(backend, commandsNote))
+    .digest("hex");
 }
 
 /**
@@ -665,14 +674,27 @@ export function toolFingerprints(
  * crewmate's; card mechanics are the emit_card description. The
  * frontier-dogfood style appendix that used to follow it restated the
  * contract in its own words and is gone.
+ *
+ * `commandsNote` lists the first mate's commands when its runtime serves
+ * them (`seatCommandsNote`, docs/axi-commands.md "The first mate's
+ * commands"); the prompt then names each tool as its command.
  */
-export function buildFirstmateSystemPrompt(backend: CrewmateBackend = "pi"): string {
+export function buildFirstmateSystemPrompt(
+  backend: CrewmateBackend = "pi",
+  commandsNote?: string,
+): string {
   const prompt = `${FIRSTMATE_PROMPT_CORE}\n\n${FLEET_WORK}\n\n${FIRSTMATE_CARD_AUTHORING}\n\n${CARD_REPLY}\n\n${FIRSTMATE_HANDOFF}`;
   // INF-3718: on Claude the first mate's tools exist only by their full
   // names, while everything it reads names them short; the crewmates'
   // sentence says how the two match. Antigravity names them its own way
   // (`mcp_infinitary_<name>` on the program served now), so its sentence
   // points at the tool list rather than a spelling the program may change.
+  if (commandsNote !== undefined) {
+    const listed = `${inSeatCommands(prompt)}\n\n${commandsNote}`;
+    if (backend === "claude") return `${listed}\n\n${CLAUDE_SEAT_COMMANDS_RULE}`;
+    if (backend === "antigravity") return `${listed}\n\n${ANTIGRAVITY_SEAT_TOOL_RULE}`;
+    return listed;
+  }
   if (backend === "claude") return `${prompt}\n\n${CLAUDE_TOOL_NAMES_RULE}`;
   if (backend === "antigravity") return `${prompt}\n\n${ANTIGRAVITY_SEAT_TOOL_RULE}`;
   return prompt;

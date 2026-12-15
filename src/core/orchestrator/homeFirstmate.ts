@@ -1,5 +1,6 @@
 import type { FmEvent } from "@shared/events";
 import type { AntigravityHome } from "../antigravity/antigravityHome";
+import { appToolCommandsOn } from "../axi/appToolSwitch";
 import type { Batches } from "../batches/batches";
 import type { CoreServices } from "../coreServices";
 import type { startCorrections } from "../decisions/startCorrections";
@@ -189,6 +190,8 @@ export function startHomeFirstmate({
     runbooks,
     paths,
     platform: host.app.platform,
+    appToolCommands: (backend) =>
+      appToolCommandsOn(backend, { version: host.app.version, env: process.env }),
     ...(host.installedKeys ? { installedKeys: host.installedKeys } : {}),
     inbox,
     now: ticker.now,

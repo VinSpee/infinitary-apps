@@ -39,6 +39,12 @@ export type FirstmateAgentOptions = {
   step?: StepRunner;
   /** Live running app versions; null means not known, never the available update. */
   computerVersions?: () => RunningComputerVersion[];
+  /**
+   * Whether a runtime's first mate is served its tools as commands, the
+   * switch its crewmates follow (docs/axi-commands.md, "The switch"), read
+   * at each attachment; absent serves tools.
+   */
+  appToolCommands?: (backend: string) => boolean;
   /** The home's system (`host.app.platform`), whose settings an offered card names; a Mac's unless named. */
   platform?: string;
   /** The window's installed keys (`HostCapabilities.installedKeys`), for the `keyboard.keys` read. */

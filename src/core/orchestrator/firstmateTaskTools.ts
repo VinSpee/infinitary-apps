@@ -3,6 +3,7 @@ import { standingOverride } from "@shared/holds";
 import { effectiveTaskPolicies } from "@shared/taskPolicies";
 import type { BacklogStart } from "@shared/taskQueue";
 import { cutText } from "@shared/textCut";
+import { seatTool } from "../axi/appToolWords";
 import type { TaskToolsDelegate } from "../pi/taskTools";
 import type { TaskRecord } from "../storage/taskRecords";
 import { tagWaitWords } from "../tasks/planChain";
@@ -73,7 +74,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
   const declaredPartsWords = (taskId: string): string => {
     const parts = openParts(taskId);
     return parts.length
-      ? ` Its open parts do not carry these words: ${named(parts)}. If the captain's words cover any of them, record them on each with update_task override, from standing or the card they were given on.`
+      ? ` Its open parts do not carry these words: ${named(parts)}. If the captain's words cover any of them, record them on each with ${seatTool("update_task")} override, from standing or the card they were given on.`
       : "";
   };
   const withdrawnPartsWords = (taskId: string): string => {
@@ -81,14 +82,14 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
       standingOverride(part.delivery, part.delivery?.headSha),
     );
     return parts.length
-      ? ` These open parts carry an override of their own: ${named(parts)}. Where the captain's words take it back there too, take it back on each with update_task override, empty holds.`
+      ? ` These open parts carry an override of their own: ${named(parts)}. Where the captain's words take it back there too, take it back on each with ${seatTool("update_task")} override, empty holds.`
       : "";
   };
   const resolve = (ref: string): TaskRecord => {
     const record = tasks.resolve(ref);
     if (!record) {
       throw new Error(
-        `Unknown task "${ref}". Use a task id or key from the context's crew, crew_status, or the tasks tool.`,
+        `Unknown task "${ref}". Use a task id or key from the context's crew, ${seatTool("crew_status")}, or the tasks tool.`,
       );
     }
     return record;
@@ -581,7 +582,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
         });
         if ("refused" in started)
           return started.refused === "no-chain"
-            ? `${record.key} declared no parts or steps on a plan card, so nothing was filed; file its pieces with create_task.`
+            ? `${record.key} declared no parts or steps on a plan card, so nothing was filed; file its pieces with ${seatTool("create_task")}.`
             : `Nothing was filed. ${started.refused}`;
         if (!started.again)
           tookEffect(record.id, `Filed the approved plan ${record.key}: ${record.title}`);
@@ -615,7 +616,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
         const left = started.left.map(({ id, why }) => `${id} not filed: ${why}`);
         const unneeded = started.unneeded.map(
           (id) =>
-            `Step ${id}: no filed part needs it; if it was for work this approval left out, drop its task with update_task drop, else it stands.`,
+            `Step ${id}: no filed part needs it; if it was for work this approval left out, drop its task with ${seatTool("update_task")} drop, else it stands.`,
         );
         const unwatched = started.watched.flatMap(({ ok, text }) => (ok ? [] : [text]));
         const replaced = started.replaced.map(
@@ -628,7 +629,7 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
         );
         const standing = started.standing.length
           ? [
-              `Still open on ${record.key}: ${started.standing.map((task) => `${task.key} "${task.title}"`).join(", ")}; drop any this chain replaces with update_task drop.`,
+              `Still open on ${record.key}: ${started.standing.map((task) => `${task.key} "${task.title}"`).join(", ")}; drop any this chain replaces with ${seatTool("update_task")} drop.`,
             ]
           : [];
         return `${started.again ? `${record.key} was already filed; nothing new was filed.` : `Filed ${record.key}'s approved plan in one write.`}\n${[...lines, ...left, ...unneeded, ...unwatched, ...carried, ...replaced, ...standing].join("\n")}\nFile and link none of these by hand, and put up no card for a step.`;

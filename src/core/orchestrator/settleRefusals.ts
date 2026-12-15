@@ -4,6 +4,7 @@ import { inLanguage } from "@shared/i18n/current";
 import { SOURCE_LANGUAGE } from "@shared/i18n/languages";
 import { opensPullRequest } from "@shared/repos";
 import { MERGE_WORDS, mergeWordsFor } from "@shared/vocabulary";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import { signInRefusal } from "../forge";
 import type { MergeAuthorization, TaskRecord } from "../storage/taskRecords";
 import type { SettleRefusal, SettleWay } from "../tasks/taskGraph";
@@ -47,12 +48,17 @@ export function closeGateRefusal(
     const children = host.tasks.graph.closeRefusal(taskId);
     if (children) {
       const refusal = withProceedWay(children, taskId, mode, inOwnBatch(host, taskId));
-      return { ...refusal, text: `${refusal.text} ${softHoldWords("parts", "firstmate")}` };
+      return {
+        ...refusal,
+        text: `${refusal.text} ${seatWords(softHoldWords("parts", "firstmate"))}`,
+      };
     }
   }
   if (mode === "discard") return undefined;
   const waits = host.tasks.graph.blockerRefusal(taskId);
-  return waits ? { ...waits, text: `${waits.text} ${softHoldWords("waits", "firstmate")}` } : waits;
+  return waits
+    ? { ...waits, text: `${waits.text} ${seatWords(softHoldWords("waits", "firstmate"))}` }
+    : waits;
 }
 
 /**
@@ -261,7 +267,7 @@ export function mergeGate(
       task,
       tasks: [],
       ways: [],
-      text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${KEPT_APPROVAL_WORDS[kept.issuer]}${waits} Their merge click approves that change at that version and is not an override, so declare no update_task override from it.`,
+      text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${KEPT_APPROVAL_WORDS[kept.issuer]}${waits} Their merge click approves that change at that version and is not an override, so declare no ${seatTool("update_task")} override from it.`,
     };
   }
   const pointer = open?.held
@@ -274,7 +280,7 @@ export function mergeGate(
     task,
     tasks: [],
     ways,
-    text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${pointer} ${softHoldWords("asks-first", "firstmate")}`,
+    text: `${verb} ${task.key} "${record.title}" is not yours to do: ${why}. ${pointer} ${seatWords(softHoldWords("asks-first", "firstmate"))}`,
   };
 }
 

@@ -15,6 +15,7 @@ import {
   taskWorkBranch,
   type WorkingBranchProject,
 } from "@shared/workingBranch";
+import { seatTool } from "../axi/appToolWords";
 import type { Batches } from "../batches/batches";
 import { fixBase } from "../batches/combine";
 import { declarationOf, heldVersions } from "../batches/line";
@@ -266,7 +267,8 @@ export class ChangeContext {
     on: "current" | "own" | "new-request" | { repoId?: string } = "current",
   ): { said: string; stop?: "identity" } | Located {
     const record = this.options.tasks.get(taskId.trim());
-    if (!record) return { said: `Unknown task "${taskId}". Use a task id from crew_status.` };
+    if (!record)
+      return { said: `Unknown task "${taskId}". Use a task id from ${seatTool("crew_status")}.` };
     if (!record.branch) {
       return {
         said: `Task ${record.id} has no branch yet (still queued); there is no PR to check.`,

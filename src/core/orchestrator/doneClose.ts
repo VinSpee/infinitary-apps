@@ -3,6 +3,7 @@ import type { DeliveryFact, DoneWhy } from "@shared/deliveryFacts";
 import { type OverridableHold, overridePasses, softHoldWords } from "@shared/holds";
 import { TASK_CARD_VIA } from "@shared/provenance";
 import { assignedToFirstmate } from "@shared/routingPolicy";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import { repairUnanswered } from "../batches/line";
 import type { ForgePull } from "../forge/forge";
 import { otherChangeRepoId } from "../storage/changeProjection";
@@ -61,7 +62,7 @@ export function refuseStepDone(record: TaskRecord): DoneCloseResult | undefined 
   return {
     ok: false,
     // i18n-exempt: the record’s close control never offers done on a required action
-    text: `Cannot close ${handle} as done: it is a required action. To take it down, use update_task drop with a reason and replaced_by if another task carries its work.`,
+    text: `Cannot close ${handle} as done: it is a required action. To take it down, use ${seatTool("update_task")} drop with a reason and replaced_by if another task carries its work.`,
   };
 }
 
@@ -105,7 +106,7 @@ function namedDelivery(
 function carriedOnWay(cardId: string | undefined, carrier: TaskRecord | undefined): string {
   // i18n-exempt: served to the first mate in a refusal; the captain's own close passes this hold
   return [
-    `Work the captain's reply under ${cardId ? `its card ${cardId}` : "its crewmate's card"} asks for, started with spawn_crewmate from_card ${cardId ?? "naming that card"}, carries it on: closing this task with why carried_on and carried_by naming that task passes this hold with no override.`,
+    `Work the captain's reply under ${cardId ? `its card ${cardId}` : "its crewmate's card"} asks for, started with ${seatTool("spawn_crewmate")} from_card ${cardId ?? "naming that card"}, carries it on: closing this task with why carried_on and carried_by naming that task passes this hold with no override.`,
     ...(carrier ? [`${carrier.key || carrier.id} was not started that way.`] : []),
   ].join(" ");
 }
@@ -234,7 +235,7 @@ export class DoneClose {
         const proof = overridePasses(current.delivery, "proof", current.delivery?.headSha)
           ? undefined
           : this.proofHeld(current, why, carrier, read);
-        if (proof) return refuse(`${proof} ${softHoldWords("proof", "firstmate")}`);
+        if (proof) return refuse(`${proof} ${seatWords(softHoldWords("proof", "firstmate"))}`);
       }
       const stillBusy = busy(this.host.tasks.get(record.id) ?? record);
       if (stillBusy) return stillBusy;
@@ -272,7 +273,10 @@ export class DoneClose {
       ? undefined
       : this.openDecision(record, why === "carried_on" ? carrier : undefined);
     if (decision)
-      return { ok: false, text: `${decision} ${softHoldWords("decisions", "firstmate")}` };
+      return {
+        ok: false,
+        text: `${decision} ${seatWords(softHoldWords("decisions", "firstmate"))}`,
+      };
     // A part of its own that carries the work on, at any depth, holds
     // nothing; its open siblings still hold the first mate's own close.
     const parts = passes("parts")
@@ -281,17 +285,17 @@ export class DoneClose {
           carrierId: why === "carried_on" ? carrier?.id : undefined,
         });
     if (parts) {
-      const text = `${parts.text} ${softHoldWords("parts", "firstmate")}`;
+      const text = `${parts.text} ${seatWords(softHoldWords("parts", "firstmate"))}`;
       return { ok: false, text, refusal: { ...parts, text } };
     }
     const waits = passes("waits") ? undefined : this.host.tasks.graph.blockerRefusal(record.id);
     if (waits) {
-      const text = `${waits.text} ${softHoldWords("waits", "firstmate")}`;
+      const text = `${waits.text} ${seatWords(softHoldWords("waits", "firstmate"))}`;
       return { ok: false, text, refusal: { ...waits, text } };
     }
     const unreported = passes("proof") ? undefined : this.unreported(record, why, dropping);
     if (unreported)
-      return { ok: false, text: `${unreported} ${softHoldWords("proof", "firstmate")}` };
+      return { ok: false, text: `${unreported} ${seatWords(softHoldWords("proof", "firstmate"))}` };
     return undefined;
   }
 
@@ -622,7 +626,7 @@ export class DoneClose {
       if (input.why !== "finished")
         // i18n-exempt: served to the first mate's settle_task, never shown to a person
         return refuse(
-          `it is assigned to you, so it closes as finished. ${FIRSTMATE_TASK_CLOSE_WORDS}`,
+          `it is assigned to you, so it closes as finished. ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`,
         );
       if (!evidence)
         // i18n-exempt: served to the first mate's settle_task, never shown to a person
@@ -664,7 +668,7 @@ export class DoneClose {
     const batch = why === "carried_on" ? undefined : this.unansweredBatch(record);
     if (batch)
       // i18n-exempt: served to the first mate as the close's refusal, never shown to a person
-      return `it is the recorded repair of ${batch}, and the batch record holds no answer of its to that hold. Steer its crewmate to answer it with check_change's batch (a fix, a send-back, or a rerun that passed), or try the batch again with app_change's project-batch-answer; the hold also ends once its failed checks pass when run again. Closed now, it leaves the batch held with no repair.`;
+      return `it is the recorded repair of ${batch}, and the batch record holds no answer of its to that hold. Steer its crewmate to answer it with check_change's batch (a fix, a send-back, or a rerun that passed), or try the batch again with ${seatTool("app_change")}'s project-batch-answer; the hold also ends once its failed checks pass when run again. Closed now, it leaves the batch held with no repair.`;
     const unmerged = read.held && holdsUnmergedWork(read.held);
     const elsewhere = read.merged !== undefined || why === "released" || carrier !== undefined;
     if (record.status === "open" && !elsewhere)

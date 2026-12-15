@@ -9,6 +9,7 @@ import { isTurnReferencedFile, ridingAndMore, type TurnFile } from "@shared/pict
 import { CREWMATE_TAB_VIA, type TASK_CARD_VIA } from "@shared/provenance";
 import type { CrewStop } from "@shared/tasks";
 import { keepFiles, keepImages } from "../attachments";
+import { seatTool } from "../axi/appToolWords";
 import { OrderTooLongError } from "../connection/orderFrame";
 import { capWithOverflow, type MessageFile, withPastedFiles } from "../overflow";
 import { NotOpenThere } from "../placed/crewMachines";
@@ -435,11 +436,12 @@ export class CrewSteer {
     const task = this.core.tasks.get(taskId);
     if (task?.session && !task.turn.closing) return undefined;
     const record = this.core.options.tasks.get(taskId);
-    if (!record) return `Unknown task "${taskId}". Check crew_status for live task ids.`;
+    if (!record)
+      return `Unknown task "${taskId}". Check ${seatTool("crew_status")} for live task ids.`;
     if (actor !== "supervisor" && (this.waitsToStart(record) || this.opensNow(record)))
       return undefined;
     if (!TaskService.isResumable(record))
-      return `Task ${taskId} is ${describeStatus(record)} and no longer steerable. ${record.status === "dropped" ? "On the captain’s request, use update_task start_again to create a replacement." : "Spawn a follow-up crewmate instead."}`;
+      return `Task ${taskId} is ${describeStatus(record)} and no longer steerable. ${record.status === "dropped" ? `On the captain’s request, use ${seatTool("update_task")} start_again to create a replacement.` : "Spawn a follow-up crewmate instead."}`;
     if (!record.sessionFile)
       return `Task ${taskId} has no session to resume. Spawn a follow-up instead.`;
     const retired = this.core.sessions.retiredProviderOf(taskId);

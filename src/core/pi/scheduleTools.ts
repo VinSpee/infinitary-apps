@@ -1,5 +1,6 @@
 import { automationEventFilterSchema } from "@shared/automation";
 import { Type } from "typebox";
+import { seatTool } from "../axi/appToolWords";
 import { localTimeZone } from "../orchestrator/calendar";
 import { scheduleText } from "../orchestrator/scheduler";
 import { boundTool, parseWithZodRefusal, stringEnum } from "../session/tools";
@@ -68,8 +69,8 @@ export function createScheduleTools(delegate: ScheduleDelegate) {
       return {
         text:
           record.state === "draft"
-            ? `Saved ${record.id} as a draft - ${scheduleText(record.spec)}. It runs only once turned on, which needs the captain: in Settings → Automation, or app_change automation-edit enable when asked. Cancel with cancel_schedule.`
-            : `Scheduled ${record.id} - ${scheduleText(record.spec)}. Cancel with cancel_schedule.`,
+            ? `Saved ${record.id} as a draft - ${scheduleText(record.spec)}. It runs only once turned on, which needs the captain: in Settings → Automation, or ${seatTool("app_change")} automation-edit enable when asked. Cancel with ${seatTool("cancel_schedule")}.`
+            : `Scheduled ${record.id} - ${scheduleText(record.spec)}. Cancel with ${seatTool("cancel_schedule")}.`,
       };
     },
   });

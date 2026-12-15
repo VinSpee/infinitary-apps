@@ -36,6 +36,7 @@ import { RUNS_ON_SOURCE_WORDS, type TaskRunsOn } from "@shared/taskPolicies";
 import type { TaskPlace } from "@shared/tasks";
 import { resolveWorkComputer, takesNoNewWorkWords } from "@shared/workComputer";
 import { ANTIGRAVITY_ON_COMPUTERS } from "../antigravity/placedContract";
+import { seatTool } from "../axi/appToolWords";
 import { contractChange } from "../connection/contractChanges";
 import { providerWord } from "../placed/placedAccounts";
 import type { PreparedRouteOptions, RouteOptions, RouteResult, Router } from "../routing/router";
@@ -589,7 +590,7 @@ export class TaskPlacement {
       ask !== RUNS_ON_THIS_MAC &&
       !this.options.machines?.computers().includes(ask)
     )
-      return "No computer that runs work has that deviceId. Look with app_state.";
+      return `No computer that runs work has that deviceId. Look with ${seatTool("app_state")}.`;
     if (ask !== AUTOMATIC_COMPUTER && ask !== RUNS_ON_THIS_MAC && !this.takesNewWork(ask))
       return takesNoNewWorkWords(this.options.machines?.nameOf(ask) ?? ask);
     return undefined;

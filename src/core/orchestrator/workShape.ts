@@ -11,6 +11,7 @@ import {
   type WorkShape,
   type WorkShapeAsk,
 } from "@shared/routingPolicy";
+import { seatWords } from "../axi/appToolWords";
 import { recordsCopy } from "../computers/copyClose";
 import { withoutFirstmateHint } from "../overflow";
 import { CLASSIFY_TIMEOUT_MS } from "../routing/decisionKindClassifier";
@@ -136,7 +137,7 @@ export function resolveEscalation(
   const floor = escalationFloor(previous.difficulty ?? "medium", attempt);
   if ("refused" in floor) {
     throw new Error(
-      `Cannot escalate ${handle}: ${floor.refused}. Ask the captain which model to try instead and pass it as override_model_id. ${softHoldWords("escalation", "firstmate")}`,
+      `Cannot escalate ${handle}: ${floor.refused}. Ask the captain which model to try instead and pass it as override_model_id. ${seatWords(softHoldWords("escalation", "firstmate"))}`,
     );
   }
   // R1a outranks R1b: the captain's premium click still spends a bounded

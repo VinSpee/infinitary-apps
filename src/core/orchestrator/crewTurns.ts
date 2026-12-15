@@ -13,6 +13,7 @@ import {
 } from "@shared/plainProblem";
 import { isPlanCritique } from "@shared/planCritique";
 import type { HandoverFile } from "@shared/work";
+import { seatTool } from "../axi/appToolWords";
 import { computerBehind } from "../connection/contractChanges";
 import { OrderTooLongError } from "../connection/orderFrame";
 import { capWithOverflow } from "../overflow";
@@ -93,7 +94,7 @@ function handedFilesLine(
   files: readonly HandoverFile[],
 ): string {
   const named = files.map((file) => `${file.file} (${fileSizeWords(file.size)})`).join(", ");
-  return `Files handed on, kept for steer_crewmate files_from ${task.key || task.id}: ${named}.`;
+  return `Files handed on, kept for ${seatTool("steer_crewmate")} files_from ${task.key || task.id}: ${named}.`;
 }
 
 /**

@@ -1,4 +1,5 @@
 import type { IntegrationEventView } from "@shared/integrations";
+import { seatTool } from "../axi/appToolWords";
 import type { IntegrationEventSpec } from "./binding";
 
 /** An event as Settings reads it. */
@@ -29,6 +30,6 @@ export function eventShown(id: string, spec: IntegrationEventSpec): Record<strin
     // i18n-exempt: served only to the model, in the integrations tool's list
     looks: spec.every === 1 ? "every minute" : `every ${spec.every} minutes`,
     // i18n-exempt: served only to the model, in the integrations tool's list
-    listen: `schedule_prompt on_event "${id}/${spec.name}": it runs as new ones arrive, their summaries at {{events}} in its prompt or after it`,
+    listen: `${seatTool("schedule_prompt")} on_event "${id}/${spec.name}": it runs as new ones arrive, their summaries at {{events}} in its prompt or after it`,
   };
 }

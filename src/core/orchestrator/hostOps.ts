@@ -37,6 +37,7 @@ import {
 } from "@shared/taskQueue";
 import { type CrewStop, isUnstartedWork } from "@shared/tasks";
 import { TERMINAL_STEP_OP } from "@shared/terminalStep";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { FIRSTMATE_TASK_CLOSE_WORDS } from "../tasks/firstmateTasks";
@@ -70,12 +71,12 @@ function startWaitRefusal(
   const plural = (list: TaskRecord[]) => (list.length === 1 ? "" : "s");
   const dead = blockers.filter((blocker) => blocker.status === "dropped");
   if (dead.length === 0) {
-    return `${waits} It starts when that work closes, or on batched pull requests when the work it builds on is approved to merge, unless its needs_merge names that work. When only part of that work gives what it needs, split that part into its own task or fold this task into it; remove a wait with link_tasks remove only when it names the wrong task. Dropping a blocker never clears its wait. ${softHoldWords("start-waits", "firstmate")}`;
+    return `${waits} It starts when that work closes, or on batched pull requests when the work it builds on is approved to merge, unless its needs_merge names that work. When only part of that work gives what it needs, split that part into its own task or fold this task into it; remove a wait with ${seatTool("link_tasks")} remove only when it names the wrong task. Dropping a blocker never clears its wait. ${seatWords(softHoldWords("start-waits", "firstmate"))}`;
   }
   const key = record.key || record.id;
   const edges = dead.map((blocker) => `blocks ${blocker.key || blocker.id} -> ${key}`).join(", ");
   const rest = dead.length < blockers.length ? "; it can start once the rest is done" : "";
-  return `${waits} Dropped work never clears a wait: remove the dead edge${plural(dead)} ${edges} with link_tasks remove${rest}.`;
+  return `${waits} Dropped work never clears a wait: remove the dead edge${plural(dead)} ${edges} with ${seatTool("link_tasks")} remove${rest}.`;
 }
 
 /**
@@ -760,7 +761,7 @@ export class HostOps {
     this.core.intake.graphChanged();
     return {
       ok: true,
-      text: `Moved ${handle} back to the backlog: its turn stops and its work stays. Nothing wakes it until update_task start_now or the captain's Start.`,
+      text: `Moved ${handle} back to the backlog: its turn stops and its work stays. Nothing wakes it until ${seatTool("update_task")} start_now or the captain's Start.`,
     };
   }
 
@@ -887,9 +888,9 @@ export class HostOps {
       return audience === "captain"
         ? m.taskStartWithFirstmate({ task: handle })
         : // i18n-exempt: served to the first mate's start tools, never shown to a person
-          `${handle} is assigned to you and was handed to you already; no crewmate starts on it. ${FIRSTMATE_TASK_CLOSE_WORDS}`;
+          `${handle} is assigned to you and was handed to you already; no crewmate starts on it. ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`;
     if (record.status !== "open" || record.kind !== "work") {
-      return `Cannot start ${handle} now: it is ${describeStatus(record)}, not queued work.${record.status === "dropped" ? (audience === "tool" ? " On the captain’s request, use update_task start_again to create a replacement." : " Use Start again on its record to create a replacement.") : ""}`;
+      return `Cannot start ${handle} now: it is ${describeStatus(record)}, not queued work.${record.status === "dropped" ? (audience === "tool" ? ` On the captain’s request, use ${seatTool("update_task")} start_again to create a replacement.` : " Use Start again on its record to create a replacement.") : ""}`;
     }
     // The Firstmate finishes a pending Start; nobody else starts it twice.
     const awaitsFirstmate = audience === "tool" && this.pendingStarts.has(record.id);

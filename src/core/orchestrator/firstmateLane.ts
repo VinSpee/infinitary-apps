@@ -1,5 +1,5 @@
 import { frameServedInput, type ServedSegmentInput } from "@shared/servedFrame";
-import { withAppToolWords } from "../axi/appToolWords";
+import { withSeatWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import { classifyInboxBatch } from "../knowledge/origin";
 import type { SelfSourceFacts } from "../selfSource/resolve";
@@ -120,10 +120,14 @@ export class FirstmateLane {
    * window is anchored to the oldest pending row's `createdAt` and read from
    * the clock, so a stranded row from a past session (long aged) drains at
    * once and a replay's frozen clock coalesces identically. The first mate's
-   * text always names the app's tools as tools, whatever call chain drains it.
+   * text names the app's tools in its own seat's words, whatever call chain
+   * drains it.
    */
   drainInbox(): Promise<void> {
-    return withAppToolWords("tools", () => this.drainInWords());
+    return withSeatWords(
+      () => this.host.seat.commands,
+      () => this.drainInWords(),
+    );
   }
 
   private async drainInWords(): Promise<void> {

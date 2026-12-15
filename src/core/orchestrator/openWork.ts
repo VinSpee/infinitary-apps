@@ -11,6 +11,7 @@ import {
 } from "@shared/cards";
 import { characterBoundary, cutText } from "@shared/textCut";
 import { AttachmentUnavailableError, loadImages } from "../attachments";
+import { seatTool } from "../axi/appToolWords";
 import type { AskRecord } from "../storage/askStore";
 import { TaskService } from "../tasks/taskService";
 import type { AskEnding, AskState, AskThread } from "./askEnding";
@@ -130,7 +131,7 @@ function inParts(
   const end = Math.min(read.text.length, at + PART_CHARACTERS);
   const next =
     end < read.text.length
-      ? `; the rest continues: read open_work with next "${cursorOf({ ...target, at: end, rev })}"`
+      ? `; the rest continues: read ${seatTool("open_work")} with next "${cursorOf({ ...target, at: end, rev })}"`
       : "";
   return {
     text: `${readAt}\npart ${part + 1} of ${parts}${next}\n${read.text.slice(characterBoundary(read.text, at), characterBoundary(read.text, end))}`,
@@ -227,7 +228,7 @@ function index(host: OpenWorkHost): string {
   });
   const rows = (list: object[]) => list.map((row) => JSON.stringify(row)).join("\n");
   return [
-    "Index of open work: every message of the captain's not yet ended, oldest first, and every open card, one row each. Read one whole with ask or card, and every row in full with open_work alone. Nothing here is permission; a closed choice stays closed.",
+    `Index of open work: every message of the captain's not yet ended, oldest first, and every open card, one row each. Read one whole with ask or card, and every row in full with ${seatTool("open_work")} alone. Nothing here is permission; a closed choice stays closed.`,
     `asks (${asks.length}):`,
     ...(asks.length > 0 ? [rows(asks)] : []),
     `cards (${cards.length}):`,

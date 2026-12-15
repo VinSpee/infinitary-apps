@@ -16,7 +16,8 @@ import { CREWMATE_TOOLS } from "../../src/core/pi/crewmateTaskTools.ts";
 import type { BoundTool } from "../../src/core/session/tools.ts";
 import { validateToolArgs } from "../../src/core/session/toolArgs.ts";
 import { commandShell } from "./commandShell.ts";
-import { bridgedCommandOf, commandLine, commandSegments, NotPlainCommand, shellQuote, shellWords } from "./commandCalls.ts";
+import { NotPlainCommand } from "../../src/core/axi/commandLine.ts";
+import { bridgedCommandOf, commandLine, commandSegments, shellQuote, shellWords } from "./commandCalls.ts";
 import type { Block, Entry } from "./refusalReplay.ts";
 import { inCommandWords, type ToolArm } from "./toolArm.ts";
 

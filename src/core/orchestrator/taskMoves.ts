@@ -12,6 +12,7 @@ import { agoWords, leftBehindLine, moveOutOfReach } from "@shared/recordBar";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
 import { levelDefaultReasoning, type WorkShape } from "@shared/routingPolicy";
 import type { MoveDestination, MoveOptions, TaskView } from "@shared/tasks";
+import { seatTool } from "../axi/appToolWords";
 import { computerBehind } from "../connection/contractChanges";
 import {
   crewmateCardBodiesDir,
@@ -1080,7 +1081,7 @@ export class TaskMoves {
     const held = home
       ? `${HERE.This} holds its commit ${home.sha.slice(0, 7)}, brought here ${agoWords(home.at, this.host.now())}.`
       : `${HERE.This} has no record of which of its commits it holds.`;
-    return `${moveOutOfReach(name)} ${held} On the captain's yes, move_task with leave_behind continues it on another computer from what ${HERE.this} holds, leaving behind what only ${name} holds; without leave_behind, move_task says what that is and moves nothing.${waiting ? " Its move asked earlier waits for that computer meanwhile." : ""}`;
+    return `${moveOutOfReach(name)} ${held} On the captain's yes, ${seatTool("move_task")} with leave_behind continues it on another computer from what ${HERE.this} holds, leaving behind what only ${name} holds; without leave_behind, ${seatTool("move_task")} says what that is and moves nothing.${waiting ? " Its move asked earlier waits for that computer meanwhile." : ""}`;
   }
 
   /** A move waits on the computer it leaves, which is out of reach now, and leaves nothing behind yet. */

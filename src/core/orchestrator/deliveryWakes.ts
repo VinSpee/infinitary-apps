@@ -15,7 +15,7 @@ import type {
 } from "@shared/afterMerge";
 import { INTEGRATION_APPROVAL_WORDS } from "@shared/integrations";
 import { formatDurationShort } from "@shared/quotaSignals";
-import { appTool } from "../axi/appToolWords";
+import { appTool, seatTool, seatWords } from "../axi/appToolWords";
 import { behindNotePlain, type LineBehind } from "../batches/lineBehind";
 import { INTEGRATIONS_COMMAND } from "../integrations/commandWords";
 import type { SecretAskEnded } from "../secrets/asks";
@@ -944,7 +944,7 @@ function renderMergeCardBehind(facts: Extract<WakeFacts, { kind: "merge-card-beh
     const why = `was put up by an earlier version of Infinitary${shows}, which did not record where its change lives, so the app took its Merge button off. Nothing in the pull request moved.`;
     if (facts.lane === "firstmate")
       // i18n-exempt: served to the first mate, not shown to a person
-      return `[fm-op] Your merge card ${facts.card} for task ${facts.task.id} "${facts.task.title}" ${why} Revise that card with emit_card under the same id to show the same version again.`;
+      return `[fm-op] Your merge card ${facts.card} for task ${facts.task.id} "${facts.task.title}" ${why} Revise that card with ${seatTool("emit_card")} under the same id to show the same version again.`;
     // i18n-exempt: served to the crewmate, not shown to a person
     return `Your merge card ${facts.card} ${why} Call ${appTool("show_merge_card")} to show the same version again: it revises this card, whatever id you give it.`;
   }
@@ -954,7 +954,7 @@ function renderMergeCardBehind(facts: Extract<WakeFacts, { kind: "merge-card-beh
     const held = `the task's branch holds commits newer than it${facts.current ? `, up to ${facts.current.slice(0, 7)},` : ""} that were never pushed. A merge would leave them out, so the app took its Merge button off.`;
     if (facts.lane === "firstmate")
       // i18n-exempt: served to the first mate, not shown to a person
-      return `[fm-op] Your merge card ${facts.card} for task ${facts.task.id} "${facts.task.title}"${shows} ${held} Once those commits are pushed and ready to merge, revise that card with emit_card under the same id.`;
+      return `[fm-op] Your merge card ${facts.card} for task ${facts.task.id} "${facts.task.title}"${shows} ${held} Once those commits are pushed and ready to merge, revise that card with ${seatTool("emit_card")} under the same id.`;
     // i18n-exempt: served to the crewmate, not shown to a person
     return `Your merge card ${facts.card}${shows} ${held} Push them, then call ${appTool("show_merge_card")} when that version is ready: it revises this card, whatever id you give it.`;
   }
@@ -966,7 +966,7 @@ function renderMergeCardBehind(facts: Extract<WakeFacts, { kind: "merge-card-beh
           `the task's branch is at a newer commit${facts.current ? `, ${facts.current.slice(0, 7)},` : ""} in its working copy now`
         : `the pull request is at ${facts.current ? facts.current.slice(0, 7) : "a newer version"} now`;
   if (facts.lane === "firstmate")
-    return `[fm-op] Your merge card ${facts.card} for task ${facts.task.id} "${facts.task.title}"${shows} ${moved}. The app took its Merge button off, so the captain cannot click a merge it would refuse. When the current version is ready to merge, revise that card with emit_card under the same id.`;
+    return `[fm-op] Your merge card ${facts.card} for task ${facts.task.id} "${facts.task.title}"${shows} ${moved}. The app took its Merge button off, so the captain cannot click a merge it would refuse. When the current version is ready to merge, revise that card with ${seatTool("emit_card")} under the same id.`;
   return `Your merge card ${facts.card}${shows} ${moved}. The app took its Merge button off until the card shows the current version. Call ${appTool("show_merge_card")} when this version is ready: it revises this card, whatever id you give it.`;
 }
 
@@ -1287,7 +1287,7 @@ export function afterMergeWords(
             (step) =>
               `${step.key ? `${step.key} ` : ""}"${step.title}": ${step.goal}${step.why ? ` (why: ${step.why})` : ""}`,
           )
-          .join("; ")}. For each: ${FIRSTMATE_TASK_CLOSE_WORDS}`
+          .join("; ")}. For each: ${seatWords(FIRSTMATE_TASK_CLOSE_WORDS)}`
       : "",
     // i18n-exempt: served to the first mate's model, stays English
     raised.length
@@ -1295,7 +1295,7 @@ export function afterMergeWords(
           .map((action) => `${action.key} "${action.title}"`)
           .join(
             ", ",
-          )}. If another task already does one, drop it with update_task drop and replaced_by naming that task.`
+          )}. If another task already does one, drop it with ${seatTool("update_task")} drop and replaced_by naming that task.`
       : "",
   ]
     .filter(Boolean)

@@ -1,5 +1,6 @@
 import type { Card } from "@shared/cards";
 import { softHoldWords } from "@shared/holds";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import { FIRSTMATE_RECIPIENT, type InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
@@ -140,12 +141,12 @@ export function cardHeldStartRefusal(
         : facts.edit === "waits-ended"
           ? "Not updated, since the edit ends every wait of work set to start when ready"
           : "Not started";
-  const hold = softHoldWords("card-question", "firstmate");
+  const hold = seatWords(softHoldWords("card-question", "firstmate"));
   const card = openCardAskingAbout(record.id, facts.open, facts.tasks);
   if (card)
     return withReaderDataReminder(
       // i18n-exempt: the first mate's tool answer, served only to a model
-      `${what}: your open card "${card.title}" (${card.id}) still asks the captain about ${handle}, and no words they typed arrived with this turn. Only if the card no longer applies, withdraw it with close_card, saying why. ${hold}`,
+      `${what}: your open card "${card.title}" (${card.id}) still asks the captain about ${handle}, and no words they typed arrived with this turn. Only if the card no longer applies, withdraw it with ${seatTool("close_card")}, saying why. ${hold}`,
     );
   const answered = unreadChoiceAbout(record.id, facts.unreadChoices(), facts.tasks);
   if (!answered) return undefined;

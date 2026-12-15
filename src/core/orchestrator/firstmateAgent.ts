@@ -18,7 +18,7 @@ import {
 } from "@shared/servedFrame";
 import type { TakeBackResult } from "@shared/takeBack";
 import { AttachmentUnavailableError, keepImages, loadImages } from "../attachments";
-import { withAppToolWords } from "../axi/appToolWords";
+import { withSeatWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import type { CoreDispatch } from "../dispatcher";
 import type { MessageFile } from "../overflow";
@@ -291,9 +291,9 @@ export class FirstmateAgent {
       running: () => this.running,
       tools: (answerWhole, writingModel) =>
         buildFirstmateTools(this.toolHost(), answerWhole, writingModel),
-      sequences: () => this.context.servedSequences(),
+      sequences: () => this.inWords(() => this.context.servedSequences()),
       contextChanged: () => this.context.delivery.reset(),
-      onSessionEvent: (event) => this.events.onSessionEvent(event),
+      onSessionEvent: (event) => this.inWords(() => this.events.onSessionEvent(event)),
       drain: () => this.drainInbox(),
     });
     this.decisions = new DecisionCapture(options.tasks);
@@ -529,7 +529,11 @@ export class FirstmateAgent {
    * `kept` is the copies of the turn's pictures a reply under a card already
    * made (`CardActions.replyToCard`), never anything a view sent.
    */
-  async converse(turn: TurnPayload, kept?: AttachmentRef[]): Promise<void> {
+  converse(turn: TurnPayload, kept?: AttachmentRef[]): Promise<void> {
+    return this.inWords(() => this.converseInWords(turn, kept));
+  }
+
+  private async converseInWords(turn: TurnPayload, kept?: AttachmentRef[]): Promise<void> {
     const text = typeof turn === "string" ? turn : (turn.text ?? "");
     const images = typeof turn === "string" || !turn.images?.length ? undefined : turn.images;
     const visibleCardId =
@@ -1267,7 +1271,12 @@ export class FirstmateAgent {
     );
   }
 
-  /** The first mate's turn: its text and its tools' answers always name the app's tools as tools. */
+  /** Runs `work` so the text it writes names the app's tools as the attached seat holds them. */
+  private inWords<T>(work: () => T): T {
+    return withSeatWords(() => this.seat.commands, work);
+  }
+
+  /** The first mate's turn: its text and its tools' answers name the app's tools as its seat holds them. */
   private runTurn(
     session: ModelSession,
     input: ServedInput,
@@ -1275,9 +1284,7 @@ export class FirstmateAgent {
     images?: Array<{ mimeType: string; data: string }>,
     inboxRows?: { id: number; attempts: number }[],
   ): Promise<void> {
-    return withAppToolWords("tools", () =>
-      this.turnInWords(session, input, thinkingLevel, images, inboxRows),
-    );
+    return this.inWords(() => this.turnInWords(session, input, thinkingLevel, images, inboxRows));
   }
 
   private async turnInWords(

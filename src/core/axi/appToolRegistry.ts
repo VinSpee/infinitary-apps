@@ -28,6 +28,8 @@ export type AppToolVerbDef = {
    * calls need, which a session copying the template would otherwise send only after a help read.
    */
   readonly shows?: readonly string[];
+  /** Fields whose value list or shape is too long for the template, which names the flag alone. */
+  readonly leaves?: readonly string[];
   /**
    * Its tool's description sits whole under its call template in the prompt, because it says when
    * to call the verb, which a template cannot show and a help read comes too late to tell.
@@ -151,19 +153,37 @@ export const APP_TOOL_COMMANDS = [
 
 export type BridgedAppToolName = (typeof APP_TOOL_COMMANDS)[number]["verbs"][number]["tool"];
 
-const BY_COMMAND = new Map<string, AppToolCommandDef>(
-  APP_TOOL_COMMANDS.map((entry) => [entry.command, entry]),
-);
+/**
+ * One kind of seat's commands, read both ways. The bridge takes the crew's
+ * unless it is given the first mate's (`SEAT_COMMAND_TABLE`, seatRegistry.ts).
+ */
+export type AppToolTable = {
+  readonly commands: readonly AppToolCommandDef[];
+  readonly byCommand: ReadonlyMap<string, AppToolCommandDef>;
+  readonly byTool: ReadonlyMap<string, { command: string; verb: string }>;
+  /** Whether a flag may name a file: a seat with no file access is offered no such form. */
+  readonly files: boolean;
+};
 
-const BY_TOOL = new Map<string, { command: string; verb: string }>();
-const BY_COMMAND_VERB = new Map<string, string>();
-
-for (const entry of APP_TOOL_COMMANDS) {
-  for (const { verb, tool } of entry.verbs) {
-    BY_TOOL.set(tool, { command: entry.command, verb });
-    BY_COMMAND_VERB.set(`${entry.command}:${verb}`, tool);
-  }
+export function appToolTable(commands: readonly AppToolCommandDef[], files: boolean): AppToolTable {
+  return {
+    commands,
+    byCommand: new Map(commands.map((entry) => [entry.command, entry])),
+    byTool: new Map(
+      commands.flatMap((entry) =>
+        entry.verbs.map(({ verb, tool }) => [tool, { command: entry.command, verb }] as const),
+      ),
+    ),
+    files,
+  };
 }
+
+export const CREW_COMMAND_TABLE: AppToolTable = appToolTable(APP_TOOL_COMMANDS, true);
+
+const { byCommand: BY_COMMAND, byTool: BY_TOOL } = CREW_COMMAND_TABLE;
+const BY_COMMAND_VERB = new Map<string, string>(
+  [...BY_TOOL].map(([tool, { command, verb }]) => [`${command}:${verb}`, tool]),
+);
 
 /**
  * The command's description for a seat that holds `verbs`: the whole description when it holds
@@ -186,12 +206,18 @@ export function isAppToolCommand(name: string): boolean {
   return BY_COMMAND.has(ownTaskCommand(name));
 }
 
-export function appToolCommandSpec(command: string): AppToolCommandDef | undefined {
-  return BY_COMMAND.get(ownTaskCommand(command));
+export function appToolCommandSpec(
+  command: string,
+  table: AppToolTable = CREW_COMMAND_TABLE,
+): AppToolCommandDef | undefined {
+  return table.byCommand.get(ownTaskCommand(command));
 }
 
-export function appCommandForTool(toolName: string): { command: string; verb: string } | undefined {
-  return BY_TOOL.get(toolName);
+export function appCommandForTool(
+  toolName: string,
+  table: AppToolTable = CREW_COMMAND_TABLE,
+): { command: string; verb: string } | undefined {
+  return table.byTool.get(toolName);
 }
 
 export function isBridgedAppTool(toolName: string): boolean {

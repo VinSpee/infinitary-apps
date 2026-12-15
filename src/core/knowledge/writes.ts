@@ -1,4 +1,5 @@
 import { cutText } from "@shared/textCut";
+import { seatTool } from "../axi/appToolWords";
 import type {
   AssessmentVerdict,
   ConceptBody,
@@ -106,7 +107,7 @@ export class KnowledgeWrites {
     if (input.kind === "direction" || input.id?.startsWith("d:"))
       refuse(
         actor.kind === "firstmate"
-          ? "Change a standing direction with app_change direction."
+          ? `Change a standing direction with ${seatTool("app_change")} direction.`
           : "Directions are the first mate's to keep: report the captain's words or choice with needs_firstmate.",
       );
     if (input.action !== "use") assertRecorder(actor);

@@ -5,7 +5,8 @@ import { appToolCommandSpec } from "../../src/core/axi/appToolRegistry.ts";
 import { withAppToolWords } from "../../src/core/axi/appToolWords.ts";
 import { runTaskAxiCli } from "../../src/core/axi/cli.ts";
 import type { BoundTool, ToolOutput } from "../../src/core/session/tools.ts";
-import { bridgedCommandOf, type Joiner, NotPlainCommand, shellCommands } from "./commandCalls.ts";
+import { NotPlainCommand, type PlainCommand, shellCommands } from "../../src/core/axi/commandLine.ts";
+import { bridgedCommandOf } from "./commandCalls.ts";
 
 /**
  * The shell stand-in (docs/account-evaluation.md, "Tools or commands"): a seat that serves only
@@ -55,7 +56,7 @@ export function commandShell(grant: AppToolGrant & { appTools: readonly BoundToo
 }
 
 async function runLine(grant: AppToolGrant & { appTools: readonly BoundTool[] }, line: string): Promise<ToolOutput> {
-  let commands: { words: string[]; after?: Joiner }[];
+  let commands: PlainCommand[];
   try {
     commands = shellCommands(line);
   } catch (error) {

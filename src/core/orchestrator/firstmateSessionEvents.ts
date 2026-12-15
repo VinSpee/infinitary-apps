@@ -1,5 +1,6 @@
 import type { AgentEmote } from "@shared/emotes";
 import { PROGRESS_TOOL_NAMES } from "@shared/events";
+import { SEAT_COMMAND_TOOL_NAME } from "../axi/seatCommands";
 import type { SessionEvent } from "../session/session";
 import type { AskCapture } from "./askCapture";
 import type { DecisionCapture, ServedInput } from "./decisionCapture";
@@ -110,6 +111,12 @@ export class FirstmateSessionEvents {
       return;
     }
     this.host.quiet.activity();
+    // The tools a command line runs are heard on their own (`FirstmateSeat.toolHeard`).
+    if (
+      (event.type === "tool_start" || event.type === "tool_end") &&
+      event.toolName === SEAT_COMMAND_TOOL_NAME
+    )
+      return;
     this.host.decisions.noteSessionEvent(event);
     if (event.type === "turn_closed") {
       for (const emote of this.marks.closed(event.text ?? "")) this.host.emote(emote);

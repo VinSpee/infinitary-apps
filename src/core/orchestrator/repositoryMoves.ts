@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import { seatTool } from "../axi/appToolWords";
 import { errorText } from "../personal/errorText";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskGraphRefusal } from "../tasks/taskGraph";
@@ -119,7 +120,7 @@ export class RepositoryMoves {
     const name = target.name;
     if (!RepositoryMoves.started(record))
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
-      return `${key} is not started work, so this move does not apply: update_task's repository moves open work that has not started on its own.`;
+      return `${key} is not started work, so this move does not apply: ${seatTool("update_task")}'s repository moves open work that has not started on its own.`;
     const holder = this.locks.holder(record.id);
     // i18n-exempt: a tool answer served to the first mate, not shown to a person
     if (holder) return `${key} cannot move now: ${holder} is in progress. Wait for its outcome.`;

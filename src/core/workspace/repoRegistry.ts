@@ -58,6 +58,7 @@ import {
 } from "@shared/repos";
 import type { Rigor } from "@shared/rigor";
 import { workingBranchSchema } from "@shared/workingBranch";
+import { seatTool } from "../axi/appToolWords";
 import { PERSONAL_WORKSPACE_NAME } from "../paths";
 import { folderLinkType } from "../platform";
 import { CostLimitStore } from "../storage/costLimitStore";
@@ -1247,7 +1248,7 @@ export class RepoRegistry {
     const repo = this.get(id);
     if (repo?.name === PERSONAL_WORKSPACE_NAME) {
       throw new Error(
-        "The personal workspace is the app's own and stays managed; remove a panel with personalize instead.",
+        `The personal workspace is the app's own and stays managed; remove a panel with ${seatTool("personalize")} instead.`,
       );
     }
     if (repo) {

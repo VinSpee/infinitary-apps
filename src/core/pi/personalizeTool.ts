@@ -20,6 +20,7 @@ import {
 } from "@shared/preferences";
 import { APP_PANEL_FOLDERS, type AppPanelGates, builtinSurfacesFor } from "@shared/surfaces";
 import { Type } from "typebox";
+import { seatTool } from "../axi/appToolWords";
 import { appPanelHiddenLine } from "../personal/panelLines";
 import { mountOf, surfaceWord } from "../personal/panelMounts";
 import { panelReadWords } from "../personal/panelReadWords";
@@ -326,7 +327,7 @@ export function renderSurfacesSection(
   const off = panelsOffLine(preferences.panels);
   const refused = refusedRunbookPanels(personal);
   return [
-    `your surfaces (app_change panel and personalize remove act on these ids; theme: ${preferences.appearance.theme}):`,
+    `your surfaces (${seatTool("app_change")} panel and ${seatTool("personalize")} remove act on these ids; theme: ${preferences.appearance.theme}):`,
     ...shown.map((surface) => {
       const where = `${surface.placement.x} rail, ${surface.placement.y}${surface.place ? `, ${surface.place} of ${surface.of}` : ""}`;
       const state = surfaceState(surface, mounts);
@@ -385,7 +386,7 @@ async function run(delegate: PersonalizeDelegate, params: Params): Promise<strin
     case "remove":
       return runRemove(delegate, params);
     default:
-      return "Use app_change for theme and panel, and app_change direction for a standing instruction; personalize only removes surfaces.";
+      return `Use ${seatTool("app_change")} for theme and panel, and ${seatTool("app_change")} direction for a standing instruction; ${seatTool("personalize")} only removes surfaces.`;
   }
 }
 
@@ -402,7 +403,7 @@ async function runRemove(delegate: PersonalizeDelegate, params: Params): Promise
     delegate.preferences.clearPanel(surface.id);
     delegate.preferences.setPanelHidden(surface.id, true);
     delegate.broadcastEvent({ type: "personalized", text: appPanelHiddenLine(surface.title) });
-    return `${surface.title} is an app panel, so it is hidden rather than removed; app_change panel with visible true brings it back.`;
+    return `${surface.title} is an app panel, so it is hidden rather than removed; ${seatTool("app_change")} panel with visible true brings it back.`;
   }
   if (
     surface.kind === "installed" &&
@@ -430,8 +431,8 @@ async function runRemove(delegate: PersonalizeDelegate, params: Params): Promise
     if (surface.kind === "installed") {
       // i18n-exempt: a tool answer served to the agent, not shown to a person
       return result.keptSharedState
-        ? `${surface.title} is taken away. Its saved data stays with the other panel; install_plugin adds it again.`
-        : `${surface.title} is taken away with its data; install_plugin adds it again.`;
+        ? `${surface.title} is taken away. Its saved data stays with the other panel; ${seatTool("install_plugin")} adds it again.`
+        : `${surface.title} is taken away with its data; ${seatTool("install_plugin")} adds it again.`;
     }
     // i18n-exempt: a tool answer served to the agent, not shown to a person
     return `${surface.title} removed from your workspace${

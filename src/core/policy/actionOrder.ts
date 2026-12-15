@@ -8,6 +8,7 @@ import type {
 } from "@shared/actionGate";
 import { GATE_INPUT_MAX } from "@shared/actionGate";
 import type { ApprovalMode } from "@shared/approvalMode";
+import { seatTool } from "../axi/appToolWords";
 
 /**
  * The action gate's order (docs/action-gate.md, "The order"), as one
@@ -154,7 +155,7 @@ const NO_WORKAROUND =
 
 function consentWay(key: string): string {
   // i18n-exempt: served to the crewmate's model, never shown
-  return `Try a safer way that does what the task needs without it. If the task needs this exact call, ask the captain on a consent card: set emit_card's allows.gate to ${key} and say why; the app shows the captain this exact call, and their yes lets it run once.`;
+  return `Try a safer way that does what the task needs without it. If the task needs this exact call, ask the captain on a consent card: set ${seatTool("emit_card")}'s allows.gate to ${key} and say why; the app shows the captain this exact call, and their yes lets it run once.`;
 }
 
 /** The tool result a crewmate's model reads for a call the gate stopped. */

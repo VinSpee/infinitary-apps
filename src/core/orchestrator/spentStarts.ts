@@ -14,6 +14,7 @@ import {
   SPENT_START_WAIT,
   type SpentStartView,
 } from "@shared/spentStartAnswer";
+import { seatTool } from "../axi/appToolWords";
 import type { PreparedRouteOptions, RouteResult, Router } from "../routing/router";
 import type { SpentAllowance } from "../routing/spentAllowance";
 import { LOCAL_MACHINE_ID } from "../session/session";
@@ -370,7 +371,7 @@ export class SpentStarts {
     // i18n-exempt: a refusal served to the first mate's model
     if (!group || !this.core.cards.get(cardId))
       throw new Error(
-        `No spent-start card is up for ${levelName(bucket)} tasks on that computer; app_state spent-start lists the cards that are up.`,
+        `No spent-start card is up for ${levelName(bucket)} tasks on that computer; ${seatTool("app_state")} spent-start lists the cards that are up.`,
       );
     const model = choice.trim();
     if (model !== SPENT_START_WAIT && !group.facts.spent.withRoom.some((key) => key === model)) {

@@ -1,7 +1,7 @@
 import { ANYTHING_ELSE_ANSWER, anythingElseOf } from "@shared/cards";
 import type { PlanChange, PlanEvent, PlanPart } from "@shared/planParts";
 import type { RequiredAction } from "@shared/requiredActions";
-import { appTool } from "../axi/appToolWords";
+import { appTool, seatTool } from "../axi/appToolWords";
 import { CardRefusedError } from "../session/tools";
 import type { CardResolution } from "../storage/cardStore";
 import type { TaskRecord } from "../storage/taskRecords";
@@ -69,7 +69,7 @@ export function refuseStepWhen(actions: readonly RequiredAction[] | undefined): 
   const waiting = actions?.find((step) => step.waits_for);
   if (waiting)
     throw new CardRefusedError(
-      `Card refused: step ${waiting.id} carries waits_for, which only a plan card's step takes, since only start_plan watches for it. Leave waits_for out here; once the step is filed, update_task hold with on_event holds its card.`,
+      `Card refused: step ${waiting.id} carries waits_for, which only a plan card's step takes, since only start_plan watches for it. Leave waits_for out here; once the step is filed, ${seatTool("update_task")} hold with on_event holds its card.`,
       "shape",
       "a step's waits_for on a task that is not an answer",
     );
@@ -77,7 +77,7 @@ export function refuseStepWhen(actions: readonly RequiredAction[] | undefined): 
   const tagged = actions?.find((step) => step.moment || step.moment_tag);
   if (tagged)
     throw new CardRefusedError(
-      `Card refused: step ${tagged.id} carries moment, which only a plan card's step takes, since only start_plan sets it. Leave moment and moment_tag out here; once the step is filed, update_task side_effect with moment tag holds its card for a tag.`,
+      `Card refused: step ${tagged.id} carries moment, which only a plan card's step takes, since only start_plan sets it. Leave moment and moment_tag out here; once the step is filed, ${seatTool("update_task")} side_effect with moment tag holds its card for a tag.`,
       "shape",
       "a step's tag wait on a task that is not an answer",
     );

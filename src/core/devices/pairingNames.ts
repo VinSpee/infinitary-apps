@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { deviceNameSchema, type OwnComputerNames } from "@shared/devices";
+import { seatTool } from "../axi/appToolWords";
 import { NAMES_FILE, type NamesFile, namesFileSchema } from "./pairingRecords";
 
 /**
@@ -38,7 +39,7 @@ export function renamed(
 ): NamesFile {
   const entry = target === OWN_COMPUTER ? undefined : entries.find((one) => one.id === target);
   if (target !== OWN_COMPUTER && !entry)
-    throw new Error("No device with that id is on the list. Look with app_state.");
+    throw new Error(`No device with that id is on the list. Look with ${seatTool("app_state")}.`);
   const trimmed = asked?.trim() ?? "";
   const ownName = entry ? entry.name : homeName;
   const devices = { ...file.devices };

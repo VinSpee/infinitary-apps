@@ -21,6 +21,7 @@ import { assignedToFirstmate } from "@shared/routingPolicy";
 import { STAGE_GREETING_ANSWER, STAGE_GREETING_TITLE } from "@shared/stageGreeting";
 import { cutText } from "@shared/textCut";
 import { encode } from "@toon-format/toon";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import type { CaptainInputPlace } from "../devices/captainPlaces";
 import { FROM_THE_COMMAND } from "../integrations/commandWords";
 import { contextSavedKnowledge, savedKnowledge } from "../knowledge/context";
@@ -29,6 +30,7 @@ import {
   type SequencesFallback,
   SequencesSource,
   type ServedSequences,
+  sequencesSha,
 } from "../personal/sequencesSkill";
 import {
   listSurfaces,
@@ -279,7 +281,7 @@ export class FirstmateContext {
     const recovery = this.foldRecovery;
     const body = contextText({
       delivery: rendered.complete ? DELIVERY_COMPLETE : DELIVERY_CHANGES,
-      ...(recovery ? { recovery: FOLD_RECOVERY } : {}),
+      ...(recovery ? { recovery: seatWords(FOLD_RECOVERY) } : {}),
       ...rendered.payload,
       ...parts.turn,
     });
@@ -519,7 +521,7 @@ export class FirstmateContext {
       .map(([provider, count]) => `${count} on ${provider}`)
       .join(", ");
     // i18n-exempt: the model list's line, served only to the first mate's model
-    const read = "app_state read models.offered lists their keys and names";
+    const read = `${seatTool("app_state")} read models.offered lists their keys and names`;
     const rung = this.options.routingRung?.() ?? "placed";
     // i18n-exempt: the model list's line, served only to the first mate's model
     if (rung === "placed") return `off, run only when named: ${counts} - ${read}`;
@@ -583,12 +585,12 @@ export class FirstmateContext {
     if (!place) return undefined;
     if (place.kind === "computer") {
       // i18n-exempt: served only to the first mate's model
-      return `${place.name} - the captain wrote or clicked from this computer's window. A window's own setting (window true in app_state) goes to ${place.name} via app_change computer unless their words name another computer`;
+      return `${place.name} - the captain wrote or clicked from this computer's window. A window's own setting (window true in ${seatTool("app_state")}) goes to ${place.name} via ${seatTool("app_change")} computer unless their words name another computer`;
     }
     if (place.kind === "home") {
       const label = place.name ? `${place.name}, ${HOME.the}` : HOME.the;
       // i18n-exempt: served only to the first mate's model
-      return `${label} - the captain wrote or clicked from the window here on this computer. Omit app_change computer for a window's own setting unless their words name another computer`;
+      return `${label} - the captain wrote or clicked from the window here on this computer. Omit ${seatTool("app_change")} computer for a window's own setting unless their words name another computer`;
     }
     // i18n-exempt: served only to the first mate's model
     const base = `${place.name}, a phone - window settings belong to a computer, not a phone`;
@@ -675,7 +677,7 @@ export class FirstmateContext {
       ? crewBrowserSite(this.options.tasks.get(requiredActionTask)?.delivery?.captainAction)
       : undefined;
     const requiredActionGuide = requiredActionTask
-      ? `; required captain action task_id ${requiredActionTask}. Answer with emit_card using this same id, task_id and reply; the host preserves instructions and controls. For failure, read the output, arrange repair through the crew and keep repair status in this thread. On the captain’s ask, or when another task does this work, use update_task drop with a reason; name that task with replaced_by. When its thread shows the step must wait for something first, record that wait this turn, as the outside-actions guide says: link_tasks blocks from the task that does or watches that work, or update_task hold with on_event naming an event that tells only the outcome it needs, such as a run that succeeds, for a run not yet started; a run already going or to be re-run takes the link from a crew task watching it. When the captain should read that wait on the card, name it in the step's words with update_task revise_required_action. Never confirm for the captain.${
+      ? `; required captain action task_id ${requiredActionTask}. Answer with ${seatTool("emit_card")} using this same id, task_id and reply; the host preserves instructions and controls. For failure, read the output, arrange repair through the crew and keep repair status in this thread. On the captain’s ask, or when another task does this work, use ${seatTool("update_task")} drop with a reason; name that task with replaced_by. When its thread shows the step must wait for something first, record that wait this turn, as the outside-actions guide says: ${seatTool("link_tasks")} blocks from the task that does or watches that work, or ${seatTool("update_task")} hold with on_event naming an event that tells only the outcome it needs, such as a run that succeeds, for a run not yet started; a run already going or to be re-run takes the link from a crew task watching it. When the captain should read that wait on the card, name it in the step's words with ${seatTool("update_task")} revise_required_action. Never confirm for the captain.${
           stepSite
             ? // i18n-exempt: the about line, served only to the first mate's model
               ` Its "${stepSite.label}" choice asks the crew to do this step on ${stepSite.site} in a task's browser: start a crewmate task with the step's words, which asks the captain there only for a sign-in, a code, a payment or a choice, then drop this step with replaced_by naming it.`
@@ -706,7 +708,7 @@ export class FirstmateContext {
         waitingOn: asked,
       }) === undefined
         ? // i18n-exempt: the about line, served only to the first mate's model
-          "; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of close_card"
+          `; when their words, however put, say they need nothing more from this card and ask, correct or approve nothing, pass signs_off true with that reply instead of ${seatTool("close_card")}`
         : "";
     // The settles mark is said only where the host would take it, as the
     // sign-off is (#454): whether the words decide the question is the
@@ -732,7 +734,7 @@ export class FirstmateContext {
       : "";
     const answerGuide =
       asked !== undefined
-        ? ` as message ${asked}; answer it with an emit_card reply on this id naming answers_message ${asked}, since your closing words alone leave it open${signOffGuide}${settleGuide}`
+        ? ` as message ${asked}; answer it with an ${seatTool("emit_card")} reply on this id naming answers_message ${asked}, since your closing words alone leave it open${signOffGuide}${settleGuide}`
         : "";
     const aboutCardLine = aboutCard
       ? `about: card ${aboutCard.id} (${cardPresentation(aboutCard)}) "${this.readerMark(aboutCard)(aboutCard.title)}" - the captain replied in its thread${answerGuide}${endedGuide}${requiredActionGuide}${hostAlertGuide}`
@@ -826,11 +828,11 @@ export class FirstmateContext {
       computers: whole(
         this.options.supervisor.placement.computersListed()
           ? [
-              COMPUTERS_RULE,
+              seatWords(COMPUTERS_RULE),
               ...(this.options.supervisor.placement.everyComputerTakesCardFiles()
                 ? [CARD_FILES_RULE]
                 : []),
-              ...(computerVersions?.some((line) => line.ssh) ? [SSH_REACH_RULE] : []),
+              ...(computerVersions?.some((line) => line.ssh) ? [seatWords(SSH_REACH_RULE)] : []),
             ].join(" ")
           : undefined,
       ),
@@ -1008,6 +1010,13 @@ export class FirstmateContext {
   private sequencesFallback: SequencesFallback | undefined;
 
   servedSequences(): ServedSequences {
+    const read = this.readSequences();
+    const text = seatWords(read.text);
+    // A seat that changes words must be served the guide again, so the digest follows the words.
+    return text === read.text ? read : { ...read, text, sha: sequencesSha(text) };
+  }
+
+  private readSequences(): ServedSequences {
     if (this.options.runbooks) return this.options.runbooks.firstmate();
     this.sequences ??= new SequencesSource(this.options.personalize?.personalWorkspaceDir);
     const served = this.sequences.current();
@@ -1100,7 +1109,7 @@ export class FirstmateContext {
     const more = unique.size - listed.length;
     return {
       // i18n-exempt: the first mate's context note, served only to its model
-      note: `open_asks lists the captain's messages not yet answered on a card they accepted, one per row by ask_id, at most the newest ${OPEN_ASKS_LISTED}, by when each was sent; their words are in your conversation. A row leaves when its message ends or newer ones push it past the listed few. Each ends on its own accepted answering card; two messages about one task can end on the same card. open_work reads every one, with its words.${more > 0 ? ` ${more} more, older, are not listed.` : ""}`,
+      note: `open_asks lists the captain's messages not yet answered on a card they accepted, one per row by ask_id, at most the newest ${OPEN_ASKS_LISTED}, by when each was sent; their words are in your conversation. A row leaves when its message ends or newer ones push it past the listed few. Each ends on its own accepted answering card; two messages about one task can end on the same card. ${seatTool("open_work")} reads every one, with its words.${more > 0 ? ` ${more} more, older, are not listed.` : ""}`,
       rows: listed.map(([id, value]) => ({ id, value })),
     };
   }
@@ -1235,7 +1244,7 @@ export class FirstmateContext {
               ? "waits for its blocked_by tasks; it is handed to you when they close"
               : record.startPolicy === "when-ready"
                 ? "handed to you at the next sweep"
-                : "unstarted: update_task start_now or the captain's Start hands it to you",
+                : `unstarted: ${seatTool("update_task")} start_now or the captain's Start hands it to you`,
           ...(waits.length ? { blocked_by: waits } : {}),
           ...(step
             ? {
@@ -1244,7 +1253,7 @@ export class FirstmateContext {
               }
             : {}),
           since: new Date(record.createdAt).toISOString(),
-          close: FIRSTMATE_TASK_CLOSE_WORDS,
+          close: seatWords(FIRSTMATE_TASK_CLOSE_WORDS),
         },
       };
     });

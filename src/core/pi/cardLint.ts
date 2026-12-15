@@ -26,6 +26,7 @@ import { hasHook } from "@shared/codeNames";
 import type { Rigor } from "@shared/rigor";
 import { tradeoffProblem } from "@shared/tradeoffChart";
 import { ElementType, parseDocument } from "htmlparser2";
+import { seatTool, seatWords } from "../axi/appToolWords";
 import { languageCompletionHeadings } from "../prompts/captainLanguage";
 import type { EmittedCard } from "./cardTool";
 
@@ -194,7 +195,9 @@ function passwordFieldRefusal(body: string): string | undefined {
         return true;
       return walk(node.children ?? []);
     });
-  return walk(parseDocument(body).children as DomNode[]) ? PASSWORD_FIELD_REFUSAL : undefined;
+  return walk(parseDocument(body).children as DomNode[])
+    ? seatWords(PASSWORD_FIELD_REFUSAL)
+    : undefined;
 }
 
 /** A product fact: the usual card's figure column, a 560 px card less its
@@ -835,7 +838,7 @@ export const NOTE_NAMES_TASK_REFUSAL =
 
 /** A typed fact: a related task must name a record. */
 export function unknownRelatedRefusal(ref: string): string {
-  return `unknown related task "${ref}"; use a task id or key from the about line, the context's crew or open cards, crew_status, or the tasks tool.`;
+  return `unknown related task "${ref}"; use a task id or key from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or the tasks tool.`;
 }
 
 /**
@@ -844,7 +847,7 @@ export function unknownRelatedRefusal(ref: string): string {
  * names the ways out instead of putting up buttons that cannot work.
  */
 export function closedTaskChoiceRefusal(taskId: string): string {
-  return `task ${taskId} is closed, so a choice on a card about it cannot be taken. Either file the follow-up with create_task, with basis ${taskId} so its report and answers carry over, and pass the new task_id; or emit this decision without task_id (it becomes its own decision task and the choice comes back to you), then name basis ${taskId} on the work the choice starts. A note with no actions may still carry the closed task's id.`;
+  return `task ${taskId} is closed, so a choice on a card about it cannot be taken. Either file the follow-up with ${seatTool("create_task")}, with basis ${taskId} so its report and answers carry over, and pass the new task_id; or emit this decision without task_id (it becomes its own decision task and the choice comes back to you), then name basis ${taskId} on the work the choice starts. A note with no actions may still carry the closed task's id.`;
 }
 
 /** A typed fact: the one structural settle check - a settle effect must know its task. */
@@ -872,7 +875,7 @@ export function settleNeedsTaskRefusal(
  * out are a legitimate Firstmate card, and by then the completion card exists.
  */
 export function crewmateOwesCompletionRefusal(taskId: string): string {
-  return `task ${taskId} still has its own crewmate, and a crewmate's merge card is the one merge decision for each of its pull requests: steer it with steer_crewmate to emit that card (or revise it), instead of carrying a merge effect yourself.`;
+  return `task ${taskId} still has its own crewmate, and a crewmate's merge card is the one merge decision for each of its pull requests: steer it with ${seatTool("steer_crewmate")} to emit that card (or revise it), instead of carrying a merge effect yourself.`;
 }
 
 /**
@@ -895,7 +898,7 @@ export function steerNotAnswerRefusal(
     ? // i18n-exempt: a refusal served to the first mate model alone, which stays English
       " When this card answers the message the captain typed to you, send it again with answering true instead."
     : "";
-  return `task ${taskId} already has its crewmate's card "${card.title}" (${card.id}) on screen: write on that card instead of a second one beside it. Read it with tasks card, then emit_card with id ${card.id}: with its expected_revision to revise it, or with reply alone to answer in its thread. Steer the crewmate with steer_crewmate when the work is its to do.${answer}`;
+  return `task ${taskId} already has its crewmate's card "${card.title}" (${card.id}) on screen: write on that card instead of a second one beside it. Read it with tasks card, then ${seatTool("emit_card")} with id ${card.id}: with its expected_revision to revise it, or with reply alone to answer in its thread. Steer the crewmate with ${seatTool("steer_crewmate")} when the work is its to do.${answer}`;
 }
 
 /**
@@ -910,7 +913,7 @@ export function lintFirstmateCard(card: EmittedCard, context: CardLintContext): 
   // the first mate's own card and names no task, apart from a review relay
   // (INF-2714); its tasks ride `related`, each of which must name a record.
   if (card.taskId && context.taskExists && !context.taskExists(card.taskId)) {
-    return `unknown task_id "${card.taskId}"; use a task id from the about line, the context's crew or open cards, crew_status, or the tasks tool.`;
+    return `unknown task_id "${card.taskId}"; use a task id from the about line, the context's crew or open cards, ${seatTool("crew_status")}, or the tasks tool.`;
   }
   if (
     card.actions.length === 0 &&
