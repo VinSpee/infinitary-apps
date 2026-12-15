@@ -18,7 +18,8 @@ export type PlainCommand = { words: string[]; after?: Joiner };
 /**
  * The plain commands of a line joined by `;` or `&&`, in order, each with its words and how it
  * follows the one before (the first has none). Single quotes keep everything, double quotes keep
- * all but `\"`, `\\`, `\$` and `` \` ``, a backslash outside quotes escapes the next character,
+ * all but `\"`, `\\`, `\$` and `` \` ``, a backslash outside quotes escapes the next character, a
+ * backslash before a line break outside single quotes joins the lines,
  * and `"$(cat <<'EOF' ... EOF)"` is the heredoc's body without its last newline. A
  * trailing `;` ends the line as a shell lets it. Anything else a shell would expand, redirect or
  * run another way - pipes, `||`, `&`, redirections, variables, other substitutions, a line break
@@ -87,6 +88,10 @@ export function shellCommands(line: string): PlainCommand[] {
         }
         if (c === "\\" && i + 1 < line.length && '"\\$`'.includes(line.charAt(i + 1))) {
           text += line[i + 1];
+          i += 2;
+          continue;
+        }
+        if (c === "\\" && line[i + 1] === "\n") {
           i += 2;
           continue;
         }

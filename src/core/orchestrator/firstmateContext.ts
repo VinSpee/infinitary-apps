@@ -975,7 +975,8 @@ export class FirstmateContext {
     const panelsOff = panelsOffLine(preferences.panels);
     const refused = refusedRunbookPanels(personal);
     return {
-      description: "app_change panel and personalize remove act on these ids",
+      // i18n-exempt: the first mate's context note, served only to its model
+      description: `${seatTool("app_change")} panel and ${seatTool("personalize")} remove act on these ids`,
       theme: preferences.appearance.theme,
       panels: shown.map((surface) => {
         const failing = servedFailingReads(surface, personal);

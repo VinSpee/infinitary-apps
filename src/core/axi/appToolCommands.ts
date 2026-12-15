@@ -57,6 +57,9 @@ export type AppToolConnection = {
   ) => Promise<AppToolReply>;
 };
 
+/** The flag that takes a call's every field as one JSON object. */
+const WHOLE_CALL_FLAG = "--input";
+
 type FieldKind = "string" | "integer" | "number" | "boolean" | "scalar-array" | "json";
 
 type FieldDescriptor = {
@@ -86,8 +89,10 @@ export function fieldToKebab(fieldName: string): string {
     .toLowerCase();
 }
 
+/** A field's flag. `--input` is the whole call's, so a field of that name is `--input-json`. */
 export function fieldToFlag(fieldName: string): string {
-  return `--${fieldToKebab(fieldName)}`;
+  const flag = `--${fieldToKebab(fieldName)}`;
+  return flag === WHOLE_CALL_FLAG ? `${flag}-json` : flag;
 }
 
 function scalarItemKind(
@@ -318,7 +323,7 @@ function buildFieldDescriptors(parameters: JsonSchema, files = true): FieldDescr
       ? (parameters.required.filter((item) => typeof item === "string") as string[])
       : [],
   );
-  const takenFlags = new Set<string>(["--input"]);
+  const takenFlags = new Set<string>([WHOLE_CALL_FLAG]);
   const entries = Object.entries(properties).filter((entry): entry is [string, JsonSchema] =>
     isRecord(entry[1]),
   );
@@ -328,7 +333,7 @@ function buildFieldDescriptors(parameters: JsonSchema, files = true): FieldDescr
   const fields: FieldDescriptor[] = [];
   for (const [name, schema] of entries) {
     const kebab = fieldToKebab(name);
-    const flag = `--${kebab}`;
+    const flag = fieldToFlag(name);
     const { kind, itemKind } = classifyField(schema);
     const description = typeof schema.description === "string" ? schema.description : undefined;
     const values = allowedValues(schema);
@@ -501,7 +506,7 @@ export function parseAppToolParams(
 
   const params: Record<string, unknown> = Object.create(null);
 
-  const input = args.flags["--input"];
+  const input = args.flags[WHOLE_CALL_FLAG];
   if (typeof input === "string") {
     // A value starting with `{` or `[` is read as the call itself, never as a path:
     // a file whose name starts so is given as `@<file>` or `./<file>`.
@@ -1072,10 +1077,10 @@ function buildVerbCommand(
   { files }: AppToolTable,
 ): AxiCommand<AppToolConnection> {
   const fields = buildFieldDescriptors(tool.parameters, files);
-  const flags: Record<string, AxiFlagKind> = { "--input": "value" };
+  const flags: Record<string, AxiFlagKind> = { [WHOLE_CALL_FLAG]: "value" };
   const flagHelp: Record<string, string> = {
     // i18n-exempt: served to the crew in English
-    "--input": files
+    [WHOLE_CALL_FLAG]: files
       ? "The whole call's parameters as one JSON object: inline, @file or a file path."
       : "The whole call's parameters as one inline JSON object.",
   };
