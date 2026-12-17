@@ -8,9 +8,10 @@ import type { MessageFile } from "../overflow";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { unsentFileLines } from "./unsentFiles";
 
-// Intent: a crewmate started from words naming an attached file receives that
-// file intact, or nothing starts; five planning starts in a row once began
-// told of a file their briefs never delivered. A bounded check of every case
+// Intent: spawn_crewmate and create_task start or file work whose words name
+// an attached file only when its brief carries an intact copy; five planning
+// starts in a row once began told of a file their briefs never delivered.
+// This checks the reading both tools refuse on. A bounded check of every case
 // for two files at once: each is kept or stays on its computer, is or is not
 // among the files the start carries, has its copy intact, gone or changed,
 // and is or is not named in the words = 24 cases a file, 576 pairs, run on
