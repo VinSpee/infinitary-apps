@@ -33,6 +33,7 @@ import { RepositoryMoves } from "./repositoryMoves";
 import { questionsNaming } from "./reviewCard";
 import { intoChecker } from "./taskInto";
 import type { ActionAuthority } from "./turnSources";
+import { intentWords, unsentFilesRefusal } from "./unsentFiles";
 import { gapAcceptanceRoute, stackAsks } from "./validationQuestion";
 import { handOffShape, mergeFromWaits, UNSAFE_DATA_READER_ANSWERS } from "./workShape";
 
@@ -48,6 +49,13 @@ export type FirstmateTaskToolsHost = {
   authority(): ActionAuthority;
   /** The captain's messages the running turn holds and the other sources it read. */
   heldSources(): HeldSources;
+  /**
+   * Whether the running turn holds this message's words: its session read
+   * them, or accepted them as a steer into this turn. A session that tells
+   * a steer's read only at the turn's end (Antigravity's) still delivered
+   * the words the model acts on now, so its tools may name the message.
+   */
+  holdsWords(askId: string): boolean;
   /**
    * Save one action that took effect for the messages the turn has read;
    * with `under`, only for those typed under that card; `answers` adds the
@@ -70,6 +78,11 @@ const STOP_OWNER_WORDS: Record<Exclude<CrewStopOwner, "captain" | "firstmate">, 
   task: "other work",
   outside: "someone outside the captain and crew",
 };
+
+/** Whether a filing tool's ask_id may name this message, as `withAskAttribution` checks it. */
+export function nameableAsk(host: FirstmateTaskToolsHost, askId: string): boolean {
+  return host.holdsWords(askId) || !host.options.supervisor.askEnding.nameRefusal(askId);
+}
 
 /**
  * The graph tools' host side (P2). Each write attaches the turn's ask to
@@ -198,7 +211,16 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
   return {
     checkInto: intoChecker({ repos: host.options.repos, tasks }),
     namedWords: () => host.asks.namedWords(host.heldSources().messages),
-    plan: ({ captainStop, waitsFor, ...input }) => {
+    plan: async ({ captainStop, waitsFor, ...input }) => {
+      const unsent = await unsentFilesRefusal(tasks, {
+        words: intentWords(input.intent),
+        files: host.asks.actionFiles(),
+        carried: [input.shape?.basis],
+        nameable: (id) => nameableAsk(host, id),
+        basisParam: "basis",
+      });
+      // i18n-exempt: a refusal served to the first mate, never shown to a person
+      if (unsent) return { taskId: "", key: "", text: `Nothing was filed. ${unsent}` };
       let record: TaskRecord;
       // A side-effect task's outside event is watched as a plan part's is: filed waiting with
       // no time, then the rule that lifts it (`HoldRules.watchStart`).

@@ -110,7 +110,9 @@ export type TaskToolsDelegate = NamedWords & {
     waitsFor?: PlanEvent;
     /** The change whose story left open what this task is filed for (`TaskGraph.linkFound`). */
     foundOn?: string;
-  }): { taskId: string; key: string; text: string };
+  }):
+    | { taskId: string; key: string; text: string }
+    | Promise<{ taskId: string; key: string; text: string }>;
   /** Checks `into` where the project lives before anything is filed or edited (`checkTaskInto`). */
   checkInto?: IntoChecker;
   update(input: {
@@ -491,7 +493,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
         };
       if (waitsFor && !params.side_effect)
         return { text: "Nothing was filed. waits_for applies only to a side_effect task." };
-      const planned = delegate.plan({
+      const planned = await delegate.plan({
         ...(waitsFor?.success ? { waitsFor: waitsFor.data } : {}),
         title: handOverTitle(params.title),
         ...(params.short_title !== undefined ? { shortTitle: params.short_title } : {}),

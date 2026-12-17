@@ -32,7 +32,7 @@ import {
   resolveFirstmateCardId,
 } from "../pi/cardTool";
 import { createCorrectionTool } from "../pi/correctionTool";
-import { type CrewDelegate, createCrewTools } from "../pi/crewTools";
+import { type CrewDelegate, createCrewTools, NOTHING_SPAWNED } from "../pi/crewTools";
 import { createIntegrationTools } from "../pi/integrationTools";
 import { createLetWaitTool } from "../pi/letWaitTool";
 import { createLocateProjectTool } from "../pi/locateTool";
@@ -82,7 +82,7 @@ import { refuseStepDone } from "./doneClose";
 import { withoutEmoteMarks } from "./emoteMarks";
 import { lineNamesRefusal, linkLineRelated, linkRelated } from "./firstmateLine";
 import { premiumCanServe } from "./firstmateModelPick";
-import { type FirstmateTaskToolsHost, firstmateTaskTools } from "./firstmateTaskTools";
+import { type FirstmateTaskToolsHost, firstmateTaskTools, nameableAsk } from "./firstmateTaskTools";
 import { keepInLine, type LineKeepDirection } from "./lineKeep";
 import { lostQuestionsText, questionsAtRisk, questionsLostBy } from "./lostQuestions";
 import { openWorkHost, readOpenWork } from "./openWork";
@@ -92,6 +92,7 @@ import { writeStartedLine } from "./startedFromCard";
 import { takenBackOf, takenBackRefusalText } from "./takeBack";
 import { intoChecker } from "./taskInto";
 import { unheardDirectionNotice } from "./unheardDirection";
+import { intentWords, unsentFilesRefusal } from "./unsentFiles";
 
 /**
  * The first mate's tools (docs/orchestrator-contract.md): cards, crew,
@@ -104,13 +105,6 @@ import { unheardDirectionNotice } from "./unheardDirection";
 export type FirstmateToolHost = FirstmateTaskToolsHost & {
   readonly decisions: Pick<DecisionCapture, "noteCard" | "current">;
   readonly delivery: AnswerDeliveryCheck;
-  /**
-   * Whether the running turn holds this message's words: its session read
-   * them, or accepted them as a steer into this turn. A session that tells
-   * a steer's read only at the turn's end (Antigravity's) still delivered
-   * the words the model acts on now, so its tools may name the message.
-   */
-  holdsWords(askId: string): boolean;
   /** Captain messages accepted as mid-turn steers in the running turn that are not yet marked read. */
   unreadSteers(): readonly string[];
   /** Why an action naming no source is refused: a message of the captain's held beside another source. */
@@ -300,6 +294,14 @@ export function buildFirstmateTools(
         throw new Error(
           "Nothing spawned: while the merge decision use is on, autonomy_ask is only for the captain's own words for this task, or true with a heard direction naming its kind. Otherwise omit it and pass leave_merging_to_project true: the app reads standing directions at the merge offer.",
         );
+      const unsent = await unsentFilesRefusal(host.options.tasks, {
+        words: intentWords(input.intent),
+        files: host.asks.actionFiles(),
+        carried: [input.shape?.basis, input.shape?.escalate_from],
+        nameable: (id) => nameableAsk(host, id),
+        basisParam: "shape.basis",
+      });
+      if (unsent) throw new Error(`${NOTHING_SPAWNED} ${unsent}`);
       // The message's pictures ride the brief, which goes out before the
       // message attaches to the new task below.
       const attachments = host.asks.currentPictures();
