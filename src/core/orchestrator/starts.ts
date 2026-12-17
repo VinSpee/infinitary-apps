@@ -163,6 +163,13 @@ export type DispatchOptions = {
     backlog?: boolean;
   };
   message?: { attachments: readonly AttachmentRef[]; files: readonly MessageFile[] };
+  /**
+   * Work this start waits for before it reads the record, its claim on the
+   * task held meanwhile so a ready sweep waits on it rather than asking for
+   * a go: the retirement of the attempt a stronger-model retry replaces.
+   * When that work fails, nothing starts and no go is kept.
+   */
+  after?: Promise<unknown>;
 };
 
 /**
@@ -1166,7 +1173,8 @@ export class CrewStarts {
     // waits on that start instead of comparing computers for it again.
     const running = this.dispatching.get(taskId);
     if (running && !options.requested) return running;
-    const dispatch = keepAskedGo(this.core, taskId, options, this.dispatchOnce(taskId, options));
+    const run = () => keepAskedGo(this.core, taskId, options, this.dispatchOnce(taskId, options));
+    const dispatch = options.after ? options.after.then(run) : run();
     this.dispatching.set(taskId, dispatch);
     try {
       return await dispatch;

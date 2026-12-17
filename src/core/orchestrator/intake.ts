@@ -111,6 +111,7 @@ export type TaskIntakeHost = {
     options: {
       requested: { by: "firstmate"; spawned: true };
       message: { attachments: readonly AttachmentRef[]; files: readonly MessageFile[] };
+      after?: Promise<unknown>;
     },
   ): Promise<void>;
   /** A started task the first mate's answer did not wait for; a failure wakes it. */
@@ -487,12 +488,19 @@ export class TaskIntake {
     this.insertQueuedWork(taskId, title, renderBrief(shape), intent, boundRepoId, shape, graph);
     if (input.origin)
       this.options.tasks.capture.saveOrigin(taskId, input.origin, crewStarted.internal_step);
-    if (escalation) await this.applyEscalation(escalation, taskId);
     this.announcePlanSkip(shape);
+    // The spawn is the row's go (docs/task-graph.md, "A queued task's go"),
+    // so its start is claimed before the attempt an escalation replaces first
+    // waits while it retires: the ready sweep that close runs waits on this
+    // start instead of asking the first mate for the go again, and the start
+    // reads the record once the attempt is retired.
+    const superseded = escalation ? this.applyEscalation(escalation, taskId) : undefined;
     const started = this.host.startBehind(taskId, {
       requested: { by: "firstmate", spawned: true },
       message: { attachments: input.attachments ?? [], files: input.messageFiles ?? [] },
+      ...(superseded ? { after: superseded } : {}),
     });
+    if (superseded) await superseded;
     this.host.broadcastCrewCounts();
     return { taskId, crewmate: "starting", started };
   }
