@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { renderWake } from "../../src/core/orchestrator/wakes";
 import { NOTHING_SPAWNED } from "../../src/core/pi/crewTools";
 import { levelWord } from "../../src/shared/levelWords";
 import { type LaunchedApp, launchApp } from "./launch";
@@ -173,6 +174,25 @@ test("the captain's rejection escalates a task one tier up as a fresh crewmate",
   const escalated = taskLine(page, rejected.key, "escalated");
   await expect(escalated).toContainText(fresh.key, { timeout: 20_000 });
   await expect(escalated).toContainText(levelWord("premium"));
+
+  // A bug fix: the spawn is the retry's go (docs/task-graph.md, "A queued
+  // task's go"), so its crewmate starts without the ready sweep that closing
+  // the rejected attempt runs asking the Firstmate for that go again. The
+  // wake's first sentence is the part no seat's tool wording changes, and a
+  // request body holds it JSON-escaped.
+  await expect(startedLine(page, fresh.key)).toBeVisible({ timeout: 30_000 });
+  const readyStart = renderWake({
+    facts: {
+      kind: "ready-start",
+      task: { id: fresh.id, key: fresh.key, title: fresh.title },
+      at: 0,
+    },
+  });
+  const askedAgain = JSON.stringify(readyStart.slice(0, readyStart.indexOf(". ") + 1)).slice(1, -1);
+  expect(
+    (launched.mockProvider?.requestBodies() ?? []).filter((body) => body.includes(askedAgain))
+      .length,
+  ).toBe(0);
 });
 
 test("an escalate_from on an [fm-op] wake is refused and creates nothing", async () => {
