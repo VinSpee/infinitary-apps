@@ -109,14 +109,19 @@ describe("tierFor: the captain's table", () => {
       }),
       bucket: "high",
     },
-    { rule: "R2", why: "a complex plan", shape: shape({ kind: "plan" }), bucket: "high" },
-    { rule: "R2", why: "complex research", shape: shape({ kind: "research" }), bucket: "high" },
-    { rule: "R2", why: "a bug reproduction", shape: shape({ kind: "reproduce" }), bucket: "high" },
+    { rule: "R2", why: "a plan", shape: shape({ kind: "plan" }), bucket: "medium" },
+    { rule: "R2", why: "research", shape: shape({ kind: "research" }), bucket: "medium" },
+    {
+      rule: "R2",
+      why: "a bug reproduction",
+      shape: shape({ kind: "reproduce" }),
+      bucket: "medium",
+    },
     {
       rule: "R2",
       why: "an independent review reads like research (delivery rigor phase 2, Q5)",
       shape: shape({ kind: "review", kind_source: "host:review" }),
-      bucket: "high",
+      bucket: "medium",
     },
     {
       rule: "R3",
@@ -161,6 +166,30 @@ describe("tierFor: the captain's table", () => {
     });
   }
 
+  // Intent: plans, research, reproductions and reviews start at medium, and naming a model or asking for a level runs them higher.
+  it.each(["plan", "research", "reproduce", "review"] as const)(
+    "a named model or a requested level takes %s above medium",
+    (kind) => {
+      const pinned = tierFor(
+        shape({ kind, override_model_id: "anthropic-claude/claude-opus-5-5" }),
+      );
+      expect(pinned).toMatchObject({ rule: "R0", pin: "anthropic-claude/claude-opus-5-5" });
+      expect(pinned.bucket).toBeUndefined();
+      expect(tierFor(shape({ kind, intelligence: "high" }))).toMatchObject({
+        rule: "R11",
+        bucket: "high",
+      });
+      expect(tierFor(shape({ kind, level_ask: "high" }))).toMatchObject({
+        rule: "R11",
+        bucket: "high",
+      });
+      expect(tierFor(shape({ kind, premium_ask: true }))).toMatchObject({
+        rule: "R1a",
+        bucket: "premium",
+      });
+    },
+  );
+
   it("R0 hands the named model back rather than guessing its slot", () => {
     const decision = tierFor(
       shape({ kind: "fix", override_model_id: "anthropic-claude/claude-fable-5" }),
@@ -183,14 +212,15 @@ describe("tierFor: the captain's table", () => {
     expect(tierFor(escalationOnly).rule).toBe("R1b");
   });
 
-  it("retrieval stays low with or without a basis while investigative answers stay high", () => {
+  it("a basis changes none of retrieval low, research and reproduce medium, unclear high", () => {
     for (const basis of [{}, { basis: "FM3K-7", basis_verified: true }]) {
       expect(tierFor(shape({ kind: "retrieval", ...basis }))).toMatchObject({
         rule: "R10",
         bucket: "low",
       });
-      for (const kind of ["research", "reproduce", "unclear"] as const)
-        expect(tierFor(shape({ kind, ...basis })).bucket).toBe("high");
+      expect(tierFor(shape({ kind: "research", ...basis })).bucket).toBe("medium");
+      expect(tierFor(shape({ kind: "reproduce", ...basis })).bucket).toBe("medium");
+      expect(tierFor(shape({ kind: "unclear", ...basis })).bucket).toBe("high");
     }
   });
 

@@ -68,7 +68,7 @@ Do not use buckets to choose a computer: Automatic placement compares computers'
 
 ## Uses
 
-- Every crewmate spawn, from a quick lookup (R10 to low) through implementation from a verified plan (R4 to medium) to teaching (R2 to high).
+- Every crewmate spawn, from a quick lookup (R10 to low) through a plan, research or review (R2 to medium) and implementation from a verified plan (R4 to medium) to unplanned implementation (R3 to high).
 - Captain-requested escalation of a blocked crewmate to premium or the next rung.
 - Automatic placement, which previews this routing on each computer and records only the chosen preview.
 - Possible: a new kind of agent work routed by adding a kind or shape field to the policy data, never a new picker.

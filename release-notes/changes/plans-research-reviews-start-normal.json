@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "plans-research-reviews-start-normal",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Plans, research, bug reproductions and reviews start at the Normal level",
+      "body": "A crewmate that plans, researches, reproduces a bug or reviews a change now starts on a model you placed at Normal instead of one at Hard, and by default with Medium reasoning instead of Extra high. Your Hard models' allowance goes further on building and fixing. Naming a model for the task, asking your first mate for Hard, or switching the task's Difficulty still runs it higher.",
+      "noPicture": "No view changes: the task's Difficulty reads Normal instead of Hard for this work, and its model is one placed at Normal.",
+      "noDocsSite": "No docs site page says which level each kind of work starts at; the pages on a task's Difficulty and model stay true.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

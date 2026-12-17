@@ -1116,7 +1116,7 @@ describe("parent tasks with planned children", () => {
     expect(started?.shape).not.toHaveProperty("basis_verified");
     expect(started && tasks.graph.basisOf(started)).toEqual({ ref: planKey, verified: true });
     expect(started?.difficulty).toBe("medium");
-    expect(sessionSpecs[0]?.thinking.level).toBe("xhigh");
+    expect(sessionSpecs[0]?.thinking.level).toBe("medium");
     expect(sessionSpecs[1]?.thinking.level).toBe("medium");
     console.log(
       "Finished-plan dispatch",

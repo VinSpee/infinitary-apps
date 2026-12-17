@@ -754,9 +754,10 @@ export const routingPolicySchema = z.object({
 export type RoutingPolicy = z.infer<typeof routingPolicySchema>;
 
 /**
- * v1 = the captain's eight locked defaults, verbatim:
+ * v1 = the captain's eight locked defaults:
  * 1 premium = a user ask, or a lower tier failed/escalated;
- * 2 high = a complex plan, bug reproduction, or complex research;
+ * 2 medium = a plan, bug reproduction, research or review, which read and reason rather than
+ *   build; a named model, a premium ask, an escalation or a requested level overrides it;
  * 3 high = implementing unplanned/unspecced features;
  * 4 medium = implementing from a verified plan/spec (FI3-1389);
  * 5 high = fixing bugs not yet reproduced/understood;
@@ -768,12 +769,12 @@ export type RoutingPolicy = z.infer<typeof routingPolicySchema>;
 const DEFAULT_ROUTING_POLICY_VALUE: RoutingPolicy = {
   version: 1,
   kindTier: {
-    plan: "high",
-    research: "high",
+    plan: "medium",
+    research: "medium",
     retrieval: "low",
-    reproduce: "high",
+    reproduce: "medium",
     chore: "low",
-    review: "high",
+    review: "medium",
   },
   groundedTier: {
     implement: { grounded: "medium", ungrounded: "high" },

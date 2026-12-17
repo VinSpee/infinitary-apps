@@ -33,6 +33,7 @@ fakeCrewTimersEachTest();
 
 const HOUR = 60 * 60 * 1000;
 const CARD = spentStartCardId("local", "high");
+const NORMAL_CARD = spentStartCardId("local", "medium");
 const HEAD = "0123456789abcdef0123456789abcdef01234567";
 
 function world(resetIn = 3 * HOUR, extras: Parameters<typeof setup>[1] = {}) {
@@ -48,11 +49,11 @@ function world(resetIn = 3 * HOUR, extras: Parameters<typeof setup>[1] = {}) {
       labelOf: () => "Claude",
     },
   });
-  const commission = (title: string) =>
+  const commission = (title: string, intelligence: "high" | "medium" = "high") =>
     harness.supervisor.intake.commission({
       title,
       intent: intentOf(title.toLowerCase()),
-      shape: { intelligence: "high" },
+      shape: { intelligence },
     });
   // The spent-allowance wakes the first mate's real inbox keeps, which drops a repeat.
   const spentWakes = () => {
@@ -61,11 +62,11 @@ function world(resetIn = 3 * HOUR, extras: Parameters<typeof setup>[1] = {}) {
       .filter(
         (sent) =>
           inbox.enqueueWake(FIRSTMATE_RECIPIENT, sent.wake, sent.origin, sent.ref) !== null &&
-          sent.line.includes("allowance for hard tasks"),
+          /allowance for (hard|normal) tasks/.test(sent.line),
       )
       .map((sent) => sent.line);
   };
-  const card = () => harness.cards().find((shown) => shown.id === CARD);
+  const card = (id = CARD) => harness.cards().find((shown) => shown.id === id);
   return { ...harness, resetsAt, reading, commission, spentWakes, card };
 }
 
@@ -375,7 +376,7 @@ describe("a start a spent allowance stops", () => {
 
   // INF-9185 F1, the captain's pick c: a Review carefully press that finds no model asks on the card too.
   it("asks on the card when a Review carefully press finds no model, and the next press runs on the captain's model", async () => {
-    const { supervisor, sessionSpecs, card, workspace, tasks } = world();
+    const { supervisor, sessionSpecs, card, workspace, tasks, reading } = world();
     const builder = await supervisor.intake.commission({
       title: "Fix the meter test",
       intent: intentOf("fix it"),
@@ -384,26 +385,34 @@ describe("a start a spent allowance stops", () => {
     await builder.started;
     await tick();
     vi.mocked(workspace.branchHead).mockResolvedValue(HEAD);
+    // A review routes at medium, whose ladder reaches low: with Haiku at no level, nothing on it has room.
+    reading.haikuAt = [];
     // The press's own call (`reviewFromCard`): nobody waits behind it, so its record goes.
     await expect(
       supervisor.intake.commissionReview(
         { title: "Review: Fix the meter test", intent: intentOf("fix it") },
         builder.taskId,
       ),
-    ).rejects.toThrow(/allowance for hard tasks is spent/);
+    ).rejects.toThrow(/allowance for normal tasks is spent/);
     await tick();
     expect(tasks.list().filter((task) => task.title.startsWith("Review"))).toEqual([]);
     expect(sessionSpecs).toHaveLength(1);
-    expect(card()?.body).toContain(
-      "Claude has used up its allowance for hard tasks on this computer, so work could not start there.",
+    expect(card(NORMAL_CARD)?.body).toContain(
+      "Claude has used up its allowance for normal tasks on this computer, so work could not start there.",
     );
     // INF-9185 F19: nothing waits on the card, so it offers the next start there and says to press again.
-    expect(card()?.title).toBe(m.cardSpentStartTitleNext({ where: m.cardSpentStartHere() }));
-    expect(card()?.body).toContain(m.cardSpentStartRoomNext({ models: "Claude Haiku 5.5" }));
-    expect(card()?.actions?.[0]?.label).toBe(m.cardSpentStartRun({ model: "Claude Haiku 5.5" }));
-    supervisor.cardActions.act(CARD, "run-0");
+    expect(card(NORMAL_CARD)?.title).toBe(
+      m.cardSpentStartTitleNext({ where: m.cardSpentStartHere() }),
+    );
+    expect(card(NORMAL_CARD)?.body).toContain(
+      m.cardSpentStartRoomNext({ models: "Claude Haiku 5.5" }),
+    );
+    expect(card(NORMAL_CARD)?.actions?.[0]?.label).toBe(
+      m.cardSpentStartRun({ model: "Claude Haiku 5.5" }),
+    );
+    supervisor.cardActions.act(NORMAL_CARD, "run-0");
     await tick();
-    expect(card()).toBeUndefined();
+    expect(card(NORMAL_CARD)).toBeUndefined();
     await supervisor.intake.commissionReview(
       { title: "Review: Fix the meter test", intent: intentOf("fix it") },
       builder.taskId,
@@ -424,23 +433,26 @@ describe("a start a spent allowance stops", () => {
     await builder.started;
     await tick();
     vi.mocked(workspace.branchHead).mockResolvedValue(HEAD);
+    reading.haikuAt = [];
     await expect(
       supervisor.intake.commissionReview(
         { title: "Review: Fix the meter test", intent: intentOf("fix it") },
         builder.taskId,
       ),
-    ).rejects.toThrow(/allowance for hard tasks is spent/);
+    ).rejects.toThrow(/allowance for normal tasks is spent/);
     await tick();
-    expect(card()?.actions).toEqual([]);
-    expect(card()?.body).toContain(m.cardSpentStartRoomAsk({ models: "Claude Haiku 5.5" }));
+    expect(card(NORMAL_CARD)?.actions).toEqual([]);
+    expect(card(NORMAL_CARD)?.body).toContain(
+      m.cardSpentStartRoomAsk({ models: "Claude Haiku 5.5" }),
+    );
     // INF-9185 F27: a card with nothing to choose sits at a note's priority (hostCards.ts), below every decision.
-    expect(card()?.priority).toBe(25);
+    expect(card(NORMAL_CARD)?.priority).toBe(25);
   });
 
   // INF-9185 F26: a press's record is gone, so beside listed tasks the card says to press again, in either order.
   for (const order of ["queued task first", "press first"] as const) {
     it(`says to start the stopped work again when a press stops beside a listed task, ${order}`, async () => {
-      const { supervisor, commission, card, workspace } = world();
+      const { supervisor, commission, card, workspace, reading } = world();
       const builder = await supervisor.intake.commission({
         title: "Fix the meter test",
         intent: intentOf("fix it"),
@@ -449,8 +461,10 @@ describe("a start a spent allowance stops", () => {
       await builder.started;
       await tick();
       vi.mocked(workspace.branchHead).mockResolvedValue(HEAD);
+      reading.haikuAt = [];
+      // At the review's level, so both stop on one card.
       const queued = async () => {
-        await (await commission("Rework the sync engine")).started;
+        await (await commission("Rework the sync engine", "medium")).started;
         await tick();
       };
       const press = async () => {
@@ -459,37 +473,40 @@ describe("a start a spent allowance stops", () => {
             { title: "Review: Fix the meter test", intent: intentOf("fix it") },
             builder.taskId,
           ),
-        ).rejects.toThrow(/allowance for hard tasks is spent/);
+        ).rejects.toThrow(/allowance for normal tasks is spent/);
         await tick();
       };
       if (order === "queued task first") {
         await queued();
-        expect(card()?.body).not.toContain(m.cardSpentStartAgain());
+        expect(card(NORMAL_CARD)?.body).not.toContain(m.cardSpentStartAgain());
         await press();
       } else {
         await press();
         await queued();
       }
-      expect(card()?.title).toBe(m.cardSpentStartTitle({ where: m.cardSpentStartHere() }));
-      expect(card()?.body).toContain("Rework the sync engine");
-      expect(card()?.body).toContain(m.cardSpentStartAgain());
+      expect(card(NORMAL_CARD)?.title).toBe(
+        m.cardSpentStartTitle({ where: m.cardSpentStartHere() }),
+      );
+      expect(card(NORMAL_CARD)?.body).toContain("Rework the sync engine");
+      expect(card(NORMAL_CARD)?.body).toContain(m.cardSpentStartAgain());
     });
   }
 
   // INF-9185 F1, the captain's pick c: model selection holds the answer for every start, a review included.
   it("starts a review the first mate spawns after the captain's answer on the captain's model", async () => {
-    const { supervisor, sessionSpecs, card, workspace, spentWakes } = world();
+    const { supervisor, sessionSpecs, card, workspace, spentWakes, reading } = world();
+    // A review routes at medium: with Haiku at no level, nothing on its ladder has room.
+    reading.haikuAt = [];
     const builder = await supervisor.intake.commission({
       title: "Fix the meter test",
       intent: intentOf("fix it"),
-      shape: { intelligence: "high" },
+      shape: { intelligence: "medium" },
     });
     await builder.started;
     await tick();
-    supervisor.cardActions.act(CARD, "run-0");
+    supervisor.cardActions.act(NORMAL_CARD, "run-0");
     await vi.waitFor(() => expect(sessionSpecs).toHaveLength(1));
     vi.mocked(workspace.branchHead).mockResolvedValue(HEAD);
-    // A review routes at high, the level whose allowance is spent.
     const review = await supervisor.intake.commission({
       title: "Review",
       intent: intentOf("review it"),
@@ -498,7 +515,7 @@ describe("a start a spent allowance stops", () => {
     await review.started;
     await vi.waitFor(() => expect(sessionSpecs).toHaveLength(2));
     expect(sessionSpecs[1]?.model).toEqual(haiku);
-    expect(card()).toBeUndefined();
+    expect(card(NORMAL_CARD)).toBeUndefined();
     await vi.advanceTimersByTimeAsync(5_000);
     expect(spentWakes()).toEqual([]);
   });

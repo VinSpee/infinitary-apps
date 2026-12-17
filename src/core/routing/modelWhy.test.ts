@@ -212,7 +212,7 @@ describe("a decision saved today keeps each model's levels and outcome (INF-1173
   }
 
   it("saves every placed model's levels and what became of it, and counts the models at no level", () => {
-    const { facts } = routed(MODEL_WHY_RECORDS.reviewFell);
+    const { facts } = routed(MODEL_WHY_RECORDS.buildFell);
     expect(facts).toMatchObject({ unplaced: 2 });
     const byModel = Object.fromEntries(
       (facts?.kind === "routing-candidates" ? facts.candidates : []).map((fact) => [
@@ -220,7 +220,7 @@ describe("a decision saved today keeps each model's levels and outcome (INF-1173
         { levels: fact.levels, outcome: fact.outcome },
       ]),
     );
-    const [opus, neon, sonnet, sol, fable, astra] = MODEL_WHY_RECORDS.reviewFell.offered.map(
+    const [opus, neon, sonnet, sol, fable, astra] = MODEL_WHY_RECORDS.buildFell.offered.map(
       (model) => model.id,
     );
     expect(byModel).toEqual({
@@ -234,9 +234,9 @@ describe("a decision saved today keeps each model's levels and outcome (INF-1173
   });
 
   it("says the level fell because every model there had used its allowance up", () => {
-    const { why, modelReason } = routed(MODEL_WHY_RECORDS.reviewFell);
+    const { why, modelReason } = routed(MODEL_WHY_RECORDS.buildFell);
     expect(modelReason).toMatchObject({
-      work: "review",
+      work: "implement",
       asked: "high",
       served: "medium",
       fell: "used-up",
@@ -247,7 +247,7 @@ describe("a decision saved today keeps each model's levels and outcome (INF-1173
       served: "medium",
       note: "Every model at Hard had used up its allowance",
     });
-    const opus = MODEL_WHY_RECORDS.reviewFell.offered[0]?.id;
+    const opus = MODEL_WHY_RECORDS.buildFell.offered[0]?.id;
     expect(why.others).toEqual([{ name: opus, note: "Used up", dimmed: true }]);
   });
 

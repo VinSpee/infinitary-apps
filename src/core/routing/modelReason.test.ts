@@ -77,14 +77,27 @@ describe("modelReasonOf", () => {
 
   it("carries the slot that served when the slot asked for could not", () => {
     const { router, reasonOf } = setup();
+    const shape: WorkShape = { kind: "fix" };
+    router.decide("task-1", "fix it", shape, { placed: { work: [], samples: [], charges: {} } });
+    expect(reasonOf("task-1", shape)).toEqual({
+      rule: "R5",
+      asked: "high",
+      served: "medium",
+      work: "fix",
+      fell: "empty",
+    });
+  });
+
+  // docs/routing.md, "Notes": `modelReasonOf` carries the kind for R2.
+  it("carries the kind R2 routed", () => {
+    const { router, reasonOf } = setup();
     const shape: WorkShape = { kind: "research" };
     router.decide("task-1", "find out", shape, { placed: { work: [], samples: [], charges: {} } });
     expect(reasonOf("task-1", shape)).toEqual({
       rule: "R2",
-      asked: "high",
+      asked: "medium",
       served: "medium",
       work: "research",
-      fell: "empty",
       kind: "research",
     });
   });

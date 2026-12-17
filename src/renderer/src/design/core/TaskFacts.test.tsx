@@ -369,7 +369,7 @@ describe("the crew summary of a reviewer", () => {
 // other models weighed, those that could not take it dimmed with why; the
 // sentence it replaced is only the drawing's accessible name.
 describe("Why this model's drawing", () => {
-  /** The review INF-9296 made, as a decision saves it today (`tests/e2e/modelWhyRecords.ts`, reviewFell). */
+  /** The review INF-9296 made, as its decision was saved while reviews asked for Hard (`tests/e2e/modelWhyRecords.ts`, buildFell). */
   const fell = {
     ...task,
     model: "google-antigravity/gemini-4-neon",

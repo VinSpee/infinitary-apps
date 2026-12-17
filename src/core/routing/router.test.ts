@@ -1139,7 +1139,7 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
     // The tier row it rode on is still on the record, so the rule reads
     // top to bottom: placement, then the tier the kind routed to.
     expect(reasons.join("\n")).toContain(
-      "rule R9: reviewer placement away from openai-codex; tier from rule R2: review -> high",
+      "rule R9: reviewer placement away from openai-codex; tier from rule R2: review -> medium",
     );
     expect(reasons).toContain(
       "rule R9: preferred a provider other than openai-codex (the builder's) at medium",

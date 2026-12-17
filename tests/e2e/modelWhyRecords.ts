@@ -20,9 +20,10 @@ import { starterFor } from "./starters";
  * - `fixOneHard` (INF-11731): a fix not yet reproduced asks for Hard, where
  *   Claude's Opus is the only model placed, and four offered models sit at
  *   no level.
- * - `reviewFell` (INF-9296): a review asks for Hard; Opus, placed at Hard
- *   and Normal, has used up its allowance, so the review falls to Normal and
- *   Antigravity's Gemini, which has no reading.
+ * - `buildFell` (the levels and readings a review met in INF-9296, when
+ *   reviews asked for Hard): unplanned work asks for Hard; Opus, placed at
+ *   Hard and Normal, has used up its allowance, so the work falls to Normal
+ *   and Antigravity's Gemini, which has no reading.
  * - `lookupOutlook` (INF-11696): a lookup at Simple, where Claude's Sonnet
  *   and Codex's Sol share an outlook and Sonnet's allowance is the likelier
  *   to go unused.
@@ -104,10 +105,10 @@ export const MODEL_WHY_RECORDS = {
     ],
     chosen: OPUS,
   },
-  reviewFell: {
-    id: "why-review-fell",
-    title: "Review the routing ledger change",
-    shape: { kind: "review" },
+  buildFell: {
+    id: "why-build-fell",
+    title: "Build the routing ledger view",
+    shape: { kind: "implement" },
     offered: [
       { ...OPUS, slots: ["high", "medium"] },
       { ...NEON, slots: ["medium"] },
