@@ -17,6 +17,11 @@
  * sweeps the host runs alone or one more while the spawn is recorded and the
  * rejected attempt's work is still being saved, and the first mate able to
  * answer or not.
+ *
+ * A bounded check, not a spec check of event orders: the retry's row and the
+ * claim on its start are made in one synchronous stretch, and every point
+ * where commission or the close yields comes after that claim, so a sweep at
+ * any of them meets the claimed state the mid-spawn sweep runs against.
  */
 import { describe, expect, it, vi } from "vitest";
 import {

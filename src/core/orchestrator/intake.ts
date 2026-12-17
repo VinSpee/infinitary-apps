@@ -889,8 +889,8 @@ export class TaskIntake {
     const fresh = this.options.tasks.get(freshId);
     if (!fresh) return;
     // The captain's chosen link: provenance only. A discovered-from edge
-    // gates no readiness and holds no close, so the fresh attempt starts
-    // although its origin is still being closed below.
+    // gates no readiness and holds no close; the fresh attempt's start waits
+    // for the close below through the spawn's `after` instead.
     this.options.tasks.graph.link(fresh.id, plan.previous.id, "discovered-from", "captain");
     this.options.tasks.turns.recordEscalation({
       from: { id: plan.previous.id, key: plan.previous.key || plan.previous.id },
