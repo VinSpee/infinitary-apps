@@ -22,7 +22,7 @@ import {
   resolveFirstmateCardId,
 } from "../pi/cardTool";
 import { createCorrectionTool } from "../pi/correctionTool";
-import { type CrewDelegate, createCrewTools, NOTHING_SPAWNED } from "../pi/crewTools";
+import { type CrewDelegate, createCrewTools } from "../pi/crewTools";
 import { createIntegrationTools } from "../pi/integrationTools";
 import { createLocateProjectTool } from "../pi/locateTool";
 import { createOpenWorkTool } from "../pi/openWorkTool";
@@ -230,14 +230,6 @@ export function buildFirstmateTools(
         throw new Error(
           "Nothing spawned: while the merge decision use is on, autonomy_ask is only for the captain's own words for this task. Omit it: the app reads standing directions at the merge offer.",
         );
-      const unsent = await unsentFilesRefusal(host.options.tasks, {
-        words: intentWords(input.intent),
-        files: host.asks.actionFiles(),
-        carried: [input.shape?.basis, input.shape?.escalate_from],
-        nameable: (id) => nameableAsk(host, id),
-        basisParam: "shape.basis",
-      });
-      if (unsent) throw new Error(`${NOTHING_SPAWNED} ${unsent}`);
       // The message's pictures ride the brief, which goes out before the
       // message attaches to the new task below.
       const attachments = host.asks.currentPictures();
@@ -248,6 +240,14 @@ export function buildFirstmateTools(
         ...(origin ? { origin } : {}),
         messageFiles: host.asks.current()?.messageFiles ?? [],
         ...(attachments.length > 0 ? { attachments } : {}),
+        fileRefusal: (intent, carried) =>
+          unsentFilesRefusal(host.options.tasks, {
+            words: intentWords(intent),
+            files: host.asks.actionFiles(),
+            carried,
+            nameable: (id) => nameableAsk(host, id),
+            basisParam: "shape.basis",
+          }),
       });
       // Attach first (P1): the ask that caused the spawn is about the new task.
       host.asks.attach(handle.taskId, "spawn_crewmate", true);

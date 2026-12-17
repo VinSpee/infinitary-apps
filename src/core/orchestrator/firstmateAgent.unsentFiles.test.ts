@@ -8,8 +8,9 @@ import { HANDOVER_IN_DIR_NAME } from "../tasks/handoverFiles";
 fakeClockEachTest();
 
 /**
- * Intent: a crewmate started from words naming an attached file receives
- * that file, or nothing starts and the first mate is told how to carry it.
+ * Intent: spawn_crewmate and create_task start or file work whose words
+ * name an attached file only when its brief carries an intact copy, or
+ * nothing is filed or started and the first mate is told how to carry it.
  * Five planning starts in a row once began from words naming a book the
  * captain had sent in an earlier message, each told of a file its brief
  * never delivered. Driven through the real agent, crew and task record over
@@ -65,6 +66,17 @@ describe("work whose words name an attached file starts only carrying it", () =>
     expect(readFileSync(path).equals(book)).toBe(true);
   };
 
+  it("starts work from the very message carrying the file and delivers it", async () => {
+    const f = setup({ silent: true });
+    const { line } = await sendBook(f);
+
+    const started = await spawn(f, line);
+    const taskId = started.match(/Recorded task (\w{8})/)?.[1] ?? "";
+    expect(taskId).not.toBe("");
+    deliveredBook(f, taskId, await briefOf(f, taskId));
+    await finish(f);
+  });
+
   it("refuses a start from a later message until its basis names the task keeping the file", async () => {
     const f = setup({ silent: true });
     const { line, ask } = await sendBook(f);
@@ -112,6 +124,47 @@ describe("work whose words name an attached file starts only carrying it", () =>
     const taskId = started.match(/Recorded task (\w{8})/)?.[1] ?? "";
     expect(taskId).not.toBe("");
     deliveredBook(f, taskId, await briefOf(f, taskId));
+    await finish(f);
+  });
+
+  it("checks the words and basis an escalation inherits from the attempt it replaces", async () => {
+    const f = setup({ silent: true });
+    const { line, ask, file } = await sendBook(f);
+    await run(f, "emit_card", { title: "Guide received", body: "<p>I have the guide.</p>" });
+    await finish(f);
+    const keeper = f.tasks.get(f.tasks.capture.getAsk(ask.id)?.taskId ?? "");
+    const keeperRef = keeper?.key || keeper?.id || "";
+    await f.agent.converse("turn this guide into a web app");
+    const first = await spawn(f, line, { shape: { basis: keeperRef } });
+    const firstId = first.match(/Recorded task (\w{8})/)?.[1] ?? "";
+    await briefOf(f, firstId);
+    await finish(f);
+    const attempt = f.tasks.get(firstId);
+    const attemptRef = attempt?.key || attempt?.id || "";
+    await f.agent.converse("that plan missed the point, try a stronger model");
+    const before = f.tasks.list().length;
+
+    // With no words of its own the retry inherits the attempt's, which name the book.
+    writeFileSync(file?.path ?? "", "edited after it was sent\n");
+    await expect(
+      run(f, "spawn_crewmate", {
+        title: "Plan the guide web app",
+        goal: "Plan a web app built from the guide.",
+        shape: { escalate_from: attemptRef },
+      }),
+    ).rejects.toThrow(
+      `Nothing was spawned. Its words name an attached file its crewmate would start without: no message this call names, and no task its brief carries forward, holds an intact copy. No message keeps an intact copy of ${line}: ask the captain to send it again, or leave its line out if the work does not need it.`,
+    );
+    expect(f.tasks.list()).toHaveLength(before);
+
+    // Naming no basis, the retry carries the attempt's, which keeps the book.
+    writeFileSync(file?.path ?? "", book);
+    const retried = await spawn(f, line, { shape: { escalate_from: attemptRef } });
+    const retryId = retried.match(/Recorded task (\w{8})/)?.[1] ?? "";
+    expect(retryId).not.toBe("");
+    // Its first start waits for the go the ready-start wake asks the first mate for.
+    await run(f, "update_task", { task: f.tasks.get(retryId)?.key, start_now: true });
+    deliveredBook(f, retryId, await briefOf(f, retryId));
     await finish(f);
   });
 

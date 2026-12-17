@@ -266,6 +266,16 @@ export class TaskIntake {
      * reads it (docs/automation.md, "A rule's notes").
      */
     origin?: SavedOrigin;
+    /**
+     * Why the words would tell its crewmate of an attached file its brief
+     * never delivers, or nothing. It reads the words and basis this start
+     * resolved, an escalation's inherited ones included, and the tasks whose
+     * messages' files the brief carries; an answer refuses before a row exists.
+     */
+    fileRefusal?: (
+      intent: SpawnIntent,
+      carried: readonly (string | undefined)[],
+    ) => Promise<string | undefined>;
   }): Promise<{
     taskId: string;
     /** `starting` for a start behind the answer (INF-3060), or `queued` for a wait. */
@@ -450,6 +460,8 @@ export class TaskIntake {
       },
       intent,
     );
+    const unsentFiles = await input.fileRefusal?.(intent, [shape.basis, escalation?.previous.id]);
+    if (unsentFiles) throw new Error(`${NOTHING_SPAWNED} ${unsentFiles}`);
     const graph = {
       ...(placement.parentId ? { parentId: placement.parentId } : {}),
       ...(input.priority !== undefined ? { priority: input.priority } : {}),
