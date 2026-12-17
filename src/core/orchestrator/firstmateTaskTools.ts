@@ -24,6 +24,7 @@ import { startedReply } from "./replyLine";
 import { RepositoryMoves } from "./repositoryMoves";
 import { intoChecker } from "./taskInto";
 import type { ActionAuthority } from "./turnSources";
+import { intentWords, unsentFilesRefusal } from "./unsentFiles";
 import { gapAcceptanceRoute, stackAsks } from "./validationQuestion";
 import { handOffShape, mergeFromWaits, UNSAFE_DATA_READER_ANSWERS } from "./workShape";
 
@@ -38,12 +39,24 @@ export type FirstmateTaskToolsHost = {
    */
   authority(): ActionAuthority;
   /**
+   * Whether the running turn holds this message's words: its session read
+   * them, or accepted them as a steer into this turn. A session that tells
+   * a steer's read only at the turn's end (Antigravity's) still delivered
+   * the words the model acts on now, so its tools may name the message.
+   */
+  holdsWords(askId: string): boolean;
+  /**
    * Save one action that took effect for the messages the turn has read;
    * with `under`, only for those typed under that card; `answers` adds the
    * messages a thread line ended, once the turn holds their words.
    */
   noteDelivery(entry: DeliveryNote, under?: string, answers?: readonly string[]): void;
 };
+
+/** Whether a filing tool's ask_id may name this message, as `withAskAttribution` checks it. */
+export function nameableAsk(host: FirstmateTaskToolsHost, askId: string): boolean {
+  return host.holdsWords(askId) || !host.options.supervisor.askEnding.nameRefusal(askId);
+}
 
 /**
  * The graph tools' host side (P2). Each write attaches the turn's ask to
@@ -143,7 +156,16 @@ export function firstmateTaskTools(host: FirstmateTaskToolsHost): TaskToolsDeleg
   };
   return {
     checkInto: intoChecker({ repos: host.options.repos, tasks }),
-    plan: ({ captainStop, ...input }) => {
+    plan: async ({ captainStop, ...input }) => {
+      const unsent = await unsentFilesRefusal(tasks, {
+        words: intentWords(input.intent),
+        files: host.asks.actionFiles(),
+        carried: [input.shape?.basis],
+        nameable: (id) => nameableAsk(host, id),
+        basisParam: "basis",
+      });
+      // i18n-exempt: a refusal served to the first mate, never shown to a person
+      if (unsent) return { taskId: "", key: "", text: `Nothing was filed. ${unsent}` };
       let record: TaskRecord;
       try {
         const origin = host.asks.startOrigin();

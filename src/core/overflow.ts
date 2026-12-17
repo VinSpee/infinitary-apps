@@ -158,30 +158,38 @@ export function withoutFirstmateHint(files: string): string {
     .replaceAll(`\n${REFERENCED_FILE_FIRSTMATE_HINT}`, "");
 }
 
+/** A message's file that only a hand-over carries: a kept copy, or a file that stays on its computer. */
+export type KeptMessageFile =
+  | (MessageFile & { kind: "file" })
+  | Extract<MessageFile, { kind: "reference" }>;
+
 /**
- * Format kept non-text / >5 MB files and >25 MB referenced files into the message's words:
+ * The line naming a kept or referenced file in a message's words:
  * - kept files: `[attached file: name, size]` (never the original's local path)
  * - referenced files: `[attached file: name, size, stays on <computer>: <path>]`
- * The first mate's copy adds the matching served hint line(s).
+ */
+export function keptFileLine(file: KeptMessageFile): string {
+  // i18n-exempt: served to a model, never shown to a person
+  return file.kind === "reference"
+    ? `[attached file: ${file.name}, ${fileSizeWords(file.bytes)}, stays on ${file.computer}: ${stripControlChars(file.path)}]`
+    : `[attached file: ${file.name}, ${fileSizeWords(file.bytes)}]`;
+}
+
+/**
+ * Format kept non-text / >5 MB files and >25 MB referenced files into the message's words,
+ * one `keptFileLine` each. The first mate's copy adds the matching served hint line(s).
  */
 export function withKeptFiles(
   text: string,
   files: readonly MessageFile[],
   reader: "firstmate" | "crewmate" = "crewmate",
 ): string {
-  const kept = files.filter((file) => file.kind === "file");
+  const kept = files.filter((file): file is MessageFile & { kind: "file" } => file.kind === "file");
   const referenced = files.filter(
     (file): file is Extract<MessageFile, { kind: "reference" }> => file.kind === "reference",
   );
   if (kept.length === 0 && referenced.length === 0) return text;
-  // i18n-exempt: served to a model, never shown to a person
-  const lines = [
-    ...kept.map((file) => `[attached file: ${file.name}, ${fileSizeWords(file.bytes)}]`),
-    ...referenced.map(
-      (file) =>
-        `[attached file: ${file.name}, ${fileSizeWords(file.bytes)}, stays on ${file.computer}: ${stripControlChars(file.path)}]`,
-    ),
-  ];
+  const lines = [...kept, ...referenced].map(keptFileLine);
   const hints: string[] = [];
   if (reader === "firstmate") {
     if (kept.length > 0) hints.push(ATTACHED_FILE_FIRSTMATE_HINT);

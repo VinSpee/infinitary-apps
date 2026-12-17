@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "attached-file-reaches-its-crewmate",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Work you ask for about a file you sent earlier starts with that file",
+      "body": "When you sent a file in one message and asked for work on it in a later one, a crewmate could start without the file and stop to ask you for it again. The first mate now starts such work only once it brings the file along, and asks you to send it again only when no saved copy is left.",
+      "noPicture": "Nothing on screen changes: the crewmate's first message now holds the file it is asked about.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

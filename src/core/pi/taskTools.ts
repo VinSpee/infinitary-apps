@@ -64,7 +64,9 @@ export type TaskToolsDelegate = {
     shape?: WorkShapeAsk;
     /** The captain asked for it to wait, as when they chose to file it for later (INF-4165 finding 3). */
     captainStop?: boolean;
-  }): { taskId: string; key: string; text: string };
+  }):
+    | { taskId: string; key: string; text: string }
+    | Promise<{ taskId: string; key: string; text: string }>;
   /** Checks `into` where the project lives before anything is filed or edited (`checkTaskInto`). */
   checkInto?: IntoChecker;
   update(input: {
@@ -381,7 +383,7 @@ export function createTaskTools(delegate: TaskToolsDelegate) {
       });
       const contradicts = answerKindRefusal(intent, params.kind);
       if (contradicts) return { text: `Nothing was filed. ${contradicts}` };
-      const planned = delegate.plan({
+      const planned = await delegate.plan({
         title: params.title,
         ...(params.short_title !== undefined ? { shortTitle: params.short_title } : {}),
         intent,
