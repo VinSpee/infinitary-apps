@@ -153,6 +153,25 @@ describe("createClassifierSession (the adapted decision model's contract)", () =
     expect(untouched.maxTokens).toBe(32);
   });
 
+  it("gives a reasoning model room to think before its word, since thinking spends the cap", async () => {
+    piMocks.createAgentSession.mockClear();
+    await createClassifierSession({
+      ...SPEC,
+      binding: {
+        backend: "pi",
+        runtime: runtimeWith({
+          provider: "opencode-go",
+          id: "deepseek-v4.1-flash",
+          reasoning: true,
+          maxTokens: 8192,
+        }),
+      },
+    });
+    const bounded = modelOf(piMocks.createAgentSession.mock.calls[0]?.[0]);
+    expect(bounded.maxTokens).toBe(2048);
+    expect(bounded.maxTokens).toBeGreaterThan(CLASSIFIER_MAX_OUTPUT_TOKENS);
+  });
+
   it("fails loudly on a model the runtime does not know", async () => {
     await expect(
       createClassifierSession({

@@ -132,10 +132,12 @@ export class QuestionTurns {
     set?: boolean;
     /** A model the person named, tried before the walk. */
     named?: { provider: string; id: string };
+    /** Sources (`provider/id`) already tried for this question: the walk moves past them. */
+    skip?: readonly string[];
   }): Promise<QuestionTurn> {
     const { signal } = input;
     if (signal.aborted) return { failed: stopReason(signal) };
-    const bound = await this.resolveBinding(input.attribution, input.named);
+    const bound = await this.resolveBinding(input.attribution, input.named, input.skip ?? []);
     if (!bound) return { failed: "no-model" };
     const { model, binding } = bound;
     const factory = this.options.sessions[binding.backend];
@@ -261,8 +263,9 @@ export class QuestionTurns {
   private async resolveBinding(
     attribution: string,
     named: { provider: string; id: string } | undefined,
+    skip: readonly string[],
   ): Promise<BoundCandidate | undefined> {
-    if (named) {
+    if (named && !skip.includes(`${named.provider}/${named.id}`)) {
       const bound = await this.bind(named, attribution);
       if (bound) return bound;
       if (!fallsBack(named)) return undefined;
@@ -270,7 +273,7 @@ export class QuestionTurns {
     const flagship = this.options.flagshipAccountId();
     let lastResort: { model: { provider: string; id: string }; accountId: string } | undefined;
     for (const model of this.candidateModels()) {
-      if (!this.answers(model)) continue;
+      if (!this.answers(model) || skip.includes(`${model.provider}/${model.id}`)) continue;
       const selecting = this.options.selectAccount(attribution, model.provider);
       const accountId = selecting instanceof Promise ? await selecting : selecting;
       if (!accountId) {

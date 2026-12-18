@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "classifier-reasoning-room",
+      "reason": "A reasoning model asked a one-word decision question gets room to think before its word, and a reply with no readable option goes to the walk's next model once; it changes which tier a follow-up is routed to, with nothing a person sees."
+    }
+  ]
+}

@@ -60,7 +60,7 @@ import { MERGE_DECISION_DEADLINE_MS } from "./mergeQuestion";
  *   kind classifier already was.
  * - `AdaptedDecisionModel` is that S3 machinery, generalised to a question
  *   and nothing more: the same low-first candidate walk, the same stateless
- *   64-token Pi session for each question, the same fail-soft discipline. A
+ *   64-token Pi session (more for a reasoning model) for each question, the same fail-soft discipline. A
  *   caller that sets `together` gets one uncapped session for the whole set,
  *   one line per question, and a line it cannot read fails only its own
  *   question. A consumer that
@@ -471,21 +471,39 @@ export class AdaptedDecisionModel implements DecisionModel {
     const instruction = renderAdapterInstruction(question);
     const version = questionVersion(question, instruction);
     const named = parseDecisionOffering(this.options.offering?.() ?? "auto");
-    const turn = await this.turns.turn({
-      attribution: caller.taskId ?? caller.purpose,
-      ...(caller.use === "merge" ? { timeoutMs: MERGE_DECISION_DEADLINE_MS } : {}),
-      instruction,
-      text: renderAdapterState(state),
-      signal,
-      ...(named ? { named } : {}),
-    });
-    const usage = burnedBy(turn);
-    if ("failed" in turn)
-      return { answer: failedAnswer(question, turn.failed, version, turn.source), usage };
-    const value = parseOption(turn.text, adapterOptions(question));
+    const usage: DecisionUsage[] = [];
+    const ask = async (skip: readonly string[]) => {
+      const turn = await this.turns.turn({
+        attribution: caller.taskId ?? caller.purpose,
+        ...(caller.use === "merge" ? { timeoutMs: MERGE_DECISION_DEADLINE_MS } : {}),
+        instruction,
+        text: renderAdapterState(state),
+        signal,
+        ...(named ? { named } : {}),
+        ...(skip.length ? { skip } : {}),
+      });
+      usage.push(...burnedBy(turn));
+      return turn;
+    };
+    const first = await ask([]);
+    if ("failed" in first)
+      return { answer: failedAnswer(question, first.failed, version, first.source), usage };
+    let turn = first;
+    let value = parseOption(turn.text, adapterOptions(question));
+    // A reply with no readable option (a model that rambled or thought past
+    // its allowance) is not re-asked of the same model: the walk's next
+    // candidate gets the question once. Where none can bind, the first
+    // model's miss stays the record.
     if (!value) {
-      return { answer: failedAnswer(question, "unparsed", version, turn.source), usage };
+      const next = await ask([first.source]);
+      const nextValue = "failed" in next ? undefined : parseOption(next.text, adapterOptions(question));
+      if (!("failed" in next) && nextValue) {
+        turn = next;
+        value = nextValue;
+      }
     }
+    if (!value)
+      return { answer: failedAnswer(question, "unparsed", version, first.source), usage };
     return {
       answer: {
         value,

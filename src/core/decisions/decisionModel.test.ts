@@ -660,6 +660,83 @@ describe("an adapted question's requests in the usage ledger", () => {
   });
 });
 
+describe("an adapted question whose first model gives no readable option", () => {
+  // The kind classifier on deepseek-v4.1-flash came back unparsed and sent follow-ups to the high tier.
+  function adaptedOver(replies: Record<string, string>, asked: string[]) {
+    const open = async (spec: { model?: { id: string } }) => {
+      const id = spec.model?.id ?? "";
+      asked.push(id);
+      let listener: (event: unknown) => void = () => {};
+      return {
+        subscribe: (next: (event: unknown) => void) => {
+          listener = next;
+          return () => {};
+        },
+        prompt: async () => listener({ type: "turn_closed", text: replies[id] ?? "" }),
+        abort: async () => {},
+        dispose: () => {},
+      } as never;
+    };
+    return new AdaptedDecisionModel({
+      homeDir: "/synthetic",
+      availableModels: () => [
+        { provider: "opencode-go", id: "deepseek-v4.1-flash", slot: "low" },
+        { provider: "xai", id: "grok-cheap", slot: "low" },
+      ],
+      quotaModels: () => undefined,
+      selectAccount: () => "acct_a",
+      flagshipAccountId: () => null,
+      runtimeFor: async () => ({}) as never,
+      sessions: {
+        pi: {
+          backend: "pi",
+          controlProfile: {
+            steer: "native",
+            interruptGranularity: "turn",
+            quotaEvents: false,
+            backgroundWork: "host",
+            failureSignals: "text",
+          },
+          open,
+        },
+      },
+    });
+  }
+  const decide = (adapted: AdaptedDecisionModel) =>
+    adapted.decide(
+      { purpose: "kind", use: "kind" },
+      { facts: {} },
+      { q: QUESTION },
+      new AbortController().signal,
+    );
+
+  it("asks the next model once and keeps its answer", async () => {
+    const asked: string[] = [];
+    const run = await decide(
+      adaptedOver({ "deepseek-v4.1-flash": "", "grok-cheap": "left" }, asked),
+    );
+    expect(asked).toEqual(["deepseek-v4.1-flash", "grok-cheap"]);
+    expect(run.answers.q).toMatchObject({ value: "left", outcome: "answered" });
+    expect(run.answers.q?.source).toBe("xai/grok-cheap");
+  });
+
+  it("stays unparsed on the first model's record when the next cannot answer either", async () => {
+    const asked: string[] = [];
+    const run = await decide(
+      adaptedOver({ "deepseek-v4.1-flash": "", "grok-cheap": "hmm" }, asked),
+    );
+    expect(asked).toHaveLength(2);
+    expect(run.answers.q).toMatchObject({ outcome: "failed", reason: "unparsed" });
+    expect(run.answers.q?.source).toBe("opencode-go/deepseek-v4.1-flash");
+  });
+
+  it("does not ask a second model when the first answers", async () => {
+    const asked: string[] = [];
+    await decide(adaptedOver({ "deepseek-v4.1-flash": "right" }, asked));
+    expect(asked).toEqual(["deepseek-v4.1-flash"]);
+  });
+});
+
 describe("what a pinned offering comes to", () => {
   const PI_FACTORY = {
     pi: {

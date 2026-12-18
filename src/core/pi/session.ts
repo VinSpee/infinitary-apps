@@ -1246,11 +1246,20 @@ function recordContract(
   });
 }
 
+const REASONING_OUTPUT_ALLOWANCE_TOKENS = 2048;
+
 /** Pi derives the request's output budget from model.maxTokens: a copy with the cap bounds every assistant message. */
-function boundedModel<M extends { maxTokens?: number }>(
+function boundedModel<M extends { maxTokens?: number; reasoning?: boolean }>(
   model: M,
-  maxOutput: number | undefined,
+  requested: number | undefined,
 ): M {
+  // A reasoning model's thinking counts against the output budget, so a
+  // word-sized cap can be spent before any answer text (deepseek-v4.1-flash
+  // on the kind question). It gets room for the thinking and the word.
+  const maxOutput =
+    requested !== undefined && model.reasoning
+      ? Math.max(requested, REASONING_OUTPUT_ALLOWANCE_TOKENS)
+      : requested;
   // The catalog object itself is shared and never mutated.
   return maxOutput !== undefined &&
     typeof model.maxTokens === "number" &&
