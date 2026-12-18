@@ -81,6 +81,13 @@ import { MERGE_DECISION_DEADLINE_MS } from "./mergeQuestion";
  */
 
 /**
+ * Uses whose failure is a safe default (the call is blocked, the captain's
+ * card is raised, the event is delivered): an unreadable first reply stays
+ * that default rather than drawing a second model's verdict.
+ */
+const SAFE_DEFAULT_USES: readonly string[] = ["action-review", "inside-job", "event-screen"];
+
+/**
  * Hard wall clock per model call. A single question whose first reply names
  * no option asks a second model, so a caller without a deadline of its own
  * can wait up to twice this.
@@ -496,9 +503,9 @@ export class AdaptedDecisionModel implements DecisionModel {
     let value = parseOption(turn.text, adapterOptions(question));
     // A reply with no readable option (a model that rambled or thought past
     // its allowance) is not re-asked of the same model: the walk's next
-    // candidate gets the question once. Where none can bind, the first
-    // model's miss stays the record.
-    if (!value) {
+    // candidate gets the question once, except for a safe-default gate. Where
+    // none can answer, the first model's miss stays the record.
+    if (!value && !SAFE_DEFAULT_USES.includes(caller.use ?? "")) {
       const next = await ask([first.source]);
       if (!("failed" in next)) {
         const nextValue = parseOption(next.text, adapterOptions(question));

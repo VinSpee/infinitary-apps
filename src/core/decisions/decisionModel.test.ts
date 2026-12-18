@@ -750,6 +750,19 @@ describe("an adapted question whose first model gives no readable option", () =>
     expect(run.answers.q).toMatchObject({ outcome: "failed", reason: "unparsed" });
   });
 
+  it.each(["action-review", "inside-job", "event-screen"] as const)(
+    "keeps the %s gate on its safe default after an unreadable reply",
+    async (use) => {
+      const asked: string[] = [];
+      const run = await adaptedOver(
+        { "deepseek-v4.1-flash": "", "grok-cheap": "left" },
+        asked,
+      ).decide({ purpose: use, use }, { facts: {} }, { q: QUESTION }, new AbortController().signal);
+      expect(asked).toEqual(["deepseek-v4.1-flash"]);
+      expect(run.answers.q).toMatchObject({ outcome: "failed", reason: "unparsed" });
+    },
+  );
+
   it("does not ask a second model when the first answers", async () => {
     const asked: string[] = [];
     await decide(adaptedOver({ "deepseek-v4.1-flash": "right" }, asked));

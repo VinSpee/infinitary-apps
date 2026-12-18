@@ -59,7 +59,7 @@ The session comes from the binding's backend (`docs/decision-models.md`): a Pi-s
 Claude classification keeps the client's model-specific output allowance rather than the Pi path's 64-token cap: Claude's output includes hidden thinking, which Sonnet 5.5 can use even when the session requests thinking disabled (INF-1451).
 The question still asks for exactly one kind, and the adapter's 15-second deadline still covers the whole call.
 A reply that names no option (`unparsed`) is not re-asked of the same model: the walk's next candidate is asked once, and where none can bind the first model's miss stays the record.
-Every single question the adapter asks takes the same walk, the kind, a merge check and a correction among them; a named custom connection is never moved to another account.
+Every single question the adapter asks takes the same walk, the kind, a merge check and a correction among them, except the action review, the inside-job check and the event screen, which keep their safe default on an unreadable reply; a named custom connection is never moved to another account.
 No classification is re-asked to repair an empty reply by the same model; the original request has room to finish its thinking and return the word.
 
 The question's session is a one-shot on the one session contract (`questionSessionSpec`, `src/core/session/questionSession.ts`).
