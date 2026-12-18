@@ -58,7 +58,9 @@ An older task's saved classification is not rewritten.
 The session comes from the binding's backend (`docs/decision-models.md`): a Pi-served model gets the Pi factory below, a Claude-served one the Claude factory (W1 S10, `src/core/claude/claudeOneShotSession.ts`: one query to the machine's own client, no tools, one turn, low effort, no transcript), so a machine with only Claude signed in classifies too.
 Claude classification keeps the client's model-specific output allowance rather than the Pi path's 64-token cap: Claude's output includes hidden thinking, which Sonnet 5.5 can use even when the session requests thinking disabled (INF-1451).
 The question still asks for exactly one kind, and the adapter's 15-second deadline still covers the whole call.
-A reply that names no option (`unparsed`) is not re-asked of the same model: the walk's next candidate is asked once, and where none can bind the first model's miss stays the record. A merge check or a correction on the adapter takes the same walk. No classification is re-asked to repair an empty reply by the same model; the original request has room to finish its thinking and return the word.
+A reply that names no option (`unparsed`) is not re-asked of the same model: the walk's next candidate is asked once, and where none can bind the first model's miss stays the record.
+A merge check or a correction on the adapter takes the same walk.
+No classification is re-asked to repair an empty reply by the same model; the original request has room to finish its thinking and return the word.
 
 The question's session is a one-shot on the one session contract (`questionSessionSpec`, `src/core/session/questionSession.ts`).
 On Pi, `createPiSessionFactory` (`src/core/pi/session.ts`) opens it in the removed consult factory's shape: `SessionManager.inMemory` so there is no session file and nothing to resume, compaction off, one retry, built-ins off, **no custom tools at all**, and the model's output clamped to 64 tokens, except a reasoning model's, which gets 2,048: its thinking is counted in the output, and `deepseek-v4.1-flash` spent all 64 on thinking and answered nothing.
