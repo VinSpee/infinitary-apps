@@ -496,14 +496,14 @@ export class AdaptedDecisionModel implements DecisionModel {
     // model's miss stays the record.
     if (!value) {
       const next = await ask([first.source]);
-      const nextValue = "failed" in next ? undefined : parseOption(next.text, adapterOptions(question));
+      const nextValue =
+        "failed" in next ? undefined : parseOption(next.text, adapterOptions(question));
       if (!("failed" in next) && nextValue) {
         turn = next;
         value = nextValue;
       }
     }
-    if (!value)
-      return { answer: failedAnswer(question, "unparsed", version, first.source), usage };
+    if (!value) return { answer: failedAnswer(question, "unparsed", version, first.source), usage };
     return {
       answer: {
         value,
