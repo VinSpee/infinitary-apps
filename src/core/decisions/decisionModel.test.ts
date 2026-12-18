@@ -662,7 +662,11 @@ describe("an adapted question's requests in the usage ledger", () => {
 
 describe("an adapted question whose first model gives no readable option", () => {
   // The kind classifier on deepseek-v4.1-flash came back unparsed and sent follow-ups to the high tier.
-  function adaptedOver(replies: Record<string, string>, asked: string[]) {
+  function adaptedOver(
+    replies: Record<string, string>,
+    asked: string[],
+    pinned?: { offering: string; models: { provider: string; id: string; slot: "low" }[] },
+  ) {
     const open = async (spec: { model?: { id: string } }) => {
       const id = spec.model?.id ?? "";
       asked.push(id);
@@ -679,14 +683,16 @@ describe("an adapted question whose first model gives no readable option", () =>
     };
     return new AdaptedDecisionModel({
       homeDir: "/synthetic",
-      availableModels: () => [
-        { provider: "opencode-go", id: "deepseek-v4.1-flash", slot: "low" },
-        { provider: "xai", id: "grok-cheap", slot: "low" },
-      ],
+      availableModels: () =>
+        pinned?.models ?? [
+          { provider: "opencode-go", id: "deepseek-v4.1-flash", slot: "low" },
+          { provider: "xai", id: "grok-cheap", slot: "low" },
+        ],
       quotaModels: () => undefined,
       selectAccount: () => "acct_a",
       flagshipAccountId: () => null,
       runtimeFor: async () => ({}) as never,
+      ...(pinned ? { offering: () => pinned.offering } : {}),
       sessions: {
         pi: {
           backend: "pi",
@@ -728,6 +734,20 @@ describe("an adapted question whose first model gives no readable option", () =>
     expect(asked).toHaveLength(2);
     expect(run.answers.q).toMatchObject({ outcome: "failed", reason: "unparsed" });
     expect(run.answers.q?.source).toBe("opencode-go/deepseek-v4.1-flash");
+  });
+
+  it("never hands a named custom connection's question to another account's model", async () => {
+    const asked: string[] = [];
+    const adapted = adaptedOver({ "operator-model": "", "grok-cheap": "left" }, asked, {
+      offering: "fm-custom-0123456789abcdef/operator-model",
+      models: [
+        { provider: "fm-custom-0123456789abcdef", id: "operator-model", slot: "low" },
+        { provider: "xai", id: "grok-cheap", slot: "low" },
+      ],
+    });
+    const run = await decide(adapted);
+    expect(asked).toEqual(["operator-model"]);
+    expect(run.answers.q).toMatchObject({ outcome: "failed", reason: "unparsed" });
   });
 
   it("does not ask a second model when the first answers", async () => {

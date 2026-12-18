@@ -265,10 +265,16 @@ export class QuestionTurns {
     named: { provider: string; id: string } | undefined,
     skip: readonly string[],
   ): Promise<BoundCandidate | undefined> {
-    if (named && !skip.includes(`${named.provider}/${named.id}`)) {
-      const bound = await this.bind(named, attribution);
-      if (bound) return bound;
-      if (!fallsBack(named)) return undefined;
+    if (named) {
+      // A tried model is not asked twice, but a named custom connection that
+      // was tried never hands its question to another account either.
+      if (skip.includes(`${named.provider}/${named.id}`)) {
+        if (!fallsBack(named)) return undefined;
+      } else {
+        const bound = await this.bind(named, attribution);
+        if (bound) return bound;
+        if (!fallsBack(named)) return undefined;
+      }
     }
     const flagship = this.options.flagshipAccountId();
     let lastResort: { model: { provider: string; id: string }; accountId: string } | undefined;

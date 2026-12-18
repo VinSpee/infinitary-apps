@@ -60,7 +60,7 @@ import { MERGE_DECISION_DEADLINE_MS } from "./mergeQuestion";
  *   kind classifier already was.
  * - `AdaptedDecisionModel` is that S3 machinery, generalised to a question
  *   and nothing more: the same low-first candidate walk, the same stateless
- *   64-token Pi session (more for a reasoning model) for each question, the same fail-soft discipline. A
+ *   64-token Pi session (2,048 for a reasoning model) for each question, the same fail-soft discipline. A
  *   caller that sets `together` gets one uncapped session for the whole set,
  *   one line per question, and a line it cannot read fails only its own
  *   question. A consumer that
@@ -80,7 +80,11 @@ import { MERGE_DECISION_DEADLINE_MS } from "./mergeQuestion";
  * than by silence.
  */
 
-/** Hard wall clock per decision: a caller waits no longer than this. */
+/**
+ * Hard wall clock per model call. A single question whose first reply names
+ * no option asks a second model, so a caller without a deadline of its own
+ * can wait up to twice this.
+ */
 export const DECIDE_TIMEOUT_MS = QUESTION_TIMEOUT_MS;
 
 export type DecisionUsage = QuestionUsage;
@@ -496,11 +500,12 @@ export class AdaptedDecisionModel implements DecisionModel {
     // model's miss stays the record.
     if (!value) {
       const next = await ask([first.source]);
-      const nextValue =
-        "failed" in next ? undefined : parseOption(next.text, adapterOptions(question));
-      if (!("failed" in next) && nextValue) {
-        turn = next;
-        value = nextValue;
+      if (!("failed" in next)) {
+        const nextValue = parseOption(next.text, adapterOptions(question));
+        if (nextValue) {
+          turn = next;
+          value = nextValue;
+        }
       }
     }
     if (!value) return { answer: failedAnswer(question, "unparsed", version, first.source), usage };

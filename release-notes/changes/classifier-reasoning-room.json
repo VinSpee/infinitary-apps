@@ -1,9 +1,15 @@
 {
-  "entries": [],
-  "exclusions": [
+  "entries": [
     {
       "id": "classifier-reasoning-room",
-      "reason": "A reasoning model asked a one-word decision question gets room to think before its word, and a reply with no readable option goes to the walk's next model once; it changes which tier a follow-up is routed to, with nothing a person sees."
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Follow-ups no longer fall back to the strongest model when the sorting model runs out of room",
+      "body": "The small model that sorts a new piece of work could use up its whole reply allowance thinking and answer nothing, so a follow-up went to the strongest model. It now has room to think before it answers, and when its reply still names no choice the next model is asked once. Merge checks and corrections that answered unsure or unclear for the same reason get the same fix.",
+      "noPicture": "No screen changes: follow-ups start on a lower model, which shows in the crewmate's model and in spend.",
+      "noDocsSite": "No page covers how a task's model is chosen.",
+      "provenance": { "origin": "change" }
     }
-  ]
+  ],
+  "exclusions": []
 }
