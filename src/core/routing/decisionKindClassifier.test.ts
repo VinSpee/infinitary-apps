@@ -480,7 +480,7 @@ describe("DecisionKindClassifier over the adapter", () => {
 
   it("tries past a dead account store, and spends the flagship only as a last resort", async () => {
     const bound: string[] = [];
-    await classifierWith(stubSession("plan").session, {
+    await classifierWith(stubSession("chore").session, {
       selectAccount: (_taskId, provider) => (provider === "xai" ? "acct_flagship" : undefined),
       flagshipAccountId: () => "acct_flagship",
       runtimeFor: async (accountId) => {
@@ -493,7 +493,7 @@ describe("DecisionKindClassifier over the adapter", () => {
     expect(bound).toEqual(["acct_flagship"]);
 
     const skipped: string[] = [];
-    const verdict = await classifierWith(stubSession("plan").session, {
+    const verdict = await classifierWith(stubSession("chore").session, {
       selectAccount: () => "acct_dead",
       runtimeFor: async (accountId) => {
         skipped.push(accountId);
@@ -507,7 +507,7 @@ describe("DecisionKindClassifier over the adapter", () => {
   it("records the burn under the task and the account that served it", async () => {
     const recordUsage = vi.fn();
     await classifierWith(
-      stubSession("research", { usage: { input: 900, output: 3 } }).session,
+      stubSession("chore", { usage: { input: 900, output: 3 } }).session,
       {},
       { recordUsage },
     ).classify(INPUT, new AbortController().signal);

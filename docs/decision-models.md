@@ -90,7 +90,7 @@ The question is one of the session contract's three presets (the seat's and the 
 Its walk, rendering, parsing, ledger and wall clock stay the adapter's; the factory sees only the spec.
 The native model is not a session and not a third backend: it sits beside the adapter under `DecisionModels`, one layer above the session contract, and makes one typed call with no turn to run.
 
-The wall clock (`DECIDE_TIMEOUT_MS`, 15 s) bounds the WHOLE call - creating the session as well as its turn - because a Claude session spawns the client and waits out a sign-in in progress first; a session that arrives after the bound is disposed unasked, and one whose abort never settles its turn is not waited for.
+The wall clock (`DECIDE_TIMEOUT_MS`, 15 s) bounds each model call - creating the session as well as its turn - because a Claude session spawns the client and waits out a sign-in in progress first; a session that arrives after the bound is disposed unasked, and one whose abort never settles its turn is not waited for.
 
 **The native model** (`JevDecisionModel`, and `GeminiDecisionModel` below) serves the typed question as its API.
 Both key-based clients share the serving of the question with its abstention omitted by default, its version stamp, its failure builder, the reading of the bound and the confidence floor (`nativeServing`, `endedBy` and `nativeChoiceAnswer` in `src/core/decisions/decisionModel.ts`), so the rules below cannot drift apart.
