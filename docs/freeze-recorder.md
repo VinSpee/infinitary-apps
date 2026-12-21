@@ -206,6 +206,8 @@ A location's `gcMs` sums its stalls' `gc` readings and is part of its `stallMs` 
 A location is the exact captured call path; a stall with no frames captured has a location of its own.
 It also keeps the longest completed stall whole, or the newest unfinished one when none completed, as the summary's example.
 Each stall counts toward the version in its own build identity, so an unfinished stall recovered at the next start counts for the version that had it.
+Once a version's summary is taken ("The first mate's offer"), the file keeps that version's counts and its example whole under `ended`, the newest first and at most 10 versions (`ENDED_KEPT`), without its locations.
+The summary the first mate hears names only the example's times, and the record's 500 lines can roll past it within hours, so `ended` is where a diagnosis of an ended version reads the longest stall's paging, waits, step and scheduling (INF-10, which found alpha.221's 62 s stall with only its times left once alpha.244 started).
 The tally's thread writes it every minute (`TALLY_WRITE_MS`) and when the recorder stops, which waits up to 2 seconds for that last write (`STOP_WAIT_MS`); a run that is force-quit loses the completed stalls of its last minute from the tally, while its unfinished stall is recovered from the record.
 
 ## The first mate's offer

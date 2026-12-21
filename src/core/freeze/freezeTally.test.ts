@@ -196,6 +196,85 @@ describe("the per-version freeze tally", () => {
     expect(summary?.locations[0]).not.toHaveProperty("gcMs");
   });
 
+  // INF-10: alpha.221's longest stall, 62 s with 26 ms of processor time,
+  // could not be diagnosed once alpha.244 started. Its summary named only
+  // its times, and taking the version out dropped its paging, waits and step.
+  it("keeps each ended version's counts and longest stall whole after its summary is taken", async () => {
+    const path = join(scratchDir("infinitary-freeze-tally-ended-"), "freeze-tally.json");
+    const longest: FreezeLine = {
+      ...stall(
+        7,
+        [{ name: "onStreamRead", file: "stream_base_commons", line: 171, column: 22 }],
+        62_195,
+      ),
+      cpuMs: 26,
+      uncertain: "waited",
+      captureRequestedAt: "2026-11-07T08:02:20.053Z",
+      capturedAt: "2026-11-07T08:03:22.166Z",
+      step: { unsettled: ["project-files"] },
+      scheduling: {
+        loadAvg: [184.2, 120.5, 98.1],
+        priority: 37,
+        qos: "user-initiated",
+        cpuShare: 0.0004,
+      },
+      paging: {
+        majorFaults: 0,
+        minorFaults: 412,
+        rssBeforeBytes: 940_000_000,
+        rssAfterBytes: 941_000_000,
+      },
+      waits: { fileReads: 0, voluntarySwitches: 3 },
+    };
+    const old = new FreezeTally(path, OLD, build(OLD));
+    old.startRun();
+    old.ran(60 * 60_000);
+    old.add(stall(1, FEED, 180));
+    old.add(longest);
+    old.stop();
+
+    const next = new FreezeTally(path, NEXT, build(NEXT));
+    next.startRun();
+    const [summary] = await next.takeEarlier();
+    next.add({ ...stall(9, FEED, 120), build: build(NEXT) });
+    next.stop();
+    expect(summary?.example).toEqual(longest);
+
+    const { ended } = JSON.parse(readFileSync(path, "utf8"));
+    expect(ended).toEqual([
+      expect.objectContaining({
+        version: OLD,
+        build: build(OLD),
+        runs: 1,
+        runningMs: 60 * 60_000,
+        stalls: 2,
+        stallMs: 180 + 62_195,
+        example: longest,
+      }),
+    ]);
+    expect(ended[0]).not.toHaveProperty("locations");
+  });
+
+  it("keeps only the newest ended versions, the newest first", async () => {
+    const path = join(scratchDir("infinitary-freeze-tally-ended-bound-"), "freeze-tally.json");
+    const versions = Array.from({ length: 12 }, (_, n) => `0.6.3-alpha.${300 + n}`);
+    for (const [n, version] of versions.entries()) {
+      const tally = new FreezeTally(path, version, build(version));
+      tally.startRun();
+      await tally.takeEarlier();
+      tally.add({ ...stall(n, FEED, 100 + n), build: build(version) });
+      tally.stop();
+    }
+    const last = new FreezeTally(path, "0.6.3-alpha.400");
+    await last.takeEarlier();
+    last.stop();
+
+    const { ended } = JSON.parse(readFileSync(path, "utf8"));
+    expect(ended.map((one: { version: string }) => one.version)).toEqual(
+      versions.slice(2).reverse(),
+    );
+  });
+
   // INF-10149, the captain's pick: written whole on the main thread every
   // minute, alpha.131's 8 MB tally held it up to 120 ms on an efficiency core.
   it("leaves the main thread out of writing the tally: its own thread writes each minute's whole file", () => {

@@ -10,7 +10,9 @@ import { type FreezeIncident, freezeIncidentSchema } from "./freezeRecorder";
  * never cut short by it. Each stall counts toward the version in its own
  * build identity, so an unfinished stall recovered at the next start counts
  * for the version that had it. When the app first starts on a new version,
- * the earlier versions are taken out of the tally whole as their summaries.
+ * the earlier versions are taken out of the tally whole as their summaries,
+ * and the newest `ENDED_KEPT` of them stay beside it with their counts and
+ * longest stall whole, but without their locations.
  * The tally lives on a thread of its own, which reads, counts and writes it:
  * written whole every minute, a tally of alpha.131's size, 8 MB, held the
  * main thread 10 ms on a fast core and up to 120 ms on an efficiency core.
@@ -67,6 +69,13 @@ export type VersionSummary = VersionTally & { example: FreezeIncident };
 const summarySchema = versionSchema.extend({ example: freezeIncidentSchema });
 
 /**
+ * How many ended versions the tally keeps after their summaries are taken.
+ * A diagnosis of a version starts only after the next version first starts,
+ * and alphas often update again before it reads the tally.
+ */
+const ENDED_KEPT = 10;
+
+/**
  * How long stopping waits for the tally's thread to write what is left. A
  * physical bound, not a judgment: the write of a tally of alpha.131's size
  * took at most 120 ms on an efficiency core, and a thread that cannot
@@ -86,10 +95,12 @@ const STOP_WAIT_MS = 2_000;
 const TALLY_SOURCE = String.raw`
 const { parentPort, workerData } = require("node:worker_threads");
 const fs = require("node:fs");
-const { path, current, build, stopped } = workerData;
+const { path, current, build, stopped, endedKept } = workerData;
 const versions = new Map();
 // Each version's locations by call path.
 const index = new Map();
+// The versions taken out, newest first: their counts and longest stall whole.
+let ended = [];
 let dirty = false;
 const keyOf = (version, frames) => version + "\n" + JSON.stringify(frames);
 const counts = (one, names) => names.every((name) => typeof one[name] === "number");
@@ -110,6 +121,8 @@ try {
       versions.set(one.version, one);
       for (const location of one.locations) index.set(keyOf(one.version, location.frames), location);
     }
+  if (Array.isArray(saved?.ended))
+    ended = saved.ended.filter((one) => typeof one?.version === "string").slice(0, endedKept);
 } catch {}
 
 function of(version) {
@@ -175,26 +188,33 @@ function add(line) {
   }
 }
 
-// Once taken, a version is never summarized again.
+// Once taken, a version is never summarized again. Its counts and longest
+// stall stay whole under ended: the summary the first mate hears names only
+// that stall's times, and its paging, waits, step and scheduling are what a
+// diagnosis of the version reads.
 function takeEarlier() {
-  const ended = [];
+  const summaries = [];
+  const takenAt = new Date().toISOString();
   for (const [version, tally] of versions) {
     if (version === current) continue;
     versions.delete(version);
     for (const location of tally.locations) index.delete(keyOf(version, location.frames));
     dirty = true;
     if (!tally.example) continue;
-    ended.push({ ...tally, locations: [...tally.locations].sort((a, b) => b.stallMs - a.stallMs) });
+    summaries.push({ ...tally, locations: [...tally.locations].sort((a, b) => b.stallMs - a.stallMs) });
+    const { locations, ...withoutLocations } = tally;
+    ended.unshift({ ...withoutLocations, takenAt });
   }
+  ended = ended.slice(0, endedKept);
   flush();
-  return ended;
+  return summaries;
 }
 
 function flush() {
   if (!dirty) return;
   dirty = false;
   try {
-    fs.writeFileSync(path + ".next", JSON.stringify({ versions: [...versions.values()] }), { mode: 0o600 });
+    fs.writeFileSync(path + ".next", JSON.stringify({ versions: [...versions.values()], ended }), { mode: 0o600 });
     fs.renameSync(path + ".next", path);
   } catch {}
 }
@@ -241,7 +261,7 @@ export class FreezeTally {
     try {
       this.worker = new Worker(TALLY_SOURCE, {
         eval: true,
-        workerData: { path, current, build, stopped: this.stopped },
+        workerData: { path, current, build, stopped: this.stopped, endedKept: ENDED_KEPT },
       });
     } catch {
       return;
@@ -283,7 +303,8 @@ export class FreezeTally {
   /**
    * Takes every version but the current one out of the tally and answers
    * the ones that had a stall, each with its locations most time first.
-   * Once taken, a version is never summarized again.
+   * Once taken, a version is never summarized again; the file keeps its
+   * counts and longest stall whole under `ended`, the newest first.
    */
   takeEarlier(): Promise<VersionSummary[]> {
     if (this.ended || !this.worker) return Promise.resolve([]);

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "freeze-tally-keeps-ended",
+      "reason": "Alpha-only freeze recorder: after a version's summary is taken at the next version's first start, the tally file keeps that version's counts and its longest stall whole for the newest 10 ended versions, so a diagnosis can still read that stall's paging, waits, step and scheduling. Nothing on screen changes and nothing is sent anywhere."
+    }
+  ]
+}
