@@ -37,6 +37,7 @@ import {
   processResources,
 } from "./processResources";
 import { processRoots } from "./processRoots";
+import { readSimulatorBoots } from "./simulatorBoots";
 import { clearableFolders, readTaskSpace } from "./taskSpace";
 import { folderOwners, prefixesOf, readWorkingFolders } from "./workingFolders";
 
@@ -61,6 +62,10 @@ export type ResourceSamplerOptions = {
   fseventsd?: () => Promise<FseventsdReading | undefined>;
   /** The machine programs and their open files (`readMachinePrograms`), given Linux's program names. */
   machines?: (names?: ReadonlyMap<number, string>) => Promise<Map<number, string[]> | null>;
+  /** The task each simulator among those machines was booted from (`readSimulatorBoots`). */
+  simulatorBoots?: (
+    machines: ReadonlyMap<number, readonly string[]>,
+  ) => Promise<Map<string, string>>;
   /** Monotonic, so a clock correction cannot make an old reading new. */
   now?: () => number;
   wait?: (ms: number) => Promise<unknown>;
@@ -279,12 +284,14 @@ export class ResourceSampler {
     if (diskTasks.length === 0) return none;
     const machines = await (this.options.machines ?? readMachinePrograms)(names).catch(() => null);
     if (!machines?.size) return none;
+    const boots = [...(await (this.options.simulatorBoots ?? readSimulatorBoots)(machines))];
     const tasks = await Promise.all(
       diskTasks.map(async ({ taskId, key, root, work, temp }) => ({
         taskId,
         ...(key ? { key } : {}),
         prefixes: await prefixesOf(work ? [work, temp] : [temp]),
         stops: readStops(root).stops.map((stop) => stop.command),
+        booted: boots.flatMap(([machine, bootedBy]) => (bootedBy === taskId ? [machine] : [])),
       })),
     );
     const tied = tiedMachines(machines, tasks);

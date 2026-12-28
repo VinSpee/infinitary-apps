@@ -154,16 +154,19 @@ describe("the task a machine counts as", () => {
 /**
  * The one-owner rule, checked across every case of a bounded world: three
  * open tasks, each tying the machine by any subset of its folder, its stop
- * and its name. The machine counts as a task's exactly when one task ties it,
- * and as that task's; otherwise it counts as no task's.
+ * and its name, and the machine booted from none of their shells or from any
+ * one. The machine counts as a task's exactly when one task ties it, and as
+ * that task's; otherwise it counts as no task's.
  */
 describe("bounded check: a machine counts as at most one task's", () => {
-  it("holds for all 512 combinations of three tasks' ties", () => {
+  it("holds for all 2,048 combinations of three tasks' ties", () => {
     const ids = ["0a1b2c3d", "4e5f6a7b", "8c9d0e1f"];
     const machine = "lab";
     const files = [`${CONTAINERS}/${machine}/rootfs.ext4`];
     let cases = 0;
-    for (let mask = 0; mask < 512; mask++) {
+    for (let mask = 0; mask < 2048; mask++) {
+      // The low nine bits are each task's folder, stop and name; the two above say whose shell booted it.
+      const bootedBy = ids[(mask >> 9) - 1];
       const tasks: TaskTies[] = ids.map((taskId, index) => {
         const bits = (mask >> (index * 3)) & 0b111;
         const work = `/work/${taskId}`;
@@ -172,9 +175,12 @@ describe("bounded check: a machine counts as at most one task's", () => {
           key: `INF-${index + 1}`,
           prefixes: [work],
           stops: bits & 0b010 ? [`container stop ${machine}`] : ["container system stop"],
+          booted: bootedBy === taskId ? [machine] : [],
         };
       });
-      const tied = ids.filter((_, index) => ((mask >> (index * 3)) & 0b111) !== 0);
+      const tied = ids.filter(
+        (taskId, index) => ((mask >> (index * 3)) & 0b111) !== 0 || bootedBy === taskId,
+      );
       const caseFiles = [
         ...files,
         ...ids.flatMap((taskId, index) =>
@@ -188,7 +194,7 @@ describe("bounded check: a machine counts as at most one task's", () => {
       const named = caseName
         ? [...caseFiles.slice(1), `${CONTAINERS}/${caseName}/rootfs.ext4`]
         : caseFiles;
-      // A stop names `lab`, so a case that renames the machine keeps `lab` open too.
+      // A stop or a boot names `lab`, so a case that renames the machine keeps `lab` open too.
       const held = caseName ? [...named, ...files] : named;
       const expected =
         tied.length === 1
@@ -199,7 +205,7 @@ describe("bounded check: a machine counts as at most one task's", () => {
       expect(tieMachine(held, tasks), `case ${mask}`).toEqual(expected);
       cases++;
     }
-    expect(cases).toBe(512);
+    expect(cases).toBe(2048);
   });
 });
 

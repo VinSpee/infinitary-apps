@@ -40,6 +40,7 @@ import { windowsBash } from "../pi/windowsBash";
 import type { LoadClaim, LoadReceipt, TaskLoad } from "../placed/loadLine";
 import { loadDiskWords, loadLargeWords, loadWaitWords } from "../placed/loadWords";
 import { claimShellGroup, type ShellGroups } from "../placed/shellGroups";
+import { simulatorBootMark } from "../placed/simulatorBoots";
 import { hostPlatform } from "../platform";
 import type { SecretAskInput } from "../secrets/asks";
 import type { SecretBringRequest } from "../secrets/bring";
@@ -532,6 +533,7 @@ export class AxiChannel {
         // A new task shell is not nested inside the program that started the app.
         ...(tools.load ? { INFINITARY_LOAD_HOLD: "" } : {}),
         ...(noPage ? { BROWSER: join(noPage, "xdg-open") } : {}),
+        ...(platform === "darwin" ? simulatorBootMark(taskId) : {}),
       },
       path: noPage ? [this.options.binDir, noPage] : [this.options.binDir],
     };

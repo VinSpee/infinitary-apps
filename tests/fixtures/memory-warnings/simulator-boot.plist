@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AbortOnUnknownIPC</key>
+	<true/>
+	<key>Bootstrap</key>
+	<dict>
+		<key>BinaryOrderPreference</key>
+		<string>arm64</string>
+		<key>CheckedAllocationsPosixSpawnFlagsGlobal</key>
+		<false/>
+		<key>Child</key>
+		<dict>
+			<key>DYLD_ROOT_PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>DYLD_SHARED_CACHE_DIR</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/Caches/com.apple.dyld</string>
+			<key>INFINITARY_TASK</key>
+			<string>f170631d</string>
+			<key>IPHONE_SHARED_RESOURCES_DIRECTORY</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>IPHONE_SIMULATOR_ROOT</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>IPHONE_TVOUT_EXTENDED_PROPERTIES</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/Library/Application Support/Simulator/extended_display.plist</string>
+			<key>LS_ENABLE_BUNDLE_LOCALIZATION_CACHING</key>
+			<string>1</string>
+			<key>PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/bin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/bin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/sbin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/sbin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/local/bin</string>
+			<key>SIMULATOR_ARCHS</key>
+			<string>arm64</string>
+			<key>SIMULATOR_AUDIO_DEVICES_PLIST_PATH</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/var/run/com.apple.coresimulator.audio.plist</string>
+			<key>SIMULATOR_AUDIO_SETTINGS_PATH</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/var/run/simulatoraudio/audiosettings.plist</string>
+			<key>SIMULATOR_BOOT_TIME</key>
+			<string>1798481878</string>
+			<key>SIMULATOR_CAPABILITIES</key>
+			<string>/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 17e.simdevicetype/Contents/Resources/capabilities.plist</string>
+			<key>SIMULATOR_DEVICE_NAME</key>
+			<string>iPhone 17</string>
+			<key>SIMULATOR_EXTENDED_DISPLAY_PROPERTIES</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/Library/Application Support/Simulator/extended_display.plist</string>
+			<key>SIMULATOR_FRAMEBUFFER_FRAMEWORK</key>
+			<string>/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/Platforms/iphoneos/Library/PrivateFrameworks/SimFramebuffer.framework/SimFramebuffer</string>
+			<key>SIMULATOR_HID_SYSTEM_MANAGER</key>
+			<string>/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/Platforms/iphoneos/Library/Frameworks/SimulatorHID.framework</string>
+			<key>SIMULATOR_HOST_HOME</key>
+			<string>/Users/me</string>
+			<key>SIMULATOR_LEGACY_ASSET_SUFFIX</key>
+			<string>iphone</string>
+			<key>SIMULATOR_LOG_ROOT</key>
+			<string>/Users/me/Library/Logs/CoreSimulator/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF</string>
+			<key>SIMULATOR_MAINSCREEN_HEIGHT</key>
+			<string>2532</string>
+			<key>SIMULATOR_MAINSCREEN_PITCH</key>
+			<string>460.000000</string>
+			<key>SIMULATOR_MAINSCREEN_SCALE</key>
+			<string>3.000000</string>
+			<key>SIMULATOR_MAINSCREEN_WIDTH</key>
+			<string>1170</string>
+			<key>SIMULATOR_MEMORY_WARNINGS</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/var/run/memory_warning_simulation</string>
+			<key>SIMULATOR_MODEL_IDENTIFIER</key>
+			<string>iPhone18,5</string>
+			<key>SIMULATOR_PRODUCT_CLASS</key>
+			<string>V159</string>
+			<key>SIMULATOR_ROOT</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>SIMULATOR_RUNTIME_BUILD_VERSION</key>
+			<string>24A434</string>
+			<key>SIMULATOR_RUNTIME_VERSION</key>
+			<string>27.0</string>
+			<key>SIMULATOR_SHARED_RESOURCES_DIRECTORY</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>SIMULATOR_UDID</key>
+			<string>72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF</string>
+			<key>SIMULATOR_VERSION_INFO</key>
+			<string>CoreSimulator 1174.21 - Device: iPhone 17 (72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF) - Runtime: iOS 27.0 (24A434) - DeviceType: iPhone 17e</string>
+			<key>XPC_SIMULATOR_LAUNCHD_NAME</key>
+			<string>com.apple.CoreSimulator.SimDevice.72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF</string>
+		</dict>
+		<key>ChildDefaults</key>
+		<dict>
+			<key>CFFIXED_USER_HOME</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>DYLD_FALLBACK_FRAMEWORK_PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/Frameworks</string>
+			<key>DYLD_FALLBACK_LIBRARY_PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/lib</string>
+			<key>HOME</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>TMPDIR</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/tmp/</string>
+		</dict>
+		<key>Paths</key>
+		<array>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/LaunchDaemons</string>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/LaunchAngels</string>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/Developer/Library/LaunchDaemons</string>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/Library/LaunchDaemons</string>
+		</array>
+		<key>Self</key>
+		<dict>
+			<key>CFFIXED_USER_HOME</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>DYLD_FALLBACK_FRAMEWORK_PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/Frameworks</string>
+			<key>DYLD_FALLBACK_LIBRARY_PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/lib</string>
+			<key>DYLD_ROOT_PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>DYLD_SHARED_CACHE_DIR</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/System/Library/Caches/com.apple.dyld</string>
+			<key>HOME</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>INFINITARY_TASK</key>
+			<string>f170631d</string>
+			<key>IPHONE_SHARED_RESOURCES_DIRECTORY</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>IPHONE_SIMULATOR_ROOT</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>IPHONE_TVOUT_EXTENDED_PROPERTIES</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/Library/Application Support/Simulator/extended_display.plist</string>
+			<key>LS_ENABLE_BUNDLE_LOCALIZATION_CACHING</key>
+			<string>1</string>
+			<key>PATH</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/bin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/bin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/sbin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/sbin:/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot/usr/local/bin</string>
+			<key>SIMULATOR_ARCHS</key>
+			<string>arm64</string>
+			<key>SIMULATOR_AUDIO_DEVICES_PLIST_PATH</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/var/run/com.apple.coresimulator.audio.plist</string>
+			<key>SIMULATOR_AUDIO_SETTINGS_PATH</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/var/run/simulatoraudio/audiosettings.plist</string>
+			<key>SIMULATOR_BOOT_TIME</key>
+			<string>1798481878</string>
+			<key>SIMULATOR_CAPABILITIES</key>
+			<string>/Library/Developer/CoreSimulator/Profiles/DeviceTypes/iPhone 17e.simdevicetype/Contents/Resources/capabilities.plist</string>
+			<key>SIMULATOR_DEVICE_NAME</key>
+			<string>iPhone 17</string>
+			<key>SIMULATOR_EXTENDED_DISPLAY_PROPERTIES</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/Library/Application Support/Simulator/extended_display.plist</string>
+			<key>SIMULATOR_FRAMEBUFFER_FRAMEWORK</key>
+			<string>/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/Platforms/iphoneos/Library/PrivateFrameworks/SimFramebuffer.framework/SimFramebuffer</string>
+			<key>SIMULATOR_HID_SYSTEM_MANAGER</key>
+			<string>/Library/Developer/PrivateFrameworks/CoreSimulator.framework/Resources/Platforms/iphoneos/Library/Frameworks/SimulatorHID.framework</string>
+			<key>SIMULATOR_HOST_HOME</key>
+			<string>/Users/me</string>
+			<key>SIMULATOR_LEGACY_ASSET_SUFFIX</key>
+			<string>iphone</string>
+			<key>SIMULATOR_LOG_ROOT</key>
+			<string>/Users/me/Library/Logs/CoreSimulator/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF</string>
+			<key>SIMULATOR_MAINSCREEN_HEIGHT</key>
+			<string>2532</string>
+			<key>SIMULATOR_MAINSCREEN_PITCH</key>
+			<string>460.000000</string>
+			<key>SIMULATOR_MAINSCREEN_SCALE</key>
+			<string>3.000000</string>
+			<key>SIMULATOR_MAINSCREEN_WIDTH</key>
+			<string>1170</string>
+			<key>SIMULATOR_MEMORY_WARNINGS</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/var/run/memory_warning_simulation</string>
+			<key>SIMULATOR_MODEL_IDENTIFIER</key>
+			<string>iPhone18,5</string>
+			<key>SIMULATOR_PRODUCT_CLASS</key>
+			<string>V159</string>
+			<key>SIMULATOR_ROOT</key>
+			<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+			<key>SIMULATOR_RUNTIME_BUILD_VERSION</key>
+			<string>24A434</string>
+			<key>SIMULATOR_RUNTIME_VERSION</key>
+			<string>27.0</string>
+			<key>SIMULATOR_SHARED_RESOURCES_DIRECTORY</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data</string>
+			<key>SIMULATOR_UDID</key>
+			<string>72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF</string>
+			<key>SIMULATOR_VERSION_INFO</key>
+			<string>CoreSimulator 1174.21 - Device: iPhone 17 (72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF) - Runtime: iOS 27.0 (24A434) - DeviceType: iPhone 17e</string>
+			<key>TMPDIR</key>
+			<string>/Users/me/Library/Developer/CoreSimulator/Devices/72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF/data/tmp/</string>
+			<key>XPC_SIMULATOR_LAUNCHD_NAME</key>
+			<string>com.apple.CoreSimulator.SimDevice.72C3D9BB-44D8-4C57-9B7F-82E4E3994DFF</string>
+		</dict>
+		<key>SimulatorRuntimeRoot</key>
+		<string>/private/var/run/com.apple.security.cryptexd/mnt/com.apple.iPhoneOS.SimulatorRuntime-v24.1.434.0.qVJI4E/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 27.0.simruntime/Contents/Resources/RuntimeRoot</string>
+	</dict>
+	<key>CrashOnSIGTERMTimeout</key>
+	<true/>
+	<key>ExtensionWatchdog</key>
+	<integer>0</integer>
+	<key>LogServiceLifecycle</key>
+	<true/>
+	<key>LogToFlatFile</key>
+	<true/>
+	<key>RequireDomainBinding</key>
+	<true/>
+	<key>SIGTERMTimeout</key>
+	<integer>3</integer>
+	<key>UseGuardMalloc</key>
+	<false/>
+</dict>
+</plist>

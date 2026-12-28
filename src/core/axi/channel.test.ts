@@ -867,6 +867,31 @@ describe("the task channel and the infinitary-browser-axi launcher", () => {
     expect(late.exitCode).toBe(0);
     expect(decode(late.stdout)).toMatchObject({ running: "click" });
   });
+
+  // Intent: a simulator a project's own runner boots from a task's shell counts
+  // toward that task, so each task's shell on a Mac hands simctl its own id.
+  it("hands simctl the task's own id on a Mac, and on no other computer", async () => {
+    const on = async (platform: NodeJS.Platform) => {
+      const channel = await AxiChannel.open({
+        spawner: forkChildProcess(fixture.entry),
+        binDir: BIN_DIR,
+        version: "9.9.9-test",
+        keysDir: join(scratchDir(`infinitary-axi-simctl-${platform}-`), "task-channel"),
+        platform,
+      });
+      channels.push(channel);
+      return channel;
+    };
+    const mac = await on("darwin");
+    expect(mac.grant("f170631d", {}).env).toMatchObject({
+      SIMCTL_CHILD_INFINITARY_TASK: "f170631d",
+    });
+    expect(mac.grant("ac297dc0", {}).env).toMatchObject({
+      SIMCTL_CHILD_INFINITARY_TASK: "ac297dc0",
+    });
+    const linux = await on("linux");
+    expect(linux.grant("f170631d", {}).env).not.toHaveProperty("SIMCTL_CHILD_INFINITARY_TASK");
+  });
 });
 
 // INF-775 piece 1, the captain's q1: one command on the task channel, discover then call.

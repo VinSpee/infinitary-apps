@@ -902,7 +902,7 @@ A pass that has not ended within the 5-second read limit is an unreadable table,
 A machine program runs a whole guest system, such as the Virtualization machine behind each of Apple's containers, a tart, Lima or UTM machine, or QEMU, Firecracker or Cloud Hypervisor on Linux (`src/core/placed/machinePrograms.ts`).
 The system's own launcher starts it, so it sits outside every task's tree and works in no task's folder.
 The memory reading lists this user's machine programs by name, and only their open files: `lsof -c` on a Mac, and on Linux each one's `/proc/<pid>/fd` links, named from the process table's own pass.
-One open task ties a machine when one of three facts holds (`src/core/placed/machineTies.ts`):
+One open task ties a machine when one of three facts holds (`src/core/placed/machineTies.ts`), or when a simulator was booted from its shell (`docs/helper/simulator-boots.md`):
 
 - **Its task folder.**
   One of the machine's open files, such as its disk or a shared folder, lies in the task's working copy or temporary folder.

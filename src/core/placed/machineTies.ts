@@ -6,7 +6,8 @@ import { type FolderIndex, folderIndex, tasksHoldingFiles } from "./workingFolde
  * machine is a program that runs a whole guest system, such as a Linux
  * container's or virtual machine's, which the system's own launcher starts, so
  * it sits outside every task's process tree. What ties it to a task is read
- * from the files it holds open, never from its arguments or environment.
+ * from the files it holds open and, for a simulator, from the mark its boot
+ * left (`simulatorBoots`), never from its arguments or environment.
  */
 
 /**
@@ -110,6 +111,8 @@ export type TaskTies = {
   prefixes: readonly string[];
   /** Its registered stops' commands (docs/leftover-programs.md, "Registering a stop"). */
   stops: readonly string[];
+  /** The machines its shell booted, by name (`readSimulatorBoots`). */
+  booted?: readonly string[];
 };
 
 export type MachineTie =
@@ -141,11 +144,13 @@ function holdsWord(text: string, word: string, nameCharacters: RegExp): boolean 
 const NAME_CHARACTER = /[a-z0-9._-]/;
 const WORD_CHARACTER = /[a-z0-9]/;
 
-/** Whether one task ties the machine by its registered stop or its name, whose machine names are `names`. */
+/** Whether one task ties the machine by its registered stop, its boot or its name, whose machine names are `names`. */
 function tiesByName(task: TaskTies, names: readonly string[]): boolean {
   // Its registered stop names the machine, which that stop shuts down at the close.
   if (names.some((name) => task.stops.some((stop) => holdsWord(stop, name, NAME_CHARACTER))))
     return true;
+  // Its shell booted the machine, so a stop that calls the project's own runner need not name it.
+  if (names.some((name) => task.booted?.includes(name))) return true;
   // Its name holds the task's key or code.
   const marks = [task.key, task.taskId].filter((mark): mark is string => Boolean(mark));
   return names.some((name) => marks.some((mark) => holdsWord(name, mark, WORD_CHARACTER)));
@@ -153,7 +158,7 @@ function tiesByName(task: TaskTies, names: readonly string[]): boolean {
 
 /**
  * The task a machine counts as: the one open task that ties it, by its task
- * folder, its registered stop or its name. A machine more than one task ties
+ * folder, its registered stop, its boot or its name. A machine more than one task ties
  * is shared and counts as no task's; one no task ties stays unclaimed.
  */
 export function tieMachine(

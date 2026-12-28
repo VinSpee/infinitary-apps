@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "runner-simulators-count-toward-task",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "Memory warnings count a simulator your project's own scripts booted toward the task that ran them",
+      "body": "On a Mac, an iPhone or iPad simulator that a project's own script boots with simctl boot from a task's shell now counts against that task in the memory warning and its Use row, even when the task's registered stop only calls the script. Before, it counted as programs not linked to open tasks unless the stop named the device. A simulator booted with simctl bootstatus -b or from Xcode still needs its device named in the stop.",
+      "noPicture": "No layout changes: the simulator's memory moves from programs not linked to open tasks to the task that booted it.",
+      "noDocsSite": "No docs site page describes memory warnings; the card explains the offer where it appears.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}
