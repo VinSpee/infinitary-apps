@@ -47,7 +47,15 @@ A shell with no channel, or a channel that does not answer, prints an error with
 The app listens on a port of this Mac's loopback (`127.0.0.1`) for the run.
 A task granted a tool gets its own key, a 256-bit secret written to a file only its owner can read (0600), as the one header line curl sends, in `userData/task-channel/` (`AppPaths.taskChannelDir`, 0700).
 The channel empties that folder when it opens and when it closes, so a run that was killed leaves no key that outlives the next start, and nothing is left in the system's temporary folder.
-The task's shell is told three things (`TaskShell` on the session spec, laid over the host's environment by `withTaskShell`): the address (`INFINITARY_AXI_ADDRESS`), the key's file (`INFINITARY_AXI_KEY`), never the key itself, and the version; on Windows it also carries the chosen Git Bash path (`INFINITARY_AXI_BASH`) for the `.cmd` launchers; and the launcher's folder goes first on its search path.
+The task's shell is told three things (`TaskShell` on the session spec,
+laid over the host's environment by `withTaskShell`):
+the address (`INFINITARY_AXI_ADDRESS`),
+the key's file (`INFINITARY_AXI_KEY`),
+never the key itself,
+and the version;
+on Windows it also carries the chosen Git Bash path (`INFINITARY_AXI_BASH`) for the `.cmd` launchers,
+and on a Mac the task's id for `simctl` (`docs/helper/simulator-boots.md`);
+and the launcher's folder goes first on its search path.
 A crewmate's shell also carries its commit name in `GIT_AUTHOR_*` and `GIT_COMMITTER_*`, resolved where its session opens (`withCommitName`, `src/core/workspace/commitName.ts`).
 Pi's own shell (`jobs/jobManager.ts`) and the Claude client, and so every command the client runs, carry it.
 A request names its task by its key alone: the app looks the key up by its digest, and a command reaches only the tools of the task whose key it holds; nothing in its arguments names a task.

@@ -9,8 +9,9 @@ Which of the project's own scripts booted it makes no difference, nor does wheth
   It takes no other name from it, since a script may hand its simulator a secret the same way.
 - The boot is a tie like the other three: a simulator a second open task also ties is shared, and one whose task has closed counts as no task's.
 
-Three boots leave no mark, so only the other facts tie such a simulator:
+Four boots leave no mark, so only the other facts tie such a simulator:
 
 - `simctl bootstatus -b` without a `simctl boot` before it, which hands no variable on;
 - a boot that never runs `simctl`, such as Xcode's own;
+- a boot inside a protected run, which starts outside the task's shell and keeps only a few variables (`docs/secrets.md`);
 - a device kept in another device set than the user's own, whose boot file the reading does not look for.
