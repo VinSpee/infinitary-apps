@@ -78,7 +78,7 @@ function harness() {
   const delegate = firstmateTaskTools({
     options: { supervisor: h.supervisor, tasks: h.tasks },
     turn: { replyFacts: {}, origin: "captain-turn" },
-    asks: { attach: () => {}, startOrigin: () => undefined },
+    asks: { attach: () => {}, startOrigin: () => undefined, actionFiles: () => [] },
     noteDelivery: () => {},
   } as unknown as FirstmateTaskToolsHost);
   const tools = piToolsOf(createTaskTools(delegate)) as unknown as {
