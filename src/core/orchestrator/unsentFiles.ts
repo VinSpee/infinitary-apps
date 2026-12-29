@@ -98,7 +98,12 @@ export async function unsentFilesRefusal(
     unsent.map(async (line) => {
       const ask = await keeperOf(tasks, line);
       const task = ask?.taskId ? tasks.get(ask.taskId) : undefined;
-      const ref = task ? task.key || task.id : undefined;
+      // A brief carries only the files `messageFiles` reads for its basis,
+      // which leaves out a message a refused steer attached: offered as the
+      // basis, such a task would be refused again with the same words.
+      const carries =
+        task && (await unsentFileLines(line, tasks.capture.messageFiles(task.id))).length === 0;
+      const ref = task && carries ? task.key || task.id : undefined;
       const message = ask && input.nameable(ask.id) ? ask.id : undefined;
       // i18n-exempt: a refusal served to the first mate, never shown to a person
       if (message && ref)
@@ -107,6 +112,9 @@ export async function unsentFilesRefusal(
       if (message) return `The captain's message ${message} keeps ${line}: name it in ask_id.`;
       // i18n-exempt: a refusal served to the first mate, never shown to a person
       if (ref) return `${ref} keeps ${line} with its message: name ${ref} as ${input.basisParam}.`;
+      // i18n-exempt: a refusal served to the first mate, never shown to a person
+      if (ask)
+        return `The captain's message keeping ${line} can no longer be named in ask_id, and no task was found whose brief would carry it: ask the captain to send it again, or leave its line out if the work does not need it.`;
       // i18n-exempt: a refusal served to the first mate, never shown to a person
       return `No message keeps an intact copy of ${line}: ask the captain to send it again, or leave its line out if the work does not need it.`;
     }),

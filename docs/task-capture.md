@@ -431,8 +431,9 @@ so an escalation is checked on the words and basis it inherits from the attempt 
 The refusal names the message keeping each such file,
 to name in `ask_id` while it can be named,
 and the task that message is attached to,
-to name as the basis;
-when no message keeps an intact copy,
+to name as the basis while that task's brief would carry the file,
+which leaves out a message only a refused steer attached;
+when neither way carries an intact copy,
 it says to ask the captain to send the file again or leave its line out.
 A pasted text file's own line is not checked there, since its full-text pointer rides in the words.
 A `steer_crewmate` carries the pictures of every message its `ask_id` names, in order and each once by digest (`AskCapture.actionPictures`), with the first mate's guidance, kept on its row the same way, so a set the captain sent over several messages reaches the crewmate whole.
