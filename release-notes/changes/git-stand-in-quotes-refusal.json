@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "git-stand-in-quotes-refusal",
+      "reason": "The own-git journey's failure quotes what answered in git's place, such as a managed Claude hook that refuses its command, instead of saying git answered nothing; it changes only how the project is checked, not the app."
+    }
+  ]
+}

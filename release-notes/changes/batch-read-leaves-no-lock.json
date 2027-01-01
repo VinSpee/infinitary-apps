@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "batch-read-leaves-no-lock",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A slow connection no longer stops batches for an hour",
+      "body": "When the app gave up on a slow download while it put your approved changes together, it could leave a lock behind that stopped every later try for up to an hour. Now the next try goes on at once.",
+      "noPicture": "This changes whether the next batch try works, not how any view looks.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

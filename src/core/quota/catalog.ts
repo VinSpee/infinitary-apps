@@ -123,6 +123,20 @@ function modelScope(
   return view.allModels;
 }
 
+/** The model group whose own limit bounds `modelId`, as the window names it ("opus"), when one does. */
+export function modelLimitOf(
+  provider: QuotaProviderView,
+  nowMs: number,
+  modelId: string,
+): string | undefined {
+  const row = routingRow(provider, nowMs);
+  const scope = row && modelScope(row, nowMs, modelId)?.scope;
+  // i18n-exempt: part of a name served to the first mate, never shown to a person
+  return scope?.startsWith("model:")
+    ? scope.slice("model:".length).split("+").join(" and ")
+    : undefined;
+}
+
 /** When the least headroom resets, or when the last spent bound with a known future reset does. */
 export function limitingResetOf(
   provider: QuotaProviderView,
@@ -161,30 +175,38 @@ function scopeResetOf(
 }
 
 /**
- * The room left in each model group of an account whose every limit names
- * its models (Antigravity's usage report), for a reader that has no
- * account-wide number to show: empty when an account-wide bound exists.
- * `group` is the window's model slug, families joined by "+".
+ * Each model group's limits for an account whose every limit names its
+ * models, so it has no account-wide number: the reading's own label for each
+ * ("session (Gemini)", "weekly (Gemini)", as its Settings row names them),
+ * since a spent five-hour limit and a spent week are different facts. A group
+ * with a limit nobody could read says nothing, as routing reads it.
  */
-export function modelGroupRooms(
+export function modelGroupLimits(
   provider: QuotaProviderView,
   nowMs: number,
-): { group: string; percent: number; resetsAtMs?: number }[] {
+): { id: string; label: string; percent: number; resetsAtMs?: number }[] {
   const row = routingRow(provider, nowMs);
   if (!row) return [];
   const view = providerScopes(row, nowMs);
   if (view.allModels) return [];
   return view.scopes.flatMap((scope) => {
-    const percent = scope.effectivePercentRemaining;
-    if (!scope.scope.startsWith("model:") || percent === undefined) return [];
-    const resetsAtMs = scopeResetOf(row, scope, nowMs);
-    return [
-      {
-        group: scope.scope.slice("model:".length),
-        percent,
-        ...(resetsAtMs !== undefined ? { resetsAtMs } : {}),
-      },
-    ];
+    if (!scope.scope.startsWith("model:") || scope.effectivePercentRemaining === undefined)
+      return [];
+    const bounds = new Set(scope.boundedBy);
+    return row.windows.flatMap(({ id, label, percentRemaining, resetsAtMs }) =>
+      bounds.has(id) && percentRemaining !== undefined
+        ? [
+            {
+              id,
+              label,
+              percent: percentRemaining,
+              ...(resetsAtMs !== undefined && Number.isFinite(resetsAtMs) && resetsAtMs > nowMs
+                ? { resetsAtMs }
+                : {}),
+            },
+          ]
+        : [],
+    );
   });
 }
 

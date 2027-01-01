@@ -69,6 +69,7 @@ class CardsRunJourney : Journey() {
         val send = requireVisible(By.res("card-action-send").enabled(true), "Send my picks, enabled")
         send.tapWhenStill()
         assertTrue("Send my picks left the run card up\n${dump()}", waitForGone(By.res("card-title").text(title), 15_000))
+        undoRunsOut()
         val rows = home("run-card-sent").getJSONArray("rows")
         val byIssue = (0 until rows.length()).map { rows.getJSONObject(it) }.associateBy { it.getInt("issue") }
         fun chosen(issue: Int): String? = byIssue[issue]?.let { row -> if (row.isNull("chosen")) null else row.getString("chosen") }

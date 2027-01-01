@@ -199,7 +199,7 @@ export const OPEN_CHANGE_TOOL = crewmateTool({
   label: "Open change",
   description: OPEN_CHANGE_TOOL_DESCRIPTION,
   parameters: Type.Object({
-    title: Type.String({ description: "The pull request's title" }),
+    title: Type.String({ description: "Title of the pull request" }),
     repository: Type.Optional(
       Type.String({
         description: `Project by name or owner/name: your task's own, or another the app manages, from the branch you pushed there (name it with branch), with body as its description. It becomes your current change: ${appTool("check_change")} and merge act there. An unmanaged project is refused.`,
@@ -279,7 +279,7 @@ export const SHOW_MERGE_CARD_TOOL = crewmateTool({
   description: showMergeCardToolDescription(),
   parameters: Type.Object({
     id: Type.String({
-      description: "The merge card's stable kebab-case id",
+      description: "Stable kebab-case id of the merge card",
     }),
     // A command's schema is only its help, read when needed, and a bare object
     // here left the shape unread, so it carries the whole shape.
@@ -693,11 +693,11 @@ export const GITHUB_WRITE_TOOL = crewmateTool({
       description:
         "Your project: /repos/{owner}/{repo}/... on GitHub, /projects/<url-encoded group/name>/... on GitLab or /repositories/{workspace}/{repo_slug}/... on Bitbucket (/rest/api/latest/projects/{KEY}/repos/{slug}/... on Bitbucket Data Center).",
     }),
-    body: Type.Optional(Type.String({ description: "The request's JSON text" })),
+    body: Type.Optional(Type.String({ description: "JSON text of the request" })),
     allowance: Type.Optional(
       Type.String({
         description:
-          "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a heard direction's d: id, an Already allowed card, or standing. It then goes once with no card; the app checks only that the yes stands. A yes the action gate kept lets only its own call run and passes no write. Never for an unsafe data reader, an integration, or another project outside the github.com sign-in.",
+          "Only for a write your task would keep, on your own project or through the github.com sign-in: a yes still standing whose words cover it - a confirmed direction's d: id, an Already allowed card, or standing. It then goes once with no card; the app checks only that the yes stands. A yes the action gate kept lets only its own call run and passes no write. Never for an unsafe data reader, a task that only answers, an integration, or another project outside the github.com sign-in.",
       }),
     ),
     reason: Type.Optional(

@@ -2,6 +2,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it } from "vitest";
+import { closeLoadLines } from "../../../tests/helpers/closeLoadLines";
 import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { runTaskAxiCli } from "../axi/cli";
@@ -47,9 +48,7 @@ const roomForOne: Extract<ResourceObservation, { status: "sampled" }> = {
 };
 
 const lines: LoadLine[] = [];
-afterEach(() => {
-  for (const line of lines.splice(0)) line.dispose();
-});
+afterEach(() => closeLoadLines(lines));
 
 function setup(scheduler: { on: boolean }) {
   const folder = scratchDir("scheduler-line-");

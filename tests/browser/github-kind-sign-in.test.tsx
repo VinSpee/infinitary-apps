@@ -23,7 +23,14 @@ const SIGN_IN: Card = {
   title: "Sign in to GitHub", // i18n-exempt: not shown, test data
   meta: "firstmate",
   body: "<p>Sign in to GitHub so the crew can open pull requests.</p>", // i18n-exempt: test data
-  actions: [{ id: "sign-in", label: "Sign in", default: true }], // i18n-exempt: test data
+  actions: [
+    {
+      id: "sign-in",
+      label: "Sign in", // i18n-exempt: test data
+      default: true,
+      effect: { kind: "open", target: "projects", signIn: "github" },
+    },
+  ],
   createdAt: 0,
 };
 

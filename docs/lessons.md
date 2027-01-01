@@ -35,6 +35,7 @@ An active task that builds in place and has a recorded conversation survives a r
   Every teacher reads it before a round.
 - `lessons/<subject>/progress.md`: the goal, skill states with dated evidence, words they use, what is next.
 - `lessons/parts/`: the tested board, progress, finish and quiz parts, copied from `.claude/skills/lessons/parts/` and pasted inline into each round, because a card cannot load a file.
+  At each sitting the teacher refreshes a part from the bundled copy when the workspace copy is unchanged since it was copied, so a fixed part reaches lessons already begun.
 - `lessons/<subject>/record.json`: typed calendar facts, the learner's goal, dated skill states, the subject task's key and the next practice goal.
 - `lesson-<subject>/`: the tested personal panel copied from `.claude/skills/personal-panel/parts/lesson/` after the first finished round, with its record path and title filled in.
 
@@ -68,7 +69,9 @@ A card the learner answered never comes back with buttons (`docs/card-threads.md
 The round's own script checks each answer against a key the teacher wrote, so the learner answering starts no model turn.
 It shows progress dots and an item count, a drawn board or number line, a feedback line, a hint button with one-step hints, a worked example after two misses and a finish screen with the first-try result and one next practice goal.
 The quiz part moves the right answer through every position and never twice in a row; the teacher writes choices of about equal length.
-It stages a compact `round` summary with `inf.stage`, which the footer choice carries to the teacher: items, first try, misses and hints.
+It stages a compact `round` summary with `inf.stage` at load and after each finished question, which the footer choice carries to the teacher.
+The summary holds items, first try, misses and hints, and staging it at load makes a press before any answer send `done` 0.
+The summary is staged with a resume function, so a card page that restarts (an app restart, the card put away and brought back) continues the round at its next question with the score kept.
 The footer is `Next round` and `Stop for today`; the first card of a subject asks the learner's goal, in a field named `goal`.
 `Stop for today` leaves a welcome-back card on the stack: the goal and skill chips marked learned, practising or next, with `Start today's lesson` and `Stop these lessons`.
 It stays until chosen and the task stays open, so a restart brings it back with no nudge or stall card.

@@ -1,6 +1,21 @@
 {
   "projectsAddressDiffers": "L’app a trouvé dans le dossier de ce projet une adresse différente de celle qu’elle a enregistrée.",
   "projectsAddressKept": "Tant que vous n’appliquez pas la modification, le projet garde son adresse enregistrée.",
+  "projectsAddressKeyCopies": "Avant la version {version}, Infinitary enregistrait une telle adresse avec sa clé, et vos modèles pouvaient la lire. Infinitary n’enregistre plus la clé, mais d’anciennes copies peuvent rester dans des conversations passées et des sauvegardes.",
+  "projectsAddressKeyFolder": "Dans le dossier, Git se connecte avec la même clé, donc mettez aussi l’adresse à jour à cet endroit.",
+  "projectsAddressKeyFolderMany": "Si un dossier contient encore sa clé, Git l’utilise pour se connecter, donc mettez aussi l’adresse à jour à cet endroit.",
+  "projectsAddressKeyInFolder": "L’adresse dans votre dossier {project} contient un mot de passe ou un jeton d’accès.",
+  "projectsAddressKeyMany": "Les adresses de ces projets contenaient un mot de passe ou un jeton d’accès.",
+  "projectsAddressKeyReplace": "Remplacez la clé sur {place}, et ces copies seront sans danger.",
+  "projectsAddressKeyReplaceEach": "Remplacez chaque clé sur le site qui héberge son projet, et ces copies seront sans danger.",
+  "projectsAddressKeyTitle": "Remplacez la clé dans l’adresse de {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Remplacez la clé dans l’adresse de {count} projet",
+    "many": "Remplacez les clés dans les adresses de {count} projets",
+    "other": "Remplacez les clés dans les adresses de {count} projets"
+  },
+  "projectsAddressKeyWasSaved": "L’adresse enregistrée pour {project} contenait un mot de passe ou un jeton d’accès.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} tâche de {project} se fait désormais en local, sans demande de tirage.",
@@ -23,6 +38,7 @@
   "projectsFolderNotBundled": "{path} n’a pas pu être empaqueté : {reason}.",
   "projectsForgeAccountUpdate": "{name} doit être mis à jour avant de pouvoir travailler sur un projet qui utilise l’un de plusieurs comptes sur son hébergeur de code.",
   "projectsHost": "l’hébergeur du projet",
+  "projectsLeftCopyStays": "La copie de travail que cette tâche a laissée dans {copy} appartient à un autre dépôt et n’a pas pu être enregistrée puis supprimée d’abord, la tâche n’a donc pas démarré : {error}",
   "projectsMoveAfterNew": "Un projet à part ({key})",
   "projectsMoveAfterRevive": "De nouveau son propre projet ({key})",
   "projectsMoveApply": "Appliquer le déplacement",
@@ -140,7 +156,7 @@
   "projectsSetupWorkLead": "« Démarrer » ajoute {name} à vos projets et un équipier commence le travail. Rien ne change tant que vous n’avez pas cliqué sur « Démarrer ».",
   "projectsSetupWorkLeadInto": "« Démarrer » ajoute le dépôt {name} à {project} (clé {key}) et un équipier commence le travail. Rien ne change tant que vous n’avez pas cliqué sur « Démarrer ».",
   "projectsSetupWorkStart": "Démarrer",
-  "projectsSetupWorkSuggested": "Réglages suggérés · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Réglages suggérés\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} dans un clone de {name} ?",
   "projectsSetupWorkTitleFolder": "{work} dans {name} ?",
   "projectsSetupWorkTitleNew": "{work} dans un nouveau projet ?",

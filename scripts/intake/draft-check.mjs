@@ -631,7 +631,7 @@ export function checkDraft({
       const expected = renderBugWelcome({ author: to, reproducedOn, seen, repo, pagePath });
       const [line, body, mark] = expected.split("\n\n");
       const said = normalized.split(/\n{2,}/).map((p) => p.trim());
-      // One paragraph before the mark answers a comment that says a shipped fix did not work.
+      // What the one paragraph before the mark may say is the send task's to judge ("Which bugs the crew takes"); only its place is checked here.
       const answered = allowAnswerParagraph && said.length === 4 && said[0] === line && said[1] === body && said[3] === mark;
       if (normalized !== expected && !answered) refuse(`A bug's pull-request-welcome reply is word for word the page's. Expected: ${expected}`);
     }

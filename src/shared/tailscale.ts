@@ -2,6 +2,8 @@ import { z } from "zod";
 
 /** Tailscale admin console DNS page (MagicDNS and HTTPS certificates). */
 export const TAILSCALE_CONSOLE_DNS_URL = "https://login.tailscale.com/admin/dns";
+/** Tailscale admin console access page, whose file holds who may use Funnel. */
+export const TAILSCALE_CONSOLE_ACCESS_URL = "https://login.tailscale.com/admin/acls/file";
 /** Where a person gets the Tailscale app for the computer they read this on. */
 export const TAILSCALE_DOWNLOAD_URL = "https://tailscale.com/download";
 
@@ -44,6 +46,17 @@ export const tailscaleStatusSchema = z.strictObject({
   error: z.string().max(500).optional(),
 });
 export type TailscaleStatus = z.infer<typeof tailscaleStatusSchema>;
+
+/** What `infinitary tailscale` asks at the local door (docs/run.md, "Tailscale by command"). */
+export const tailscaleCommandSchema = z.strictObject({ ask: z.enum(["on", "off", "status"]) });
+export type TailscaleCommandAsk = z.infer<typeof tailscaleCommandSchema>["ask"];
+
+/** What the door answers: built-in Tailscale as it stands, or the refusal's words and its next step. */
+export const tailscaleCommandAnswerSchema = z.union([
+  z.strictObject({ status: tailscaleStatusSchema }),
+  z.strictObject({ refused: z.string().max(2_000), help: z.string().max(2_000).optional() }),
+]);
+export type TailscaleCommandAnswer = z.infer<typeof tailscaleCommandAnswerSchema>;
 
 export const DEFAULT_TAILSCALE_STATUS: TailscaleStatus = {
   enabled: false,

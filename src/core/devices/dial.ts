@@ -32,6 +32,7 @@ import {
 } from "@shared/devices";
 import { isTailscaleDialTarget } from "@shared/tailscale";
 import { WebSocket } from "ws";
+import { MESSAGE_COMPRESSION } from "../connection/messageCompression";
 import { createKeyIdentity, peerPin } from "./identity";
 import { relayedStream, relayFor } from "./relay";
 
@@ -888,7 +889,7 @@ export async function dialHome(grant: DeviceGrant, options: DialOptions = {}): P
   options.reached?.(at);
   return new WebSocket(homeSocketUrl(at, CONNECTION_PATH), {
     createConnection: () => socket,
-    perMessageDeflate: false,
+    perMessageDeflate: MESSAGE_COMPRESSION,
     maxPayload: CONNECTION_MAX_FRAME_BYTES,
   });
 }

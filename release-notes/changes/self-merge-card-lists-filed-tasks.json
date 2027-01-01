@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "self-merge-card-lists-filed-tasks",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card for a change that merges on its own lists the tasks filed from it",
+      "body": "When a change merges without your click, its card now shows the tasks filed for what it left open under Filed while working on this, as a card with a Merge button does. The list stays current until you close the card: a task filed after the merge joins it, and one that closes leaves it.",
+      "noPicture": "The card gains a list that merge cards with a button already show; its look is the same.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

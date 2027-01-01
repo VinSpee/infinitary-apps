@@ -3,6 +3,14 @@
    follows the room notices need, and dissolves over --dur-slow on close. */
 
 .fm-gate {
+  /* The band is wider than the input, so on the input's own foot in a short
+     window it would lie over the side panels, open or collapsed, and take
+     their presses. It gives up less of its foot: the whole share from a
+     720px page down, none from 864px up. */
+  --gate-floor: max(
+    var(--prompt-floor),
+    calc(var(--space-9) - clamp(0px, 864px - 100vh, 144px) * 84 / 144)
+  );
   /* A window overlay like the card layer: the character and the input are
      window-centred, so the caption must be too - never the stage's centre,
      which an unpaired rail shifts. The width still follows the stage. */
@@ -14,7 +22,7 @@
     calc(50% + 56px),
     calc(
       100% -
-      var(--prompt-floor) -
+      var(--gate-floor) -
       var(--last-turn-lane) -
       var(--prompt-height) -
       var(--space-2) -
@@ -23,7 +31,7 @@
   );
   /* The last turn hangs at the hidden input's foot (--last-turn-lane); the
      band ends above it so the caption never draws under those words. */
-  bottom: calc(var(--prompt-floor) + var(--last-turn-lane));
+  bottom: calc(var(--gate-floor) + var(--last-turn-lane));
   transform: translateX(-50%);
   width: min(900px, calc(100cqw - 2 * var(--space-4)));
   display: flex;
@@ -265,8 +273,18 @@
 /* The empty-stage greeting (INF-9573; docs/first-launch.md): sits in the
    gate caption's band under the first mate, with four outcome starters and
    the quieter kunchenguid/firstmate line behind a thin divider. No last
-   turn exists while firstTurnAt is null, so the band uses that room too. */
+   turn exists while firstTurnAt is null, so the band uses that room too.
+   Where the band is too short for every row, as while the Diagnostics
+   notice raises the input, StageGreeting writes --stage-greeting-lift and
+   the band's top and the first mate (HomeMate.tsx) rise by it together. */
 .fm-stage-greeting {
+  top: calc(
+    min(
+      calc(50% + 56px),
+      calc(100% - var(--gate-floor) - var(--prompt-height) - var(--space-2) - var(--space-9))
+    ) -
+    var(--stage-greeting-lift, 0px)
+  );
   bottom: calc(var(--prompt-floor) + var(--prompt-height) + var(--space-3));
 }
 

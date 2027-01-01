@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import {
   isSearchService,
@@ -146,7 +147,7 @@ export function WebSearchSection({ accountsKey }: { accountsKey: string }) {
               id={`web-search-${row.id}`}
               error={save.errors?.[row.id]}
               title={name}
-              description={`${words.uses()} · ${words.where()}`}
+              description={`${words.uses()}${FACT_GAP}${words.where()}`}
               detail={
                 isSearchService(row.id) ? (
                   <ServiceDetail

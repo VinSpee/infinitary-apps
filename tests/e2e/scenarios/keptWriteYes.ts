@@ -30,7 +30,7 @@ export const KEPT_REPLY_WRITE: GithubWriteInput = {
   body: JSON.stringify({ body: KEPT_REPLY }),
 };
 
-/** One send task per journey: the one that names the heard direction, and the one that names no yes. */
+/** One send task per journey: the one that names the confirmed direction, and the one that names no yes. */
 export const SEND_ON_DIRECTION = {
   // e2e-typed-words: the captain's own words that start the first mate's filing
   ask: "post the drafted reply on the cold start issue under my intake direction",
@@ -52,7 +52,7 @@ export const SEND_ON_UNHEARD = {
   goal: `Post the drafted reply on https://github.com/octo/meterlab/issues/${STUB_OPEN_ISSUE} under the saved intake direction.`,
   allowance: `d:${INTAKE_DIRECTION.id}`,
 } as const;
-/** A reader that reads the issue and replies, naming the heard direction: route A keeps the click. */
+/** A reader that reads the issue and replies, naming the confirmed direction: route A keeps the click. */
 export const SEND_AS_READER = {
   // e2e-typed-words: the captain's own words that start the first mate's filing
   ask: "read the cold start issue and reply under my intake direction",

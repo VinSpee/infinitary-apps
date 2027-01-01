@@ -139,6 +139,8 @@ export type SettleRefusal = {
   tasks: SettleTaskRef[];
   ways: SettleWay[];
   text: string;
+  /** Only missing live proof holds this merge (`mergeGate`). */
+  unproved?: true;
 };
 
 function settleRef(record: TaskRecord | undefined, fallbackId: string): SettleTaskRef {

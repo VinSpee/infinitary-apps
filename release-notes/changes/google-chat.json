@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "google-chat",
+      "kind": "feature",
+      "area": "settings",
+      "title": "Your crew can read and send Google Chat messages",
+      "body": "The Google row now reaches Google Chat. Your crew can find your spaces and direct messages, see who is in one, read and search messages, and send a message to a space, a thread or one person. A mention notifies the person you name. Each send asks you first, and Allow for the rest of this task covers one space or one person. No action edits or deletes a message. If you use Google already, press Sign in again on its row to add Google Chat. To send, give your Google Cloud project a Chat app: Integrations, on the docs site, has the steps.",
+      "picture": {
+        "dark": "google-chat-dark.webp",
+        "light": "google-chat-light.webp",
+        "alt": "The Google row's Google Chat actions in Settings → Integrations: Find Chat conversations, List a Chat conversation's members, Read Chat messages and Search Chat messages, each at Google asks, and Send a Chat message at Asks you"
+      },
+      "docsSite": ["integrations", "manage-in-your-organization"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

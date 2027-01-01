@@ -62,6 +62,7 @@ With two projects or more, **Filter** at the right of the top bar focuses the ph
 
 - **Home** shows your cards, one at a time; swipe to the next.
   Answer a card on the phone as you would on your computer.
+  After a tap that closes a card, **Undo** waits 4 seconds there too, and leaving the app sends your choice at once; see [Taking back a choice](/cards-and-decisions/#taking-back-a-choice).
   **Critique**, **Advise** and **Review carefully** have their small arrow there too: tap it, or hold the button, to choose the model.
   When a card asks you to sign in on a task's browser, you can do that on the phone too; see [From your phone or tablet](/the-crews-browser/#from-your-phone-or-tablet).
 - **Tasks** lists your tasks in the same groups as your computer, such as **Waiting on you**, **Working** and **Queued**.
@@ -95,7 +96,7 @@ It is off by default and saved on that iPhone or iPad only.
 - Swipe the other way to put a note aside, press the card's single other button, or open a menu above the arrows when the card has more than one other button or a red choice.
 - A swipe alone never presses a red choice, a choice answered on your computer, a Secrets action, or a default with an unanswered required question.
 - A bookmark slides out from behind the card and names the choice before you let go; when a swipe cannot decide, the reason shows at the top of the screen in place of the tabs.
-- **Undo** holds a swiped answer on your phone for 4 seconds before sending it.
+- **Undo** holds a swiped answer on your phone for 4 seconds before sending it, as it does a tapped one.
 
 With **Swipe to decide** on, use the arrows under the card or the count menu to move between cards without answering them.
 
@@ -133,6 +134,7 @@ With several computers, **Yours** lists the themes from each of them, and the on
 
 Settings → Appearance → **Group crew animation** on your iPhone or iPad is its own.
 Choose **By computer**, **By project** or **No grouping**, which seats every crewmate around your first mate.
+**By computer** also gives the crew in cloud sandboxes a group for each provider, such as **E2B**.
 Your computer and your other devices keep their own choice, and a crewmate on a computer out of reach stays with that computer.
 It starts with your computer's choice.
 
@@ -201,6 +203,8 @@ The phone's Settings has two sides, chosen at its top.
 **First mate** holds your computer's settings: its row, then **Projects**, **Intelligence**, **Runbooks**, **Usage**, **Automation**, **Integrations** and **Community**, in your computer's own words.
 Your computer's page also says what this phone can do there, shows Infinitary on that computer and holds **Tailscale in this app**.
 **Community** has three sides: **Find** searches the runbooks and panels people share, **Added** updates or removes the ones you added, and **Mine** shares what you made or takes it back.
+In **Mine**, a shared item says which copy changed since you last shared it: yours, the one on GitHub, or both.
+**What changed** tells it in words, and **Bring it in** or **Bring together** starts a crewmate that asks you on a card before your copy changes.
 Under **Find**, press an item to open its page, with what is in it, a panel's picture, its versions and **Report**.
 Adding, sharing and taking back each ask you on a card first, the same card as on your computer.
 **This phone** (**This iPad** on an iPad) holds the device's own: **Notifications**, **Appearance**, **Secrets approvals** and **About**, with the app's version and our privacy policy.

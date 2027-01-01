@@ -1,11 +1,14 @@
+import { spawn } from "node:child_process";
 import { existsSync, readFileSync, readlinkSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { LOCK_HOLDER_FILE } from "../../src/core/helper/runHolder";
 import { HOST_CARD_PRIORITY } from "../../src/core/orchestrator/hostCards";
 import { CardStore } from "../../src/core/storage/cardStore";
 import { openDatabase } from "../../src/core/storage/db";
 import { START_HERE_ARG } from "../../src/main/besideRun";
 import { RUN_MARKER, RunMarkerSchema } from "../../src/main/runCommand";
+import { COMMAND_STOP_WORDS } from "../../src/renderer/src/settings/commandStopWords";
 import { runLabelOf } from "../../src/shared/codeNames";
 import { COMMAND_NOTICE_WORDS } from "../../src/shared/commandNotice";
 import * as m from "../../src/shared/i18n/messages.generated";
@@ -14,13 +17,15 @@ import { seedMockModelCatalog } from "./accountFixtures";
 import { type LaunchedApp, launchApp } from "./launch";
 import { mockModelsJson } from "./mockModels";
 import { startMockProvider } from "./mockProvider";
+import { leaveRunBehind } from "./powerLossRun";
 import {
   afterStandIn,
   type ServiceManagerStandIn,
   serviceManagerStandIn,
 } from "./serviceManagerStandIn";
+import { settingRow, settingsSection } from "./settings";
 import { shownCard } from "./stack";
-import { pressKey } from "./windowKeys";
+import { pressKey, runFromSearch } from "./windowKeys";
 
 /**
  * Promised result (issue #2940): on a computer whose background run keeps being ended, or never
@@ -155,3 +160,53 @@ for (const how of ["is ended every time", "never launches"] as const)
       await provider.close();
     }
   });
+
+/**
+ * Promised result (issue #3919): a power loss leaves the run's record and lock behind, and after
+ * the restart their number belongs to another program. Opening Infinitary starts the first mate,
+ * and Stop in Settings stops that one, never the other program.
+ */
+test("the first mate starts over a record and lock a power loss left, and Stop spares the program with their number", async () => {
+  test.setTimeout(240_000);
+  const provider = await startMockProvider();
+  const other = spawn("sleep", ["600"], { stdio: "ignore" });
+  let opened: LaunchedApp | null = null;
+  try {
+    const userDataDir = seededDataDir(provider.port);
+    const homeDir = scratchDir("infinitary-power-loss-home-");
+    const manager = serviceManagerStandIn(homeDir);
+    standIn = manager;
+    leaveRunBehind(userDataDir, other.pid as number);
+
+    opened = await launchApp({
+      userDataDir,
+      homeDir,
+      env: { ...manager.env, INFINITARY_WINDOW_STARTS_RUN: "1" },
+    });
+    const { page } = opened;
+    await expect(shownCard(page, CARD_TITLE)).toBeVisible({ timeout: 90_000 });
+    await expect(page.locator("[data-command-stopped]")).toHaveCount(0);
+    expect(manager.runs(LABEL)).toHaveLength(1);
+    // The new run keeps its birth in both, so it never reads as old once the clock is set.
+    const [run] = manager.runs(LABEL);
+    for (const file of [RUN_MARKER, LOCK_HOLDER_FILE])
+      expect(JSON.parse(readFileSync(join(userDataDir, file), "utf8")), file).toMatchObject({
+        pid: run,
+        birth: expect.stringMatching(/^(mac|linux):./),
+      });
+
+    await runFromSearch(opened.app, page, "settings.open");
+    await expect(settingsSection(page, "general")).toBeVisible();
+    const stop = settingRow(page, "stop-command").getByRole("button");
+    await pressKey(stop, "Enter");
+    await expect(stop).toContainText(COMMAND_STOP_WORDS.confirm);
+    await pressKey(stop, "Enter");
+    await expect(noticeOver(page)).toBeVisible({ timeout: 60_000 });
+    await expect.poll(() => manager.exits(LABEL)).toEqual([0]);
+    expect([other.exitCode, other.signalCode]).toEqual([null, null]);
+  } finally {
+    await opened?.close();
+    other.kill("SIGKILL");
+    await provider.close();
+  }
+});

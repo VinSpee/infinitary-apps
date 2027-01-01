@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "journey-report-background-pause",
+      "reason": "Four journeys that read a crewmate's report wait for the report itself, so a command slow enough to go on in the background no longer fails them on a busy test computer. No shipped behavior changed."
+    }
+  ]
+}

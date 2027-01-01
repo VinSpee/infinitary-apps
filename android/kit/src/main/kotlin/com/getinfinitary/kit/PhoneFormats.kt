@@ -2,6 +2,7 @@ package com.getinfinitary.kit
 
 import java.text.NumberFormat
 import java.time.Instant
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.chrono.IsoChronology
 import java.time.format.DateTimeFormatter
@@ -113,6 +114,20 @@ object PhoneFormats {
     /** The time of day: `3:12 PM`. */
     fun time(at: Double, zone: ZoneId = ZoneId.systemDefault()): String =
         DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(instant(at).atZone(zone))
+
+    /**
+     * A 24-hour clock reading (`03:00`) in the person's own form, `3:00 AM`, whatever zone it was picked in; null for
+     * anything else in its place.
+     */
+    fun clockReading(reading: String): String? =
+        clockTime(reading)?.let { DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(it) }
+
+    /** A time of day as a 24-hour clock reading, in the plain digits the computer reads whatever the phone's language. */
+    fun clockReading(hour: Int, minute: Int): String = listOf(hour, minute).joinToString(":") { it.toString().padStart(2, '0') }
+
+    /** A 24-hour clock reading as a time of day; null for anything else in its place. */
+    fun clockTime(reading: String): LocalTime? =
+        reading.takeIf { Regex("[0-9]{2}:[0-9]{2}").matches(it) }?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
 
     /** The date and the time of day: `Oct 5, 2026, 3:12 PM`. */
     fun dateTime(at: Double, zone: ZoneId = ZoneId.systemDefault()): String =

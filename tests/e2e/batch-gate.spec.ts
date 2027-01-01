@@ -150,7 +150,7 @@ test("batch waiting, running and paused stay distinct from own checks in the sta
       expect(task.workPosture).toEqual({ state: "active", reason: "checks", batch });
       const row = nowRow(page, task.key);
       await expect(row.locator("[data-task-mark]")).toHaveAttribute("data-task-wait", "batch");
-      await expect(row.locator("[data-now-word]")).toHaveText(` · ${ROW_WORDS.batch}`);
+      await expect(row.locator("[data-now-word]")).toHaveText(`\u2003${ROW_WORDS.batch}`);
       expect(await nowRowGroup(page, task.key)).toBe("working");
       await focusOn(row);
       await expect(rowSummary(page).locator("[data-task-fact=status]")).toHaveText(
@@ -165,7 +165,7 @@ test("batch waiting, running and paused stay distinct from own checks in the sta
       "checks",
     );
     await expect(nowRow(page, checks.key).locator("[data-now-word]")).toHaveText(
-      ` · ${ROW_WORDS.checks}`,
+      `\u2003${ROW_WORDS.checks}`,
     );
     expect((await emberRing(page)).ember).toBe(0);
     await test.info().attach("batch and checks public task readings", {

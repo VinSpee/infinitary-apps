@@ -63,6 +63,7 @@ Er hält innerhalb weniger Sekunden an und macht nichts rückgängig, was er sch
 Bei deiner Nachricht steht dann **Unterbrochen** und daneben **Erneut versuchen**, womit dein erster Offizier sie noch einmal bekommt.
 Wenn dein erster Offizier 3 Minuten lang nichts gesagt hat, sagt das eine Zeile unter dem Nachrichtenfeld, mit einer Schaltfläche **Unterbrechen**.
 Die Apps für iPhone, iPad und Android haben dieselbe Schaltfläche, dieselbe Zeile und **Erneut versuchen**.
+Solange auf deinem Telefon eine Karte zu sehen ist, tipp auf das Nachrichtenfeld, damit die Schaltfläche erscheint.
 
 ### Bilder und Dateien hinzufügen {#add-pictures-and-files}
 

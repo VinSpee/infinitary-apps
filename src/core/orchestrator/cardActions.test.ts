@@ -19,6 +19,7 @@ import {
 import type { IntegrationAllowance, IntegrationAsk, WriteAsk } from "@shared/writeAsk";
 import type { AxiError } from "axi-sdk-js";
 import { describe, expect, it, vi } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import {
   endTurn,
   type FakeCrewmate,
@@ -911,14 +912,17 @@ describe('Yes, and make it standing on a crewmate\'s kept write (docs/forge.md, 
       ["post-replies", "meter"],
       ["other-replies", "other"],
     ] as const)
-      knowledge.directions.change({
-        op: "add",
-        id,
-        scope,
-        text: "Post replies to reporters",
-        reason: "The captain said so.",
-        heard: { from: "turn" },
-      });
+      knowledge.directions.change(
+        {
+          op: "add",
+          id,
+          scope,
+          text: "Post replies to reporters",
+          reason: "The captain said so.",
+          heard: { from: "turn" },
+        },
+        CONFIRMED,
+      );
     h.supervisor.cardActions.act(h.card.id, STANDING_YES_ACTION_ID);
     await tick();
 

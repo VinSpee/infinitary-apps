@@ -183,7 +183,11 @@ export async function homeAt(
     // Infinitary open there already answers this computer with a link: connect to it instead.
     const link = await reach.askLink(address);
     if ("refusal" in link) return stop(link.refusal, reachOf(link.reach));
-    if ("link" in link || link.none === COMPUTER_LINK_NONE.tooOld)
+    if (
+      "link" in link ||
+      link.none === COMPUTER_LINK_NONE.tooOld ||
+      link.none === COMPUTER_LINK_NONE.organization
+    )
       return { asks: "runs", address, name: computer };
     // Only an account with no Infinitary open goes on: any other answer means one may run there.
     if (link.none !== COMPUTER_LINK_NONE.notOpen) return stop(linkNoneStop(link.none));
@@ -331,6 +335,8 @@ function linkNoneStop(none: ComputerLinkNone): HomeAtRefusal {
       return "no-curl";
     case COMPUTER_LINK_NONE.controls:
       return "controls";
+    case COMPUTER_LINK_NONE.worksFor:
+      return "already-joined";
     default:
       return "no-link";
   }

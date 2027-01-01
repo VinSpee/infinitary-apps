@@ -75,7 +75,7 @@ import XCTest
         // INF-1122: actual Cards accessibility readings, including note and staged chart.
         let complete = NSPredicate(format: "SELF MATCHES %@", phoneAnsweredFormPattern)
         XCTAssertTrue(complete.evaluate(with: "3 of 3 picked"))
-        XCTAssertTrue(complete.evaluate(with: "3 of 3 picked · 1 changed"))
+        XCTAssertTrue(complete.evaluate(with: "3 of 3 picked, 1 changed"))
         XCTAssertFalse(complete.evaluate(with: "3 of 3 answered"), "No card counts in \"answered\" since INF-8777")
         XCTAssertFalse(complete.evaluate(with: "2 of 3 picked"))
         XCTAssertFalse(complete.evaluate(with: "2 of 3 answered"))

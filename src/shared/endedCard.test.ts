@@ -89,7 +89,7 @@ describe("an ended card's Close", () => {
   test("reads Close in English, as it always did", () => {
     expect(endedCloseOf()).toMatchObject({
       label: "Close",
-      restWords: "Close · nothing on it waits on you",
+      restWords: "Close\u2003nothing on it waits on you",
       closesTask: false,
     });
   });
@@ -98,7 +98,7 @@ describe("an ended card's Close", () => {
     const fromEnglishHome = endedCloseOf();
     expect(inLanguage("fr", () => wordedNoteDone(fromEnglishHome))).toEqual({
       label: "Fermer",
-      restWords: "Fermer · rien n’y attend plus de vous",
+      restWords: "Fermer\u2003rien n’y attend plus de vous",
     });
   });
 });

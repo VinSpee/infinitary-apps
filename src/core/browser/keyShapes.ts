@@ -1,4 +1,6 @@
+import { KEY_FORMATS } from "@shared/keyFormats";
 import { hideKeys, KEY_HIDDEN } from "../keyFormats";
+import { HiddenValues } from "./hiddenValues";
 import type { BrowserNode } from "./outline";
 import { hideCodesAmongWords, namesCodes, PageCodes } from "./recoveryCodes";
 
@@ -9,9 +11,10 @@ import { hideCodesAmongWords, namesCodes, PageCodes } from "./recoveryCodes";
  * developer console's new app keys, as plain text in no issuer's format.
  *
  * Only the words a page shows are judged here - text, names, values,
- * titles, a dialog's message. The addresses the browser reports, the
- * page's own and a link's, keep their own rule (bare, and a known format
- * hidden): they name pages the crewmate moves between and reports.
+ * titles, a dialog's message. No shape is judged in an address the browser
+ * reports, the page's own, a link's or a request's: it names a page the
+ * crewmate moves between and reports. It hides a known format, and what the
+ * words hid (`hiddenValues.ts`).
  *
  * A shape is a floor, never a claim: it tells no key from an identifier
  * shaped like one, so an id may read hidden, and a key that reads like
@@ -93,8 +96,22 @@ export function namesKey(text: string): boolean {
   return KEY_LABEL.test(text);
 }
 
-function hideRuns(text: string, labelled: boolean): string {
-  return text.replace(RUN, (run) => (keyShaped(run, labelled) ? KEY_HIDDEN : run));
+function hideRuns(text: string, labelled: boolean, found?: (key: string) => void): string {
+  return text.replace(RUN, (run) => {
+    if (!keyShaped(run, labelled)) return run;
+    if (found) for (const key of keysIn(run, labelled)) found(key);
+    return KEY_HIDDEN;
+  });
+}
+
+/** A run hidden whole, and the keys it holds: a setting's, after its name, or a path's own pieces. */
+function keysIn(run: string, labelled: boolean): string[] {
+  const setting = SETTING.exec(run);
+  return [
+    run,
+    ...(setting ? [run.slice(setting[0].length)] : []),
+    ...run.split(/[/=]+/).filter((piece) => keyShaped(piece, labelled)),
+  ];
 }
 
 /**
@@ -104,25 +121,27 @@ function hideRuns(text: string, labelled: boolean): string {
  * when the words come just after a key's label; words that name a key judge
  * their own runs as labelled too, as in `API key: ...`. `codes` are those
  * the whole page lists, and whether words naming them stand close by; words
- * read alone, as a dialog's are, tell only their own.
+ * read alone, as a dialog's are, tell only their own. `found` hears each
+ * value hidden.
  */
 export function hidePageKeys(
   text: string,
   labelled = false,
   codes: { listed: PageCodes; near: boolean } = { listed: new PageCodes([text]), near: false },
+  found?: (value: string) => void,
 ): string {
   const near = labelled || namesKey(text);
-  const known = codes.listed.hide(hideKeys(text));
+  const known = codes.listed.hide(hideKeys(text, found), found);
   let out = "";
   let at = 0;
   for (const address of known.matchAll(ADDRESS)) {
-    out += hideRuns(known.slice(at, address.index), near);
-    out += address[0].replace(ADDRESS_PIECE, (piece) => hideRuns(piece, near));
+    out += hideRuns(known.slice(at, address.index), near, found);
+    out += address[0].replace(ADDRESS_PIECE, (piece) => hideRuns(piece, near, found));
     at = address.index + address[0].length;
   }
-  out += hideRuns(known.slice(at), near);
+  out += hideRuns(known.slice(at), near, found);
   // Last: a code hidden inside a key would leave the rest too short to read as one.
-  return codes.near || namesCodes(text) ? hideCodesAmongWords(out) : out;
+  return codes.near || namesCodes(text) ? hideCodesAmongWords(out, found) : out;
 }
 
 /** How many pieces of text read before a node may hold its label: the label, and a button such as Copy between them. */
@@ -167,18 +186,59 @@ export type PageKeyRule = (node: BrowserNode, text: string) => string;
 /**
  * `around` is what else the page says, which names and lists its recovery
  * codes too; a label there reaches none of these nodes, since what it stands
- * beside is not known.
+ * beside is not known. Every node is judged before any is read, and what one
+ * hides is noted in `hidden`, so a value hidden in one place on the page is
+ * hidden in every place.
  */
 export function pageKeyRule(
   nodes: readonly BrowserNode[],
   around: readonly BrowserNode[] = [],
+  hidden: HiddenValues = new HiddenValues(),
 ): PageKeyRule {
   const labelled = labelledNodes(nodes);
   const byCodes = labelledNodes(nodes, namesCodes);
   const texts = [...nodes, ...around].flatMap((node) => [node.name, String(node.value ?? "")]);
   const listed = new PageCodes(texts);
-  return (node, text) =>
-    hidePageKeys(text, labelled.has(node.id), { listed, near: byCodes.has(node.id) });
+  const note = (value: string) => hidden.note(value);
+  const judged = new Map<string, string>();
+  const judge: PageKeyRule = (node, text) => {
+    const [label, near] = [labelled.has(node.id), byCodes.has(node.id)];
+    const place = `${label ? 1 : 0}${near ? 1 : 0}${text}`;
+    const known = judged.get(place);
+    if (known !== undefined) return known;
+    const read = hidePageKeys(text, label, { listed, near }, note);
+    judged.set(place, read);
+    return read;
+  };
+  for (const ping of hostedPings(nodes)) note(ping);
+  for (const node of nodes) for (const text of wordsOfNode(node)) judge(node, text);
+  return (node, text) => hidden.hide(judge(node, text));
+}
+
+/** Every text of a node a rule judges: its name, its value and its properties, but never a link's address. */
+function wordsOfNode(node: BrowserNode): string[] {
+  const properties = Object.entries(node.properties).flatMap(([key, value]) =>
+    key !== "url" && typeof value === "string" ? [value] : [],
+  );
+  return [node.name, ...(node.value === undefined ? [] : [node.value]), ...properties];
+}
+
+/** The UUIDs of hosted ping addresses whose host stands in one piece of text and the UUID in the next. */
+function hostedPings(nodes: readonly BrowserNode[]): string[] {
+  if (!nodes.some((node) => node.name.includes(PING_HOST))) return [];
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const children = new Set(nodes.flatMap((node) => node.childIds));
+  const seen = new Set<string>();
+  const pieces: string[] = [];
+  const visit = (id: string): void => {
+    const node = byId.get(id);
+    if (!node || seen.has(id)) return;
+    seen.add(id);
+    if (node.role === "StaticText") pieces.push(node.name.trim());
+    for (const child of node.childIds) visit(child);
+  };
+  for (const node of nodes) if (!children.has(node.id)) visit(node.id);
+  return pieces.join("").match(KEY_FORMATS.healthchecksPing) ?? [];
 }
 
 /**
@@ -199,6 +259,11 @@ const NAMED_BEFORE = /^["'“‘([{<]*([A-Za-z_][A-Za-z0-9_.-]*)["']?[=:]["']?$/
 const OPENS = /[\s"'“‘([{<>`]$/;
 const CLOSES = /^(?:[\s"'”’)\]}<>`]|[,;.](?:[\s"'”’)\]}]|$))/;
 
+/** The host of a hosted ping address, whose UUID a page may show in a piece of text of its own. */
+const PING_HOST = "hc-ping.com";
+const PING_BEFORE = /(?:^|[\s"'“‘([{<>`])(?:https?:\/\/)?hc-ping\.com\/$/;
+const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+
 /** How a page writes the part of a key it keeps back. */
 const MASK = /\.\.|[…•*·●∙]|[xX]{6,}/;
 
@@ -218,7 +283,8 @@ function startsKey(before: string): boolean {
  * own rule answers it (`PageKeyRule`), so what moves is exactly what reads
  * `[key hidden]` and there is no second rule for what a key is. `before` and
  * `after` are what the page shows touching the line, with no space between:
- * a key split across two pieces of text is refused, never kept in part.
+ * a key split across two pieces of text is refused, never kept in part. A
+ * hosted ping address's UUID in its own text after the host is whole there.
  */
 export function soleKeyIn(
   text: string,
@@ -236,6 +302,9 @@ export function soleKeyIn(
   const setting = SETTING.exec(value);
   const inner = setting ? value.slice(setting[0].length) : value;
   const whole = `${/\S*$/.exec(lead)?.[0] ?? ""}${value}${/^\S*/.exec(rest)?.[0] ?? ""}`;
+  const ownPing = before === "" && UUID.test(value) && PING_BEFORE.test(lead);
+  if (ownPing && (rest === "" || CLOSES.test(rest)))
+    return { value, line: `${KEY_HIDDEN}${after}` };
   if (whole.includes("://")) return "address";
   if (MASK.test(whole)) return "masked";
   if (/\s/.test(value)) return "broken";

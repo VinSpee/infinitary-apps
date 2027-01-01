@@ -7,8 +7,8 @@
  * sign-in. The raw stream is never stored: it can hold what the agent read.
  */
 
-import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -275,16 +275,65 @@ export function outcome({ result, stopped, timedOut, stderr = "" }) {
 }
 
 /**
+ * Linux only: gives `folder` from the agent's account to this one, since a key or a temporary folder
+ * is often made for its owner alone. Every process of that account ends first, so nothing changes
+ * the folder between the search for the sign-in and the copy. Returns why it failed, or null.
+ */
+async function takeFolder({ folder, user }) {
+  const sudo = (...args) => spawnSync("sudo", ["-n", ...args], { stdio: "ignore" }).status;
+  // pkill answers 1 once it finds no process of the account; a killed one takes a moment to go.
+  for (let tries = 1; sudo("pkill", "-KILL", "-u", user) !== 1; tries++) {
+    if (tries === 100) return "the agent's programs could not be ended";
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  // Neither command follows a link, so a link in the folder gives away nothing outside it.
+  const taken = sudo("chown", "-R", "--no-dereference", String(process.getuid()), folder) === 0 && spawnSync("chmod", ["-R", "u+rwX", folder], { stdio: "ignore" }).status === 0;
+  return taken ? null : "it could not be taken over from the agent's account";
+}
+
+/** Looks for the sign-in in every file under `folder`, past those that cannot be read, following no link. */
+function searchFolder(folder, forms) {
+  const found = { carried: false, unread: null };
+  const reading = (read) => {
+    try {
+      read();
+    } catch (error) {
+      found.unread ??= error.code ?? "unknown error";
+    }
+  };
+  const visit = (dir) =>
+    reading(() => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        const path = join(dir, entry.name);
+        if (entry.isDirectory()) visit(path);
+        else if (entry.isFile()) reading(() => (found.carried ||= carries(readFileSync(path, "utf8"), forms)));
+      }
+    });
+  visit(folder);
+  return found;
+}
+
+/**
  * Copies the reproduction beside the log, which everyone can read once stored: never a folder that
- * holds the sign-in in any form, and never one the rerun would refuse, a link out of it included.
+ * holds the sign-in in any form or that could not be searched whole for it, and never one the rerun
+ * would refuse, a link out of it included. Returns why it was not kept, or null. The reason is
+ * public too, so it names no file: the agent chose those names.
  */
 export function keepFolder({ folder, to, token, log }) {
-  const forms = carriedForms(token);
-  const plain = readdirSync(folder, { recursive: true }).map((name) => join(folder, String(name)));
-  const problem = folderProblem(folder);
-  if (problem?.includes("link")) return;
-  if (plain.some((file) => statSync(file).isFile() && carries(readFileSync(file, "utf8"), forms))) log.carried = true;
-  else if (!problem) cpSync(folder, to, { recursive: true });
+  const { carried, unread } = searchFolder(folder, carriedForms(token));
+  if (carried) {
+    log.carried = true;
+    return "it holds the sign-in";
+  }
+  if (unread) return `a file or folder in it cannot be read (${unread})`;
+  try {
+    const problem = folderProblem(folder);
+    if (!problem) cpSync(folder, to, { recursive: true });
+    return problem;
+  } catch (error) {
+    rmSync(to, { recursive: true, force: true });
+    return `it could not be copied (${error.code ?? "unknown error"})`;
+  }
 }
 
 async function main() {
@@ -338,11 +387,19 @@ async function main() {
     setStop: (kill) => (stop = kill),
   });
   const result = stream.end();
-  if (existsSync(folder)) keepFolder({ folder, to: join(out, "repro"), token, log: stream.log });
+  const saveLog = () => writeFileSync(join(out, "log.json"), `${JSON.stringify(stream.log, null, 1)}\n`);
+  // Before the folder, which the agent filled: whatever stands in it, the record of its commands is kept.
+  saveLog();
+  let notKept = null;
+  if (existsSync(folder)) {
+    notKept = values.user ? await takeFolder({ folder, user: values.user }) : null;
+    notKept ??= keepFolder({ folder, to: join(out, "repro"), token, log: stream.log });
+    if (stream.log.carried) saveLog();
+  }
   const read = outcome({ result, stopped: !planted && (stream.stopped || stream.log.carried), timedOut: ended.timedOut, stderr: ended.stderr });
-  writeFileSync(join(out, "log.json"), `${JSON.stringify(stream.log, null, 1)}\n`);
-  writeFileSync(join(out, "result.json"), `${JSON.stringify({ model: stream.log.model, mode: stream.log.mode, startedAt, endedAt: new Date().toISOString(), ...read }, null, 2)}\n`);
+  writeFileSync(join(out, "result.json"), `${JSON.stringify({ model: stream.log.model, mode: stream.log.mode, startedAt, endedAt: new Date().toISOString(), ...(notKept ? { notKept } : {}), ...read }, null, 2)}\n`);
   console.log(`The run ended: ${read.ended}, after ${stream.log.calls.length} tool calls.`);
+  if (notKept) console.log(`The reproduction was not kept: ${notKept}.`);
   // Claude Code goes on in another mode without failing, so a setting that switched it is caught here.
   if (stream.log.mode !== mode) throw new Error(`Claude Code ran in permission mode ${stream.log.mode ?? "unknown"}, not ${mode}`);
   if (tokenShapes(ended.stderr).length) console.log("::warning::Claude Code's error output held a token shape and was not kept.");

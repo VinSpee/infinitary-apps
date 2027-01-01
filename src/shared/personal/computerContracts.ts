@@ -1,6 +1,6 @@
 /**
  * Physical-system observations, not task limits or available scheduling capacity.
- * A panel sees installed memory, the one memory-used figure, Mac pressure, known disks and graphics use.
+ * A panel sees installed memory, the one memory-used figure, memory pressure, known disks and graphics use.
  * It does not see the raw counts, so it cannot compute its own RAM used.
  * Unknown never means zero usage. A missing figure is unknown, never zero.
  * Ages come from the home's receiver, not a computer's wall clock.
@@ -22,7 +22,7 @@ export type PanelComputerResourceReading =
         cpu: { logicalCpus: number; idleFraction: number };
         memory: {
           totalBytes: number;
-          /** Absent when this reading did not carry a Mac pressure level. */
+          /** Absent when this reading did not carry a memory pressure level, as on Windows. */
           memoryPressure?: "normal" | "warning" | "critical";
         };
         /**

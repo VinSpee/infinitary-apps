@@ -2,6 +2,7 @@ import { z } from "zod";
 import { afterMergeShownListSchema } from "./afterMerge.ts";
 import { allowYesSchema } from "./allowMenu.ts";
 import { sentLineFields, sentPicturesSchema } from "./attachments.ts";
+import { pressedBuildSettingsSchema } from "./buildSettings.ts";
 import { mergeEffectOf } from "./cardActionEffects.ts";
 import { cardAnswersSchema, cardPressInputSchema, cardQuestionsSchema } from "./cardAnswers.ts";
 import {
@@ -33,6 +34,7 @@ import { reasoningSchema, reasoningWord } from "./reasoning.ts";
 import { requiredActionsSchema } from "./requiredActions.ts";
 import { rigorSchema } from "./rigor.ts";
 import { SETTLE_FACTS_OPEN } from "./settleFacts.ts";
+import { shareItemSchema } from "./shareItem.ts";
 
 export { CARD_WIDTHS, type CardWidth, cardWidthSchema, widerCardWidth } from "./cardWidth.ts";
 
@@ -77,10 +79,21 @@ export type CardAuthor = z.infer<typeof cardAuthorSchema>;
 /** The id of the Merge anyway action the host adds beside a merge on failed checks (`passes`). */
 export const MERGE_ANYWAY_ACTION = "merge-anyway";
 
+/** The id of the Merge without an approval action the host adds beside the merge (`withoutApproval`). */
+export const MERGE_WITHOUT_APPROVAL_ACTION = "merge-without-approval";
+
 export const cardActionSchema = z.object({
   id: z.string(),
   label: z.string(),
   labelSaid: saidPartSchema.optional(),
+  /**
+   * What follows the press, one line the button shows on rest and focus: its
+   * author's words, or the app's (`withFollows`), whose fact is `followsSaid`.
+   * Absent on a card written before the line and on a button that has words of
+   * its own, such as a merge.
+   */
+  follows: z.string().optional(),
+  followsSaid: saidPartSchema.optional(),
   variant: z.enum(["primary", "secondary", "ghost", "danger"]).optional(),
   /**
    * The step the emitter would take (interaction P1, WI-10): a decision
@@ -115,6 +128,14 @@ export const cardActionSchema = z.object({
    */
   passes: z.literal("checks").optional(),
   /**
+   * Merge without an approval: the click's own merge does not wait for the
+   * approval the project's Merges need a review asks for
+   * (docs/forge.md, "A project whose merges need a review"). Only the host
+   * adds it, on the same terms as `passes`; a field of its own, since an
+   * older window or phone refuses a `passes` it does not know.
+   */
+  withoutApproval: z.literal(true).optional(),
+  /**
    * Critique on a ready plan card (#426, docs/delivery-rigor.md "Critiquing
    * a plan"): the press starts a critique of the plan shown and resolves
    * nothing, so no automatic choice or swipe presses it. Only the host adds
@@ -128,6 +149,13 @@ export const cardActionSchema = z.object({
    * `critique`.
    */
   advise: z.literal(true).optional(),
+  /**
+   * The approval of a ready plan card that files builds (docs/task-graph.md,
+   * "Settings picked at approval"): its arrow opens the settings those builds
+   * start with. Only the host adds it, so no agent offers the menu and only
+   * the person's own press of this button carries its picks.
+   */
+  builds: z.literal(true).optional(),
   /** Only the host binds this send to a draft observation; it carries no merge effect. */
   sendDraft: z.string().optional(),
   /** The choice says no to every other one (INF-3108); a decision with none gets `withAppDecline`'s. */
@@ -142,6 +170,27 @@ export const cardActionSchema = z.object({
   yes: allowYesSchema.optional().catch(undefined),
 });
 export type CardAction = z.infer<typeof cardActionSchema>;
+
+/** Whether a press of this action goes on with the card's work: no decline, put-off or discard does. */
+export function goesOnWithWork(action: Pick<CardAction, "declines" | "until" | "effect">): boolean {
+  return !action.declines && !action.until && action.effect?.kind !== "settle";
+}
+
+/**
+ * Whether the card asks a yes to one side step, a write or a browser hand-off.
+ * No answer to it, a yes or a no, is an answer about its task's work.
+ */
+export function asksSideStep(card: Pick<Card, "actions" | "attachment">): boolean {
+  return (
+    card.actions.some(({ effect }) => effect?.kind === "request_write") ||
+    (card.attachment?.kind === "browser" && card.attachment.handoff === true)
+  );
+}
+
+/** Whether the host added this merge beside the card's own, to pass a hold on the click. */
+export function passesHold(action: Pick<CardAction, "passes" | "withoutApproval">): boolean {
+  return action.passes !== undefined || action.withoutApproval === true;
+}
 
 /**
  * One verified picture on a card (card pictures, phase 2; minted and
@@ -684,15 +733,22 @@ export const cardSchema = z.strictObject({
   replies: z.literal(false).optional(),
   /**
    * True on a note Infinitary wrote from its own copy rather than about the
-   * person's work (`cards.app_note`): the startup note and the first
-   * crewmate's note, which `CardService.addRecordedFirstmateNote` alone
-   * marks. Its arrival makes no notification on any surface, though an answer
+   * person's work (`cards.app_note`; docs/saved-data/card-app-note.md lists
+   * those notes), which `CardService.addRecordedFirstmateNote` alone marks.
+   * Its arrival makes no notification on any surface, though an answer
    * to a reply under it does (`CardNotifier`, #656). A note put off until
    * later comes back without the mark, so its return notifies
    * (`CardService.putOffs`).
    * No emitted card can carry it, since `buildEmittedCard` names its fields.
    */
   appNote: z.literal(true).optional(),
+  /**
+   * Whether the card's thread held a line when this stack was composed, told
+   * only in the stack the views draw (`EndedCards.stack`) and never kept. A
+   * window draws a card with none before it has read its thread
+   * (docs/renderer.md); absent, as from an older home, says nothing.
+   */
+  hasThread: z.boolean().optional(),
   /**
    * Who answers a reply under a card whose author cannot (`cards.answered_by`,
    * read through `cardAnswerer`): "crewmate" on the app's own card for a
@@ -828,6 +884,24 @@ export const cardSchema = z.strictObject({
   projects: z
     .array(z.strictObject({ projectId: z.string(), key: z.string(), taskId: z.string() }))
     .optional(),
+  /**
+   * The shared panels and runbooks this card's own finished work changed since
+   * they were last shared (docs/listing-share.md, "Offered when a change is
+   * finished"): the chrome offers Share new version for each, or says one is
+   * being prepared. Host-computed on the stage's snapshot (`NewVersionOffers`),
+   * never stored on the row and never an author's.
+   */
+  newVersions: z
+    .array(
+      z.strictObject({
+        ...shareItemSchema.shape,
+        name: z.string(),
+        /** The newest version listed. */
+        version: z.string(),
+        preparing: z.literal(true).optional(),
+      }),
+    )
+    .optional(),
   /** Snapshot-only: the captain has seen an offer in this lifecycle, from card observations. */
   seen: z.boolean().optional(),
   /**
@@ -879,7 +953,7 @@ export function cardPresentation(card: Pick<Card, "author" | "actions">): CardPr
  * one host line) or with a prose message in the thread.
  *
  * A reply never closes a card and never resolves a decision: the buttons
- * stay pinned, and a card still leaves the stage on a button, a settle, the
+ * stay on it, and a card still leaves the stage on a button, a settle, the
  * captain's close or the author's withdrawal - all
  * host code.
  */
@@ -976,6 +1050,12 @@ export const cardMutationSchema = z.object({
    * its words alone (`card-mutation-left-out.md`).
    */
   leftOut: z.array(z.string()).optional(),
+  /**
+   * What the writer is told of the captain's unsent words its revision has
+   * no field for, naming the fields and never the words
+   * (`card-mutation-dropped-words.md`).
+   */
+  droppedWords: z.string().optional(),
   display: z.enum(["available", "held"]),
   responseId: z.string().optional(),
   refusal: z.string().optional(),
@@ -1486,6 +1566,8 @@ export const cardActionPayloadSchema = z.strictObject({
   carried: choiceCarriedRecordSchema.optional(),
   /** The app's automatic choice: the Decision cards value, whose it was and the repository (docs/fleet.md). */
   automatic: automaticChoiceRecordSchema.optional(),
+  /** The settings picked on the button's menu for the builds it files (`build-menu.md`). */
+  buildSettings: pressedBuildSettingsSchema.optional(),
 });
 
 /**

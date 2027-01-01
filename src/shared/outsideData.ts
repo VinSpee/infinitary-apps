@@ -19,8 +19,8 @@
  */
 
 /**
- * The label Gmail, Calendar, Drive, Docs and Sheets answers and event summaries reach every
- * agent under (INF-951): anyone can write a message, an invitation or a shared file, so
+ * The label Gmail, Calendar, Drive, Docs, Sheets and Google Chat answers and event summaries
+ * reach every agent under (INF-951): anyone can write a message, an invitation or a shared file, so
  * its words sit between marks they could not forge, as data from outside
  * (docs/integrations.md, "Data from outside").
  */

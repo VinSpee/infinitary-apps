@@ -6,8 +6,8 @@
 # unsigned files that run checked (release.yml). Signing must sign
 # Infinitary.exe before either file is packed.
 extends: ./electron-builder.yml
-# No rebuild of native modules for Electron, as on Linux: better-sqlite3
-# carries a Node-API build for Windows x64 that Electron loads as it is
+# No rebuild of native modules for Electron, as on Linux: better-sqlite3 and
+# node-pty each carry a Node-API build for Windows x64 that Electron loads as it is
 # (electron-builder.linux.yml says why a rebuild only risks a download).
 npmRebuild: false
 
@@ -44,7 +44,7 @@ win:
     - "!**/*.map"
     - "!**/*.md"
     # Only Windows x64's own native code: the speech library, koffi's addon,
-    # the SQLite build and the terminal helper. pnpm installs the Mac's and Arm's too
+    # the SQLite build, the terminal helper and node-pty. pnpm installs the Mac's and Arm's too
     # (pnpm-workspace.yaml's supportedArchitectures).
     - "!node_modules/onnxruntime-node/bin/napi-v6/{darwin,linux}/**"
     - "!node_modules/onnxruntime-node/bin/napi-v6/win32/arm64/**"
@@ -53,6 +53,7 @@ win:
     - "!node_modules/better-sqlite3/prebuilds/{darwin-*,linux-*,linuxmusl-*,win32-arm64}.node"
     - "!node_modules/@earendil-works/pi-tui/native/{darwin,linux}/**"
     - "!node_modules/@earendil-works/pi-tui/native/win32/prebuilds/win32-arm64/**"
+    - "!node_modules/node-pty/prebuilds/!(win32-x64)/**"
 
 # One click, for this person only: the installer asks no question and never
 # asks for administrator rights. It shows Infinitary's name, icon and

@@ -8,10 +8,14 @@ import { ciModeRefusal } from "./scripts/checks-mode.ts";
 // compiler, so none of them reaches the message catalog (src/shared/loadCommand.ts).
 import { ciJourneyWorkers, LOCAL_JOURNEY_WORKERS } from "./scripts/heavy-run-place.ts";
 import { jobCores, jobMemory } from "./scripts/job-cores.ts";
+import { nodeFloorRefusal } from "./scripts/node-floor.ts";
 // Each worker reloads this config, so each starts the load clock its waits run on (INF-1083).
 import "./tests/helpers/budgets";
 import { E2E_MAX_WORKERS, E2E_PROJECTS } from "./tests/e2e/lanes";
 import { runDir } from "./tests/e2e/runEvidence";
+
+const tooOld = nodeFloorRefusal();
+if (tooOld) throw new Error(tooOld);
 
 // Only the CLI runner has the selection arguments; workers reload this config.
 // Listing is discovery, not execution (tests/e2e-lanes.test.ts uses it locally).
@@ -106,6 +110,9 @@ export default defineConfig({
   testMatch: "**/*.spec.ts",
   tsconfig: "./tsconfig.node.json",
   timeout: 60_000,
+  // Playwright's own 5 seconds would leave one for a choice pressed on a card to reach the first
+  // mate, since it waits 4 with Undo first (primitives/predicted-changes.md).
+  expect: { timeout: 10_000 },
   // The whole run's limit, which the workflow names (docs/testing.md,
   // "Journey waits and check limits"); none on a run that names none.
   globalTimeout: Number(process.env.INFINITARY_E2E_RUN_MINUTES ?? 0) * 60_000,

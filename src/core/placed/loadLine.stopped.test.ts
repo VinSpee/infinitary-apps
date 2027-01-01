@@ -2,6 +2,7 @@ import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { ComputerResourcesView } from "@shared/resources";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { closeLoadLines } from "../../../tests/helpers/closeLoadLines";
 import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ComputerLoads } from "./computerLoads";
@@ -42,9 +43,9 @@ const demand = { cpu: 4, memoryBytes: 1024 ** 3 };
 
 const lines: LoadLine[] = [];
 const restores: (() => void)[] = [];
-afterEach(() => {
+afterEach(async () => {
   for (const restore of restores.splice(0)) restore();
-  for (const line of lines.splice(0)) line.dispose();
+  await closeLoadLines(lines);
   vi.restoreAllMocks();
 });
 

@@ -33,4 +33,11 @@ public enum PhoneCrewGrouping {
         guard homeGroupsCrew else { return "computer" }
         return saved ?? heard ?? "computer"
     }
+
+    /// Whether Settings offers the choice, as the desktop's `useCrewGroupingShown`: grouping matters to someone with two
+    /// projects of their own, a second computer that runs work or crew in cloud sandboxes, and any other choice than By
+    /// computer stays shown so it can be undone.
+    public static func offered(drawn: String, ownProjects: Int, otherComputers: Bool, tasks: [PhoneTask]) -> Bool {
+        drawn != "computer" || ownProjects >= 2 || otherComputers || tasks.contains { $0.sandbox?.name != nil }
+    }
 }

@@ -237,9 +237,13 @@ export function home(
  * The app's kept merge over the project's record (`createSettleOwners`), as the check
  * watch runs it once a change's checks settle; the cards it raised and the first mate's
  * wakes. `autonomy` is whether the task merges on its own. A merged task's working copy
- * is retired with nothing to save, as a closed task's is.
+ * is retired with nothing to save, as a closed task's is. `wired` adds what a case needs
+ * of the app beyond that, such as a review's merge or the crewmate's repair row.
  */
-export function keptMerge(at: ReturnType<typeof home>, { autonomy = false } = {}) {
+export function keptMerge(
+  at: ReturnType<typeof home>,
+  { autonomy = false, ...wired }: { autonomy?: boolean } & Partial<SettleServiceHost> = {},
+) {
   const now = () => 20_000;
   const cardStore = new CardStore(at.db);
   const cards = new CardService({
@@ -288,6 +292,7 @@ export function keptMerge(at: ReturnType<typeof home>, { autonomy = false } = {}
     sweepGates: async () => {},
     broadcastCrewCounts: () => {},
     broadcastEvent: () => {},
+    ...wired,
   };
   const { kept, settle } = createSettleOwners(host);
   return {

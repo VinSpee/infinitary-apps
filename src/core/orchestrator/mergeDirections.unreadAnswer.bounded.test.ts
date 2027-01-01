@@ -181,6 +181,7 @@ function meter() {
 const WORDS: MergeWords[] = [
   "permits",
   "permits-bans-some",
+  "permits-elsewhere",
   "asks",
   "bans-some",
   "bans-all",
@@ -229,7 +230,7 @@ it("asks an approval an update left behind again until the direction is read, up
             cases++;
           }
   expect(wrong.slice(0, 5)).toEqual([]);
-  expect(cases).toBe(2 * 2 * 4 * 7 * 4);
+  expect(cases).toBe(2 * 2 * 4 * 8 * 4);
   // By hand from the rules: over two ways of not reading and up to two such rounds, a direction's
   // approval stands under two readings, and one set at start under three answers and two.
   expect(stood).toBe(2 * 3 * (2 + 3 + 2));

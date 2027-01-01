@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { computerMoveHome, MINI, REAL_GIT_WAIT } from "../../../tests/helpers/computerMoveHome";
 import { fakeCrewTimersEachTest } from "../../../tests/helpers/crewHarness";
@@ -42,6 +44,24 @@ describe("a moved task's crewmate goes on at once (INF-14952, real git)", {
     );
     expect(h.boot.promptCalls).toHaveLength(1);
     expect(h.crewmate.promptCalls).toHaveLength(1);
+    await h.supervisor.disposeAll();
+  });
+
+  // #2875's fix, points 3 and 4: that computer's clone has no hooks path set to find missing.
+  it("tells the moved crewmate which of the project folder's Git hooks its new copy lacks", async () => {
+    const h = await startedHere({
+      install: async () => ({ outcome: "offline", ms: 1200, hooks: { names: [] } }),
+    });
+    const hooks = join(h.repo.path, ".git", "hooks");
+    mkdirSync(hooks, { recursive: true });
+    writeFileSync(join(hooks, "pre-commit"), "#!/bin/sh\n", { mode: 0o755 });
+    expect((await h.supervisor.moves.requestComputerMove(h.taskId, MINI, "captain")).ok).toBe(true);
+    h.crewmate.finishPrompt();
+    await vi.waitFor(() => expect(h.boot.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
+    expect(h.boot.promptCalls[0]).toContain("the project's own folder runs pre-commit");
+    expect(h.tasks.timeline(h.taskId).map((event) => event.text)).toContain(
+      "Git hooks of the project are missing from this working copy, so a commit or push here skips their checks; the crewmate is told to set them up",
+    );
     await h.supervisor.disposeAll();
   });
 

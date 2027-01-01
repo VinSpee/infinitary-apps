@@ -138,6 +138,7 @@ La tarjeta desaparece, el tripulante continúa, y las palabras que hayas dejado 
 
 Cuando un tripulante te pide que inicies sesión o que crees una cuenta, aquello en lo que inicias sesión se queda en el propio perfil de navegador de esa computadora.
 Cubre todo el sitio, así que un inicio de sesión hecho en la página de inicio de sesión aparte de example.com también sirve para sus otras páginas, como developer.example.com.
+En una página local, como localhost:5173, un inicio de sesión guardado solo funciona en el puerto exacto para el que lo guardaste, así que una app local que cambia de puerto necesita un nuevo inicio de sesión.
 Cuando presionas **Devolver el control**, una pregunta sobre la página te pide qué pueden hacer las tareas posteriores, como «Tu inicio de sesión en example.com se queda en esta computadora. Tareas posteriores:»:
 
 - **Usarla sin preguntar** va primero y está elegida para un sitio nuevo.
@@ -150,7 +151,7 @@ Una regla se aplica a las tareas de todos los proyectos en esa computadora.
 Un navegador que usa un sitio con sesión iniciada solo abre ese sitio y las páginas de inicio de sesión por las que pasó; cualquier otro sitio se abre sin sesión iniciada.
 Una tarea conserva los sitios con sesión iniciada que puede usar cuando su navegador se detiene solo o la app se reinicia, hasta que presionas **Detener el navegador** o la tarea se cierra.
 Cuando inicias sesión por cualquier otro motivo, como después de presionar **Tomar el control** por tu cuenta, el inicio de sesión suele durar solo hasta que ese navegador se detiene.
-La línea debajo de la página dice cuál es el caso, como «temporal · conserva aquello en lo que iniciaste sesión hasta que se detiene».
+La línea debajo de la página dice cuál es el caso, como «temporal conserva aquello en lo que iniciaste sesión hasta que se detiene».
 
 Cada computadora conserva sus propios inicios de sesión, y ninguno se copia a otra computadora ni a un archivo.
 Se quedan en el perfil de navegador de esa computadora, no en el almacenamiento protegido, así que están tan seguros como el inicio de sesión y el disco de esa misma computadora.

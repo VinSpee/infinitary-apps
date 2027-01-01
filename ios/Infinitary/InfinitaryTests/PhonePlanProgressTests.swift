@@ -52,10 +52,10 @@ import XCTest
         let view = PhonePlanProgress(count: "1 of 10", skipped: skipped, step: step, age: "56d")
         // The summary sets its words in `PhoneFont.summary`, as the sheet does around its rows.
         let texts = try layouts(view.font(PhoneFont.summary).frame(width: width, alignment: .leading), at: size)
-        // In the order the view lists them: the count, the skipped words, the dot, the name, the measuring words, the age.
-        // The measuring words, and the dot when the name goes under, are placed far off screen.
-        XCTAssertEqual(texts.count, skipped == nil ? 5 : 6, "\(size): the row's words")
-        let stepIndex = skipped == nil ? 2 : 3
+        // In the order the view lists them: the count, the skipped words, the name, the measuring words, the age.
+        // The measuring words are placed far off screen.
+        XCTAssertEqual(texts.count, skipped == nil ? 4 : 5, "\(size): the row's words")
+        let stepIndex = skipped == nil ? 1 : 2
         guard texts.count > stepIndex else { throw XCTSkip("the row's words were not read") }
         return (texts[0], texts[stepIndex], texts.filter { $0.minX > -1000 })
     }

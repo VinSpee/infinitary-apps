@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "removal-leaves-your-folders",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Folders you keep beside Infinitary’s own stay",
+      "body": "If you put a folder of your own among the working copies or task folders on a computer that runs work, removing that computer or reconnecting to it now leaves the folder as it is. A task that starts where such a folder stands says so instead of deleting its files.",
+      "noPicture": "The only thing to see is a line of text in Terminal or in the task’s record.",
+      "noDocsSite": "No page describes what Infinitary keeps in these folders.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

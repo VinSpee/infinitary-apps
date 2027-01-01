@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "held-file-tests-own-clock",
+      "reason": "Internal: two tests of the files a crewmate's report hands on keep the time limit on a clock only the test moves, so a busy disk no longer fails them; the app itself is unchanged."
+    }
+  ]
+}

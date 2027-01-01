@@ -133,7 +133,7 @@ describe("computer constellations", () => {
         .filter((c) => c.computerId === "a")
         .map((c) => c.plane)
         .sort(),
-    ).toEqual([...Array(24).fill(0), 1]);
+    ).toEqual([...new Array(24).fill(0), 1]);
     expect(frame.crew.find((c) => c.id === "b")?.plane).toBe(0);
     expect(frame.crew.find((c) => c.id === "home")?.computerId).toBe(HOME_COMPUTER);
     const before = frame.crew.map((c) => [c.id, c.x, c.y]);
@@ -605,6 +605,158 @@ describe("a program running parts on two computers", () => {
     const between = model.update(0, true).programs.filter((p) => p.id === "1017");
     expect(between).toHaveLength(1);
     expect(between[0]?.nodes).toEqual([]);
+  });
+});
+
+// docs/crew-orbits.md: between stages a program's "rings stay where they were
+// drawn, or one at home", and a group without crew has no seat on the stage;
+// the captain's plan on INF-24136 has a provider's group go with its last crewmate.
+describe.each([
+  ["a cloud sandbox provider", null, "e2b"],
+  ["a work computer", "mini", null],
+] as const)("a program whose last part ran at %s", (_, deviceId, provider) => {
+  const PROGRAM = "1017";
+  const group = provider ? "cloud:e2b" : "mini";
+  function running(other = false) {
+    const model = new ComputerOrbits(0);
+    model.configure([device("mini")]);
+    seed(model, "here", null);
+    for (const id of other ? ["part", "other"] : ["part"]) {
+      model.setPlacement(id, deviceId, provider);
+      seed(model, id, deviceId);
+    }
+    model.setPrograms([program("live", "live")], 0);
+    model.settleBootRoster(0);
+    return model;
+  }
+  const program = (state: "live" | "done", part: "live" | "done") => ({
+    id: PROGRAM,
+    state,
+    parts: [
+      { id: "part", state: part },
+      { id: "next", state: "open" as const },
+    ],
+  });
+  /** Which group each of the program's marks stands in, read off the frame. */
+  function ringsAt(model: ComputerOrbits, now: number, settled = true) {
+    const { programs } = model.update(now, settled);
+    const far = model.clusters().find((c) => c.id === group);
+    return programs
+      .filter((p) => p.id === PROGRAM && p.alpha > 0)
+      .map((p) =>
+        far && Math.hypot(p.x - far.x, p.y - far.y) < far.radius + 1 ? group : HOME_COMPUTER,
+      );
+  }
+
+  it("keeps its ring with the first mate between stages, and takes it back to the next part's group", () => {
+    const model = running();
+    expect(ringsAt(model, 0)).toEqual([group]);
+    model.leave("part", "home", 16);
+    model.setPrograms([program("live", "done")], 16);
+    expect(ringsAt(model, 16)).toEqual([HOME_COMPUTER]);
+    model.setPlacement("next", deviceId, provider);
+    seed(model, "next", deviceId);
+    const next = {
+      ...program("live", "done"),
+      parts: [
+        { id: "part", state: "done" as const },
+        { id: "next", state: "live" as const },
+      ],
+    };
+    model.setPrograms([next], 32);
+    expect(ringsAt(model, 32)).toEqual([group]);
+  });
+
+  // The app's own order: a close steers its crewmate first, so the crewmate
+  // departs once that lands, after the board that lists the part done.
+  it.each([
+    ["between stages", "live"],
+    ["as the program closes", "done"],
+  ] as const)("gives up its ring once a closing steer has landed, %s", (_, state) => {
+    const model = running();
+    ringsAt(model, 0, false);
+    model.signal("part", "steer", 16);
+    model.leave("part", "home", 16);
+    model.update(32);
+    model.setPrograms([program(state, "done")], 56);
+    expect(ringsAt(model, 56, false)).toEqual([group]);
+    let now = 72;
+    for (; model.present().includes("part"); now += 16) model.update(now);
+    expect(now).toBeGreaterThan(500);
+    expect(ringsAt(model, now, false)).toEqual([HOME_COMPUTER]);
+    for (; now < 6000; now += 16) model.update(now);
+    expect(ringsAt(model, now, false)).toEqual(state === "live" ? [HOME_COMPUTER] : []);
+  });
+
+  it("leaves its ring there while other crew hold the group, until the last of them goes", () => {
+    const model = running(true);
+    model.leave("part", "home", 16);
+    model.setPrograms([program("live", "done")], 16);
+    expect(ringsAt(model, 16)).toEqual([group]);
+    model.leave("other", "home", 32);
+    expect(ringsAt(model, 32)).toEqual([HOME_COMPUTER]);
+  });
+
+  it("draws its ring there again when the next part starts before the last copy has faded", () => {
+    const model = running();
+    ringsAt(model, 0);
+    model.leave("part", "home", 16);
+    model.setPrograms([program("live", "done")], 16);
+    ringsAt(model, 16, false);
+    model.setPlacement("next", deviceId, provider);
+    model.spawn("next", "working", 32, true, "high");
+    const parts = [{ id: "next", state: "live" as const }];
+    model.setPrograms([{ id: PROGRAM, state: "live", parts }], 32);
+    for (let now = 48; now < 4000; now += 16) model.update(now);
+    expect(ringsAt(model, 4000, false)).toEqual([group]);
+  });
+
+  it("comes back to the first mate from a part shorter than the fade of the copy there", () => {
+    const model = running();
+    ringsAt(model, 0);
+    model.leave("part", "home", 16);
+    model.setPrograms([program("live", "done")], 16);
+    for (let now = 16; now < 4000; now += 16) model.update(now);
+    model.setPlacement("next", deviceId, provider);
+    model.spawn("next", "working", 4000, true, "high");
+    const next = (state: "live" | "done") => ({
+      id: PROGRAM,
+      state: "live" as const,
+      parts: [{ id: "next", state }],
+    });
+    model.setPrograms([next("live")], 4000);
+    model.update(4016);
+    model.leave("next", "home", 4032);
+    model.setPrograms([next("done")], 4032);
+    for (let now = 4032; now < 8000; now += 16) model.update(now);
+    expect(ringsAt(model, 8000, false)).toEqual([HOME_COMPUTER]);
+  });
+
+  it("does not fold a second time when other crew leave the group it closed in", () => {
+    const model = running(true);
+    ringsAt(model, 0);
+    model.leave("part", "home", 16);
+    model.setPrograms([program("done", "done")], 16);
+    for (let now = 32; now < 4000; now += 16) model.update(now);
+    model.leave("other", "home", 4000);
+    expect(ringsAt(model, 4016, false)).toEqual([]);
+  });
+
+  it("folds into the first mate once when the program closes with its last part", () => {
+    const model = running();
+    ringsAt(model, 0);
+    model.leave("part", "away", 16);
+    model.takeCues();
+    model.setPrograms([program("done", "done")], 16);
+    expect(ringsAt(model, 32, false)).toEqual([HOME_COMPUTER]);
+    let received = 0;
+    for (let now = 48; now < 4000; now += 16) {
+      model.update(now);
+      received += model.takeCues().filter((cue) => cue.kind === "receive").length;
+    }
+    expect(received).toBe(1);
+    model.setPrograms([program("done", "done")], 4000);
+    expect(ringsAt(model, 4000, false)).toEqual([]);
   });
 });
 

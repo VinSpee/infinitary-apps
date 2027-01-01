@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "failed-start-keeps-cards",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A task that could not start keeps its cards",
+      "body": "When your first mate had put a card on a task before it started, and that start failed or went back in line, the card, your replies on it and your answer were deleted. They now stay with the task.",
+      "noPicture": "The card looks as it always did; it is now still there after a failed start.",
+      "noDocsSite": "No page says what a failed start does to a task's cards, and keeping them is what a reader expects.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

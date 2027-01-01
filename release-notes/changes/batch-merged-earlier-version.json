@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "batch-merged-earlier-version",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A batch merged at an earlier version no longer blocks the next one",
+      "body": "When a batch's pull request merges where your project lives while Infinitary is combining it again, the changes that went in are recorded as merged and the rest go back in line, still approved. If Infinitary cannot tell which version merged, it holds the batch and says so, and Try again puts its changes on a new pull request.",
+      "noPicture": "The fix is in how a merge is recorded; the hold it adds draws in the panel's existing layout with its own sentence.",
+      "docsSite": [
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

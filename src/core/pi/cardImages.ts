@@ -44,6 +44,7 @@ import { hasHook, hasHookClass, hookAttributes, hookValue } from "@shared/codeNa
 import { scriptKind } from "@shared/plugins/frameBodyGuard";
 import { guardScript } from "@shared/plugins/frameWebRtc";
 import { Parser } from "htmlparser2";
+import { pathHere } from "../environments/insidePaths";
 import { isProtectedFile, type ProtectedPlaces } from "../files/fileReach";
 import { readFont } from "../fontFormat";
 import { isGif, MAX_GIF_DEMO_BYTES, readDemoGif } from "../gifFormat";
@@ -624,12 +625,14 @@ export async function containedFile(
   homes: PictureHomes,
   what: string,
 ): Promise<string> {
+  // On Windows a crewmate's shell writes `C:\x` as `/c/x`, which Node reads as a folder named c.
+  const path = pathHere(src) ?? src;
   if (isAbsolute(src) && !homes.evidence) {
     throw new Error(`${what}: src must be a path relative to the task's working copy.`);
   }
   let file: string;
   try {
-    file = await realpath(resolve(homes.worktree, src));
+    file = await realpath(resolve(homes.worktree, path));
   } catch {
     throw new Error(`${what}: file not found: ${src}`);
   }

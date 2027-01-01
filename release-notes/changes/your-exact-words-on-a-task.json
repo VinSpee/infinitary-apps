@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "your-exact-words-on-a-task",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "A task shows the exact words of yours your first mate acted on",
+      "body": "When your first mate goes ahead on one task because you said so, such as merging past a check, letting the task merge on its own, starting it or closing it, the task's Activity now shows the exact sentence of yours it relied on, and only that. The app checks that you said it in the message, reply or button your first mate names. Standing directions you confirmed work as before.",
+      "picture": {
+        "dark": "your-exact-words-on-a-task-dark.webp",
+        "light": "your-exact-words-on-a-task-light.webp",
+        "alt": "A task's Activity tab. The person's whole message is one line, and the line under it says their words pass the checks for the rest of this task, quoting only the sentence that says so."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

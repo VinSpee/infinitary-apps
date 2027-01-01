@@ -70,7 +70,7 @@ class PanelsFoldedJourney : TalkJourney() {
         home("panel-folded-ended")
         reads("phone-runners", "CI Every check passed on main, 7m")
         // Compose hangs the name of a row that merges its children on a child of its own, which TalkBack reads as the row's.
-        requireThat(exists(title("phone-runners").hasChild(By.desc("RUNNERS"))), "The line's row is still named by its panel")
+        requireThat(exists(title("phone-runners").hasChild(By.desc("Runners"))), "The line's row is still named by its panel")
         picture("panels-folded-line")
         keepsApart("with a line")
 

@@ -13,10 +13,12 @@ import { isMessageTooBig } from "@shared/plainProblem";
 import { BEDROCK_PROVIDER_ID } from "@shared/providers";
 import type { SessionEvent } from "../session/session";
 import { bedrockCode } from "./bedrock";
+import { codexFacts } from "./codexAnswer";
 import { customRefusalReason, customReplyRefusal } from "./customApiStream";
+import { openRouterFacts } from "./openRouterRefusal";
 import { reportedCountsOf } from "./usagePresence";
 
-const [COMPACTION_TOOL, RETRY_TOOL] = PROGRESS_TOOL_NAMES;
+const [COMPACTION_TOOL, RETRY_TOOL, WARM_TOOL] = PROGRESS_TOOL_NAMES;
 
 /**
  * Normalizes raw Pi session events into the FmEvent union. Defensive by
@@ -94,6 +96,8 @@ export function fmEventsFromPiEvent(event: unknown, taskId: string, provider?: s
             ? classifyBedrockCode(bedrockCode(typed.message as AssistantMessage))
             : { error }),
           ...customFactsOf(typed.message),
+          ...openRouterFacts(typed.message as AssistantMessage),
+          ...codexFacts(typed.message as AssistantMessage, error),
           ...(spent ? { cutOff: spent } : {}),
           // Pi's overflow reading misses a request too big for the Codex
           // client's connection (`isMessageTooBig`), which is the same limit.
@@ -156,6 +160,23 @@ export function fmEventsFromPiEvent(event: unknown, taskId: string, provider?: s
           callId: `${taskId}:retry:${attempt}`,
           toolName: RETRY_TOOL,
           isError: typed.success === false,
+        },
+      ];
+    }
+    case "entry_appended": {
+      // Pi saves each cache warm that went through as a usage entry and
+      // reports it only here, whether a turn runs or the session is idle.
+      const entry = typed.entry as { type?: unknown; kind?: unknown; id?: unknown } | undefined;
+      if (entry?.type !== "usage" || entry.kind !== "cache_warm") return [];
+      const usage = usageFromMessage(entry);
+      return [
+        {
+          type: "tool_end",
+          taskId,
+          callId: `${taskId}:warm:${String(entry.id)}`,
+          toolName: WARM_TOOL,
+          isError: false,
+          ...(usage ? { usage } : {}),
         },
       ];
     }
@@ -419,6 +440,8 @@ export type ObservedRequest = {
   timedOut?: true;
   /** Set when it failed as too large for the model's context window. */
   overflowed?: true;
+  /** Set when a refusal, not its size or an outage, is why it failed, read as a summary's (`readRefusal`). */
+  refused?: true;
   /** When it ended (epoch ms), once it did. */
   endedAt?: number;
   /** Its final message, once it ended; what its provider reported is `reportedCountsOf` it. */
@@ -592,6 +615,7 @@ export function piSessionEvents(
       if (end !== undefined) advance(end);
     }
     return events.map((seat) => {
+      if (seat.type === "tool_end" && seat.toolName === WARM_TOOL) return markedWarm(seat);
       if (seat.type !== "turn_end") return markedSummary(seat);
       // A retried attempt's usage arrives without its message: a turn with no pause known.
       if ((event as { usageOnly?: unknown }).usageOnly === true) {
@@ -635,6 +659,24 @@ export function piSessionEvents(
         ? { ...seat, observed: { request } }
         : { ...seat, usage: { ...usage, request } };
     });
+    /**
+     * A cache warm's record. Its counts are the warm request's own, the same
+     * usage object the runtime observed, so the counts its provider measured
+     * come from that request. A warm with no counts at all had no record, so
+     * it is Observe's alone, as a turn with none is.
+     */
+    function markedWarm(seat: Extract<SessionEvent, { type: "tool_end" }>): SessionEvent {
+      const counts = (event as { entry?: { usage?: unknown } }).entry?.usage;
+      const sent = clock
+        ?.requests?.()
+        .findLast(
+          (request) => (request.message as { usage?: unknown } | undefined)?.usage === counts,
+        );
+      const request = withMeasured({ kind: "warm" as const }, sent?.message);
+      return seat.usage
+        ? { ...seat, usage: { ...seat.usage, request } }
+        : { ...seat, observed: { request } };
+    }
     function markedSummary(seat: SessionEvent): SessionEvent {
       if (type !== "compaction_end" || seat.type !== "tool_end") return seat;
       const usage = summaryUsage(seat.usage, summaryCalls);

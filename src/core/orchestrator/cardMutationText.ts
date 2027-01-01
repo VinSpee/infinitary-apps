@@ -43,6 +43,7 @@ export function cardMutationText(mutation: CardMutation): string {
         mutation.display === "held"
           ? "The captain sees the new version when your turn ends."
           : "The captain can see it now.",
+        mutation.droppedWords ?? "",
       ]);
     case "reply-only":
       return tail([

@@ -100,6 +100,15 @@ if apparmor_status --enabled > /dev/null 2>&1; then
   fi
 fi
 
+# Added: the file that held the profile over the upgrade
+# (packaging/linux/scripts/before-install.sh) goes once the profile's own is
+# written, and takes its place where none was.
+if [ -s '/etc/apparmor.d/${executable}' ]; then
+  rm -f '/etc/apparmor.d/${executable}-upgrade'
+elif [ -f '/etc/apparmor.d/${executable}-upgrade' ]; then
+  mv -f '/etc/apparmor.d/${executable}-upgrade' '/etc/apparmor.d/${executable}'
+fi
+
 # Changed: whether Chromium can make its sandbox from user namespaces is
 # tested as a person, with a uid map, as Chromium makes them, rather than as
 # root: a privileged container on a system that restricts user namespaces

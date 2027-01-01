@@ -166,6 +166,15 @@ test("a crewmate fills a form in a frame from another site, and a passkey reques
         return outline;
       })
       .toContain("Sent for Ada Lovelace");
+    // Typing at the cursor reaches the frame's field, and what it holds stays (issue #2335).
+    await call("act", { action: "type", ref: ref("Name on card"), text: " II", at: "cursor" });
+    await call("act", { action: "press", key: "Enter", ref: ref("Name on card") });
+    await expect
+      .poll(async () => {
+        outline = (await call("inspect")).text;
+        return outline;
+      })
+      .toContain("Sent for Ada Lovelace II");
     // A passkey request inside the frame ends before a second has passed on
     // the frame's own clock, as not allowed, and the crewmate is told.
     await call("act", { action: "click", ref: ref("Sign in with a passkey") });

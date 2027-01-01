@@ -97,11 +97,60 @@ test("a page goes on once the window it opened has its page guard", async () => 
     opened("window.open on a page", `open("/opened")`),
     opened("a link to another site", `link(OTHER + "/opened", "noopener")`),
     opened("window.open on another site", `open(OTHER + "/opened")`),
+    opened("window.open without an opener", `open("/opened", "", "noopener")`),
+    opened("a named window", `link("/opened", "", "payment")`),
+    opened("a named window on another site", `link(OTHER + "/opened", "", "payment"); stayBusy()`),
+    opened(
+      "a link to another site that keeps its opener",
+      `link(OTHER + "/opened", "opener"); stayBusy()`,
+    ),
+    opened("a sent form to another site", `send(OTHER + "/opened"); stayBusy()`),
+    opened(
+      "a link to a page the site's service worker answers",
+      `workerAnswers("/answered").then(() => link("/answered", "noopener"))`,
+    ),
+    opened(
+      "window.open on a page the site's service worker answers",
+      `workerAnswers("/answered").then(() => void open("/answered"))`,
+    ),
+    opened(
+      "a link to a page the service worker of its opener's own site parts from it",
+      `workerAnswers("/apart").then(() => { link("/apart", "opener"); stayBusy(); })`,
+    ),
+    opened(
+      "a link to a page the site's service worker sends to another site",
+      `workerAnswers("/moved").then(() => link("/moved", "noopener"))`,
+    ),
     opened("a page with a frame from another site", `link("/framing", "noopener")`),
   ];
   expect(await answersTo(steps)).toEqual(
     Object.fromEntries(steps.map((step) => [step.name, GUARDED])),
   );
+});
+
+test("the address policy is asked about each page a new window goes to, once", async () => {
+  const asked = (name: string, script: string): OpenedWindowStep => ({
+    name,
+    script,
+    reads: "policy",
+  });
+  expect(
+    await answersTo([
+      asked("a link", `link("/opened", "noopener")`),
+      asked(
+        "a page the site's service worker answers",
+        `workerAnswers("/answered").then(() => link("/answered", "noopener"))`,
+      ),
+      asked(
+        "a page the site's service worker sends to another site",
+        `workerAnswers("/moved").then(() => link("/moved", "noopener"))`,
+      ),
+    ]),
+  ).toEqual({
+    "a link": ["site/opened"],
+    "a page the site's service worker answers": ["site/answered"],
+    "a page the site's service worker sends to another site": ["site/moved", "other site/opened"],
+  });
 });
 
 test("a page gets no window it did not wait for", async () => {

@@ -182,7 +182,9 @@ export type ApiRoute = {
   /**
    * The host's id for the repository, when the path names it so: GitHub's
    * `/repositories/{id}/...`, GitLab's `/projects/{id}/...`, where a call with
-   * no project of its own takes the project's path too. Never `own`.
+   * no project of its own takes the project's path too, and the two parts of
+   * Bitbucket's `/repositories/{workspace}/{repository}/...` when one is no
+   * slug. Never `own`.
    */
   repositoryId?: string;
   /** A rerun of a workflow run or job: an accepted request gets a check reading. */
@@ -693,8 +695,8 @@ export function parseApiRequest(
     placeholder ||
     (inRepos &&
       project !== null &&
-      owner.toLowerCase() === project.owner.toLowerCase() &&
-      name.toLowerCase() === project.name.toLowerCase());
+      decodeURIComponent(owner).toLowerCase() === project.owner.toLowerCase() &&
+      decodeURIComponent(name).toLowerCase() === project.name.toLowerCase());
   const rest = inRepos
     ? restSegments.join("/")
     : repositoryId !== undefined

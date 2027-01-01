@@ -1,0 +1,11 @@
+reviewed ar/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed de/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed es/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed fr/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed ja/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed ko/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed pt-br/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed ru/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed vi/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed zh-hans/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac
+reviewed zh-hant/integrations.md #the-infinitary-command read=ca206f149c753822 lines=1ef2c1e3,5182efac

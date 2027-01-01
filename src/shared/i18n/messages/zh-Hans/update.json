@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary 无法连接到下载地址。请检查网络连接后重试。",
   "updateDownloading": "正在下载 {version}",
   "updateDownloadingButton": "正在下载…",
+  "updateEndsTerminals": "终端会在其所在电脑更新或重新启动时结束。当前打开：{names}。",
   "updateFromTerminal": "此安装通过终端更新。",
   "updateInstallAsksPassword": "“安装”会要求输入你的密码，然后 Infinitary 会重新启动。",
   "updateInstallReplaces": "“安装”会替换这份副本，然后 Infinitary 会重新启动。",

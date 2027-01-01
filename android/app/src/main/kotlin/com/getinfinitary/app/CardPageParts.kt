@@ -68,7 +68,7 @@ internal fun CardHead(card: PhoneCard, keyboardNow: () -> Boolean, keyboardDown:
                 verticalAlignment = Alignment.CenterVertically) {
                 theirs?.let { CardTheirsChip(it, Modifier.weight(1f, fill = false)) }
                 card.firstmateModelChip?.let { label ->
-                    Text(label, style = PhoneFonts.micro, color = palette.secondary, modifier = Modifier
+                    Text(label, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier
                         .border(1.dp, palette.line, RoundedCornerShape(50))
                         .padding(horizontal = 6.dp, vertical = 2.dp).testTag("card-model"))
                 }
@@ -161,24 +161,46 @@ internal fun ReadsCard(session: PhoneSession, card: PhoneCard, shown: Boolean, i
  * each move of the bar that [follows] takes.
  */
 @Composable
-internal fun TellsChromeScroll(chrome: HomeChrome?, reading: Boolean, scroll: ScrollState, density: Float, follows: (by: Float) -> Boolean) {
+internal fun TellsChromeScroll(
+    chrome: HomeChrome?,
+    card: String,
+    reading: Boolean,
+    scroll: ScrollState,
+    density: Float,
+    follows: (by: Float) -> Boolean = { true },
+) {
     val readerMoves = rememberReaderMoves(scroll)
     val landing = remember(scroll) { mutableStateOf(false) }
-    fun HomeChrome.reads(moves: Boolean) = scrolled(scroll.value / density.toDouble(), scroll.maxValue / density.toDouble(), span.toDouble(), moves)
-    LaunchedEffect(scroll, reading, chrome) {
+    fun HomeChrome.reads(moves: Boolean) = scrolled(scroll.value / density.toDouble(), scroll.maxValue / density.toDouble(), span.toDouble(), moves, card)
+    // The words reached their end, which holds until the reader scrolls away from it. The end moves while the edges do, so
+    // words that a fling brought there can stand short of it a frame later with nobody having scrolled them.
+    val reached = remember(scroll) { mutableStateOf(false) }
+    LaunchedEffect(scroll, card, reading, chrome) {
         if (!reading || chrome == null) return@LaunchedEffect
-        snapshotFlow { scroll.value to scroll.maxValue }.collect { chrome.reads(readerMoves.value || landing.value) }
+        var last = scroll.value to scroll.maxValue
+        snapshotFlow { scroll.value to scroll.maxValue }.collect { (value, max) ->
+            val (was, end) = last
+            if (max - value <= density) reached.value = max > 0
+            else if (readerMoves.value && (value < was || value > was && max == end)) reached.value = false
+            last = value to max
+            chrome.reads(readerMoves.value || landing.value)
+        }
     }
     // Where the reader's scroll rests settles the edges: inside the end zone the words go on to their end, and
     // there everything comes back.
-    LaunchedEffect(scroll, reading, chrome) {
+    LaunchedEffect(scroll, card, reading, chrome) {
         if (!reading || chrome == null) return@LaunchedEffect
         snapshotFlow { scroll.isScrollInProgress }.collect { moving ->
             if (moving) return@collect
+            // A short fling can end before the edges have left, and how far the words are from their end is known only once
+            // the edges stand still.
+            snapshotFlow { chrome.edgesStill || scroll.isScrollInProgress }.first { it }
             // The last reading of the swipe that reached the end arrives first.
             withFrameNanos {}
             if (scroll.isScrollInProgress) return@collect
-            if (chrome.hidden && chrome.ride > 0.01f && chrome.ride < 0.99f) {
+            // The edges' own moves were no reader's travel, so the ride still says where the words stood before them.
+            if (chrome.hidden) chrome.reads(true)
+            if (chrome.hidden && scroll.maxValue - scroll.value > density && (reached.value || chrome.ride > 0.01f)) {
                 landing.value = true
                 try {
                     scroll.animateScrollTo(scroll.maxValue)
@@ -199,9 +221,9 @@ internal fun TellsChromeScroll(chrome: HomeChrome?, reading: Boolean, scroll: Sc
         }
     }
     // The top bar's leaving or return moves the stage's top; the face scrolls by as much, so the words being read keep
-    // their place while the edges move.
-    LaunchedEffect(scroll, reading, chrome) {
+    // their place while the edges move. Words at their end stay at it instead: layout already keeps them there as it moves.
+    LaunchedEffect(scroll, card, reading, chrome) {
         if (!reading || chrome == null) return@LaunchedEffect
-        chrome.holdWords(scroll, density, follows)
+        chrome.holdWords(scroll, density, card) { by -> !reached.value && follows(by) }
     }
 }

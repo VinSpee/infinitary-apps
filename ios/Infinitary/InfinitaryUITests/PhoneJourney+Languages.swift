@@ -64,6 +64,7 @@ extension PhoneJourney {
                 let notNow = try XCTUnwrap(actions.keys.first { $0.hasPrefix("not-now") })
                 tapOnPhone(app.buttons["card-action-\(notNow)"])
                 XCTAssertTrue(heading.waitForAbsence(timeout: 10), app.debugDescription)
+                try await undoRunsOut()
                 _ = try await home("move-card-past")
                 XCTAssertTrue(heading.waitForPresence(timeout: 10), app.debugDescription)
                 for (id, words) in actions {
@@ -177,7 +178,7 @@ extension PhoneJourney {
         picture("language-\(tag)-batches-card")
         tapOnPhone(app.buttons["panel-card-hide"], repeatDiscarded: false)
         XCTAssertTrue(card.waitForAbsence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(title, try XCTUnwrap(words["title"]).uppercased(), "The Batches panel's title in \(tag)")
+        XCTAssertEqual(title, try XCTUnwrap(words["title"]), "The Batches panel's title in \(tag)")
         for control in controls {
             XCTAssertTrue(control.shown, "The Batches panel's \(control.what) in \(tag) is \(control.expected); its buttons read \(panelWords)")
         }

@@ -1,5 +1,6 @@
 import type { DecisionAnswer, DecisionState } from "@shared/decisions";
 import { expect, it } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { fakeClockEachTest, setup, tick } from "../../../tests/helpers/firstmateHarness";
 import { readingsNone, wordsRead } from "../../../tests/helpers/mergeReadings";
@@ -49,28 +50,34 @@ it("reads what a direction says about merging and its risk rule when it is added
   const { repo } = await h.repos.setup({ kind: "init", name: "meter" });
   const words =
     "In meter, a change rated low on every risk dimension merges on its own once all checks pass.";
-  knowledge.directions.change({
-    op: "add",
-    id: "meter-low",
-    scope: repo.id,
-    text: words,
-    reason: "The captain said so.",
-    heard: { from: "turn" },
-  });
+  knowledge.directions.change(
+    {
+      op: "add",
+      id: "meter-low",
+      scope: repo.id,
+      text: words,
+      reason: "The captain said so.",
+      heard: { from: "turn" },
+    },
+    CONFIRMED,
+  );
   await tick();
   const votes = (question: string, text: string) =>
-    Array<string>(READING_VOTES).fill(`${question}: ${text}`);
+    new Array<string>(READING_VOTES).fill(`${question}: ${text}`);
   expect(read).toEqual([...votes("words", words), ...votes("reading", words)]);
 
   const reworded =
     "In meter, a change rated low or medium on every risk dimension merges on its own once all checks pass.";
-  knowledge.directions.change({
-    op: "revise",
-    id: "meter-low",
-    text: reworded,
-    reason: "The captain widened it.",
-    heard: { from: "turn" },
-  });
+  knowledge.directions.change(
+    {
+      op: "revise",
+      id: "meter-low",
+      text: reworded,
+      reason: "The captain widened it.",
+      heard: { from: "turn" },
+    },
+    CONFIRMED,
+  );
   await tick();
   expect(read).toEqual([
     ...votes("words", words),
@@ -120,6 +127,6 @@ it("reads what each direction says about merging once the merge use is turned on
   settings.setDecisionUses({ merge: { on: true } });
   await tick();
   const votes = (question: string) =>
-    Array<string>(READING_VOTES).fill(`${question}: d:d-meter-ban`);
+    new Array<string>(READING_VOTES).fill(`${question}: d:d-meter-ban`);
   expect(read).toEqual([...votes("words"), ...votes("reading")]);
 });

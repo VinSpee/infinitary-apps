@@ -448,7 +448,7 @@ describe("the head above the goal", () => {
     const amount = find(html, "data-record-cost");
     expect(textOf(amount)).toBe("$12 of $50");
     expect(amount?.attribs?.["aria-label"]).toBe(
-      "$12 of $50 · Estimated · Includes all parts · Project limit · 1 unpriced response",
+      "$12 of $50, Estimated\u2003Includes all parts\u2003Project limit\u20031 unpriced response",
     );
     expect(amount?.attribs?.tabindex).toBe("0");
     expect(amount?.attribs?.role).toBe("img");
@@ -466,10 +466,10 @@ describe("the head above the goal", () => {
           ],
       );
     expect(spoken({ usd: 12.5, unpriced: 3, limit: { usd: 50 }, source: "app" })).toBe(
-      "12,50\u00a0$ von 50\u00a0$ · Geschätzt · Alle Teile eingerechnet · Grenze der App · 3 Antworten ohne Preis",
+      "12,50\u00a0$ von 50\u00a0$, Geschätzt\u2003Alle Teile eingerechnet\u2003Grenze der App\u20033 Antworten ohne Preis",
     );
     expect(spoken({ usd: 0, unpriced: 0, limit: { none: true }, source: "task" })).toBe(
-      "0\u00a0$ · Keine Grenze · Geschätzt · Alle Teile eingerechnet · Grenze der Aufgabe",
+      "0\u00a0$\u2003Keine Grenze, Geschätzt\u2003Alle Teile eingerechnet\u2003Grenze der Aufgabe",
     );
   });
 
@@ -498,6 +498,26 @@ describe("the head above the goal", () => {
         <RecordRelations detail={task({ parentId: "task-parent" })} parentKey={undefined} />,
       ),
     ).toBe("");
+  });
+
+  // Outside request #471: a plan was hard to read again from the work built on it.
+  it("names the plan it builds on by its title after Part of, unless that is its parent or is not found", () => {
+    const plan = { id: "plan", key: "DEMO-7", title: "Plan the import", cardId: "card-plan" };
+    const row = (patch: Partial<TaskDetail>, parentKey?: string) => {
+      const html = renderToStaticMarkup(
+        <RecordRelations detail={task(patch)} parentKey={parentKey} />,
+      );
+      return { html, button: html.match(/<button[^>]*data-record-fact="builds-on"[^>]*>([^<]*)/) };
+    };
+    const basis = { ref: "DEMO-7", verified: true, task: plan };
+    const shown = row({ parentId: "other", basis, blockedBy: ["DEMO-38"] }, "DEMO-1");
+    expect(shown.button?.[1]).toBe("Plan the import");
+    const at = shown.html.indexOf('data-record-fact="builds-on"');
+    expect(at).toBeGreaterThan(shown.html.indexOf('data-record-fact="parent"'));
+    expect(at).toBeLessThan(shown.html.indexOf('data-record-fact="blocked-by"'));
+    expect(row({ parentId: "plan", basis }, "DEMO-7").button).toBeNull();
+    expect(row({ basis: { ref: "DEMO-7", verified: false } }).html).toBe("");
+    expect(row({ basis: null }).html).toBe("");
   });
 
   // INF-6805: "there's no way to see children parts", and "the parts list

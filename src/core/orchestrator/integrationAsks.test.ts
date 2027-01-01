@@ -174,7 +174,8 @@ describe("the first mate's integration approval card (INF-1108)", () => {
     await tick();
     expect(sent).toEqual([{ rowId: row?.id, askId: ask.id, choice: "deny" }]);
     expect(wakes()).toHaveLength(1);
-    press(cardId, "once");
+    // Outside issue #2901: a yes pressed late on the card the no closed is refused, never dropped unsaid.
+    expect(() => press(cardId, "once")).toThrow(CardChoiceUnavailableError);
     expect(sent).toHaveLength(1);
   });
 });

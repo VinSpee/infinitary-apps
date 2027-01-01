@@ -79,6 +79,7 @@ case "${1:-}" in
       "$TART" set "$NAME" --cpu "${BORROWED_CPUS:?}" --memory "${BORROWED_MEMORY_MB:?}"
     fi
     start_vm "$NAME" "$WORK/tart-run.log" "$SHARED/in/phone-job.sh" "--dir=in:$WORK/in:ro" "--dir=out:$OUT"
+    mark_disposable_vm "$NAME"
     echo "== The virtual Mac started ($(stamp))"
     "$TART" exec "$NAME" /bin/bash -lc "/bin/bash '$SHARED/in/phone-job.sh' prepare '$SHARED/in'"
     ;;

@@ -133,6 +133,12 @@ export const homeUpdateSchema = z.object({
       .array(z.object({ task: z.string().max(400), jobs: z.number().int().positive() }))
       .max(HOME_STOPS_MAX)
       .optional(),
+    /**
+     * The steps whose terminals are open, by title: an update ends those on
+     * every computer it restarts (docs/terminals.md, "Where a terminal
+     * lives"). Absent from an older home.
+     */
+    terminals: z.array(z.string().max(400)).max(HOME_STOPS_MAX).optional(),
   }),
   /** The home's own words for why it cannot update from here, or what went wrong. */
   problem: z.string().nullable(),

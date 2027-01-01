@@ -64,7 +64,6 @@
       "reason": "Tracked shared behavior (INF-14143): card actions, pending sends and pager navigation.",
       "phrases": [
         "phoneCardWebChoiceInProgress",
-        "phoneCardWebMacOnly",
         "phoneCardWebNoAnswer",
         "phoneCardsPagerPast",
         "phoneCommonSending"
@@ -113,8 +112,12 @@
       "phrases": ["commandCardsLinkInput", "commandCardsShare"]
     },
     {
-      "reason": "An iPad's Command hold lists the key that opens the review button's model menu; Android reaches the menu's arrow by Tab and gives it no key.",
-      "phrases": ["commandCardsReviewModel"]
+      "reason": "iPhone and iPad list Share a new version of what a card changed among the View menu's key commands, which a hardware keyboard's Command hold shows; Android reaches the note's own button by Tab and keeps no command list row for it.",
+      "phrases": ["commandCardsShareVersion"]
+    },
+    {
+      "reason": "An iPad's Command hold lists the keys that open the review button's model menu and the approval's settings menu; Android reaches each menu's arrow by Tab and gives it no key.",
+      "phrases": ["commandCardsBuildSettings", "commandCardsReviewModel"]
     },
     {
       "reason": "On iPhone and iPad a card's minus carries a VoiceOver hint of what it keeps; Android's minus carries a label alone.",
@@ -131,8 +134,8 @@
   ],
   "android": [
     {
-      "reason": "Android's review model menu says it is reading the models; iOS's system menu draws its own loading row.",
-      "phrases": ["recordModelMenuReading"]
+      "reason": "Android's review model menu and approval settings menu say they are reading their rows; iOS's system menu draws its own loading row.",
+      "phrases": ["buildMenuReading", "recordModelMenuReading"]
     },
     {
       "reason": "Android’s native biometric and device-credential prompt supplies a title and names Android’s authentication options.",

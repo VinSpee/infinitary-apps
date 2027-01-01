@@ -31,9 +31,11 @@ export type SettingsPlace = {
    * the first mate lives or on a computer that may reset it (`homeResets`);
    * `material` on a desktop whose window can use system translucency;
    * `tmux` only under the tmux preset; `grouping` only where Group crew
-   * animation shows (two projects, a second computer that runs work, or a
-   * choice other than By computer); `presence` only where this computer
-   * watches whether you are away; `dictation` in the app's own windows, never
+   * animation shows (two projects, a second computer that runs work, crew in
+   * a cloud sandbox, or a choice other than By computer); `presence` only where this computer
+   * watches whether you are away; `app-window` in
+   * the app's own windows, never in a paired web browser, which keeps no
+   * first mates; `dictation` in the app's own windows, never
    * in a paired web browser, which has no recognizer; `state` only while something Settings
    * reads holds, such as the inbox being on, which no window knows before
    * Settings draws. Command search lists a row only where its window draws
@@ -48,6 +50,7 @@ export type SettingsPlace = {
     | "tmux"
     | "grouping"
     | "presence"
+    | "app-window"
     | "dictation"
     | "state";
 };
@@ -63,6 +66,7 @@ export const SETTINGS_ROW_FAMILIES: Readonly<Record<string, readonly string[] | 
   "added-panel-": null,
   "community-added-": null,
   "community-mine-": null,
+  "community-unmatched-": null,
   "project-panel-": null,
   "runbook-": null,
   "web-search-": null,
@@ -327,6 +331,13 @@ export const SETTINGS_PLACES: readonly SettingsPlace[] = [
     item: "delete-inbox-notes",
     title: () => INBOX_WORDS.deleteTitle,
     drawnOn: "state",
+  },
+  {
+    section: "devices",
+    item: "add-first-mate",
+    title: m.devicesFirstMatesAdd,
+    words: m.settingsPlaceWordsAddFirstMate,
+    drawnOn: "app-window",
   },
   {
     section: "community",

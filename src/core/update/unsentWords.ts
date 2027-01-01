@@ -36,6 +36,10 @@ export class UnsentWords implements WordsForUpdate {
     this.say(window, holds);
   }
 
+  holds(window: unknown): boolean {
+    return this.holding.has(window);
+  }
+
   left(): boolean {
     return this.holding.size > 0;
   }

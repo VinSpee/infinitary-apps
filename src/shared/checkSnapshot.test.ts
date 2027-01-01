@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { BATCH_CHECK } from "./batches";
-import { type CheckSnapshot, checkSnapshotState, checkSnapshotStateSaid } from "./checkSnapshot";
+import {
+  type CheckSnapshot,
+  checkSnapshotState,
+  checkSnapshotStateSaid,
+  checkSnapshotSummary,
+} from "./checkSnapshot";
 import { inLanguage } from "./i18n/current";
 import { wordSaid } from "./i18n/said";
 
@@ -35,6 +40,22 @@ describe("the checks' one state as a fact", () => {
     [reading([]), "none reported", "keine gemeldet"],
     [reading([], { complete: false }), "reading incomplete", "unvollständig gelesen"],
     [reading([{ name: linux, state: "skipped" }]), "skipped", "übersprungen"],
+    // #3747: what marking a draft ready starts is still to come, whatever passed on the draft.
+    [
+      reading([
+        { name: "label", state: "success", onReady: true },
+        { name: "lint", state: "skipped", onReady: true },
+        { name: "test", state: "skipped", onReady: true },
+      ]),
+      "2 start once marked ready",
+      "2 starten, sobald er bereit ist",
+    ],
+    [
+      reading([{ name: "lint", state: "skipped", onReady: true }]),
+      "1 starts once marked ready",
+      "1 startet, sobald er bereit ist",
+    ],
+    [reading([{ name: "label", state: "success", onReady: true }]), "passed", "erfolgreich"],
     [reading([{ name: linux, state: "success" }]), "passed", "erfolgreich"],
     [
       reading([
@@ -71,5 +92,18 @@ describe("the checks' one state as a fact", () => {
     expect(checkSnapshotState(snapshot)).toBe(english);
     expect(inLanguage("en", () => wordSaid(checkSnapshotStateSaid(snapshot)))).toBe(english);
     expect(inLanguage("de", () => wordSaid(checkSnapshotStateSaid(snapshot)))).toBe(german);
+  });
+
+  // #3747: the crew's own count of a draft's checks says what is still to come.
+  it("counts the checks marking a draft ready starts beside those that passed", () => {
+    const draft = reading([
+      { name: "label", state: "success", onReady: true },
+      { name: "lint", state: "skipped", onReady: true },
+      { name: "test", state: "skipped", onReady: true },
+    ]);
+    expect(checkSnapshotSummary(draft).words.split("\u2003")).toEqual([
+      "1 passed",
+      "2 start once marked ready",
+    ]);
   });
 });

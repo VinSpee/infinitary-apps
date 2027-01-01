@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-tool-owners-split",
+      "reason": "Internal: what a card's button does, the shape of an emitted card, a merge card's risk and the words of the longest card parameters move out of the card tool's file into their own modules, with every served word and refusal unchanged; nothing a person sees changes."
+    }
+  ]
+}

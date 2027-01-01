@@ -11,8 +11,10 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { BATCH_BRANCH_PREFIX } from "@shared/batches";
+import * as m from "@shared/i18n/messages.generated";
 import { said } from "@shared/i18n/said";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { plainProblem } from "@shared/plainProblem";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { giveToAnother, takeBack } from "../../../tests/helpers/anothersFolders";
 import { heldProgram } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -23,7 +25,7 @@ import { appPathsFor } from "../paths";
 import { processRoots } from "../placed/processRoots";
 import { removeAll } from "../removeWhole";
 import * as gitCommands from "./git";
-import { git } from "./git";
+import { APP_GIT_IDENTITY, cleanupsSettled, git } from "./git";
 import { installSaid } from "./installText";
 import { checkLocalMergeTree, LocalMergeConflict } from "./localLand";
 import { branchNameRefusal, nameTaskBranch, taskBranchStem } from "./taskBranches";
@@ -38,6 +40,15 @@ vi.setConfig({ testTimeout: 15_000 });
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+/** Each install's words: the lockfile as it is, and no question or outside folder CI once turned off,
+ * and a whole install each time. */
+const INSTALL =
+  "install --frozen-lockfile --config.confirm-modules-purge=false --config.enable-global-virtual-store=false --config.optimistic-repeat-install=false";
+
+// A local merge leaves the app's cleanup of the project running, and the
+// file's end removes the folders, so it waits for that cleanup first.
+afterAll(cleanupsSettled);
 
 /**
  * A pnpm stand-in that logs its arguments and answers each attempt the way
@@ -83,7 +94,40 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     const { workspace, ws } = await worktreeWithLockfile(stub.bin);
     const result = await workspace.installDependencies(ws.cwd);
     expect(result.outcome).toBe("offline");
-    expect(stub.calls()).toEqual([[realpathSync(ws.cwd), "install --frozen-lockfile --offline"]]);
+    // First which shell the project's scripts run in, which the install then wraps (`scriptShell`).
+    const gitDir = await git(ws.cwd, ["rev-parse", "--absolute-git-dir"]);
+    const shell = `--config.script-shell=${join(gitDir, "infinitary-script-shell")}`;
+    expect(stub.calls()).toEqual([
+      [realpathSync(ws.cwd), "config get script-shell --config.frozen-lockfile=true"],
+      [realpathSync(ws.cwd), `${INSTALL} ${shell} --offline`],
+    ]);
+  });
+
+  // #2875's fix, point 3: pnpm 10.28.0 and 11.1.2 print these lines before the answer in each new
+  // copy of a project with configDependencies, and every script then ran with them as its shell.
+  it("runs a project's scripts in the shell pnpm names, though pnpm prints messages before it", async () => {
+    const dir = scratchDir("infinitary-pnpm-");
+    const shell = join(dir, "own-sh");
+    writeFileSync(shell, '#!/bin/sh\ntouch by-own-shell\nexec /bin/sh "$@"\n', { mode: 0o755 });
+    const pnpm = join(dir, "pnpm-stub.sh");
+    writeFileSync(
+      pnpm,
+      `#!/bin/sh
+if [ "$1" = config ]; then
+  echo "Installing config dependencies..."
+  echo "Installed config dependencies: is-number@7.0.0"
+  echo "${shell}"
+  exit 0
+fi
+for word in "$@"; do case "$word" in --config.script-shell=*) exec "\${word#*=}" -c "touch prepared" ;; esac; done
+exit 1
+`,
+      { mode: 0o755 },
+    );
+    const { workspace, ws } = await worktreeWithLockfile(pnpm);
+    expect((await workspace.installDependencies(ws.cwd)).outcome).toBe("offline");
+    expect(existsSync(join(ws.cwd, "by-own-shell"))).toBe(true);
+    expect(existsSync(join(ws.cwd, "prepared"))).toBe(true);
   });
 
   function directoryWithLockfile(pnpm: string) {
@@ -112,10 +156,31 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     const { workspace, cwd } = directoryWithLockfile(stub.bin);
     const result = await workspace.installDependencies(cwd);
     expect(result.outcome).toBe("online");
-    expect(stub.calls().map(([, args]) => args)).toEqual([
-      "install --frozen-lockfile --offline",
-      "install --frozen-lockfile",
-    ]);
+    expect(stub.calls().map(([, args]) => args)).toEqual([`${INSTALL} --offline`, INSTALL]);
+  });
+
+  // #2875's fix, point 4: with its record there, pnpm 12.5.1 ends an install at once, a failed
+  // prepare's retry included, unless the first setting makes it whole; in a project that turned on
+  // pnpm's shared package folder that takes the second one too.
+  it("reports a failed script though pnpm 12 recorded the offline attempt as installed", async () => {
+    const pnpm = join(scratchDir("infinitary-pnpm-"), "pnpm-stub.sh");
+    writeFileSync(
+      pnpm,
+      `#!/bin/sh
+settings="$PNPM_CONFIG_MODULES_CACHE_MAX_AGE $PNPM_CONFIG_ENABLE_GLOBAL_VIRTUAL_STORE"
+[ -e node_modules/.modules.yaml ] && [ "$settings" != "0 false" ] && exit 0
+mkdir -p node_modules
+touch node_modules/.modules.yaml
+echo "cannot set up hooks" >&2
+exit 3
+`,
+      { mode: 0o755 },
+    );
+    const { workspace, cwd } = directoryWithLockfile(pnpm);
+    expect(await workspace.installDependencies(cwd)).toMatchObject({
+      outcome: "failed",
+      error: "cannot set up hooks",
+    });
   });
 
   it("reports a failed install with the reason instead of throwing", async () => {
@@ -146,7 +211,7 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
       const cwd = scratchDir("infinitary-install-path-");
       writeFileSync(join(cwd, "pnpm-lock.yaml"), "lockfileVersion: '9.0'\n");
       expect(await workspace.installDependencies(cwd)).toMatchObject({ outcome: "offline" });
-      expect(stub.calls()).toEqual([[realpathSync(cwd), "install --frozen-lockfile --offline"]]);
+      expect(stub.calls()).toEqual([[realpathSync(cwd), `${INSTALL} --offline`]]);
     } finally {
       resetLoginPathForTests();
       process.env.PATH = saved.PATH;
@@ -180,7 +245,7 @@ describe("dependency install at commission (interaction P0, WI-7)", () => {
     } finally {
       if (saved !== undefined) process.env.COREPACK_ENABLE_AUTO_PIN = saved;
     }
-    expect(stub.calls()).toEqual([[realpathSync(cwd), "pnpm install --frozen-lockfile --offline"]]);
+    expect(stub.calls()).toEqual([[realpathSync(cwd), `pnpm ${INSTALL} --offline`]]);
     expect(readFileSync(join(dir, "auto-pin"), "utf8")).toBe("0\n");
   });
 
@@ -342,6 +407,33 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
     );
   });
 
+  // #2613: the branch the task itself pushed read as another's, so its folder could not be made again.
+  it("takes back the branch the task pushed, at what was pushed, and still refuses it to a task that pushed none", async () => {
+    const { paths, workspace } = await service();
+    const repo = paths.defaultWorkspaceDir;
+    const name = "inf/count-presses";
+    const tree = await git(repo, ["rev-parse", "HEAD^{tree}"]);
+    const pushed = await git(repo, [
+      ...APP_GIT_IDENTITY,
+      "commit-tree",
+      tree,
+      "-p",
+      "HEAD",
+      "-m",
+      "feat: count presses",
+    ]);
+    await git(repo, ["update-ref", `refs/remotes/origin/${name}`, pushed]);
+    await expect(
+      workspace.createTaskWorktree("another1", undefined, undefined, undefined, name),
+    ).rejects.toThrow(`The branch ${name} is taken.`);
+
+    const made = await workspace.createTaskWorktree(ID, undefined, undefined, undefined, {
+      pushed: name,
+    });
+    expect(made.branch).toBe(name);
+    expect(await git(made.cwd, ["rev-parse", "HEAD"])).toBe(pushed);
+  });
+
   it("keeps the name a start that did not finish chose, by the repository's mark", async () => {
     const { workspace } = await service();
     const made = await workspace.createTaskWorktree(
@@ -422,6 +514,17 @@ describe("a new task's branch name (INF-4195's plan, piece 2)", () => {
     for (const name of ["acme/batches", "acme-2", "feat/acme"])
       expect(branchNameRefusal(name, project), name).toBeUndefined();
     expect(branchNameRefusal("acme/batch-1a2b3c4d")).toBeUndefined();
+
+    // INF-23525: the next batch may take a name that waits, so no task's branch may stand in its way.
+    const waits = {
+      ...project,
+      batchNames: {
+        wait: { name: "train/", at: 1_790_000_000_000, listed: {}, state: "adding" as const },
+      },
+    };
+    for (const name of ["train/1a2b3c4d", "train", "acme/batch-1a2b3c4d"])
+      expect(branchNameRefusal(name, waits), name).toContain("the app keeps for its batches");
+    expect(branchNameRefusal("train/1a2b3c4d", project)).toBeUndefined();
   });
 });
 
@@ -842,6 +945,27 @@ describe("WorkspaceService", () => {
     expect(await git(second.cwd, ["rev-parse", "--abbrev-ref", "HEAD"])).toBe("fm/task-eeee5555");
   });
 
+  // The plan after outside report #3591, point c: the start deleted the folder and its files.
+  it("refuses a start over a plain folder with a file, or its own copy whose .git is gone, and keeps the files", async () => {
+    const { paths, workspace } = await service();
+    const plain = join(paths.worktreesDir, "5e6f7a8b");
+    mkdirSync(plain, { recursive: true });
+    writeFileSync(join(plain, "plan.txt"), "typed by hand\n");
+    const own = await workspace.createTaskWorktree("1a2b3c4d");
+    writeFileSync(join(own.cwd, "unsaved.txt"), "the task's own work\n");
+    rmSync(join(own.cwd, ".git"));
+
+    for (const [task, dir, file, text] of [
+      ["5e6f7a8b", plain, "plan.txt", "typed by hand\n"],
+      ["1a2b3c4d", own.cwd, "unsaved.txt", "the task's own work\n"],
+    ] as const) {
+      await expect(workspace.createTaskWorktree(task)).rejects.toThrow(
+        `cannot read the work history in ${dir}.`,
+      );
+      expect(readFileSync(join(dir, file), "utf8")).toBe(text);
+    }
+  });
+
   it("replaces a stale empty worktree path left by a failed add", async () => {
     const { paths, workspace } = await service();
     mkdirSync(join(paths.worktreesDir, "ffff6666"), { recursive: true });
@@ -1036,6 +1160,20 @@ describe("taskWorkStatus (P1: what a discard would destroy)", () => {
     expect(await workspace.taskWorkStatus(task)).toEqual({ dirty: false, unlandedCommits: 0 });
   });
 
+  // #2613: a takeover left the project without the branch, and the merge failed in git's own words.
+  it("says plainly that a task's branch is not in the project when a local merge finds none", async () => {
+    const { workspace } = await service();
+    const task = await workspace.createTaskWorktree("landgone1");
+    await git(task.repoDir, ["worktree", "remove", "--force", task.cwd]);
+    await git(task.repoDir, ["branch", "-D", task.branch]);
+    const refused = await workspace.landTaskWork(task).then(
+      () => "",
+      (caught: unknown) => String((caught as Error).message),
+    );
+    expect(refused).toBe(`The branch ${task.branch} is not in ${task.repoDir}.`);
+    expect(plainProblem(refused)).toBe(m.settleProblemBranchGone());
+  });
+
   it("treats task commits on the tracked remote integration branch as landed", async () => {
     const { paths, workspace } = await serviceWithRemote();
     const task = await workspace.createTaskWorktree("statremote1");
@@ -1167,7 +1305,7 @@ describe("retireTaskWorktree (always clean, work saved first)", () => {
     expect(await git(repo, ["show", `${ref}^2:first.txt`])).toBe("first");
   });
 
-  it("never reads an enclosing repository as the tree's own: a plain directory is refused, not removed", async () => {
+  it("never reads an enclosing repository as the tree's own: a plain directory is left, not removed", async () => {
     const { paths } = emptyService();
     // The worktrees area itself sits inside a repository.
     await git(paths.userData, ["init", "--initial-branch=main"]);
@@ -1184,7 +1322,7 @@ describe("retireTaskWorktree (always clean, work saved first)", () => {
       branch: "",
       repoDir: paths.userData,
     });
-    expect(retired).toMatchObject({ outcome: "kept" });
+    expect(retired).toMatchObject({ outcome: "removed", left: true });
     expect(readFileSync(join(dir, "notes.txt"), "utf8")).toBe("not a checkout\n");
   });
 

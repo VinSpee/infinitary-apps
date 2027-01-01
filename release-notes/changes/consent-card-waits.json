@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "consent-card-waits",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A crewmate no longer reads an unanswered ask as your yes",
+      "body": "A card that asks for your yes used to say the yes was kept before you had clicked, so a crewmate that read its own card back could take it as given. The card now says what your click would allow and that nothing is allowed before it. A crewmate reads whether you said yes, said no, took your yes back or have not answered yet, on cards already waiting too. If it closes such a card before you answer, your first mate hears of it at once.",
+      "picture": {
+        "dark": "consent-card-waits-dark.webp",
+        "light": "consent-card-waits-light.webp",
+        "alt": "A crewmate's card asking to use the Android emulator, whose strip says choosing Use the emulator gives your yes to it and that nothing is allowed before your click"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

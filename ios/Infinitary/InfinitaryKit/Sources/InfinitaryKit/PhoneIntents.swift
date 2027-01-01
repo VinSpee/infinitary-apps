@@ -34,6 +34,14 @@ public struct PhoneIntent: Sendable, Equatable, Identifiable {
         case steer(task: String, text: String, before: Int)
         /// Take back the newest message (INF-6763's plan): the strip reads it Reverted, its words struck.
         case takeBack(ask: String)
+
+        /// The card a press answers and the opening it was made on: a choice, or a note's own button.
+        var press: (card: String, lifecycle: String?)? {
+            switch self {
+            case let .choose(card, lifecycle, _), let .close(card, lifecycle, _): return (card, lifecycle)
+            default: return nil
+            }
+        }
     }
 
     /// `sent` waits on the home's result; `accepted` on the snapshot that holds the change; `unknown` lost its result

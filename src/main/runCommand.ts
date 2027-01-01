@@ -1,11 +1,11 @@
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readlinkSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { readFile, readlink } from "node:fs/promises";
 import { connect, createServer } from "node:net";
 import { basename, join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { runIdentity } from "@core/helper/runAgent";
+import { lockLinkHolder, type RunAlive, runIdentity, stillNames } from "@core/helper/runHolder";
 import {
   RUN_RECORD_FILE,
   readJsonFile,
@@ -93,6 +93,8 @@ export const RUN_WORDS = {
   started: "Infinitary is running here with no window, started by a command.",
   stopped: "Infinitary stopped.",
   movedAway: "Your first mate moved to another computer, so this run ends for good.",
+  /** After `movedAway`, while another program keeps the record it leaves in place. */
+  recordLeft: (path: string) => [m.devicesRecordLeft({ path }), m.devicesRecordLeftNext()],
   /** A reset this run took (docs/reset.md): nothing starts this run again, and the next start wipes the folder. */
   reset: () => m.resetRunEnded(),
   /** Why a run on Windows stopped: a stop asked through its data folder, where no signal can ask one. */
@@ -194,9 +196,11 @@ export const RunMarkerSchema = z.object({
   /** The run saw it was started by this app's own agent (`startedByAgent`); absent from earlier runs. */
   agent: z.literal(true).optional(),
   /**
-   * Windows' own birth of the run's process (`windowsBirth`), which no later
-   * program under its number shares: a force stop lets only that process go
-   * on where it was suspended. Absent elsewhere and from earlier runs.
+   * The birth of the run's process (`ownBirth`), which no later program under
+   * its number shares, so a record a power loss left names no other program;
+   * on Windows a force stop lets only that process go on where it was
+   * suspended. Absent from earlier runs, and on Windows from a run the
+   * person started.
    */
   birth: z.string().optional(),
   /**
@@ -364,14 +368,11 @@ function writeRunRecord(path: string, value: RunMarker | RunStop): void {
  * and on Linux), holds that lock. The window asks before it asks for the lock
  * itself, since a process refused the lock never becomes ready to show why; a
  * note a crash left names a process that is gone or holds nothing. Only a run
- * known to be the noted one counts (`commandHolding`'s `known`): on Windows a
- * note whose run's birth cannot be read while the lock is held may be a
- * window's lock beside a stale note, so it answers no.
+ * known to be the noted one counts (`commandHolding`'s `known`): a note whose
+ * run's birth cannot be read while the lock is held may be a window's lock
+ * beside a stale note, so it answers no.
  */
-export function runningByCommand(
-  dataDir: string,
-  alive: (pid: number, birth?: string) => boolean | null = runIdentity,
-): boolean {
+export function runningByCommand(dataDir: string, alive: RunAlive = runIdentity): boolean {
   const holding = commandHolding(dataDir, alive);
   return holding.running && holding.known;
 }
@@ -379,27 +380,31 @@ export function runningByCommand(
 /**
  * Whether a command holds the folder (`runningByCommand`) and, from the same
  * reading of its note, whether this app's own agent started it
- * (`ownedRun`): one reading, so the two never describe different runs. On
- * Windows, whose lock names no holder, a note that keeps the run's birth is
- * read by it (`runIdentity`), so a program that took the number of a run that
- * ended without taking its note away is no command; a note from an earlier
- * run keeps no birth and is read by its number alone, as before. Where the
+ * (`ownedRun`): one reading, so the two never describe different runs. A
+ * note counts only while it still names the run that wrote it (`stillNames`),
+ * so a program that took the number of a run that ended without taking its
+ * note away, as at a power loss, is no command. Where the
  * birth cannot be read while the lock is held, a command holds the folder
  * but is not known to be the noted run (`known` false): it is nobody's own,
  * so no window stops it, joins beside it as its owner or asks it to end.
  */
 export function commandHolding(
   dataDir: string,
-  alive: (pid: number, birth?: string) => boolean | null = runIdentity,
+  alive: RunAlive = runIdentity,
 ): { running: boolean; owned: OwnedRun | null; known: boolean } {
   const none = { running: false, owned: null, known: false };
   const marker = readJsonFile(join(dataDir, RUN_MARKER));
   const pid = (marker as Partial<RunMarker> | null)?.pid;
   const birth = (marker as Partial<RunMarker> | null)?.birth;
   if (typeof pid !== "number" || pid <= 0) return none;
-  const holds = alive(pid, typeof birth === "string" ? birth : undefined);
+  const holds = stillNames(
+    join(dataDir, RUN_MARKER),
+    pid,
+    typeof birth === "string" ? birth : undefined,
+    alive,
+  );
   if (holds === false) return none;
-  const holder = lockHolder(dataDir);
+  const holder = lockHolder(dataDir, undefined, alive);
   if (holder !== undefined && holder !== pid) return none;
   const parsed = RunMarkerSchema.safeParse(marker);
   const owned =
@@ -846,10 +851,7 @@ export function ownedRunOf(status: {
  * (`startedByAgent`). Null for any other, a command started by hand after
  * this window's own ended included, and one an agent from before that mark.
  */
-export function ownedRun(
-  dataDir: string,
-  alive: (pid: number, birth?: string) => boolean | null = runIdentity,
-): OwnedRun | null {
+export function ownedRun(dataDir: string, alive: RunAlive = runIdentity): OwnedRun | null {
   return commandHolding(dataDir, alive).owned;
 }
 
@@ -860,12 +862,13 @@ export function ownedRun(
  * no command runs here. The request naming the run goes before the signal: a
  * signal with no request is another program's, which the run comes back from
  * (docs/run.md, "A stop nobody asked for"), so where it cannot be written
- * nothing is signalled and this throws the words Settings shows.
+ * nothing is signalled and this throws the words Settings shows. On a Mac or
+ * Linux a run not known to be the noted one gets the request and no signal.
  */
 export function stopRunningCommand(
   dataDir: string,
-  alive: (pid: number, birth?: string) => boolean | null = runIdentity,
-  signal: (pid: number, only?: OwnedRun) => void = (pid, only) => {
+  alive: RunAlive = runIdentity,
+  signal: (pid: number, only?: OwnedRun, known?: boolean) => void = (pid, only, known) => {
     // A stop for one run alone is asked through its folder, by its process
     // and start, and only that run reads it as its own: a signal goes to a
     // process number, which another program may have taken by the time it
@@ -876,6 +879,8 @@ export function stopRunningCommand(
         throw new Error("The stop could not be asked.");
       return;
     }
+    // Not known to be the noted run, so not signalled: only that run reads the request.
+    if (!known) return;
     process.kill(pid, "SIGTERM");
   },
   /** Stops only this run: another the folder's note names now is left running. */
@@ -895,7 +900,7 @@ export function stopRunningCommand(
   )
     throw new Error(m.settingsCommandStopUnwritten());
   try {
-    signal(marker.pid, only);
+    signal(marker.pid, only, holding.known);
     return true;
   } catch {
     return false;
@@ -903,8 +908,9 @@ export function stopRunningCommand(
 }
 
 /**
- * The process Chromium's lock link names; undefined where there is no link
- * to read, null for none. On Windows Chromium keeps no link but a file it
+ * The live process that holds Chromium's lock, by its link (`lockLinkHolder`);
+ * undefined where there is no link to read, null for none, a link a power loss
+ * left included. On Windows Chromium keeps no link but a file it
  * holds open (`lockfile`, removed when its holder ends): held reads as
  * undefined, a holder this cannot name, and free as null.
  */
@@ -913,16 +919,20 @@ export { windowsLockHeld };
 export function lockHolder(
   dataDir: string,
   platform: string = hostPlatform(),
+  alive: RunAlive = runIdentity,
 ): number | null | undefined {
   if (platform === "win32") return windowsLockHeld(join(dataDir, "lockfile")) ? undefined : null;
-  let link: string;
-  try {
-    link = readlinkSync(join(dataDir, "SingletonLock"));
-  } catch (error) {
-    return (error as NodeJS.ErrnoException).code === "ENOENT" ? null : undefined;
-  }
-  const pid = Number(link.slice(link.lastIndexOf("-") + 1));
-  return Number.isInteger(pid) && pid > 0 ? pid : null;
+  return lockLinkHolder(dataDir, alive);
+}
+
+/**
+ * Whether another program holds the folder's lock. Asked before this one asks for the lock, or once
+ * it was refused: Chromium on Linux writes the lock's link before it makes the lock's socket, so a
+ * lock that failed for lack of a temporary folder is left naming this process, which holds nothing.
+ */
+export function lockHeldByAnother(dataDir: string): boolean {
+  const holder = lockHolder(dataDir);
+  return holder !== null && holder !== process.pid;
 }
 
 export function processAlive(pid: number): boolean {

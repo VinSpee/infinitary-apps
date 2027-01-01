@@ -27,10 +27,12 @@ public struct PhoneIntegrations: Decodable, Sendable, Equatable {
         public let mcp: Mcp?
         /// The sign-in left out Drive, Docs and Sheets; Gmail and Calendar still work.
         public let withoutDrive: Bool?
+        /// The sign-in left out Google Chat; the other services still work.
+        public let withoutChat: Bool?
         public init(kept: Bool, refused: String? = nil, runClient: Bool? = nil, endsAt: Double? = nil, mcp: Mcp? = nil,
-                    withoutDrive: Bool? = nil) {
+                    withoutDrive: Bool? = nil, withoutChat: Bool? = nil) {
             self.kept = kept; self.refused = refused; self.runClient = runClient; self.endsAt = endsAt; self.mcp = mcp
-            self.withoutDrive = withoutDrive
+            self.withoutDrive = withoutDrive; self.withoutChat = withoutChat
         }
     }
     public struct Row: Decodable, Sendable, Equatable {
@@ -97,6 +99,7 @@ public struct PhoneGoogleClientState: Equatable, Sendable {
         case "calendar": PhoneMessages.integrationsGoogleServiceCalendar()
         case "drive": PhoneMessages.integrationsGoogleServiceDrive()
         case "docs": PhoneMessages.integrationsGoogleServiceDocs()
+        case "chat": PhoneMessages.integrationsGoogleServiceChat()
         default: PhoneMessages.integrationsGoogleServiceSheets()
         }
     }
@@ -118,9 +121,10 @@ public struct PhoneGoogleClientState: Equatable, Sendable {
                 let off = mcp.off ?? mcp.services ?? []
                 let names = PhoneFormats.list(off.map(name))
                 let count = max(off.count, 1)
-                // What still works: the rest, less Drive, Docs and Sheets while the sign-in leaves them out.
-                let works = ["gmail", "calendar", "drive", "docs", "sheets"].filter { service in
+                // What still works: the rest, less Drive, Docs, Sheets and Google Chat while the sign-in leaves them out.
+                let works = ["gmail", "calendar", "drive", "docs", "sheets", "chat"].filter { service in
                     !off.contains(service) && !(client.withoutDrive == true && ["drive", "docs", "sheets"].contains(service))
+                        && !(client.withoutChat == true && service == "chat")
                 }
                 return .init(
                     words: (1...3).contains(off.count) ? PhoneMessages.integrationsGoogleTurnOn(services: names)
@@ -142,6 +146,10 @@ public struct PhoneGoogleClientState: Equatable, Sendable {
         if client.withoutDrive == true {
             return .init(words: PhoneMessages.integrationsGoogleWithoutDrive(),
                          detail: PhoneMessages.phoneGoogleWithoutDriveDetail(computer: computer), tone: .quiet, next: .signInAgain)
+        }
+        if client.withoutChat == true {
+            return .init(words: PhoneMessages.integrationsGoogleWithoutChat(),
+                         detail: PhoneMessages.phoneGoogleWithoutChatDetail(computer: computer), tone: .quiet, next: .signInAgain)
         }
         return nil
     }
@@ -248,6 +256,15 @@ private struct PhoneOtherAnswered: Decodable, Sendable { let id: String?; let vi
     /// Google signs in only as the person's own client: with none kept, or one Google refused, a sign-in is its setup.
     public var needsSetup: Bool { Self.needsSetup(client) }
 
+    /// The notice offers another client file in place of the kept one: only while its account is not connected.
+    public var clientReplaceable: Bool {
+        guard client?.kept == true else { return false }
+        return target == nil || rows.first { $0.id == target }?.health == "needs_reauth"
+    }
+
+    /// The notice also removes the kept file: for an account not added yet, on a computer that knows the request.
+    public var clientRemovable: Bool { target == nil && client?.kept == true && session.homeForgetsClient }
+
     /// The next account to add has no client of the person's kept yet.
     public var addNeedsSetup: Bool { Self.needsSetup(addClient) }
 
@@ -342,6 +359,20 @@ private struct PhoneOtherAnswered: Decodable, Sendable { let id: String?; let vi
     }
 
     public func declineNotice() { if stage == .notice { stage = .idle } }
+
+    /// The notice's Replace client file: the setup for the same account, whose Cancel keeps the file kept now.
+    public func replaceClient() { if stage == .notice { problem = nil; stage = .setup } }
+
+    /// The notice's Remove client file: the computer forgets the file and its secret, and the setup opens. Refused, the
+    /// notice stays and says why.
+    public func removeClient() async {
+        guard stage == .notice else { return }
+        busy = true; problem = nil; defer { busy = false }
+        do {
+            take(try await session.request(.forgetClient, args: [PhoneGoogleWords.kind], as: PhoneIntegrations.self))
+            if stage == .notice { stage = .setup }
+        } catch { problem = error.localizedDescription }
+    }
 
     public func declineSetup() { if stage == .setup { stage = .idle } }
 

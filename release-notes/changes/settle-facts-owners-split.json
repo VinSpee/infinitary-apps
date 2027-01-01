@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "settle-facts-owners-split",
+      "reason": "Internal: the batch check, review, project files and filed work shown on a merge card move out of the facts' file into their own modules, with every word and state unchanged; nothing a person sees changes."
+    }
+  ]
+}

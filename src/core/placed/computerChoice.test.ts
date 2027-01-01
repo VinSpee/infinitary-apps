@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { type JevDirection, jevReplies } from "../../../tests/helpers/jevComputerReadings";
 import { parseOption } from "../decisions/decisionModel";
 import {
   askComputerChoice,
@@ -43,6 +44,8 @@ const macMini: ComputerChoiceComputer = {
   model: "anthropic-claude/claude-opus-5-5",
   continued: true,
 };
+
+const LAST = "Use Kun’s Mac mini last.";
 
 describe("the computer question", () => {
   it("asks where the task belongs among every computer, and what to do only when one cannot start it now", () => {
@@ -442,14 +445,14 @@ describe("the computer signals", () => {
     try {
       const sent = async (native: boolean, at: number) => {
         vi.setSystemTime(at);
-        let asked = "";
+        const asked: string[] = [];
         const chooser = computerChooser(
           {
             allowsUse: () => true,
             active: () => ({ native }),
             decide: async (caller, state, questions) => {
-              asked = JSON.stringify({ caller, state, questions });
-              return {};
+              asked.push(JSON.stringify({ caller, state, questions }));
+              return native ? jevReplies(state, questions) : {};
             },
           },
           { applying: () => [{ text: "Use the Mac mini only from 9 PM to 7 AM." }] as never },
@@ -460,7 +463,7 @@ describe("the computer signals", () => {
           { kind: "fix" },
           [macBook, { ...macMini, using: false }],
         );
-        return asked;
+        return asked.join("\n");
       };
       // Every quarter hour of a week, which holds each weekday and hour a range could name.
       const start = Date.UTC(2026, 11, 14);
@@ -475,17 +478,19 @@ describe("the computer signals", () => {
     }
   });
 
-  it("asks chat models the signals in one call, and native models the two questions", async () => {
-    const asked: { together: boolean; versions: string[] }[] = [];
+  it("asks chat models the signals in one call, and native models each direction and the task alone", async () => {
+    const asked: { together: boolean; versions: string[]; direction?: string }[] = [];
     const models = (native: boolean): ComputerChoiceModels => ({
       allowsUse: () => true,
       active: () => ({ native }),
-      decide: async (caller, _state, questions) => {
+      decide: async (caller, state, questions) => {
+        const direction = state.facts.standing_instruction;
         asked.push({
           together: caller.together === true,
           versions: [...new Set(Object.values(questions).map((question) => question.version))],
+          ...(typeof direction === "string" ? { direction } : {}),
         });
-        return {};
+        return native ? jevReplies(state, questions) : {};
       },
     });
     const input = {
@@ -495,12 +500,12 @@ describe("the computer signals", () => {
         delivers: "change" as const,
         project: "ledger",
       },
-      directions: [],
+      directions: [LAST, "Commit messages stay under 72 characters."],
       computers: [macBook, macMini],
     };
     await askComputerChoice(models(false), "t1", input, new AbortController().signal);
     await askComputerChoice(models(true), "t2", input, new AbortController().signal);
-    // INF-14679 (3): one computer too, for the signals alone, which can keep a task off it now.
+    // INF-14679 (3): one computer too, since either answer can keep a task off it now.
     await askComputerChoice(
       models(false),
       "t3",
@@ -513,11 +518,25 @@ describe("the computer signals", () => {
       { ...input, computers: [macBook] },
       new AbortController().signal,
     );
-    expect(QUESTION_FOR).toEqual({ chat: "cc19", native: "cc13" });
+    expect(QUESTION_FOR).toEqual({
+      chat: "cc19",
+      chatWithSandbox: "cc22",
+      native: "cc21",
+    });
+    const alone = [
+      { together: false, versions: ["cc21"] },
+      { together: false, versions: ["cc21"], direction: LAST },
+      {
+        together: false,
+        versions: ["cc21"],
+        direction: "Commit messages stay under 72 characters.",
+      },
+    ];
     expect(asked).toEqual([
       { together: true, versions: ["cc19"] },
-      { together: false, versions: ["cc13"] },
+      ...alone,
       { together: true, versions: ["cc19"] },
+      ...alone,
     ]);
   });
 
@@ -543,15 +562,10 @@ describe("the computer signals", () => {
       directions: [],
       computers: [macBook, macMini],
     };
-    const { pick: kept } = await askComputerChoice(
-      models,
-      "t1",
-      input,
-      new AbortController().signal,
-    );
-    expect(kept).toMatchObject({ computerId: macMini.computerId, mode: "wait" });
+    const kept = await askComputerChoice(models, "t1", input, new AbortController().signal);
+    expect(kept.pick).toMatchObject({ computerId: macMini.computerId, mode: "wait" });
     const freed = { ...macMini, status: "room" as const };
-    expect(kept?.reread?.([macBook, freed])).toMatchObject({
+    expect(kept.reread?.([macBook, freed])).toMatchObject({
       computerId: macMini.computerId,
       mode: "start",
     });
@@ -559,7 +573,7 @@ describe("the computer signals", () => {
     // whose name takes the Mac mini's short name: each answer stays with its
     // own computer.
     expect(
-      kept?.reread?.([
+      kept.reread?.([
         { ...reserved, computerId: "studio", name: "Studio mini" },
         { ...freed, continued: false },
         macBook,
@@ -568,7 +582,7 @@ describe("the computer signals", () => {
       computerId: macMini.computerId,
       mode: "start",
     });
-    expect(kept?.reread?.([macBook, { ...macMini, status: "away" }])).toMatchObject({
+    expect(kept.reread?.([macBook, { ...macMini, status: "away" }])).toMatchObject({
       computerId: macMini.computerId,
       mode: "wait",
     });
@@ -582,6 +596,25 @@ describe("the computer signals", () => {
     expect(
       computerAskKey(2, ["Code changes run on the Mac mini.", "Keep mini-0 for urgent work."]),
     ).not.toBe(key);
+  });
+
+  // INF-24135: the decision model the captain chose answers, a waiting task's kept answer included.
+  it("asks again once another decision model is chosen", () => {
+    let id = "jev";
+    const chooser = computerChooser(
+      {
+        allowsUse: () => true,
+        active: () => ({ native: true, id }),
+        decide: async () => ({}),
+      },
+      { applying: () => [] },
+    );
+    const task = { priority: 2 } as unknown as Parameters<typeof chooser.askKey>[0];
+    const repo = { id: "ledger" } as unknown as Parameters<typeof chooser.askKey>[1];
+    const key = chooser.askKey(task, repo);
+    expect(chooser.askKey(task, repo)).toBe(key);
+    id = "another";
+    expect(chooser.askKey(task, repo)).not.toBe(key);
   });
 });
 
@@ -652,5 +685,34 @@ describe("what the directions said of each computer", () => {
     expect(chooser.directed()).toHaveLength(1);
     texts = ["While I am using the MacBook, run code work on the Mac mini."];
     expect(chooser.directed()).toEqual([]);
+  });
+
+  // INF-24135: a line quotes the direction that says it, never another computer's.
+  it("quotes on each computer the direction that names it, by a native model", async () => {
+    const texts: JevDirection[] = [
+      "Code changes run on Kun's MacBook Pro.",
+      "Never run tasks on the Mac mini.",
+    ];
+    const chooser = computerChooser(
+      {
+        allowsUse: () => true,
+        active: () => ({ native: true, id: "jev" }),
+        decide: async (_caller, state, questions) => jevReplies(state, questions),
+      },
+      { applying: () => texts.map((text) => ({ text })) as never },
+    );
+    await chooser.pick(record, repo, { kind: "fix" }, [macBook, macMini]);
+    expect(chooser.directed()).toEqual([
+      {
+        computerId: macBook.computerId,
+        says: "use",
+        direction: "Code changes run on Kun's MacBook Pro",
+      },
+      {
+        computerId: macMini.computerId,
+        says: "avoid",
+        direction: "Never run tasks on the Mac mini",
+      },
+    ]);
   });
 });

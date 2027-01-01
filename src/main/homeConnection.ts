@@ -1,4 +1,5 @@
 import { openCommandDoor } from "@core/axi/commandDoor";
+import { tailscaleDoor } from "@core/axi/tailscaleDoor";
 import {
   type BrowserDoorFiles,
   type BrowserDoorOptions,
@@ -66,6 +67,8 @@ export function openHomeConnection(
     // What a computer matched to this run from source builds (docs/devices.md, "Matching the home's build").
     source: () => core.services.homeSource(),
     ...(commandDoor ? { command: commandDoor.serve } : {}),
+    // `infinitary tailscale`, which no switch turns off: a server has no window to turn one on.
+    tailscale: tailscaleDoor(core),
     // The yes at this computer (docs/managed-policy.md, "A yes on this computer").
     localYes: core.services.localYes,
     deviceName: (deviceId) => {
@@ -98,6 +101,7 @@ export function openHomeConnection(
         allows: () => browsers.allows(),
         tailscale: () => browsers.doorTailscale(),
         tailnet: () => browsers.doorTailnet(),
+        anyDevice: () => browsers.doorAnyDevice(),
         onServed: () => browsers.noteServed(),
         shown: (said) => browsers.pushes.noteShown(said),
         port: browsers.port,

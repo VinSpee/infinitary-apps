@@ -18,6 +18,7 @@ import { APP_FRAME_SCHEME } from "@shared/csp";
 import { fromRetiredStory, type RetiredStory, retiredStorySchema } from "@shared/retiredStory";
 import { TASK_TITLE_MAX } from "@shared/taskTitle";
 import { parseWithZodRefusal } from "@shared/zodRefusal";
+import { pathHere } from "../environments/insidePaths";
 import { presentationHtmlText } from "../forge";
 import { packStoryMap, type StoryMap } from "../forge/storyMap";
 import { reviewDiffBase, seededReviewBase } from "../workspace/changeReading";
@@ -77,13 +78,14 @@ const PART_REFUSED = "Story part refused";
  * its evidence folder, read as emit_card reads a body_file.
  */
 async function readPart(
-  src: string,
+  named: string,
   root: CardPictureRoot,
   cardBodiesDir: string | undefined,
   /** What the card calls the part, which the card shape lint names. */
   // i18n-exempt: the part's name in a refusal served to the crewmate
   title = "What changed",
 ): Promise<string> {
+  const src = pathHere(named) ?? named;
   const evidence = root.evidenceDir
     ? await realpath(root.evidenceDir).catch(() => undefined)
     : undefined;

@@ -89,7 +89,7 @@ describe('"N new" on the stack (INF-4541)', () => {
       owners[2],
       owners[3],
     ] as Card[]);
-    expect(state().presses.map(({ intent }) => intent.card)).toEqual(["c"]);
+    expect(state().presses).toMatchObject([{ intent: { card: "c" } }]);
     expect(state().unreadCardIds).toEqual(["b", "d"]);
     // A sighting the owner did not take leaves its card as the owner's last list says.
     answers.get("c")?.(false);

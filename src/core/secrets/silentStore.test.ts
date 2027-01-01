@@ -126,6 +126,7 @@ describe("telling the person that the keyring is not answering", () => {
     const pushed: string[] = [];
     const { secrets } = startSecrets({
       host: { custody },
+      appDownload: "",
       userData,
       worktreesDir: join(userData, "worktrees"),
       beforeUse: async () => {},
@@ -147,6 +148,7 @@ describe("telling the person that the keyring is not answering", () => {
         onChange: () => () => {},
         closedSince: () => false,
         listedTasks: { setReader: () => {} } as never,
+        projects: { get: () => undefined },
       },
       emit: (channel) => pushed.push(channel),
       homeName: () => "Lab server",

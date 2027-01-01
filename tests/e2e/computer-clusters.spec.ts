@@ -8,8 +8,11 @@ import { TaskService } from "../../src/core/tasks/taskService";
 import { seedProject } from "../../src/core/workspace/seedProject";
 import { COMPUTERS_PER_PAGE } from "../../src/renderer/src/character/crew/computers";
 import type { DeviceGrant } from "../../src/shared/devices";
+import { FACT_GAP } from "../../src/shared/factGap";
+import * as m from "../../src/shared/i18n/messages.generated";
 import { connectClient } from "../helpers/connectionClient";
 import { scratchDir } from "../helpers/scratchDirs";
+import { cloudCrewFixture } from "./cloudCrewFixture";
 import { clusterFixture } from "./clusterFixture";
 import { crewSummary } from "./crew";
 import { launchApp } from "./launch";
@@ -485,3 +488,166 @@ test("grouping the crew animation by project or not at all, and back by computer
     await app.close();
   }
 });
+
+/** The group each crewmate on the stage sits in, by its task's id. */
+function crewSeats(page: Page): Promise<Record<string, string | null>> {
+  return page
+    .locator("[data-crew-model-name]")
+    .evaluateAll((nodes) =>
+      Object.fromEntries(
+        nodes.map((node) => [
+          node.getAttribute("data-crew-model-name"),
+          node.getAttribute("data-crew-computer"),
+        ]),
+      ),
+    );
+}
+
+/** The groups on the stage, each with its label's whole text. */
+function crewGroups(page: Page): Promise<(string | null)[][]> {
+  return page
+    .locator("[data-computer-cluster]")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => [node.getAttribute("data-computer-cluster"), node.textContent]),
+    );
+}
+
+// INF-24136, the captain's approved plan: a cloud group "should name the
+// sandbox provider, and group by the provider when there are multiple". By
+// project and No grouping seat everyone as before; by project, resting on a
+// crewmate in a sandbox lights the crew at its provider.
+test("crew in cloud sandboxes sit in their provider's group, by computer alone", async () => {
+  const peers: DeviceGrant[] = [];
+  const app = await launchApp({ userDataDir: cloudCrewFixture(peers), withMockProvider: true });
+  try {
+    const { page } = app;
+    // The work computer is never connected, so it alone may say it is out of reach.
+    const studio = peers[0]?.deviceId;
+    if (!studio) throw new Error("The fixture paired no work computer");
+    const byComputer = {
+      "web-home": "home",
+      "shop-home": "home",
+      "web-unpicked": "home",
+      "web-studio": studio,
+      "web-e2b": "cloud:e2b",
+      "shop-e2b": "cloud:e2b",
+      "shop-boat": "cloud:boat",
+      "web-boat": "cloud:boat",
+    };
+    await expect.poll(() => crewSeats(page)).toEqual(byComputer);
+    const groups = await crewGroups(page);
+    expect(groups.map(([id]) => id)).toEqual(["home", studio, "cloud:e2b", "cloud:boat"]);
+    expect(groups.slice(2).map(([, text]) => text)).toEqual(["E2B", "boat.dev"]);
+    await expect(page.locator('[data-computer-reachable="false"]')).toHaveAttribute(
+      "data-computer-cluster",
+      studio,
+    );
+
+    await runFromSearch(app.app, page, "crew-grouping.project");
+    const cloudGroups = page.locator('[data-computer-cluster^="cloud:"]');
+    await expect(cloudGroups).toHaveCount(0);
+    // The group names go with the render; the seats follow together on the next drawn frame.
+    await expect
+      .poll(async () =>
+        Object.values(await crewSeats(page)).filter((group) => group?.startsWith("cloud:")),
+      )
+      .toEqual([]);
+    const byProject = await crewSeats(page);
+    for (const id of ["web-e2b", "web-boat", "web-unpicked"])
+      expect(byProject[id], id).toBe(byProject["web-home"]);
+    for (const id of ["shop-e2b", "shop-boat"])
+      expect(byProject[id], id).toBe(byProject["shop-home"]);
+    expect(byProject["web-home"]).not.toBe(byProject["shop-home"]);
+
+    const others = ["web-home", "shop-home", "web-boat", "shop-boat"];
+    const before = new Map<string, number>();
+    for (const id of ["shop-e2b", ...others]) {
+      await expect.poll(() => crewLight(page, id), { message: id }).toBeGreaterThan(0.05);
+      before.set(id, await crewLight(page, id));
+    }
+    const was = (id: string) => before.get(id) ?? 0;
+    const rested = page.locator('[data-crew-model-name="web-e2b"]');
+    await focusOn(rested);
+    await expect(crewSummary(page)).toHaveAttribute("data-crew-summary", "web-e2b");
+    for (const id of others)
+      await expect.poll(() => crewLight(page, id), { message: id }).toBeLessThan(was(id) * 0.4);
+    expect(await crewLight(page, "shop-e2b")).toBeGreaterThan(was("shop-e2b") * 0.7);
+    await pressKey(rested, "Escape");
+    await expect(crewSummary(page)).toHaveCount(0);
+
+    await runFromSearch(app.app, page, "crew-grouping.none");
+    await expect(cloudGroups).toHaveCount(0);
+    await expect
+      .poll(() => crewSeats(page))
+      .toEqual({
+        ...Object.fromEntries(Object.keys(byComputer).map((id) => [id, "home"])),
+        "web-studio": studio,
+      });
+    await runFromSearch(app.app, page, "crew-grouping.computer");
+    await expect.poll(() => crewSeats(page)).toEqual(byComputer);
+  } finally {
+    await app.close();
+  }
+});
+
+// The same plan: the summary's Project line names the provider and says
+// "stopped" while the sandbox is, a stopped crewmate looks "like any other
+// crewmate", and "executionDeviceId stays null, so older windows and phones
+// keep today's picture". An account's own name is only Settings' to show.
+test("a crewmate's summary names its sandbox's provider, and says stopped once its time ends", async () => {
+  // Long enough to open the app and read the line before the time ends, which the app then hears by its own clock.
+  const userDataDir = cloudCrewFixture(undefined, { "shop-e2b": 30_000 }, [
+    "shop-home",
+    "shop-e2b",
+  ]);
+  const app = await launchApp({ userDataDir, withMockProvider: true });
+  try {
+    const { page } = app;
+    const row = () =>
+      page.evaluate(async () => {
+        const { tasks } = await window.infinitary.tasks.board();
+        return tasks.find((task) => task.id === "shop-e2b");
+      });
+    const crewmate = page.locator('[data-crew-model-name="shop-e2b"]');
+    await focusOn(crewmate);
+    const project = crewSummary(page).locator('[data-task-fact="project"]');
+    await expect(project).toHaveText(`shop${FACT_GAP}${m.placeSandbox({ provider: "E2B" })}`);
+    const light = await crewLight(page, "shop-e2b");
+    expect((await row())?.sandbox).toEqual({ provider: "e2b" });
+
+    const stopped = `shop${FACT_GAP}${m.placeSandboxStopped({ provider: "E2B" })}`;
+    await expect(project).toHaveText(stopped, { timeout: 40_000 });
+    await expect(crewmate).toHaveAttribute("data-crew-computer", "cloud:e2b");
+    expect(await crewLight(page, "shop-e2b")).toBeCloseTo(light, 1);
+    const published = await row();
+    expect(published?.sandbox).toEqual({ provider: "e2b", stopped: true });
+    expect(published?.executionDeviceId).toBeNull();
+    expect(published).not.toHaveProperty("place");
+    expect(JSON.stringify(published)).not.toMatch(/E2B for the shop|e2b-2/);
+  } finally {
+    await app.close();
+  }
+});
+
+// The same plan: Group crew animation also shows in Settings when cloud
+// sandboxes are in use, for someone with one computer and one project.
+for (const { crew, rows } of [
+  { crew: ["web-home", "web-e2b"], rows: 1 },
+  { crew: ["web-home"], rows: 0 },
+] as const)
+  test(`Settings ${rows ? "offers" : "leaves out"} Group crew animation with ${crew.join(" and ")} at work`, async () => {
+    const userDataDir = cloudCrewFixture(undefined, {}, crew);
+    const app = await launchApp({ userDataDir, withMockProvider: true });
+    try {
+      const { page } = app;
+      await expect.poll(async () => Object.keys(await crewSeats(page))).toHaveLength(crew.length);
+      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      await page.getByRole("tab", { name: "Appearance", exact: true }).click();
+      await expect(settingRow(page, "crew-labels")).toBeVisible();
+      const row = settingRow(page, "crew-grouping");
+      await expect(row).toHaveCount(rows);
+      if (rows) await expect(row.getByRole("radio", { name: "By computer" })).toBeChecked();
+    } finally {
+      await app.close();
+    }
+  });

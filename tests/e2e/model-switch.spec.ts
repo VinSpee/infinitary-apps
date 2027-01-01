@@ -24,23 +24,14 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import type { TaskView } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
 import type { ScriptedCall } from "../helpers/scriptedCalls";
-import { seedAccountAuth, seedAccountRegistry, seedAccountStore } from "./accountFixtures";
 import { waitForFirstmateIdle } from "./crew";
 import { type LaunchedApp, launchApp } from "./launch";
-import { MOCK_PROVIDER_ID, mockModelsJson } from "./mockModels";
 import { promptInput } from "./prompt";
 import { served } from "./providerRequest";
-import { seedQuotaFixture } from "./quotaFixtures";
 import { expandDock, nowRow, recordCard, recordFrame, recordTab } from "./rails";
 import { HELD_MOVE_TURN_MARKER, heldMoveTurn } from "./scenarios/heldMoveTurn";
-import { starterFor } from "./starters";
+import { PICK, RUNNING, seedTwoModels } from "./twoModels";
 import { pressKey, pressWindowKey, typeInto } from "./windowKeys";
-
-const GROK = starterFor("xai", "medium");
-// A second model the stand-in catalog below offers beside the starter.
-const HEAVY = `${GROK}-heavy`;
-const RUNNING = "Mock Grok";
-const PICK = "Mock Grok Heavy";
 
 let app: LaunchedApp | undefined;
 test.afterEach(async () => {
@@ -60,54 +51,6 @@ function project(): string {
   git(website, ["-c", "user.name=E2E", "-c", "user.email=e2e@localhost", "commit", "-qm", "start"]);
   git(website, ["push", "--quiet", "origin", "HEAD:main"]);
   return website;
-}
-
-/** One xAI key, and two of its models the quota reading offers. */
-async function launch(): Promise<LaunchedApp> {
-  process.env.PI_OFFLINE = "1";
-  const dir = scratchDir("infinitary-e2e-switch-home-");
-  seedAccountStore(dir, "xai", "acct_crew");
-  seedAccountAuth(dir, "xai", "acct_crew", { xai: { type: "api_key", key: "disposable-key" } });
-  seedAccountRegistry(dir, [
-    {
-      id: "acct_crew",
-      providerId: "xai",
-      kind: "api_key",
-      label: "Crew",
-      enabled: true,
-      createdAt: 1,
-    },
-  ]);
-  const quota = join(dir, "quota");
-  const generatedAt = new Date().toISOString();
-  seedQuotaFixture(
-    quota,
-    { generatedAt, providers: [] },
-    {
-      generatedAt,
-      models: [
-        { provider: "grok", id: GROK, label: RUNNING, effectivePercentRemaining: 80 },
-        { provider: "grok", id: HEAVY, label: PICK, effectivePercentRemaining: 80 },
-      ],
-    },
-  );
-  return launchApp({
-    userDataDir: dir,
-    withMockProvider: true,
-    scenarios: [heldMoveTurn],
-    modelsJson: (port) => {
-      const config = JSON.parse(mockModelsJson(port));
-      config.providers.xai = {
-        ...config.providers[MOCK_PROVIDER_ID],
-        models: [
-          { id: GROK, name: RUNNING, input: ["text", "image"] },
-          { id: HEAVY, name: PICK, input: ["text", "image"] },
-        ],
-      };
-      return JSON.stringify(config);
-    },
-    env: { INFINITARY_QUOTA_FIXTURE_DIR: quota },
-  });
 }
 
 /** The captain's words to the first mate, whose turn makes `calls`. */
@@ -140,7 +83,10 @@ const view = (page: Page, id: string): Promise<TaskView | undefined> =>
 
 test("a model switch asked mid-turn waits on the record's footer, ends with Keep, and runs with Switch now, by keys", async () => {
   test.setTimeout(240_000);
-  app = await launch();
+  app = await launchApp({
+    ...seedTwoModels(scratchDir("infinitary-e2e-switch-home-")),
+    scenarios: [heldMoveTurn],
+  });
   const { page } = app;
   const mock = app.mockProvider;
   if (!mock) throw new Error("The stand-in provider did not start.");
@@ -168,7 +114,7 @@ test("a model switch asked mid-turn waits on the record's footer, ends with Keep
   const task = tasks.find((each) => each.title === "Fix the header");
   if (!task) throw new Error('No task "Fix the header" was started');
   await ask(app, "Switch the header fix to Grok Heavy.", [
-    { name: "update_task", args: { task: task.key, override_model_id: `xai/${HEAVY}` } },
+    { name: "update_task", args: { task: task.key, override_model_id: PICK.key } },
   ]);
   await expandDock(page, "now");
   await pressKey(nowRow(page, task.key), "Enter");
@@ -176,17 +122,17 @@ test("a model switch asked mid-turn waits on the record's footer, ends with Keep
   const line = recordCard(page).locator("[data-record-switch]");
   await expect(line).toHaveAttribute("data-record-switch", "waiting");
   await expect(line.locator("[data-record-switch-line]")).toHaveText(
-    m.recordSwitchWaiting({ to: PICK, running: RUNNING }),
+    m.recordSwitchWaiting({ to: PICK.name, running: RUNNING.name }),
   );
 
   // Keep, from the keyboard: the switch ends and the turn goes on as it was.
   const keep = recordCard(page).locator("[data-record-switch-keep]");
-  await expect(keep).toHaveAccessibleName(m.recordSwitchKeep({ running: RUNNING }));
+  await expect(keep).toHaveAccessibleName(m.recordSwitchKeep({ running: RUNNING.name }));
   await pressKey(keep, "Enter");
   await expect(line).toHaveCount(0);
   expect((await view(page, task.id))?.modelSwitch).toBeUndefined();
   expect(mock.heldRequests()).toBe(1);
-  expect((await view(page, task.id))?.model).toBe(`xai/${GROK}`);
+  expect((await view(page, task.id))?.model).toBe(RUNNING.key);
 
   // Asked again, by the captain's own door this time, then Switch now: the
   // turn ends as the Crewmate tab's Stop ends it, the switch runs at that
@@ -194,7 +140,7 @@ test("a model switch asked mid-turn waits on the record's footer, ends with Keep
   expect(
     await page.evaluate(
       ([taskId, model]) => window.infinitary.task.switchModel(taskId, { model }),
-      [task.id, `xai/${HEAVY}`] as const,
+      [task.id, PICK.key] as const,
     ),
   ).toMatchObject({ ok: true });
   await expect(line).toHaveAttribute("data-record-switch", "waiting");
@@ -203,7 +149,7 @@ test("a model switch asked mid-turn waits on the record's footer, ends with Keep
   await pressKey(now, "Enter");
   await expect
     .poll(async () => (await view(page, task.id))?.model, { timeout: 60_000 })
-    .toBe(`xai/${HEAVY}`);
+    .toBe(PICK.key);
   await expect(line).toHaveCount(0);
   await expect
     .poll(() => mock.requestBodies().some((body) => body.includes(CONTEXT_CONTINUE_TEXT)), {
@@ -214,8 +160,10 @@ test("a model switch asked mid-turn waits on the record's footer, ends with Keep
   // The Activity tab names each step: asked, kept, asked again, and switched.
   await pressKey(recordTab(page, "activity"), "Enter");
   const activity = recordFrame(page).locator('[data-record][data-view="activity"]');
-  await expect(activity).toContainText(switchAskedLine("firstmate", PICK).text);
-  await expect(activity).toContainText(switchKeptLine("captain", RUNNING, PICK).text);
-  await expect(activity).toContainText(switchAskedLine("captain", PICK).text);
-  await expect(activity).toContainText(modelSwitchedLine("captain", RUNNING, PICK, {}).text);
+  await expect(activity).toContainText(switchAskedLine("firstmate", PICK.name).text);
+  await expect(activity).toContainText(switchKeptLine("captain", RUNNING.name, PICK.name).text);
+  await expect(activity).toContainText(switchAskedLine("captain", PICK.name).text);
+  await expect(activity).toContainText(
+    modelSwitchedLine("captain", RUNNING.name, PICK.name, {}).text,
+  );
 });

@@ -5,9 +5,10 @@ import { cardVersionOf } from "@shared/cardVersion";
 import { cardReadyForCommands } from "../app/cardStage";
 import { listRests, shownEntry } from "../app/stack";
 import { useShellStore } from "../app/store";
+import { coveredEdges } from "../design/cards/phoneCard";
 import { FRAME_COLLECT_TIMEOUT_MS, type FrameController } from "../plugins/frames/frameController";
 import { controllerOf } from "../plugins/frames/frameFocus";
-import { closeCardFind, holds, shownStageEntry, useCardFind } from "./cardFind";
+import { closeCardFind, holds, shownStageEntry, useCardFind, wakePage } from "./cardFind";
 import { bodyFrameOf } from "./cardVisual";
 import { revealInCard } from "./RevisionNavigation";
 
@@ -113,7 +114,8 @@ function sightOf(frame: HTMLIFrameElement): number {
     ? frame.getBoundingClientRect().width / frame.offsetWidth || 1
     : 1;
   const margin = Number.parseFloat(getComputedStyle(scroller).getPropertyValue("--space-6")) || 24;
-  return Math.max(0, scroller.clientHeight - 2 * margin) / scale;
+  const { above, below } = coveredEdges(scroller);
+  return Math.max(0, scroller.clientHeight - above - below - 2 * margin) / scale;
 }
 
 /** Keeps the phrase lit until the next key, or the next scroll once this move's own is over. */
@@ -164,6 +166,7 @@ export async function showCardSection(wanted: SectionWanted): Promise<SectionSho
   const words = wanted.words?.trim();
   const read = words ? await controller.findRead() : undefined;
   if (!here()) return CHANGED;
+  wakePage(frame);
   const box = await controller.findSection(section, read?.seq ?? 0);
   if (!here()) return CHANGED;
   if (!box) return NOT_DRAWN;

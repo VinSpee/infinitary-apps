@@ -58,7 +58,14 @@ type Step =
   | { step: "closed" }
   | { step: "set-up" }
   | { step: "paste"; notALink: boolean }
-  | { step: "address"; refused?: JoinAtRefusal; at?: string; reach?: RemoteLoginReach }
+  | {
+      step: "address";
+      refused?: JoinAtRefusal;
+      at?: string;
+      reach?: RemoteLoginReach;
+      /** The kept first mate the account there works for, by name. */
+      worksFor?: string;
+    }
   | { step: "key"; address: string; line: string }
   | { step: "password"; question: RemoteLoginPasswordQuestion }
   | { step: "signing-in"; address: string; lettingIn?: boolean }
@@ -224,8 +231,8 @@ export type JoinAnotherMacProps = {
   /**
    * Joins one more first mate, which this computer only controls, keeping
    * every other (docs/view.md, "Several first mates"): the chips' line reads
-   * Add another first mate, Set up from your first mate's computer is not
-   * offered, and the question says no work runs here and the others stay.
+   * Connect to an existing first mate and leads with Join by its address, Set
+   * up from your first mate's computer is not offered, and the question says no work runs here and the others stay.
    */
   another?: boolean;
 };
@@ -320,6 +327,7 @@ export function JoinAnotherMac({
         refused: answer.refused,
         at,
         ...(answer.reach ? { reach: answer.reach } : {}),
+        ...(answer.worksFor ? { worksFor: answer.worksFor } : {}),
       });
     if (answer.asks === "confirm")
       return setStep({ step: "key", address: answer.address, line: answer.line });
@@ -518,11 +526,37 @@ export function JoinAnotherMacView(props: JoinAnotherMacViewProps) {
     // this window starts runs, no first mate asks the other computer for a link.
     const joins = props.joins === undefined || props.joins === true;
     const pastes = props.pastes === undefined || props.pastes === true;
+    const paste = (
+      <button
+        key="paste"
+        type="button"
+        className="fm-connect-chip"
+        data-join-chip=""
+        disabled={!pastes}
+        onClick={props.onOpen}
+      >
+        {plusIcon}
+        <span>{m.devicesJoinPasteChip()}</span>
+      </button>
+    );
+    const byAddress = (
+      <button
+        key="address"
+        type="button"
+        className="fm-connect-chip"
+        data-join-address-chip=""
+        disabled={!joins}
+        onClick={props.onOpenAddress}
+      >
+        {plusIcon}
+        <span>{m.devicesJoinAddressChip()}</span>
+      </button>
+    );
     return (
       <div className="fm-join-group" data-join-another-mac="closed">
         <div className="fm-join-row" data-join-chips-alone={setUp ? "" : undefined}>
           <MicroLabel>
-            {props.another ? m.devicesFirstMatesAdd() : m.devicesJoinElsewhere()}
+            {props.another ? m.devicesFirstMatesConnect() : m.devicesJoinElsewhere()}
           </MicroLabel>
           <div className="fm-connect-chips" data-connect-chips="stage">
             {setUp && (
@@ -536,26 +570,7 @@ export function JoinAnotherMacView(props: JoinAnotherMacViewProps) {
                 <span>{m.devicesJoinSetUpChip()}</span>
               </button>
             )}
-            <button
-              type="button"
-              className="fm-connect-chip"
-              data-join-chip=""
-              disabled={!pastes}
-              onClick={props.onOpen}
-            >
-              {plusIcon}
-              <span>{m.devicesJoinPasteChip()}</span>
-            </button>
-            <button
-              type="button"
-              className="fm-connect-chip"
-              data-join-address-chip=""
-              disabled={!joins}
-              onClick={props.onOpenAddress}
-            >
-              {plusIcon}
-              <span>{m.devicesJoinAddressChip()}</span>
-            </button>
+            {props.another ? [byAddress, paste] : [paste, byAddress]}
           </div>
         </div>
         {props.outside === true && (
@@ -863,6 +878,8 @@ export type AddressFormProps = {
   onCancel?: () => void;
   /** A refusal under the field, with what was typed still in it. */
   warning?: React.ReactNode;
+  /** The other ways on, under the field and its refusal. */
+  ways?: React.ReactNode;
 };
 
 /**
@@ -931,6 +948,7 @@ export function AddressForm(props: AddressFormProps) {
         )}
       </div>
       {props.warning}
+      {props.ways && <div className="fm-join-buttons">{props.ways}</div>}
       {nearby.macs.length > 0 && (
         <div className="fm-join-account">
           <label className="fm-devices-nearby-label" htmlFor={`${id}-account`}>
@@ -976,6 +994,7 @@ function AddressStep(
   const at = step.at ?? address.trim();
   // Nothing open there: the welcome screen offers to set it up from here instead.
   const setUpFrom = step.refused === "not-open" && props.onSetUpFrom;
+  const pastes = props.pastes === undefined || props.pastes === true;
   return (
     <AddressForm
       {...props}
@@ -995,21 +1014,36 @@ function AddressStep(
               <span>
                 {setUpFrom
                   ? m.devicesHomeNotOpen({ address: at })
-                  : joinAtRefusalWords(step.refused, at, step.reach)}
+                  : joinAtRefusalWords(step.refused, at, step.reach, step.worksFor)}
               </span>
             </p>
+          </>
+        )
+      }
+      ways={
+        (setUpFrom || pastes) && (
+          <>
             {setUpFrom && (
-              <div className="fm-join-buttons">
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  type="button"
-                  data-join-set-up-from=""
-                  onClick={() => setUpFrom(at)}
-                >
-                  {m.devicesHomeSetUpFrom()}
-                </Button>
-              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                type="button"
+                data-join-set-up-from=""
+                onClick={() => setUpFrom(at)}
+              >
+                {m.devicesHomeSetUpFrom()}
+              </Button>
+            )}
+            {pastes && (
+              <Button
+                variant="secondary"
+                size="sm"
+                type="button"
+                data-join-paste-instead=""
+                onClick={props.onOpen}
+              >
+                {m.devicesJoinPasteInstead()}
+              </Button>
             )}
           </>
         )

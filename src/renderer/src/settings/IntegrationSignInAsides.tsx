@@ -1,3 +1,4 @@
+import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationKind, IntegrationNotice } from "@shared/integrations";
 import { type ReturnRefusal, SIGN_IN_ADDRESS_MAX } from "@shared/signInAddress";
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react";
@@ -17,6 +18,8 @@ export function IntegrationNoticeAside({
   there,
   onAccept,
   onCancel,
+  onReplaceClient,
+  onRemoveClient,
 }: {
   kind: IntegrationKind;
   notice: IntegrationNotice;
@@ -27,9 +30,21 @@ export function IntegrationNoticeAside({
   there?: string;
   onAccept: () => void;
   onCancel: () => void;
+  /** Given while a client file is kept and its account is not connected. */
+  onReplaceClient?: (() => void) | undefined;
+  /** Settles once the file is gone, which closes the notice, or the home refused. */
+  onRemoveClient?: (() => Promise<void>) | undefined;
 }) {
   const ids = useId();
   const box = useRef<HTMLElement>(null);
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    setRemoving(true);
+    await onRemoveClient?.();
+    setRemoving(false);
+    // The pressed button lost the focus while it was off.
+    box.current?.focus({ preventScroll: true });
+  };
   useEffect(() => {
     box.current?.focus();
   }, []);
@@ -68,13 +83,50 @@ export function IntegrationNoticeAside({
         ))}
         <p className="fm-integrations-notice-closing">{notice.closing}</p>
         <div className="fm-forges-aside-actions">
-          <Button variant="primary" size="sm" onClick={onAccept} disabled={there !== undefined}>
+          <Button
+            variant="primary"
+            size="sm"
+            onClick={onAccept}
+            disabled={there !== undefined || removing}
+          >
             {notice.accept}
           </Button>
-          <Button variant="ghost" size="sm" onClick={onCancel}>
+          <Button variant="ghost" size="sm" onClick={onCancel} disabled={removing}>
             {notice.cancel}
           </Button>
+          {onReplaceClient && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onReplaceClient}
+              disabled={removing}
+              aria-describedby={`${ids}-client`}
+            >
+              {m.integrationsGoogleClientReplace()}
+            </Button>
+          )}
+          {onRemoveClient && (
+            <Button
+              variant="ghost"
+              size="sm"
+              pending={removing}
+              pendingLabel={m.integrationsGoogleClientRemoving()}
+              onClick={() => void remove()}
+              aria-describedby={`${ids}-client`}
+            >
+              {m.integrationsGoogleClientRemove()}
+            </Button>
+          )}
         </div>
+        {(onReplaceClient || onRemoveClient) && (
+          <p
+            id={`${ids}-client`}
+            className="fm-integrations-notice-closing"
+            data-integration-notice-client=""
+          >
+            {m.integrationsGoogleClientAbout()}
+          </p>
+        )}
       </section>
     </div>
   );
@@ -143,6 +195,7 @@ export function ReturnPaste({
           <Input
             mono
             value={typed}
+            wordHint
             placeholder={RETURN_PASTE_WORDS.placeholder}
             onChange={(event) => setTyped(event.target.value)}
             onKeyDown={(event: KeyboardEvent) => {

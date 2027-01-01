@@ -1,0 +1,31 @@
+{
+  "buildMenuAsProject": "As this project does",
+  "buildMenuAsSoonAsItCan": "As soon as it can",
+  "buildMenuAsksFirstDetail": "Even where a rule of yours would let it merge",
+  "buildMenuAt": "At",
+  "buildMenuAutomatic": "Automatic",
+  "buildMenuBuildsElsewhere": "Builds run on {builds}: {buildsWait}. This plan ran on {plan}: {planWait}.",
+  "buildMenuChevron": "Choose settings for {button}",
+  "buildMenuChevronPicked": "Choose settings for {button}, now {picks}. Delete clears them",
+  "buildMenuComputer": "Computer",
+  "buildMenuHead": "Settings for {button}",
+  "buildMenuHeavyRunsWaiting": {
+    "plural": "count",
+    "one": "{count} heavy run waiting",
+    "other": "{count} heavy runs waiting"
+  },
+  "buildMenuHighPriority": "High priority",
+  "buildMenuLowPriority": "Low priority",
+  "buildMenuMergesOnItsOwnDetail": "Once its checks pass, at any risk",
+  "buildMenuMerging": "Merging",
+  "buildMenuNone": "This button offers no settings now",
+  "buildMenuReading": "Reading the settings",
+  "buildMenuSet": "Set",
+  "buildMenuStart": "Start",
+  "buildMenuStartTime": "Start time",
+  "buildMenuStartsAt": "Starts at {time}",
+  "buildMenuUnread": "The settings could not be read",
+  "buildMenuUsual": "Usual settings",
+  "buildMenuWaitUnknown": "Wait unknown",
+  "buildMenuWaitUnknownInLine": "wait unknown"
+}

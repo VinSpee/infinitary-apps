@@ -309,9 +309,9 @@ class CardsShareJourney : CardBodyJourney() {
 
     private companion object {
         /** The English catalog's `cardLinkVoteCount` and `cardLinkNoteCount` for one each, joined as the bar joins them. */
-        const val COUNT = "1 vote · 1 note"
+        const val COUNT = "1 vote\u20031 note"
         /** The same for one vote and no notes. */
-        const val COUNT_REMOVED = "1 vote · 0 notes"
+        const val COUNT_REMOVED = "1 vote\u20030 notes"
         /** How deep a search of a window goes, as deep as `CardNodes` reads one. */
         const val MOST_DEPTH = 120
         /** The direction isolates a typed name sits in on screen. */

@@ -2,6 +2,7 @@ import type { CardAction, CardPressInput, CardSubmission } from "@shared/cards";
 import { DEFAULT_BINDINGS, keyHint } from "@shared/keyboard";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { thisDesktop } from "../../src/renderer/src/design/core/desktop";
 import { fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
@@ -38,6 +39,7 @@ test("each press of a card's choice says what pressed it: pointer, Enter, Space,
   bridge.answer("inf:cards:act", { refusal: HELD });
   await openSize();
   await openWindow(bridge);
+  pressesGoAtOnce();
   await expect.element(start()).toBeVisible();
   await bodyDrawn(TITLE);
   await stageAtRest();

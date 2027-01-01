@@ -41,6 +41,7 @@ import { appCommandFolders } from "../secrets/commandFolders";
 import type { SilenceGuardHost } from "../silence/serverSide";
 import type { StandbyLockHost } from "../standby/lock";
 import { readStandIns } from "../standIns";
+import { resolveTailscaleBinary } from "../tailscale/binary";
 import { createClientTailscaleDialer, isTailscaleEnabledInDir } from "../tailscale/clientDialer";
 import { createOrgTelemetry } from "../usageReport/createOrgTelemetry";
 import { adoptBundledGit, type BundledGitApp } from "../workspace/bundledGit";
@@ -796,6 +797,11 @@ async function runCommand(
         ...(findHome ? { findHome } : {}),
         dialTailscale: workTailscale.dial,
         tailscale: workTailscale,
+        downloadRelay: () =>
+          resolveTailscaleBinary({
+            packaged: place.packaged,
+            resourcesDir: process.resourcesPath,
+          }),
         appVersion: context.version,
         ...(context.processesGone ? { processesGone: context.processesGone } : {}),
         ...(context.notifications ? { notifications: context.notifications } : {}),

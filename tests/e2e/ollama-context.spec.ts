@@ -144,6 +144,7 @@ test("Retry replays the ask, and a successful operation ends on its answer card"
     await waitForFirstmateIdle(app.page);
     await expectNoCard(app.page, FIRSTMATE_FAILURE_TITLE);
     await noteDone(app.page).click();
+    await expectNoCard(app.page, "Four");
     phase = "operate";
     await askFirstmate(app.page, "switch to the light theme");
     await expect(app.page.locator("body")).toHaveAttribute("data-theme", "light");

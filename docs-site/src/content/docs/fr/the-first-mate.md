@@ -63,6 +63,7 @@ Il s’arrête en quelques secondes et ne défait rien de ce qu’il a déjà fa
 Votre message affiche alors **Interrompu**, avec **Réessayer** à côté, qui le redonne à votre second.
 Quand votre second n’a rien dit depuis 3 minutes, une ligne sous la zone de message l’indique, avec un bouton **Interrompre**.
 Les apps iPhone, iPad et Android ont le même bouton, la même ligne et **Réessayer**.
+Quand votre téléphone affiche une carte, touchez la zone de message pour voir le bouton.
 
 ### Ajouter des images et des fichiers {#add-pictures-and-files}
 

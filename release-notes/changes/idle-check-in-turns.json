@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "idle-check-in-turns",
+      "reason": "The minute's check for idle crewmates and parts nobody started runs over several short turns of the main process instead of one, so it no longer holds it past 50 ms with some 1,600 open and 300 started tasks; it nudges, wakes and raises cards as before."
+    }
+  ]
+}

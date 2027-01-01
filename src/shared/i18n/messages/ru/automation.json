@@ -30,7 +30,7 @@
     "other": "{count} работают постоянно"
   },
   "automationPanelKeptHeading": "Продолжают работать",
-  "automationPanelKeptRow": "{label} · {computer} · Открыть в Настройках",
+  "automationPanelKeptRow": "{label}, {computer}, Открыть в Настройках",
   "automationPanelListLabel": "Автоматизации",
   "automationPanelPausedCount": {
     "plural": "count",

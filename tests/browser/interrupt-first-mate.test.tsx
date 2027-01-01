@@ -41,7 +41,16 @@ test("the message box interrupts the turn the first mate runs, keeps the draft, 
     previous: null,
   });
   bridge.answer("inf:conversation:thread", () => ({
-    rounds: [{ kind: "message", id: "ask-1", at: sentAt, you: "Check the release branch", reply }],
+    rounds: [
+      {
+        kind: "message",
+        id: "a:0000000000000000001",
+        askId: "ask-1",
+        at: sentAt,
+        you: "Check the release branch",
+        reply,
+      },
+    ],
     more: false,
   }));
   bridge.answer("inf:call:shown", { shown: true });

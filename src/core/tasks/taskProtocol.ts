@@ -781,6 +781,10 @@ export class TaskProtocol {
               reviewOf: reviewBuilderOf(record),
               executionDeviceId: record.deviceId,
               projectId: record.projectId,
+              sandbox:
+                (facts?.has(taskId)
+                  ? facts.get(taskId)?.sandbox
+                  : this.options.sandbox?.(record)) ?? null,
             }
           : {}),
         closedReason: record.closedReason,
@@ -1044,6 +1048,7 @@ export class TaskProtocol {
         posture: this.options.workPosture?.(record),
         waits: this.options.waitFacts?.(record),
         place: this.options.place?.(record),
+        sandbox: this.options.sandbox?.(record),
         computerMove: record.kind === "work" ? this.options.computerMove?.(record) : undefined,
         startAttempt:
           this.options.startAttempt?.(record.id) ??

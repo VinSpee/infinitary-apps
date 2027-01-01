@@ -115,6 +115,9 @@
   "cards-end": {
     "iphone": 240000
   },
+  "cards-new-version": {
+    "iphone": 72000
+  },
   "cards-copy": {
     "iphone": 60000
   },
@@ -125,13 +128,17 @@
     "iphone": 240000
   },
   "cards-carried": {
-    "iphone": 150000
+    "iphone": 174000
   },
   "cards-diagram": {
     "iphone": 63890
   },
   "cards-reads": {
     "iphone": 120000
+  },
+  "cards-directions": {
+    "iphone": 120000,
+    "ipad": 120000
   },
   "keyboard-ways-out": {
     "iphone": 73775
@@ -143,7 +150,10 @@
     "iphone": 47348
   },
   "google": {
-    "iphone": 58014
+    "iphone": 90000
+  },
+  "google-rows": {
+    "iphone": 90000
   },
   "languages": {
     "iphone": 154766
@@ -235,9 +245,17 @@
   "tailscale": {
     "iphone": 152970
   },
+  "cards-undo": {
+    "ipad": 174000,
+    "iphone": 252000
+  },
   "cards-swipe": {
     "ipad": 334316,
     "iphone": 305681
+  },
+  "cards-build": {
+    "ipad": 163525,
+    "iphone": 194355
   },
   "call": {
     "ipad": 123102,

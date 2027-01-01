@@ -13,6 +13,8 @@ import type { BlockKind, PageBlockKind } from "./destinations";
 const NOTICES_SHOWN = 8;
 const NOTICE_MAX = 300;
 const NOTICES_KEPT = 50;
+/** How much of a notice is kept, so what it must hide is hidden whole before it is cut to `NOTICE_MAX`. */
+const NOTICE_KEPT = 4_096;
 
 /** How a crewmate asks for a private site, which only the captain's click allows. */
 const ALLOW_WORDS =
@@ -321,7 +323,7 @@ export class PageNotices {
       this.dropped += 1;
       return;
     }
-    this[list].push(clip(text));
+    this[list].push(clip(text, NOTICE_KEPT));
   }
 
   /** A download's line, for whoever drives next: past the kept count it is counted, not kept. */
@@ -359,10 +361,16 @@ export class PageNotices {
     this.blocked.set(host, { count: (seen?.count ?? 0) + 1, kind });
   }
 
-  take(): string {
+  /** The one-time notice, emptied as it is read; `hide` as for `drain`, so take it once the page is judged. */
+  take(hide: (text: string) => string): string {
     const notice = this.notice;
     this.notice = undefined;
-    return notice ? `${notice}\n` : "";
+    return notice ? `${hide(notice)}\n` : "";
+  }
+
+  /** What `pageNotes` holds, emptied as it is read; `hide` as for `drain`. */
+  takePageNotes(hide: (text: string) => string): string[] {
+    return this.pageNotes.splice(0).map((note) => clip(hide(note)));
   }
 
   /** Nothing the page said while the captain held it reaches the crewmate. */
@@ -380,12 +388,13 @@ export class PageNotices {
   /**
    * Every kept notice as an answer's lines, emptied as it is read. A page
    * that may show the captain's account (`signedIn`) keeps its error words
-   * to itself.
+   * to itself. `hide` is what such a page's answers hide in an address.
    */
-  drain(signedIn: boolean): string[] {
+  drain(signedIn: boolean, hide = (text: string) => text): string[] {
     const lines: string[] = [];
     const byKind = new Map<Blocked["kind"], string[]>();
-    for (const [host, blocked] of this.blocked) {
+    for (const [name, blocked] of this.blocked) {
+      const host = hide(name);
       const entry = blocked.count > 1 ? `${host} (${blocked.count})` : host;
       byKind.set(blocked.kind, [...(byKind.get(blocked.kind) ?? []), entry]);
     }
@@ -397,10 +406,11 @@ export class PageNotices {
     // Only the host's own refusals hold tool placeholders; what a page said
     // is passed on as it said it, since rendering a placeholder it made up
     // would throw and keep it unread.
-    const listed = (label: string, list: string[], ours = false): void => {
+    const listed = (label: string, list: string[], ours = false, whole = false): void => {
       if (list.length === 0) return;
       const shown = list
         .slice(0, NOTICES_SHOWN)
+        .map((item) => (whole ? item : clip(hide(item))))
         .map((item) => `- ${ours ? renderAppToolMentions(item) : item}`);
       const more = list.length > NOTICES_SHOWN ? [`- and ${list.length - NOTICES_SHOWN} more`] : [];
       lines.push(label, ...shown, ...more);
@@ -411,6 +421,9 @@ export class PageNotices {
     listed(
       "The browser downloaded files into the task's evidence folder, where you can read them and hand them on by path in your report:",
       this.downloads,
+      false,
+      // A path is given as it is, or nothing could be read there.
+      true,
     );
     if (this.downloading.size > 0) {
       lines.push(

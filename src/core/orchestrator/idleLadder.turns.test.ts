@@ -1,7 +1,7 @@
 /**
  * INF-17647: the start's idle sweep goes over the live tasks a page per turn
- * of the main thread (`IdleLadder.reconcileIdleInTurns`), where the minute's
- * pass takes them in one. Each case drives a real CrewSupervisor through the
+ * of the main thread (`CrewWatch.reconcileIdleInTurns`), where the harness's
+ * `reconcileIdle` takes them at once. Each case drives a real CrewSupervisor through the
  * crew harness and reads what the first mate was served, the cards and the
  * record.
  */
@@ -23,6 +23,7 @@ import { seedTask } from "../tasks/seedTask";
 import { IDLE_IGNORED_MS, STALL_WAKE_MS } from "./idleLadder";
 import { IDLE_NUDGE_TEXT } from "./idleWakes";
 import { nextMoveCardId } from "./nextMove";
+import { Ticker } from "./ticker";
 
 fakeCrewTimersEachTest();
 
@@ -109,7 +110,7 @@ describe("the start's idle sweep, a page of tasks per turn (INF-17647)", () => {
         else await h.pass();
       }
       // The nudged conversations open again one per turn of the main thread (INF-17249).
-      await vi.waitFor(() => expect(h.prompts()).toEqual(Array(STARTED).fill(IDLE_NUDGE_TEXT)));
+      await vi.waitFor(() => expect(h.prompts()).toEqual(new Array(STARTED).fill(IDLE_NUDGE_TEXT)));
       expect(h.ops.filter((line) => line.includes("is begun work"))).toHaveLength(PARTS);
       if (way === "sweep") expect(turns).toBe(2 + 2 + 1);
       seen.push({
@@ -128,6 +129,36 @@ describe("the start's idle sweep, a page of tasks per turn (INF-17647)", () => {
       expect(h.tasks.get(parts.at(-1) as string)?.status).toBe("open");
     }
     expect(seen[1]).toEqual(seen[0]);
+  });
+
+  // INF-24911: in one stretch the minute's pass held the main thread past 50 ms.
+  it("gives the turn back between the minute's pages too, and sweeps the gates only after the last", async () => {
+    const steps: string[] = [];
+    const h = clockedSetup(fakeCrewmate());
+    for (let at = 0; at < STARTED; at += 1)
+      seedTask(h.tasks, {
+        id: `idle-${at}`,
+        title: `Watch build ${at}`,
+        status: "completed",
+        sessionFile: `/tmp/idle-${at}.jsonl`,
+        createdAt: clock.now,
+      });
+    let reading = 0;
+    const slow = vi.spyOn(performance, "now").mockImplementation(() => (reading += 10));
+    const ticker = new Ticker({
+      now: () => clock.now,
+      betweenPasses: async () => {},
+      steps: { passStarted: () => {}, run: (name, run) => (steps.push(name), run()) },
+    });
+    h.supervisor.watch.startWatchdog(ticker, () => () => {});
+    await ticker.tickInTurns();
+    slow.mockRestore();
+    const ladder = steps.flatMap((name, at) => (name === "idle-ladder" ? [at] : []));
+    // The cut-offs, two pages of started tasks, then the cards.
+    expect(ladder).toHaveLength(4);
+    expect(steps.indexOf("gate-sweep")).toBeGreaterThan(ladder.at(-1) as number);
+    expect(h.tasks.listActive().every((task) => task.idleSince === clock.now)).toBe(true);
+    await h.supervisor.disposeAll();
   });
 
   it("reads each task as it stands on its turn: one closed since the sweep began is left alone", async () => {

@@ -107,7 +107,7 @@ class PhoneAskList(
         fun says(text: String): Boolean = PhoneTaskList.fold(text).contains(words)
         fun line(ask: PhoneTaskAsks.Ask, task: PhoneTask, folded: Boolean): TaskLine {
             val status = PhoneTaskFacts.status(task, now = now, namesWaitEnd = true)
-            val note = listOf(status.label, read.releases[task.id]?.words.orEmpty()).filter { it.isNotEmpty() }.joinToString(" · ")
+            val note = listOf(status.label, read.releases[task.id]?.words.orEmpty()).filter { it.isNotEmpty() }.joinToString(FACT_GAP)
             return TaskLine("${ask.id}:${task.id}", task, status, note, folded)
         }
         // What waits on the captain first, then work moving, queued and the backlog.

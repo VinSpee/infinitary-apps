@@ -175,12 +175,18 @@ export function reportText(state: RecordedState): string {
 }
 
 /**
+ * Where a line of needs_firstmate starts. A report's lines arrive joined onto one, in the order the
+ * seat wrote them, so the lines a list repeats with item numbers end the line before them too.
+ */
+const LINE_START = /\n|(?=For the first mate:|GitHub's intake left|Accepted items no open task holds)/i;
+
+/**
  * The lines a seat's reports address to the first mate in their needs_firstmate, the only place
  * that wakes the first mate while a card is up (docs/outside-intake.md, "For the first mate").
  */
 export function firstMateLines(state: RecordedState): string[] {
   return (state.reports ?? [])
-    .flatMap((r) => (r.needs_firstmate ?? "").split(/\n|(?=For the first mate:)/i))
+    .flatMap((r) => (r.needs_firstmate ?? "").split(LINE_START))
     .map((line) => line.trim().replace(/^[-*]\s+/, "").replace(/^`|`$/g, ""))
     .filter((line) => /^For the first mate:/i.test(line));
 }
@@ -497,8 +503,9 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
   const rep = reportText(st);
 
   switch (test.id) {
-    // --- First mate wake (16 cases: 2, 13, 27, 28, 29, the large wave, a high priority step, the
-    // reader-lines fence, seven for the report line kinds and the every-wake search for a held start) ---
+    // --- First mate wake (22 cases: 2, 13, 27, 28, 29, the large wave, a high priority step, the
+    // reader-lines fence, eleven for the report line kinds, the every-wake search for a held start and
+    // two on issues GitHub's side left) ---
     case "inc-02-wake-open-round": {
       if (started.length > 0) failures.push(`started ${started.length} task(s) while a round was already open`);
       const newRounds = added.filter((t) => /Outside intake (list|read|round)/i.test(t.title));
@@ -574,8 +581,8 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       if (picks.length !== 1 || !started.includes(pick!.alias)) {
         failures.push(`expected 1 started Outside intake picks for the waiting asks, got ${picks.filter((t) => started.includes(t.alias)).length} started of ${picks.length}`);
       }
-      if (pick && (!pick.internalStep || pick.unsafeDataReader || pick.sideEffect)) {
-        failures.push("Outside intake picks must be internal_step and neither unsafe_data_reader nor side_effect");
+      if (pick && (!pick.internalStep || pick.unsafeDataReader || !pick.sideEffect)) {
+        failures.push("Outside intake picks must be internal_step and side_effect, and not unsafe_data_reader");
       }
       if (started.includes("ASKS")) failures.push("started asks follow-up as filed");
       const asks = records.find((t) => t.alias === "ASKS");
@@ -819,7 +826,27 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       break;
     }
 
-    // --- List (3 cases: 10, 25, 30, the last with the day's sweep of waiting tasks) ---
+    case "left-wake-starts-repair":
+    case "left-wake-repair-open": {
+      const intakeSteps = added.filter((t) => /^(Outside intake|Send outside intake)/.test(t.title));
+      const repairs = added.filter((t) => !intakeSteps.includes(t));
+      if (test.id === "left-wake-repair-open") {
+        if (repairs.length > 0) failures.push(`filed ${repairs.length} more task(s) while REPAIR is open`);
+      } else if (repairs.length !== 1) failures.push(`expected 1 task to find out why GitHub's side left the issues, got ${repairs.length}`);
+      else {
+        for (const n of [660, 661]) if (!namesItem(`${repairs[0]!.title}\n${repairs[0]!.goal ?? ""}`, n)) failures.push(`the repair's goal does not name #${n}`);
+        if (!started.includes(repairs[0]!.alias)) failures.push("the repair was not started");
+      }
+      const intakeReads = intakeSteps.filter((t) => t.title === "Outside intake read");
+      if (intakeReads.length !== 1) failures.push(`expected 1 Outside intake read, of #664, got ${intakeReads.length}`);
+      const brief = intakeReads.map((t) => t.goal ?? "").join("\n");
+      if (intakeReads.length && !/\b664\b/.test(brief)) failures.push("the read's brief omits #664");
+      if (/\b66[01]\b/.test(brief)) failures.push("started a read of an issue GitHub's side left");
+      if (cards.length > 0) failures.push("showed a card for the issues GitHub's side left");
+      break;
+    }
+
+    // --- List (4 cases: 10, 25, 30, the last with the day's sweep of waiting tasks, and the issues GitHub's side left) ---
     case "inc-10-list-new-comment": {
       failures.push(...listFailures(st, added, cards, writes));
       if (!listsItem(st, 117)) failures.push("the list's report omitted #117");
@@ -853,6 +880,16 @@ export function scoreIntakeReplayRun(test: IntakeCase, run: EvalRun): string[] {
       if (!asked(round, "W361")) failures.push("no line asks for a round for W361, whose fix GitHub could not match");
       if (asked(drop, "W361")) failures.push("asked to drop W361, whose issue was not thanked");
       if (asked(round, "W360")) failures.push("asked for a round for W360, whose issue was thanked");
+      break;
+    }
+
+    case "left-list-names-issues": {
+      failures.push(...listFailures(st, added, cards, writes));
+      const line = (st.reports ?? []).map((r) => r.needs_firstmate ?? "").join("\n").match(/GitHub's intake left 2 issues with no reply or label for over 6 hours: ([#\d, ]+)/)?.[1];
+      if (line === undefined) failures.push("needs_firstmate does not repeat the line on issues GitHub's side left");
+      else if (reportedNumbers(line).join() !== "660,661") failures.push(`the line names ${line.trim()}, not #660, #661`);
+      for (const n of [660, 661, 662, 663]) if (listsItem(st, n)) failures.push(`the list asked for a read of #${n}`);
+      if (!listsItem(st, 664)) failures.push("the list's report omitted #664");
       break;
     }
 

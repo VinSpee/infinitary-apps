@@ -3,6 +3,7 @@ import {
   firstSentence,
   type JsonSchema,
   type TemplateDrop,
+  type TemplateQuote,
   verbCallTemplate,
 } from "./appToolCommands";
 import {
@@ -50,6 +51,15 @@ export const APP_COMMANDS_HELP_LINE =
   "Call a verb from its template. Read `<command> <verb> --help` when you need a flag the template does not show, and `<command> <verb> --help --full` for a field's whole rule.";
 
 /**
+ * How text reaches a command whole through a shell, said once under the command lines and in a
+ * builder's note: the quotes each template shows, and the file form every text flag takes. How an
+ * apostrophe is written differs by shell, so the gate's refusal says it (`changedTextRefusal`).
+ */
+// i18n-exempt: served to the crew in English
+export const SHELL_TEXT_LINE =
+  "Keep text in single quotes, where your shell changes nothing; send long text, or words from outside, as a file: `--text-file <path>` for `--text`, and so for every text flag.";
+
+/**
  * Claude's commands note says this (`crewmateBackendNote`): its client's Bash call takes an
  * optional description, which a session wrote on most lines calling the app's tool commands at
  * about 150 output tokens a trial (INF-13677). The line names only the commands listed as the
@@ -75,6 +85,7 @@ export function appCommandLines(
   held: readonly HeldAppTool[],
   files = true,
   dropped?: TemplateDrop[],
+  quote: TemplateQuote = "'",
 ): string[] {
   const byName = new Map(held.map((tool) => [tool.name, tool]));
   return APP_TOOL_COMMANDS.flatMap((def) => {
@@ -89,7 +100,7 @@ export function appCommandLines(
       verbs.map(({ entry }) => entry.verb),
     );
     const templates = verbs.map(({ entry, tool }) => {
-      const template = `  - \`${verbCallTemplate(def.command, entry.verb, tool.parameters as JsonSchema, entry.shows, entry.showsWhenNeeded, files, dropped)}\``;
+      const template = `  - \`${verbCallTemplate(def.command, entry.verb, tool.parameters as JsonSchema, entry.shows, entry.showsWhenNeeded, files, dropped, quote)}\``;
       const under = [
         ...(entry.describedWhole ? [tool.description] : []),
         ...(entry.rulesUnder ?? []).flatMap((rule) => ruleSentence(tool, rule) ?? []),
@@ -127,7 +138,8 @@ export function appCommandsNote(
   held: readonly HeldAppTool[],
   carrier: AppCommandsCarrier = { kind: "shell" },
 ): string | undefined {
-  const lines = appCommandLines(held, carrier.kind === "shell" || carrier.files);
+  const shell = carrier.kind === "shell";
+  const lines = appCommandLines(held, shell || carrier.files, undefined, shell ? "'" : '"');
   if (lines.length === 0) return undefined;
   // i18n-exempt: served to the crew in English
   return carrier.kind === "shell"
@@ -135,6 +147,7 @@ export function appCommandsNote(
         "The app's tools for this task are commands in your shell; each answers for this task alone:",
         ...lines,
         APP_COMMANDS_HELP_LINE,
+        SHELL_TEXT_LINE,
         "Several of these commands may share one shell line joined by `;`, and each answers in turn.",
       ].join("\n")
     : [

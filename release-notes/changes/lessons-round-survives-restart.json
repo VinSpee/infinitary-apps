@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "lessons-round-survives-restart",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A lesson round keeps its score when the app restarts",
+      "body": "When a lesson card comes back after the app restarts or the card is put away, the round continues at the next question with the score so far, instead of starting again at question 1. Pressing Next round before answering anything now tells the teacher that no questions were done, rather than nothing.",
+      "noPicture": "The round looks the same; it resumes at the question the learner reached.",
+      "noDocsSite": "The docs site describes lesson rounds without saying where a round resumes after a restart, so no page changes.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

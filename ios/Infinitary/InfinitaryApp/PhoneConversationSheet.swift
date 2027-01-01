@@ -214,7 +214,7 @@ struct PhoneConversationSheet: View {
                         ForEach(answered, id: \.card.id) { answered in
                             PhoneConversationTile(id: answered.card.id, title: answered.card.title,
                                                   presentation: answered.card.presentation, taskKey: answered.card.taskKey, open: openCard)
-                            Text("\(answered.round.kind == .choice ? PhoneMessages.shellConversationYouChose(label: answered.round.you) : PhoneMessages.shellConversationYouReplied(words: answered.round.cue)) · \(PhoneConversationTime.when(answered.at))")
+                            Text("\(answered.round.kind == .choice ? PhoneMessages.shellConversationYouChose(label: answered.round.you) : PhoneMessages.shellConversationYouReplied(words: answered.round.cue))\(PhoneWords.factGap)\(PhoneConversationTime.when(answered.at))")
                                 .font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).lineLimit(2)
                         }
                     }
@@ -226,7 +226,7 @@ struct PhoneConversationSheet: View {
 
     private func section<Rows: View>(_ title: String, id: String, @ViewBuilder rows: () -> Rows) -> some View {
         VStack(alignment: .leading, spacing: PhoneTheme.space2) {
-            Text(title.uppercased()).font(PhoneFont.label).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.muted)
+            Text(title).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                 .accessibilityAddTraits(.isHeader)
             rows()
         }
@@ -337,7 +337,7 @@ private struct PhoneConversationRoundView: View {
         return BubbleColumn {
             VStack(alignment: .trailing, spacing: 4) {
                 if round?.through == true {
-                    Text(PhoneMessages.shellLastTurnFromCommand(command: "infinitary-axi")).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted) // i18n-exempt: the command's own name
+                    Text(PhoneMessages.shellLastTurnFromCommand(command: "infinitary-axi")).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted) // i18n-exempt: the command's own name
                 }
                 // A message taken back reads Reverted before its struck bubble, as on the strip and the Mac.
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -362,7 +362,7 @@ private struct PhoneConversationRoundView: View {
                 if let replaced = round?.replaces {
                     Button { showsReplaced.toggle() } label: {
                         HStack(spacing: 4) {
-                            Text(PhoneMessages.shellConversationEdited()).font(PhoneFont.micro)
+                            Text(PhoneMessages.shellConversationEdited()).font(PhoneFont.caption)
                             Image(systemName: showsReplaced ? "chevron.up" : "chevron.down").font(PhoneFont.micro)
                         }.foregroundStyle(PhoneTheme.muted)
                     }.buttonStyle(.plain).accessibilityIdentifier("conversation-edited")
@@ -379,7 +379,7 @@ private struct PhoneConversationRoundView: View {
     private func mate(_ words: String?, problem: Bool, crewmate: Bool, working: Bool, tryAgain: String? = nil) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
             if crewmate {
-                Text(PhoneMessages.shellConversationCrewmate()).font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted)
+                Text(PhoneMessages.shellConversationCrewmate()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
             } else {
                 MateMark(working: working, still: false).frame(width: 16, height: 16).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
             }
@@ -430,7 +430,7 @@ struct PhoneConversationTile: View {
             : presentation == "attention" ? PhoneMessages.uiCardKindAttention() : PhoneMessages.uiCardKindNote()
         return HStack(spacing: 4) {
             Circle().fill(tone).frame(width: 6, height: 6)
-            Text(words).font(PhoneFont.micro).foregroundStyle(tone)
+            Text(words).font(PhoneFont.caption).foregroundStyle(tone)
         }
         .padding(.horizontal, 6).padding(.vertical, 2)
         .overlay { Capsule().strokeBorder(tone.opacity(0.4)) }

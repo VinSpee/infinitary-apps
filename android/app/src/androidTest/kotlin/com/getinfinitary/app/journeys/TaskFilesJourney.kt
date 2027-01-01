@@ -47,6 +47,19 @@ class TaskFilesJourney : TalkJourney() {
         requireVisible(By.res("task-record-title"), "the task's record")
         requireVisible(By.res("record-tab-cards"), "the record's Cards tab")
 
+        // Outside request #471: the plan the task builds on opens from its Builds on row as the past card its choice left
+        // on Home, and hiding that card opens this record again.
+        val plan = fixture.getJSONObject("plan")
+        requireWords(By.res("task-record-builds-on-open"), plan.getString("task"), "The Builds on row")
+        picture("task-record-builds-on")
+        tap(By.res("task-record-builds-on-open"))
+        cardTitle(plan.getString("card"))
+        requireWords(By.res("card-kind"), "Past", "The plan's card")
+        requireWordsOnPage(plan.getString("words"), "The plan opened without its words")
+        picture("plan-from-builds-on")
+        tap(By.res("card-aside"))
+        requireWords(By.res("task-record-builds-on-open"), plan.getString("task"), "The record after hiding the plan")
+
         // The tab sits after Cards and before Activity, its count beside its name. The row scrolls sideways where the
         // tabs do not fit, and a home that sends where the task's time went adds Timeline after Info, so the row is read
         // at its start and again at its end.

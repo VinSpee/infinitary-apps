@@ -8,6 +8,7 @@
 import { join } from "node:path";
 import type { ComputerResourcesView } from "@shared/resources";
 import { expect, it, vi } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import { firstmateSeat } from "../../../tests/helpers/firstmateTools";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { EVERYWHERE_SCOPE, PRIVATE_SCOPE } from "../knowledge/access";
@@ -45,8 +46,8 @@ const CARD = {
   title: "Move waiting work off the Mac mini",
   body: "<p>INF-11061 and INF-12185 have waited 30 minutes in the Mac mini's heavy-run line.</p>",
   actions: [
-    { id: "move", label: "Move them to this computer" },
-    { id: "keep", label: "Keep both", default: true },
+    { id: "move", label: "Move them to this computer", follows: "Its author takes it from here." },
+    { id: "keep", label: "Keep both", follows: "Its author takes it from here.", default: true },
   ],
 };
 
@@ -169,14 +170,17 @@ it("holds a keep only on the computer it was made on", async () => {
 
 it("keeps a task by a standing direction that says where such work runs, quoting it in the feed", async () => {
   const { tasks, run, knowledge, key } = await seat();
-  knowledge.directions.change({
-    op: "add",
-    id: "code-on-mini",
-    scope: EVERYWHERE_SCOPE,
-    text: "Every crewmate that ships code runs on the Mac mini, never on the MacBook, even when the Mac mini is busy.",
-    reason: "The captain said so.",
-    heard: { from: "turn" },
-  });
+  knowledge.directions.change(
+    {
+      op: "add",
+      id: "code-on-mini",
+      scope: EVERYWHERE_SCOPE,
+      text: "Every crewmate that ships code runs on the Mac mini, never on the MacBook, even when the Mac mini is busy.",
+      reason: "The captain said so.",
+      heard: { from: "turn" },
+    },
+    CONFIRMED,
+  );
 
   const kept = await run("move_task", { task_id: "0b12185a", stay_from: "d:code-on-mini" });
 
@@ -195,14 +199,17 @@ it("keeps a task by a First mate only direction without quoting its words where 
   // The Dec 12 direction behind finding 3 is First mate only: docs/knowledge.md
   // gives that scope to how the first mate runs the work, routing included.
   const { tasks, run, knowledge, key } = await seat();
-  knowledge.directions.change({
-    op: "add",
-    id: "d-uidqyu",
-    scope: PRIVATE_SCOPE,
-    text: "Every crewmate that ships code runs on the Mac mini, never on the MacBook, even when the Mac mini is busy.",
-    reason: "The captain said so.",
-    heard: { from: "turn" },
-  });
+  knowledge.directions.change(
+    {
+      op: "add",
+      id: "d-uidqyu",
+      scope: PRIVATE_SCOPE,
+      text: "Every crewmate that ships code runs on the Mac mini, never on the MacBook, even when the Mac mini is busy.",
+      reason: "The captain said so.",
+      heard: { from: "turn" },
+    },
+    CONFIRMED,
+  );
 
   const kept = await run("move_task", { task_id: "0b12185a", stay_from: "d:d-uidqyu" });
 

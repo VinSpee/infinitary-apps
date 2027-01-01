@@ -1,7 +1,7 @@
 import { ANTIGRAVITY_PROVIDER_ID } from "@shared/antigravity";
 import type { CutOff } from "@shared/authFailure";
 import { learnsCredits, type QuotaSnapshotView, type QuotaWindowView } from "@shared/quota";
-import { boundsNothing, classifyProviderWindows } from "@shared/quotaSignals";
+import { boundsNothing, classifyProviderWindows, currentWindows } from "@shared/quotaSignals";
 import type { HoldSeen } from "../pi/accountVault";
 
 /**
@@ -25,7 +25,7 @@ export function spentAllowanceOf(
   const view = snapshot?.providers.find((entry) => entry.accountId === accountId);
   if (!view || view.status !== "ok") return undefined;
   let limiting: QuotaWindowView | undefined;
-  for (const window of view.windows) {
+  for (const window of currentWindows(view, now)) {
     if (window.percentRemaining === undefined) continue;
     if (!limiting || window.percentRemaining < (limiting.percentRemaining ?? 100)) {
       limiting = window;

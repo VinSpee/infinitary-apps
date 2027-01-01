@@ -39,6 +39,9 @@ describe.runIf(process.platform === "darwin")(
         [
           "scripts/test-phone.ts",
           "--both",
+          // The browser part is refused before the line on a Mac someone uses (scripts/installed-browser.ts).
+          "--part",
+          "rest",
           "--simulators",
           `${simulators}`,
           "--evidence",

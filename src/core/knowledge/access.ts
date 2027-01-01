@@ -55,6 +55,9 @@ export const MAX = {
   requestId: 100,
 } as const;
 
+/** Words with their spacing evened out: the one way two wordings of a direction are compared. */
+export const evenSpacing = (words: string): string => words.replace(/\s+/g, " ").trim();
+
 /** The collection Firstmate keeps for the captain alone, beside each project's. */
 export const PRIVATE_SCOPE = "captain";
 

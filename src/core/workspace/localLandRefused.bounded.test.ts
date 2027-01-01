@@ -13,7 +13,7 @@ import {
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { plainProblem } from "@shared/plainProblem";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appPathsFor } from "../paths";
 import * as gitCommands from "./git";
@@ -41,6 +41,9 @@ vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
 afterEach(() => vi.restoreAllMocks());
+// A local merge leaves the app's cleanup of the project running, and the
+// file's end removes the folders, so it waits for that cleanup first.
+afterAll(gitCommands.cleanupsSettled);
 
 const git = gitCommands.git;
 

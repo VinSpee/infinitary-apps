@@ -142,7 +142,7 @@ private fun AskTask(line: PhoneAskList.TaskLine, open: (PhoneTask) -> Unit) {
                 }
                 Text(title, style = PhoneFonts.body, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             }
-            Text(line.note, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.muted)
+            Text(line.note, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.muted)
         }
     }
 }
@@ -161,7 +161,7 @@ private fun AskFold(ask: String, fold: PhoneAskList.Fold, toggle: (String) -> Un
             .heightIn(min = 44.dp).padding(start = 20.dp + PhoneTheme.space3).testTag("ask-fold-$ask"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
-        Text(count, style = PhoneFonts.mono, color = palette.secondary)
+        Text(count, style = PhoneFonts.caption, color = palette.secondary)
         Text(if (fold.open) "" else fold.keys, style = PhoneFonts.mono, color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
         Icon(if (fold.open) PhoneIcons.chevronDown else PhoneIcons.rowChevron, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))

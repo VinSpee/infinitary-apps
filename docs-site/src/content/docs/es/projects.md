@@ -172,7 +172,45 @@ Instala tú la app de contenedores y mantenla en marcha en cada computadora que 
 Antigravity ejecuta sus comandos en la propia computadora, así que no toma tareas en un proyecto así.
 En una Mac con Apple silicon, la lista también ofrece una máquina virtual con Linux o macOS en **Tart**, que instalas tú. La de macOS incluye Xcode.
 La primera máquina virtual de cada computadora descarga su sistema, a menudo decenas de gigabytes, y macOS permite como máximo dos máquinas virtuales con macOS a la vez en una Mac.
+En una PC con Windows, **WSL** y **Hyper-V** le dan en cambio a cada tarea un Linux propio, con la copia de la tarea dentro.
+Si Windows todavía no tiene activado uno de ellos, o no permite que tu cuenta use Hyper-V, la tarea no empieza e indica el comando que debes ejecutar en PowerShell.
+Claude tampoco toma tareas ahí, porque sus propias herramientas trabajan con los archivos de la computadora.
 Una tarea ya iniciada se queda donde está cuando cambias esto.
+
+### Sandboxes en la nube {#cloud-sandboxes}
+
+Un sandbox en la nube ejecuta los comandos de tu tripulación en las computadoras de un proveedor, con tu propia cuenta allí.
+Conecta E2B, boat.dev o Agent37 una vez en **Configuración → Integraciones**, y cualquiera de tus proyectos puede usarlo (consulta [cómo conectar uno](/es/integrations/#cloud-sandboxes)).
+
+Para enviar allí todas las tareas nuevas de un proyecto, elige **Sandbox en la nube** en **Se ejecuta en**, en la página del proyecto en **Configuración → Proyectos**.
+Para enviar una sola tarea, díselo a tu primer oficial antes de que empiece, por ejemplo: "ejecuta la corrección de la documentación en un sandbox en la nube".
+Cuando apruebas un plan, el menú junto al botón también lo ofrece, en **Computadora**.
+
+Para enviar allí un tipo de trabajo, dale a tu primer oficial una directriz permanente, como «el trabajo de documentación se ejecuta en un sandbox en la nube».
+Si **Se ejecuta en** de un proyecto está en **Automático**, una tarea así empieza en un sandbox cuando el modelo que lee tus directrices considera que un sandbox puede hacerla, y en una computadora en los demás casos.
+Que una computadora esté ocupada nunca basta para enviar una tarea allí.
+
+Cuando eliges **Sandbox en la nube** para un proyecto, Infinitary nombra los proveedores a los que iría su código, que cobran a tu cuenta allí mientras un sandbox está en marcha.
+No envía nada allí antes de que presiones **Permitir**, y un proveedor que conectes después pide su propio sí.
+Cuando una sola tarea es la primera en ir, pregunta una tarjeta.
+Dice cuál es el límite mensual y para cuántas tareas alcanza, más o menos.
+**Permitir** también cubre las tareas posteriores del proyecto, y **Ejecutar en una computadora** inicia la tarea en una computadora.
+Una tarea nueva va al primero de esos proveedores, en tu orden, cuya clave funciona y cuyo límite mensual tiene margen.
+Una tarea que ningún proveedor puede tomar espera, por ejemplo mientras se alcanzó el límite mensual o el proveedor está en pausa, y nunca se ejecuta en una computadora en su lugar.
+Eso vale para una tarea que tú o su proyecto enviaron allí.
+Una que una directriz permanente envía allí empieza en una computadora en su lugar, también mientras a su proyecto le falta tu **Permitir**.
+La tarjeta que lo pide cita la directriz, y **Ejecutar en una computadora** hace además que deje de preguntar por ese proyecto hasta que otra directriz envíe trabajo allí.
+Sus detalles dicen por qué espera y, después, qué proveedor la ejecuta y cuánto ha costado hasta ahora.
+En la animación de la tripulación, agrupada por computadora, los tripulantes de cada proveedor orbitan juntos bajo su nombre, y el resumen de un tripulante dice cuándo su sandbox está detenido.
+Una tarea que ya empezó se queda con su proveedor hasta que la saques de allí.
+Para hacerlo, presiona **Mover a una computadora** en su registro o díselo a tu primer oficial.
+Sus archivos y confirmaciones llegan a la computadora donde vive tu primer oficial, el sandbox se elimina cuando han llegado y la misma conversación sigue allí.
+Cuando un tripulante dice que a su sandbox le falta algo que el trabajo necesita, como Xcode, una tarjeta pregunta si mover la tarea.
+Una tarea que una directriz permanente envió allí se mueve sola.
+
+La clave de API se queda en [Secretos](/es/secrets/), en la computadora donde vive tu primer oficial, así que esa computadora ejecuta estas tareas.
+Por ahora tiene que ser una Mac o una computadora con Linux.
+Los modelos de Antigravity no pueden trabajar allí.
 
 ## Centrarse en un proyecto {#focus-on-one-project}
 
@@ -217,12 +255,14 @@ Déjala vacía para usar la rama predeterminada del proyecto.
 Un nombre que no es una rama donde vive el proyecto se rechaza, y el trabajo no empieza desde otra rama.
 Una solicitud de incorporación que apuntes a otra rama sigue apuntando allí.
 Cuando nombras una rama para un solo trabajo, esa tarea empieza desde ella y su cambio va a ella.
+Un plan que apruebas puede nombrar una para cada parte: la tarjeta del plan la muestra bajo esa parte, y al aprobar el plan se crea la rama que el plan indica como nueva.
 Ese cambio abre su propia solicitud de incorporación y se fusiona por separado cuando lo apruebas, aunque el proyecto fusione en lotes.
-Los detalles de la tarea y su tarjeta de fusión nombran esa rama.
+Los detalles de la tarea nombran esa rama, y cada tarjeta de fusión nombra la rama a la que va su cambio.
 **Adónde van los cambios** ofrece:
 
 - **solicitudes de incorporación de cambios**: cada cambio se ofrece como una solicitud de incorporación de cambios en GitHub, GitLab o Bitbucket.
 - **solicitudes de incorporación de cambios por lotes**: tus cambios aprobados se combinan en una solicitud de incorporación de cambios del lote, con una confirmación por cada cambio, y se fusionan cuando se superan sus comprobaciones.
+  En GitHub, una solicitud de incorporación de cambios abierta que tu tripulación revisó entra en el lote cuando la apruebas, con sus propias confirmaciones sin cambios, si las reglas del proyecto permiten confirmaciones de fusión.
 - **fusión local**: el cambio se fusiona en el proyecto en la computadora donde vive tu primer oficial, sin solicitud de incorporación de cambios.
 
 Un proyecto que solo se aloja en la computadora donde vive tu primer oficial ofrece solo **fusión local**.
@@ -240,11 +280,13 @@ Estos botones funcionan igual en la ventana de Infinitary en otra computadora qu
 Sus comprobaciones que siguen en marcha donde vive el proyecto se cancelan, salvo en Bitbucket Data Center, cuyas comprobaciones ejecuta otro servicio.
 **Volver a intentar** aparece al frente en un lote retenido cuando un ajuste bloquea la fusión, no hay ninguna reparación trabajando en él o nada lo está moviendo (su reparación se detuvo, no hay comprobaciones en curso y no viene ninguna corrección); vuelve a combinar el lote y ejecuta de nuevo todas las comprobaciones.
 Cuando nada está moviendo un lote retenido, tu primer oficial se entera una vez y lo pone en marcha: avisa a la reparación, vuelve a intentar el lote o te dice qué lo detiene.
+Cuando una corrección aprobada se detiene de camino a un lote retenido, porque falló al combinarse o nada se movió durante cinco minutos, tu primer oficial y la reparación se enteran una vez, con el motivo.
 Un lote espera las comprobaciones que ejecuta su propia solicitud de incorporación de cambios, aunque la rama de cada cambio no haya ejecutado ninguna.
 Cuando un lote espera dos horas sin que empiece ninguna comprobación, tu primer oficial se entera una vez y ofrece una salida, como desactivar **Exigir comprobaciones en las solicitudes de incorporación de cambios** en un proyecto cuyas solicitudes no ejecutan comprobaciones.
 Cuando las comprobaciones de un lote se superan, el panel **Lotes** dice **fusionando** en lugar de **comprobando**.
 Si la fusión falla donde vive el proyecto, por ejemplo durante una caída allí, Infinitary lo intenta de nuevo en cada revisión, y los detalles del lote dicen cuántos intentos fallaron y la última respuesta que recibió.
 Cuando un lote cuyas comprobaciones se superaron sigue sin fusionarse media hora después, tu primer oficial se entera una vez y te indica la salida que corresponde, como esperar, detener el lote y empezarlo de nuevo, o fusionarlo tú mismo donde vive el proyecto.
+Si la solicitud de incorporación de cambios de un lote se fusiona donde vive el proyecto, a mano o desde una cola de fusión, mientras Infinitary combina una versión más nueva, los cambios que llevaba quedan registrados como fusionados y los demás vuelven a la fila con sus aprobaciones; cuando Infinitary no conoce la versión que se fusionó, el lote queda retenido y **Volver a intentar** devuelve sus cambios a la fila para una nueva solicitud.
 Mientras una reparación está en marcha o una corrección espera tu aprobación, el panel **Lotes** muestra solo el estado (con **Revisar la corrección** o **Abrir su tarjeta** cuando una tarjeta te espera), y las acciones manuales quedan en **Configuración → Proyectos** bajo **Intervenir tú mismo**.
 El panel dice qué está pasando, como **reparando 14 min** o **te necesita 14 min**, quién tiene el siguiente paso y la última línea del informe de la reparación, y muestra su barra de comprobaciones solo mientras se ejecutan comprobaciones.
 Bajo los cambios en espera, una línea cuenta cuántos encajan en el siguiente lote, se están reconstruyendo, esperan una reparación, esperan a otro cambio sobre el que están construidos (nombrado por su clave) o están sin comprobar aún, y nombra la corrección de un lote retenido que espera allí, así que los números suman los cambios en espera.
@@ -263,6 +305,7 @@ Esta opción está activada en los proyectos nuevos.
 Cuando se propone una fusión, el modelo compara la tarjeta y la lista de archivos modificados con tus directrices permanentes, sin leer el contenido del diff.
 También lee el dibujo del riesgo de la tarjeta, así que una directriz puede nombrar sus calificaciones, como «fusiona sin preguntar un cambio calificado bajo en todo» o «pregúntame primero por cualquier cambio calificado alto en Deshacer»; una calificación que el tripulante omitió nunca cuenta como baja.
 Primero lee lo que cada directriz dice por sí misma sobre fusionar, así que una directriz sobre cómo se hace el trabajo, como el orden de tus capturas de pantalla, no aprueba ninguna fusión.
+Una directriz que permite fusionar cambios solo en una rama que nombra, como staging, no aprueba ninguna fusión en otra rama, y tampoco en esa rama salvo que sea main, master, trunk o develop.
 Si una directriz que permite fusionar cambios sin ti abarca este cambio, la aplicación fusiona la versión propuesta e indica qué directriz siguió.
 Si tus directrices dicen que se te pregunte, o prohíben a la aplicación fusionar este cambio, la fusión espera tu clic.
 Una directriz que prohíbe algunas fusiones, como «nunca fusiones tú los cambios de facturación», también las detiene en un proyecto que fusiona por sí solo, y allí un cambio también te espera cuando el modelo de decisiones no puede saber si esa directriz lo abarca.
@@ -279,6 +322,7 @@ Lo que falla o te necesita sigue llegando como tarjeta, igual que una nota que e
 
 **Las fusiones necesitan revisión** se activa sola cuando las reglas del proyecto, o su primera solicitud de incorporación de cambios, muestran que una fusión espera la revisión de una persona, y también puedes activarla o desactivarla tú.
 Mientras está activada, cada solicitud de incorporación de cambios se abre como borrador, y **Enviar a revisión** en su tarjeta la marca como lista para revisión.
+La fusión espera entonces hasta que Infinitary lea una aprobación, aunque el host del proyecto no la exija, salvo que hagas clic en **Fusionar sin aprobación**.
 Si el servicio del proyecto rechaza los borradores, la solicitud no se abre hasta que desactives esta opción.
 
 Con este ajuste desactivado, puedes enviar a revisión un borrador existente de la tarea sin aprobar su fusión.

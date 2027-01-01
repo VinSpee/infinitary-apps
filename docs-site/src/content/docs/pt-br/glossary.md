@@ -41,6 +41,7 @@ Veja [Tarefas e tripulantes](/pt-br/tasks-and-crewmates/#where-a-task-stands).
 ### Lote {#batch}
 
 Em um projeto cujas mudanças seguem como **solicitações de pull em lote**, uma única solicitação de pull que junta as mudanças que você aprovou, com um commit para cada uma, e é mesclada assim que as verificações dela passam.
+No GitHub, ele também leva as solicitações de pull abertas que sua tripulação revisou e você aprovou, com os próprios commits inalterados.
 Uma mudança esperando o lote dela mostra “lote” em Tarefas.
 Veja [Projetos](/pt-br/projects/#how-changes-reach-your-project).
 
@@ -73,7 +74,7 @@ Veja [Teclado](/pt-br/keyboard/#command-search).
 ### Computador que executa o trabalho {#computer-that-runs-work}
 
 Outro computador que você adicionou e que faz o trabalho dos seus projetos, sem nenhuma janela aberta nele e com as próprias assinaturas.
-**Roda em**, em Ajustes → **Projetos**, escolhe o computador de cada projeto.
+**Roda em**, em Ajustes → **Projetos**, escolhe o computador, ou um sandbox na nuvem, de cada projeto.
 Veja [Seus outros computadores](/pt-br/your-other-computers/#a-computer-that-runs-work).
 
 ### Computador onde o seu imediato vive {#computer-where-your-first-mate-lives}
@@ -207,6 +208,7 @@ Veja [Conhecimento](/pt-br/knowledge/#tell-your-first-mate-about-yourself).
 
 Um cartão que um tripulante traz antes de construir algo maior, perguntando só as decisões que cabem a você.
 **Aprovar e construir** inicia o trabalho, e **Salvar e adiar** guarda o plano para depois.
+Pressione **Reabrir o plano** em um plano salvo, ou peça isso, e o mesmo cartão volta com suas respostas anteriores já escolhidas.
 Veja [O que você pode pedir](/pt-br/what-you-can-ask-for/#a-plan-before-building).
 
 ### Sites privados {#private-sites}

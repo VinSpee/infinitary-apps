@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { beatsAsOne } from "../../tests/helpers/beats";
 import { runOnOwnTurn, takeOwnTurn } from "./ownTurns";
 
 /**
@@ -13,7 +14,12 @@ const busy = (ms: number) => {
 
 describe("turns of their own", () => {
   let beat: ReturnType<typeof setInterval> | undefined;
-  afterEach(() => clearInterval(beat));
+  afterEach(async () => {
+    clearInterval(beat);
+    // The line stops two immediates after its last piece. A test that starts
+    // between the two finds it still moving, and its piece runs a turn early.
+    await new Promise<void>((stopped) => setImmediate(() => setImmediate(stopped)));
+  });
 
   it("holds apart pieces whose waits a busy computer made late together, and the late work before them", async () => {
     const ran: string[] = [];
@@ -31,14 +37,7 @@ describe("turns of their own", () => {
       setTimeout(piece("board"), 4);
       busy(30);
     });
-    expect(ran.slice(ran.indexOf("board"))).toEqual([
-      "board",
-      "beat",
-      "answers",
-      "beat",
-      "pass",
-      "beat",
-    ]);
+    expect(beatsAsOne(ran)).toEqual(["board", "beat", "answers", "beat", "pass", "beat"]);
   });
 
   it("leaves a turn that a due timer's work already holds, and takes the next", async () => {
@@ -58,7 +57,7 @@ describe("turns of their own", () => {
         busy(3);
       });
     });
-    expect(ran).toEqual(["board", "beat", "answers"]);
+    expect(beatsAsOne(ran)).toEqual(["board", "beat", "answers"]);
   });
 
   it("takes its turn in the end on a loop that stays busy", async () => {

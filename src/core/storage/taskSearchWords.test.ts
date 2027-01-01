@@ -49,7 +49,7 @@ describe("the tasks search's word rules (INF-8383 part 1)", () => {
     const { db } = searchOf({
       long: "这份报告说明任务记录里每一部分的内容，以及怎样在很长的句子里面用检索功能找到以前的工作。另外 Done",
     });
-    const tasks = new TaskService({ db });
+    const tasks = new TaskService({ db, now: () => Date.parse("2026-12-02T16:00:00.000Z") });
     tasks.close("long", { status: "done", reason: "finished", actor: "host" });
     const { matches } = selectClosedTasks(db, {
       text: "检索",

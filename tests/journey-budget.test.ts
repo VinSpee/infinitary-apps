@@ -693,4 +693,125 @@ describe("INF-8593 hosted journey parts", () => {
     }
     expect(placed).toBeGreaterThan(100);
   });
+
+  /**
+   * Branch check run 53042515234, which chose 603 of the 706 journeys, 117 of
+   * them edited: GitHub did not serve the batch's job list, so the parts were
+   * cut by the Mac's times (`verify`). `batch` holds each journey's hosted
+   * time in batch run 53011739068, the newest passing one that hour.
+   */
+  const wide = JSON.parse(
+    readFileSync(
+      new URL("./fixtures/journey-timing/wide-branch-check.json", import.meta.url),
+      "utf8",
+    ),
+  ) as {
+    batch: Record<string, number>;
+    verify: Record<string, number>;
+    edited: string[];
+    unrequested: string[];
+  };
+  const suite = Object.keys(wide.batch);
+  const macTimes = new Map(Object.entries(wide.verify));
+  const placeWide = (
+    files: readonly string[],
+    edited: readonly string[],
+    places: number | undefined,
+    readings: { mac: Map<string, number>; hosted: LinuxObservation[] },
+  ) =>
+    budget(
+      new Map(files.map((file) => [file, ["the change selects this journey"]])),
+      readings.mac,
+      () => false,
+      false,
+      [],
+      false,
+      "linux",
+      readings.hosted,
+      edited,
+      places,
+    ).linux;
+  /**
+   * A part's rounds on a hosted machine 13% slower than that batch's, in
+   * minutes: a serial round is its journeys' sum. A parallel one ends at the
+   * latest once every worker is out of work, an even share of it, and then
+   * the longest journey, whatever order Playwright starts them in.
+   */
+  const slowRounds = (part: { lane: string; files: string }, edited: readonly string[]) => {
+    const files = part.files.split(" ");
+    const again = files.filter((file) => edited.includes(file));
+    return [files, again, again].map((round) => {
+      const ms = round.map((file) => wide.batch[file] ?? 0);
+      const sum = ms.reduce((total, each) => total + each, 0);
+      return ((part.lane === "desktop" ? sum : sum / 4 + Math.max(0, ...ms)) * 1.13) / 60_000;
+    });
+  };
+  /** source-journeys.yml's limits on a request's part: each Playwright run's, and the whole step's. */
+  const ROUND_MINUTES = 75;
+  const STEP_MINUTES = 90;
+  const fits = (part: { lane: string; files: string }, edited: readonly string[]) => {
+    const rounds = slowRounds(part, edited);
+    return (
+      Math.max(...rounds) <= ROUND_MINUTES &&
+      rounds.reduce((total, round) => total + round, 0) <= STEP_MINUTES
+    );
+  };
+
+  it("fits a wide branch check's parts in their time limits when no batch's times can be read", () => {
+    const files = suite.filter((file) => !wide.unrequested.includes(file));
+    const readings = { mac: macTimes, hosted: [] };
+    // The PC's five places, as that run placed it: 2 parallel parts and 3 serial ones, past the limits.
+    const five = placeWide(files, wide.edited, undefined, readings);
+    expect(five.map((part) => [part.lane, part.files.split(" ").length])).toEqual([
+      ["parallel", 118],
+      ["parallel", 120],
+      ["desktop", 122],
+      ["desktop", 121],
+      ["desktop", 122],
+    ]);
+    expect(five.some((part) => !fits(part, wide.edited))).toBe(true);
+    const parts = placeWide(files, wide.edited, HOSTED_PARTS, readings);
+    expect(parts.filter((part) => !fits(part, wide.edited))).toEqual([]);
+  });
+
+  // Formal verification: whatever journeys a change selects and edits, and
+  // whichever past times could be read, every hosted part runs all its rounds
+  // within the time limits on a machine 13% slower than the batch's, in at
+  // most HOSTED_PARTS parts that hold each journey once. A request that needs
+  // fewer than the PC's five parts starts the same parts as there.
+  it("fits every hosted part in its time limits, for any selection, edits and readings", () => {
+    let seed = 23937;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31;
+      return seed / 2 ** 31;
+    };
+    const some = (files: readonly string[], share: number) => files.filter(() => random() < share);
+    let small = 0;
+    let wideOnes = 0;
+    for (let round = 0; round < 40; round++) {
+      // The widest first: every journey, all edited. Later ones thin out to a few journeys.
+      const files = round < 4 ? suite : some(suite, random() ** 3);
+      if (!files.length) continue;
+      const edited = round < 4 ? suite : some(files, random());
+      const readings = {
+        mac: round % 2 ? macTimes : new Map<string, number>(),
+        hosted: round % 4 < 2 ? hosted : [],
+      };
+      const parts = placeWide(files, edited, HOSTED_PARTS, readings);
+      const told = `round ${round}: ${files.length} journeys, ${edited.length} edited`;
+      expect(parts.flatMap((part) => part.files.split(" ")).toSorted(), told).toEqual(files);
+      expect(parts.length, told).toBeLessThanOrEqual(HOSTED_PARTS);
+      expect(
+        parts.filter((part) => !fits(part, edited)),
+        told,
+      ).toEqual([]);
+      const before = placeWide(files, edited, undefined, readings);
+      if (before.length < LINUX_PLACES) {
+        small++;
+        expect(parts, told).toEqual(before);
+      } else if (parts.length > LINUX_PLACES) wideOnes++;
+    }
+    expect(small).toBeGreaterThan(5);
+    expect(wideOnes).toBeGreaterThan(10);
+  }, 60_000);
 });

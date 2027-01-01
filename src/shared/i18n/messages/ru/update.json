@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary не удалось получить доступ к загрузке. Проверьте подключение и попробуйте снова.",
   "updateDownloading": "Загрузка версии {version}",
   "updateDownloadingButton": "Загрузка…",
+  "updateEndsTerminals": "Терминал закрывается, когда его компьютер обновляется или перезапускается. Сейчас открыты: {names}.",
   "updateFromTerminal": "Эта установка обновляется из терминала.",
   "updateInstallAsksPassword": "«Установить» запросит ваш пароль, после чего Infinitary запустится снова.",
   "updateInstallReplaces": "«Установить» заменит эту копию, после чего Infinitary запустится снова.",

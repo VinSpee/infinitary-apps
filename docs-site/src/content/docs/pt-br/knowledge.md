@@ -10,14 +10,15 @@ Ele guarda três tipos de coisa:
 - Contexto pessoal: o que você conta ao seu imediato sobre você.
 - Fontes salvas: artigos e páginas que você pediu para sua tripulação guardar, com o que eles dizem.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="O cartão de Conhecimento na aba Diretrizes: quatro diretrizes com as suas próprias palavras, uma para Em todo lugar, uma só para o seu imediato e uma para cada um dos projetos harbor e website, com a diretriz de lançamento do Harbor selecionada." width="876" height="493" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="O cartão de Conhecimento na aba Diretrizes: quatro diretrizes com as suas próprias palavras, uma para Em todo lugar, uma só para o seu imediato e uma para cada um dos projetos harbor e website, com a diretriz de lançamento do Harbor selecionada." width="876" height="493" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="O cartão de Conhecimento na aba Diretrizes: quatro diretrizes com as suas próprias palavras, uma para Em todo lugar, uma só para o seu imediato e uma para cada um dos projetos harbor e website, com a diretriz de lançamento do Harbor selecionada." width="1047" height="589" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="O cartão de Conhecimento na aba Diretrizes: quatro diretrizes com as suas próprias palavras, uma para Em todo lugar, uma só para o seu imediato e uma para cada um dos projetos harbor e website, com a diretriz de lançamento do Harbor selecionada." width="1047" height="589" />
 
 ## Dar uma diretriz permanente {#give-a-standing-direction}
 
 Diga ao seu imediato, com as suas palavras, como você quer que algo seja feito daqui em diante.
 Por exemplo, “daqui em diante, me pergunte antes de mesclar qualquer coisa em website” ou “use o Claude em todas as tarefas do projeto docs”.
 Seu imediato decide quando suas palavras são para durar e as guarda como uma diretriz.
+Depois, um cartão mostra as palavras exatas dela e pergunta se a regra é o seu sim.
 Ele também pode guardar uma a partir de uma escolha que você faz em um cartão, quando essa escolha deve valer para trabalhos futuros.
 Quando você corrige sua tripulação em uma resposta, seu imediato pode oferecer, em um cartão com o título **Guardar isto para trabalhos futuros?**, guardar sua correção onde ela se encaixa: para um projeto, em todo lugar ou só para o seu imediato.
 O cartão pergunta pelo lugar que seu imediato propõe, como **Guardar para Harbor**, e pode oferecer outro, como **Guardar em todo lugar**; a regra fica guardada onde diz o botão que você apertar.
@@ -51,10 +52,10 @@ Seu imediato pede a um tripulante que a escreva nos documentos do próprio proje
 Uma diretriz com as suas próprias palavras é marcada como **Instrução**, e sua tripulação a segue como uma instrução sua.
 Uma guardada a partir de qualquer outra origem é marcada como **Conselho**, que sua tripulação leva em conta.
 Nenhuma diretriz permite mais do que as próprias palavras dizem.
-Uma diretriz permite algo, como um passo que não precisa perguntar, só enquanto as palavras atuais dela foram ouvidas de você: no que você disse ao seu imediato, em um cartão ou na aba **Tripulante** de uma tarefa.
-Uma que seu imediato guardou ou reescreveu sem as suas palavras orienta sua tripulação, mas sozinha não permite nada.
-Seu imediato também pode deixar uma tarefa seguir sem perguntar a você, até onde alcança uma diretriz que você disse para o projeto dela ou para **Em todo lugar**; assim que você muda ou desativa essa diretriz, a tarefa volta a perguntar a você.
-Depois de atualizar de uma versão que não anotava isso, seu imediato pergunta uma única vez, em um cartão, quais das suas diretrizes foram ditas por você, e as que você marcar contam como ouvidas.
+Uma diretriz permite algo, como um passo que não precisa perguntar, só depois que você clicou em um cartão que mostra as palavras exatas dela e para quem ela é.
+Até lá, ela orienta sua tripulação, mas sozinha não permite nada.
+Seu imediato também pode deixar uma tarefa seguir sem perguntar a você, até onde alcança uma diretriz que você confirmou para o projeto dela ou para **Em todo lugar**; assim que você muda, pausa ou desativa essa diretriz, a tarefa volta a perguntar a você.
+Depois de atualizar de uma versão que não pedia esse clique, um cartão lista, uma única vez, as diretrizes que ainda precisam dele, e as que você marcar contam.
 
 ## Ver, mudar ou desativar uma diretriz {#see-change-or-retire-a-direction}
 
@@ -64,7 +65,12 @@ Ao lado de cada uma, ele diz para quem a diretriz é, como o nome de um projeto 
 Uma diretriz de **Em todo lugar** não tem nome ao lado, já que todos a leem.
 Clique em uma diretriz para lê-la, ou no link que as conta, como **Todas as diretrizes (6)**, para ver todas.
 
+Um cartão que cita uma diretriz mostra o identificador dela, como `d:release-review`, como link: coloque o ponteiro ou o teclado sobre ele para ler a diretriz, ou clique nele para abri-la em **Conhecimento**.
+No iPhone, iPad ou celular Android, toque no identificador para ler a diretriz e depois em **Abrir em Conhecimento** para abri-la em **Início**.
+
 Para mudar ou desativar uma diretriz, diga ao seu imediato, como “pare de me perguntar antes de mesclar em website”.
+Se você confirmou essa diretriz, um cartão mostra as palavras antigas e as novas, e as antigas continuam valendo até você clicar.
+Você também pode pedir ao seu imediato que a pause: a partir daí ela não permite nada, e só o seu clique a retoma.
 O Conhecimento não tem nenhum botão que mude uma diretriz por si só.
 Quando seu imediato descobre que uma diretriz talvez não valha mais, ele pode oferecer desativá-la em um cartão, e você escolhe.
 Quando você deu a mesma diretriz para vários projetos, ele oferece uma vez, em um cartão, guardá-la como uma única diretriz de **Em todo lugar**.
@@ -133,7 +139,9 @@ O Conhecimento se abre no próprio cartão, com quatro abas:
 **Buscar** procura na aba em que você está.
 Escolha qualquer item para lê-lo ao lado da lista, em **Visão geral**, **Evidências**, **Histórico** e **Usado em**.
 Uma diretriz mostra **Visão geral** e **Histórico**, que guarda cada versão anterior das palavras dela.
+Em **Seu sim**, uma diretriz diz se você confirmou as palavras atuais dela, e **Histórico** diz o mesmo de cada versão anterior.
 Em **Onde você disse**, uma diretriz diz se as palavras atuais dela foram ouvidas de você e onde, e **Histórico** diz o mesmo de cada versão anterior.
+Quando é o mesmo cartão em que você a confirmou, só **Seu sim** o nomeia.
 
 **Perguntar sobre isto**, embaixo de cada seção, começa sua próxima mensagem ao seu imediato com uma pergunta sobre o que você está lendo.
 Nada é enviado até você enviar.

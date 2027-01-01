@@ -5,6 +5,7 @@
   "restartWaiting": "لم يتابع بعد إعادة فتح التطبيق: {reason}.",
   "restartWhyComputerReopened": "أُعيد فتح حاسوبها ولم يؤكد طلبًا جديدًا بعد",
   "restartWhyComputerUpdate": "يجب تحديث حاسوبها أولًا",
+  "restartWhyFolderGone": "مجلدها مفقود من الحاسوب الذي يقيم عليه نائب القبطان",
   "restartWhyMustUpdateOn": "يجب تحديث Infinitary على {computer} أولًا",
   "restartWhyNewGuidance": "وصلت توجيهات جديدة قبل تأكيد الاسترداد التلقائي",
   "restartWhyNoConversation": "محادثتها المحفوظة غير متاحة",

@@ -238,6 +238,7 @@ Nothing stored or sent to a model changes: the switch changes only what the scre
 - A detail split across two text nodes, such as an email with part of it in bold.
 - A key, an address or a computer's name with a color code in its middle, as a search colors its match.
 - Text in an attribute a person reads only on pointing, such as a `title`.
+- What a terminal in a card shows: it has no bars, and one this window did not open is covered whole until Show terminal (`docs/terminals.md`, "What a window draws").
 - Selected text, which draws in the selection's own colors.
 - A list box (`select`) or an editable region (`contenteditable`) in a card's page or a panel, which draws neither bars nor dots; the window's own lists use stand-ins.
 - A PDF's pages in the file viewer, which draw on a canvas.

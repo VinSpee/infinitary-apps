@@ -1,5 +1,6 @@
 import { REPAIR_ASSESSMENT_SOURCE } from "@shared/checkRepair";
 import { describe, expect, it, vi } from "vitest";
+import { askFirstGate, PUBLISH_CALL } from "../../../tests/helpers/askFirstGate";
 import {
   type FakeCrewmate,
   fakeCrewmate,
@@ -11,6 +12,7 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { actionKey } from "../policy/actionOrder";
 import {
   FILING_PRIORITIES,
   type FilingPriority,
@@ -49,7 +51,7 @@ const TURNS: Filing[][] = [
   ...FILINGS.flatMap((one) => FILINGS.map((two) => [one, two])),
 ];
 
-/** Each fact beside the filings that can change a report's sort, at the value that turns it on. */
+/** Each fact beside the filings and a closed consent card that can change a report's sort, at the value that turns it on. */
 const FACTS = {
   threadAwaitingAuthor: true,
   threadReworking: true,
@@ -90,7 +92,7 @@ const FACTS = {
   workObservable: true,
   internalStep: true,
   programPart: true,
-} as unknown as Required<Omit<ReportSortFacts, "filedFollowups" | "filedToRead">>;
+} as unknown as Required<Omit<ReportSortFacts, "filedFollowups" | "filedToRead" | "consentClosed">>;
 
 const NOTHING = {
   threadAwaitingAuthor: false,
@@ -171,6 +173,15 @@ describe("which filings wake the first mate", () => {
     expect(SITUATIONS).toHaveLength(9_920);
     const quiet = SITUATIONS.filter(
       ({ facts }) => !sortReport({ ...facts, filedFollowups: true, filedToRead: true }).wake,
+    );
+    expect(quiet.slice(0, 5).map(({ name }) => name)).toEqual([]);
+  });
+
+  // The captain on a crewmate that closes its unanswered ask for a yes the app keeps, and works on:
+  // "Tell the first mate at once, whatever still runs."
+  it("wakes for a consent card the turn closed, whatever else is true of the report", () => {
+    const quiet = SITUATIONS.filter(
+      ({ facts }) => !sortReport({ ...facts, filedFollowups: false, consentClosed: true }).wake,
     );
     expect(quiet.slice(0, 5).map(({ name }) => name)).toEqual([]);
   });
@@ -386,10 +397,11 @@ describe("a filing beside a report the app takes itself", () => {
     expect(env.heard()[0]).toContain('"Tidy the export names" (normal priority,');
   });
 
-  it("wakes for a repair assessor's high one once its assessment is taken", async () => {
+  async function assessing() {
     const builder = fakeCrewmate();
     const assessor = fakeCrewmate();
-    const { supervisor, tasks, specs, ops } = setup(builder, { crewmates: [assessor] });
+    const harness = setup(builder, { crewmates: [assessor] });
+    const { supervisor, tasks } = harness;
     await supervisor.intake.commission({ title: "Keep every page", intent: intentOf("Start") });
     const { taskId } = await supervisor.intake.commission({
       title: "Assess repair: Keep every page",
@@ -402,6 +414,11 @@ describe("a filing beside a report the app takes itself", () => {
       { kind: "review", kind_source: REPAIR_ASSESSMENT_SOURCE },
       null,
     );
+    return { ...harness, assessor, taskId };
+  }
+
+  it("wakes for a repair assessor's high one once its assessment is taken", async () => {
+    const { tasks, specs, ops, assessor, taskId } = await assessing();
     specs[1]?.onFollowup?.(NORMAL);
     specs[1]?.onFollowup?.(HIGH);
     await reportTurn(assessor, taskId, "impact: none\nOnly the base moved.");
@@ -409,5 +426,49 @@ describe("a filing beside a report the app takes itself", () => {
     expect(reportWakes(ops)[0]).toContain('"Exports lose the last page" (high priority,');
     expect(reportWakes(ops)[0]).toContain('"Tidy the export names" (normal priority,');
     expect(tasks.get(taskId)?.status).toBe("done");
+  });
+
+  // Outside #2906: the closed consent card is told whatever the app does with the report.
+  describe("a consent card closed unanswered beside it", () => {
+    /** A review's own kept yes covers a call the app stopped, and nothing else. */
+    async function asksAndCloses(h: ReturnType<typeof setup>, taskId: string): Promise<string> {
+      await askFirstGate(h.tasks).decide(taskId, "local", PUBLISH_CALL);
+      await h.specs[1]?.onCard?.({
+        id: "publish",
+        title: "Publish the test package once?",
+        body: "<p>The install reads it from the registry.</p>",
+        allows: {
+          action: "yes",
+          covers: "publishing the test package once",
+          gate: actionKey(PUBLISH_CALL),
+        },
+        actions: [
+          { id: "yes", label: "Publish it once", default: true },
+          { id: "no", label: "Leave it unpublished" },
+        ],
+      });
+      const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === taskId);
+      if (!card) throw new Error("the card did not go up");
+      await h.specs[1]?.onCloseCard?.({ cardId: card.id, reason: "The code is enough." });
+      return card.id;
+    }
+
+    it("wakes for a repair assessor's", async () => {
+      const h = await assessing();
+      const cardId = await asksAndCloses(h, h.taskId);
+      await reportTurn(h.assessor, h.taskId, "impact: none\nOnly the base moved.");
+      await vi.waitFor(() => expect(reportWakes(h.ops)).toHaveLength(1));
+      expect(reportWakes(h.ops)[0]).toContain("only what it withdrew needs you");
+      expect(reportWakes(h.ops)[0]).toContain(`It withdrew its own decision ${cardId} `);
+    });
+
+    it("wakes for a reviewer's beside the wake its missing verdict sends", async () => {
+      const env = await reviewing();
+      const cardId = await asksAndCloses(env, env.reviewId);
+      await reportTurn(env.reviewer, env.reviewId, "Read the export; no record typed.");
+      await vi.waitFor(() => expect(env.heard()).toHaveLength(2));
+      expect(env.heard()[0]).toContain("no typed review record");
+      expect(env.heard()[1]).toContain(`It withdrew its own decision ${cardId} `);
+    });
   });
 });

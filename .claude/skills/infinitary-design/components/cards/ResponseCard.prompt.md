@@ -1,7 +1,7 @@
 How the first mate communicates: a card, never a chat bubble.
 ONE card shape; the chip is derived from what the card is, never declared: `decision` (chip "Decision", accent) has actions and asks the user to choose; `note` (chip "Note", neutral) has none and states a fact; `attention` (chip "Attention", danger) is the app's own card when no agent can act on it - a provider needs sign in, the first mate is out of quota or hit an error, or a crewmate has stayed stuck through a nudge and two unanswered wakes (the stall card: "<task> has been stuck for 1h 20m", with Nudge, Back to backlog and a danger Discard); every attention card has a reply row the first mate answers, and one shown while the first mate is down keeps the reply and stays up until the first mate is back and answers it; plus `record` - a task's record (status pill in the task record card; body `TaskRecord`; never any card actions - its footer is the host's action bar, a lead sentence then Drop task and the one next step, Start / Continue / Show the card, and put in, discard and keep stay on cards).
 A card the first mate writes is its own: its head says “first mate”, even when its buttons act on a task, and it names the tasks it is about in its words, where each key is a link.
-Before “first mate” its head names the projects of those tasks as project parts, `INF · DOP · first mate`, the first two then `+1` (`../core/TaskKey`, "The card's own key"), so its project reads at a glance as a crewmate card's does.
+Before “first mate” its head names the projects of those tasks as project parts, `INF DOP first mate`, the first two then `+1` (`../core/TaskKey`, "The card's own key"), so its project reads at a glance as a crewmate card's does.
 A card the app writes about a task - a required action, a closing note, a stuck task - names that task after its key.
 An independent reviewer's own decision card on its review task carries that review task as `reviewTaskId`, which the host sets; the host draws a “Review finding” badge in `warn` beside the kind badge.
 Its foot keeps only the reference of its builder's task beside the buttons - the project, the change, its lines and the rigor level - with no status line states and nothing under them: the checks and the review verdict stay on the merge card, so they never pull the eye from the question.
@@ -29,13 +29,13 @@ When the author's record covers the version on offer, Review carefully asks firs
 When the author's own Infinitary wrote a story in the description, one closed fold holds it after the crew's words and before the fact strip, "@handle's own story", its first line in `inf-muted` saying the words are theirs and unchecked.
 Inside it reads as the card's own story does, with the same headings, view tables and compare pictures, but its risk is text, never dots, and a picture that could not load is a muted "Not loaded:" with its description (`docs/forge.md`, "Someone else's own story").
 
-A card about a task leads its meta line with that task's key as a quiet key link, then a middle dot, then the meta words (`../core/TaskKey`, "The card's own key"): the key keeps its whole width and is two Tab stops between the kind chip and Maximize, its project part at full strength and its number dim, so the card's project reads at a glance when several projects send cards (`../core/TaskKey`, "Two parts").
+A card about a task leads its meta line with that task's key as a quiet key link, then the space between facts, then the meta words (`../core/TaskKey`, "The card's own key"): the key keeps its whole width and is two Tab stops between the kind chip and Maximize, its project part at full strength and its number dim, so the card's project reads at a glance when several projects send cards (`../core/TaskKey`, "Two parts").
 The meta words beside it give way.
 Resting on the project part opens the project's summary and on the number part the task's, and a click or Enter on either opens the task's record in front of the card, which Hide returns to.
 Every card about a task has it the same way, and a card about no task draws none; the key rides as its own field too, never inside the meta text.
-A card from a task that runs on another computer names where it runs right after the meta line, in the meta line's voice, "Fix the footer · on Mac mini" (`../devices/RunsOn.prompt.md`).
+A card from a task that runs on another computer names where it runs right after the meta line, in the meta line's voice, "Fix the footer on Mac mini" (`../devices/RunsOn.prompt.md`).
 The place rides as its own field too: the meta line gives way first, and the place keeps its whole words, cut only when they are longer than all the room there is.
-A card revised since the captain last saw it says so under its title, in one quiet line - `--font-mono` `--text-xs` `--fg-3`, the meta line's voice, `--space-1` under the title - reading "Revised 14:02 · 2 parts new · 1 removed": the time the shown version was written, then how many of its parts are new since then and how many parts of the version last seen are gone, each clause only when it is not zero.
+A card revised since the captain last saw it says so under its title, in one quiet line - `--font-mono` `--text-xs` `--fg-3`, the meta line's voice, `--space-1` under the title - reading "Revised 14:02 2 parts new 1 removed": the time the shown version was written, then how many of its parts are new since then and how many parts of the version last seen are gone, each clause only when it is not zero.
 A part is a paragraph, a list item, a table row, a figure or a question; the app compares the two versions itself and the author marks nothing.
 Beside each new part the body draws a change bar: a 2 px `--accent` rule at `--radius-pill`, the part's height, in the margin 8 px left of the body's text, all bars in that one column whatever the part - nothing inside the part changes, so a figure, a table row and a question are marked the same way as a paragraph.
 When more than half the parts are new the line reads "Rewritten 14:02" and nothing is marked: marking nearly everything says nothing.
@@ -59,7 +59,7 @@ The app sets it from the task's recorded shape, never the author and never the c
 ### The You asked line
 
 A card about one of the captain's messages carries the "You asked" line under its title and the revised line, `--space-2` below them, so every card about that message, from a plan to a merge, names what the captain asked (INF-1610).
-It reads "You asked · 9:10 AM" in the meta line's voice (`--font-mono` `--text-xs` `--fg-3`), then the captain's words without added quotation marks in regular-weight `--font-ui` `--text-sm` `--fg-2` (INF-1958, D Bubble).
+It reads "You asked 9:10 AM" in the meta line's voice (`--font-mono` `--text-xs` `--fg-3`), then the captain's words without added quotation marks in regular-weight `--font-ui` `--text-sm` `--fg-2` (INF-1958, D Bubble).
 The words sit in the soft grey bubble used above the input: `--fg-1` at 8%, padding 3 px vertically and 10 px horizontally, corners 4/11/11/11 px clockwise from the top left.
 On desktop the label and the bubble share one row, the bubble `--space-2` after the label on its baseline; the bubble moves under the label, `--space-1` below it, only when less than 240 px is left beside it, such as after a long "You chose on" label (#627).
 The bubble fits its words up to the room it has; a message that was only pictures reads "A picture".
@@ -70,7 +70,7 @@ The app draws the line from the saved message the card's task leads to, never fr
 The line says where the card's work came from, nearest first (INF-2326): "You asked" for the captain's message that filed or started it, "You replied on “card title”" for a reply typed under an earlier card, "You chose on “card title”" for their card click, naming the card it was on, with the button's words and anything they wrote, "Run by an automation" for an automation, and "You said" for a message of theirs aimed at that work alone.
 When a "You replied on" or "You chose on" line carries its source card's id, the label itself is a quiet underlined link button in the same mono voice (a Tab stop with `--focus-ring` and `--accent` on hover or keyboard focus on desktop, and a tappable label on iPhone and iPad) that brings that source card forward or opens it as a past card.
 Only the captain's own words sit in the bubble: an automation's name, and a task's title under "From INF-2081", sit without it in the same `--font-ui` `--text-sm` `--fg-2`, beside the label by the same 240 px rule.
-A source on another task adds "· through 3 tasks" to the label, in its voice.
+A source on another task adds " through 3 tasks" to the label, in its voice.
 A long message never fills the card: folded, its lines run together and are cut after two lines with an ellipsis.
 Only when the words are cut, the bubble itself is the control: click or tap it to open the whole message with its paragraphs as written, and again to fold it; no separate Show all or Show less link is drawn (INF-1963).
 On desktop it is a Tab stop with the focus ring, and Enter or Space activates it.
@@ -107,14 +107,22 @@ A fifth choice has no key.
 Notes, past cards and buttons inside the body show none.
 The drawn key is hidden from assistive technology; the button names it in `aria-keyshortcuts`.
 Hints follow the installed keys and this computer's key words.
+Each choice of a crewmate's or the first mate's card carries one line on what follows its press, in the button's tooltip on rest and focus with its key (`Button.prompt.md`, `note`): its author's, or the app's where the app carries the press out.
+The line is at most 20 words and says what starts, what stays as it is, what waits and what brings it back; it is never drawn in the body.
+A reason the button is off, that a merge closes the task, or the Settings place a press opens takes the tooltip instead; a merge's own button and the app's own cards have no such line.
 Critique on a ready plan card, Advise on a Review finding card and Review carefully on a merge card are split buttons with a model menu (`Button.prompt.md`, "A split button"): the words half is the footer choice and keeps its key, and the chevron is a Tab stop after it.
 A pick reads in the button, "Critique with" and the model's name in `--accent`; the button keeps its words whole, so a long name moves the footer to another row rather than splitting a word.
 Yeses that differ only in reach are one such button (`primitives/cards-and-consent.md`, "One Allow button with a menu"): it sits last, at ⌘1, and one end-aligned line in `--text-sm` `--fg-2` on its own row above the buttons says what the named yes covers and when it ends.
 That line changes with the pick and is the button's accessible description; a window that draws it hides the body's choice line.
+A ready plan's approval has the settings menu on the same kind of button; its picks stand in that place, end-aligned in `--text-sm` `--accent`, one short phrase each and `--space-3` apart ("Mac mini", "Starts at 3:00 AM", "High priority"), and the line is absent while nothing is picked.
+In its menu each computer and the cloud sandbox carries its wait as the row's detail line, "2 heavy runs waiting" or "Wait unknown", drawn from the start so a count that arrives moves no row.
+While the plan's work would run on another computer than the plan did, picked or not, a second line stands beneath the picks on its own row, end-aligned in `--text-sm` `--fg-2`, one sentence for each such computer with both waits ("Builds run on Mac mini: 2 heavy runs waiting.
+This plan ran on MacBook Pro: wait unknown."), and is part of the button's accessible description.
+It is absent when they run where the plan ran, when the computer is chosen only as each task starts, and while the card asks to confirm; a wait that is lost reads as unknown there and never takes the line away.
 Migration 73 removes saved non-closing actions from open cards and returns cards left streaming to ready.
 Every remaining footer action closes its card; changes come by reply.
 A decision may ask several questions in its body, each inside the section it is about and never gathered in one list at the end, as ordinary named form controls (a radio group or checkboxes showing every option and what it gets and gives up in the open, a select only for a long list of like names such as projects or models, a text field; the question worded in its `fieldset`'s `legend`, or a lone field's bound `<label>`; short, stable names and values; radio, checkbox and select questions arriving unpicked - a select opening on an empty `Choose` option - with the recommended input or option marked `data-inf-recommended`, while a text field keeps its prefilled text; `required` on a must-pick, a bound `<label>` per option; `docs/card-authoring.md` "Questions in the body").
-A pick never sends anything: the footer's queue group - the first thing in the action row, pushed left (or beside the field, below), `--font-mono` `--text-xs` `--fg-3`, `aria-live="polite"` - counts them on every card, a preview included, as "1 to answer" while a required question lacks an answer, else "2 of 3 picked" (a preview's staged setting counting as picked), then " · 2 defaults" for the skippable questions left untouched (INF-4425) and " · 1 changed" once an answer differs from the proposal, and is absent on a card whose body asks nothing.
+A pick never sends anything: the footer's queue group - the first thing in the action row, pushed left (or beside the field, below), `--font-mono` `--text-xs` `--fg-3`, `aria-live="polite"` - counts them on every card, a preview included, as "1 to answer" while a required question lacks an answer, else "2 of 3 picked" (a preview's staged setting counting as picked), then " 2 defaults" for the skippable questions left untouched (INF-4425) and " 1 changed" once an answer differs from the proposal, and is absent on a card whose body asks nothing.
 When the frame reports reachable questions, the count is a stepper through them, whether the body is a preview or not (INF-3963; `docs/keyboard.md` "Moving between a card's questions"): the count itself is a quiet button, unboxed in the same type, that goes to the next question with no answer, and from two questions on a 24-pixel ghost arrow sits on each side of it, previous to the left and next to the right, drawn with the card pager's stroke.
 A pointer's step goes round past either end, brings the question into view with the revision highlight for a moment, and leaves focus where it was; the arrows' rest labels name their keys, ⌘J and ⇧⌘J. Only the default closing choice waits until every required question has an answer: it is muted (`--bg-2`, `--fg-3`, `--line-1`) but focusable, and click or Enter focuses the first unpicked question without sending.
 Other closing choices, and a saved card's ghost action, send what there is.
@@ -163,9 +171,9 @@ Side by side draws the two pictures in two columns split by a `--line-1` rule, w
 
 **A demo.**
 A `figure[data-inf-demo]` is a recording of the app being used, where the motion is the point: a body shows only its poster, a still from the recording, sized like any picture, with its `figcaption` under it.
-Between the two the frame draws one Play button: `Play · 12 s` with a small play triangle before it, in the body's own button look (`--text-sm` in `--fg-1`, a `--line-2` border, `--radius-m`) on `--bg-2`, `--space-2` under the poster, at its content's width, with the body's focus ring.
+Between the two the frame draws one Play button: `Play 12 s` with a small play triangle before it, in the body's own button look (`--text-sm` in `--fg-1`, a `--line-2` border, `--radius-m`) on `--bg-2`, `--space-2` under the poster, at its content's width, with the body's focus ring.
 Its name says the length in words: "Play the demo, 12 seconds".
-A demo that keeps its sound - only one about something that needs to be heard - says so before the press: `Play · 12 s · sound`, named "Play the demo with sound, 12 seconds".
+A demo that keeps its sound - only one about something that needs to be heard - says so before the press: `Play 12 s sound`, named "Play the demo with sound, 12 seconds".
 The button opens the viewer playing the recording; the poster, as a picture would, opens the viewer resting on the poster.
 Nothing in the body moves: the recording plays only in the viewer, and only on that press.
 A GIF demo, the fallback when no MP4 could be made, shows the same poster and the same Play button; the GIF itself never loads in the body.
@@ -176,10 +184,11 @@ Whether it fits is measured, never guessed from the words: the strip's frame rep
 Otherwise, and always when something needs the captain, each part takes the card's full width.
 The status line holds one state per fact the task has - Checks, each requested run, Batch check, Review, Override - each a `StatusDot`-language mark, its label and its words on one line, in `--text-sm`.
 The states are sorted failing, warning, running or waiting, passed, so what needs the captain reads first; a failing or warning state is `--fg-1` at medium weight, and the rest are `--fg-2`.
-A state says one word in the open (`passed`, `failed`, `running for 15m`, `findings`), with how long ago finished checks finished in `--fg-3` (`· 5m ago`); words that say the whole state stand without a label (`No checks`).
+A state says one word in the open (`passed`, `failed`, `running for 15m`, `findings`), with how long ago finished checks finished in `--fg-3` (`5m ago`); words that say the whole state stand without a label (`No checks`).
 Check counts, how long the checks took, when they started and were read, a review's version and risk, and the batch's words while nothing is wrong wait for rest: the pointer's rest shows them, and a state with such words is a Tab stop that draws the focus ring and shows the same words on a `--text-xs` `--fg-3` line under the states while it holds focus.
-At the line's far end, or right after the states beside the buttons, stands the reference in quiet mono (`--font-mono`, `--text-xs`, `--fg-3`): the project, the pull request link, the change's lines as `+316 −13`, and the rigor level only when it is not Default (`Careful care`).
+At the line's far end, or right after the states beside the buttons, stands the quiet reference (`--text-xs`, `--fg-3`): the project in the reading font, the pull request link and the change's lines as `+316 −13` in mono, and the rigor level only when it is not Default (`Careful care`).
 The reference wraps under the states as a whole when the card is narrow.
+In a card whose body would scroll with the facts whole, the status line keeps one line: the states whole, then the change's name cut with an ellipsis, then its lines, with the project's name and the change's whole name on a rest or focus; with under 120 px left for the change's name, the change takes one line of its own under the states, never a third.
 The foot names no model and no computer: the card's top line shows both.
 What needs the captain stands under the status line in body color, and only under a state that is not passing.
 A batch check that failed or paused says its batch's own words there, wrapped whole, followed by its link, "Open the run"; checks the app could not read say why there.
@@ -192,7 +201,7 @@ Each requested run the app watches for the version on offer, such as a phone che
 The batch check gets no verdict row, and no Merge anyway stands beside a failed batch check, since no checks override passes a batch.
 Its states carry the same state dot and words as the task's own fact strip on its record and its crew summary (`../now/NowPanel.prompt.md`, Shared task facts), and its pull request link is every pull request link's: `--accent`, underlined only while the pointer rests on it (`TaskRecord.prompt.md`, "Pull request links").
 A batched change has no pull request of its own; its branch's name links its compare page where the project lives the same way (INF-4196).
-The strip draws in a frame of its own in the card's foot, so it stays in view however long the body is; its hairline shows only where it follows a body, on a past card.
+The strip draws in a frame of its own in the card's foot, so on the desktop it stays in view however long the body is; its hairline shows only where it follows a body, on a past card.
 What the merge does to the task is said with the buttons: "Merging closes this task", the usual end, is the merge button's words on rest and its accessible description, and "The task continues after this merge" stands in the open before the buttons, in `--text-sm` `--fg-2`, on a line above them when the row is too narrow.
 On a past card and the phone either line is the strip's last line.
 The merge card's merge says what a click does and follows its actual check hold (captain INF-1555 F12).
@@ -210,31 +219,31 @@ Seven axes run clockwise from the top: Blast radius, Behavior, Undo, Evidence, S
 Three faint rings and the axes are `--line-1`; the shape of the seven levels is filled `--accent-dim` and stroked `--accent` at 1.25, and answers to nothing; each vertex is a 4 px dot in its own level's color from the checks - low `--ok`, medium `--warn`, high `--danger` - with a 1.5 `--bg-2` ring.
 No word sums it up: no overall level on the chart, the strip, the record or the feed.
 The title and the revised line give way by the chart's width plus `--space-4`; the body's first lines flow around its lower part, and from the body's third heading on - Before, After and below - everything clears it and takes the body's whole width.
-It scrolls away with the top of the body, clipped at the title's top.
+It stands beside the title in the card's one scroller, and scrolls away with it.
 Each dot is a target of its own with a 20 px hit circle and a Tab stop, in the axes' order, right after close, drawing the focus ring.
-Resting on a dot, or focusing it, grows it to 6 px, lights its label on the outer ring (`--font-mono` `--text-xs` `--fg-1`; hidden otherwise) and opens its note: 236 px of `--bg-2` with a `--line-1` hairline, `--radius-m`, `--shadow-2`, `--space-2` `--space-3` padding, 10 px left of the chart and level with the dot, never rising more than 8 px above the chart.
-The note's title row reads in `--fg-1`: the dimension at weight 500, then its level in words after a `·`.
+Resting on a dot, or focusing it, grows it to 6 px, lights its label on the outer ring (`--font-mono` `--text-xs` `--fg-1`; hidden otherwise) and opens its note: 236 px of `--bg-2` with a `--line-1` hairline, `--radius-m`, `--shadow-2`, `--space-2` `--space-3` padding, 10 px left of the chart and level with the dot, never rising above the chart's top.
+The note's title row reads in `--fg-1`: the dimension at weight 500, then its level in words after the gap.
 The crewmate's one line sits `--space-2` under it in `--fg-2`, so the two read as separate parts.
 Leaving, Esc (which closes nothing else) or a scroll of the body closes it; a dot reached by the keyboard while the body is scrolled brings the chart back.
-A past card draws the chart its version had, at its title's top right.
+A past card draws the chart its version had, at its title's top right, and it scrolls away with that title.
 
 **Files for the captain.**
 A crewmate's card may carry files for the captain - a form to fill in, a document to attach and send.
-Each is one row of host chrome in the same place and style as a live attachment, above it when a card has both: the micro label `FILE`, the file's own name in mono `--fg-1` (`BIR_FORM_USA_filled.docx`), then in `--fg-3` its size after `·` (`48 KB`), then, pushed right, a small `secondary` Button `Save`.
-On a merge card each row then says where its file came from, in `--fg-2` after `·`: `in the change`, `made from this version` or `made from an earlier version`; the rows come from the change's story, never from the card's own files.
+Each is one row of host chrome in the same place and style as a live attachment, above it when a card has both: the micro label `File`, the file's own name in mono `--fg-1` (`BIR_FORM_USA_filled.docx`), then in `--fg-3` its size after the gap (`48 KB`), then, pushed right, a small `secondary` Button `Save`.
+On a merge card each row then says where its file came from, in `--fg-2` after the gap: `in the change`, `made from this version` or `made from an earlier version`; the rows come from the change's story, never from the card's own files.
 The name gives way with an ellipsis and the whole name on hover; the button never does.
 When the file's own bytes say it is a PDF, a recording, a picture or a sound the viewer draws, a small `ghost` Button `View` sits before `Save` and opens it in the app's file viewer (`FileViewer.prompt.md`); every other row keeps `Save` alone.
 `Save` is reached with Tab like every button and draws the focus ring.
-While it saves, the button reads `Saving` and is off; once saved, the line after the size reads `· saved in Downloads as <name>`, the name the file took there, and the same focused button becomes `Open`.
+While it saves, the button reads `Saving` and is off; once saved, the line after the size reads `saved in Downloads as <name>`, the name the file took there, and the same focused button becomes `Open`.
 `Open` opens the saved file on this computer and stays across restarts.
 If the file is gone, the line says to save it again and the button returns to `Save`; if the system cannot open it, the line says it is shown in its folder.
 When the file cannot be saved, the line reads why in `--fg-2` instead, one line with an ellipsis and the whole sentence on hover, until the next click.
 A click saves into Downloads on the computer whose window was clicked and is never a card action: it runs no effect, answers nothing, stays enabled while the card's buttons wait on a request, and the body's script can neither see nor press it.
-In a card whose body would scroll with its file rows whole, two or more files fold to one row so they never squeeze the body (#627): the micro label `FILE`, the count in `--fg-1` (`3 files`), then in `--fg-3` the total size after `·` (`7 KB`), then after `·` the files' names in mono `--fg-2` as one list in the app's language (`issue-380-notes.txt, issue-597-notes.txt, issue-614-notes.txt`), cut with an ellipsis and the whole list on hover, then, pushed right, `Show all` and `Save all` as on the counting row below.
+In a card whose body would scroll with its file rows whole, two or more files fold to one row so they never squeeze the body (#627): the micro label `File`, the count in `--fg-1` (`3 files`), then in `--fg-3` the total size after the gap (`7 KB`), then after the gap the files' names in mono `--fg-2` as one list in the app's language (`issue-380-notes.txt, issue-597-notes.txt, issue-614-notes.txt`), cut with an ellipsis and the whole list on hover, then, pushed right, `Show all` and `Save all` as on the counting row below.
 `Show all` opens every row as below and `Show fewer` folds back to the one row; one file keeps its own row.
 The card decides from the body's own content height against the room the body would have with the rows whole and the card grown to its cap, so the fold never unfolds itself; it decides again when the window, the body or its revision changes.
-In a card whose body fits, with five or more files the rows fold so they never squeeze the body: the first three in the crewmate's order, then one counting row in the same style - the micro label `FILE`, the count in `--fg-1` (`13 more files`), then in `--fg-3` their total size after `·` (`10.7 MB`), then, pushed right, a small `ghost` Button `Show all` and a small `secondary` Button `Save all`; folded, the strip is never taller than four rows.
-`Show all` opens every row in a list that scrolls after six rows; the counting row stays below it reading every file (`16 files · 14.8 MB`) with `Show fewer` and `Save all`, and the focus stays on the toggle; one to four files show whole, with no counting row.
+In a card whose body fits, with five or more files the rows fold so they never squeeze the body: the first three in the crewmate's order, then one counting row in the same style - the micro label `File`, the count in `--fg-1` (`13 more files`), then in `--fg-3` their total size after the gap (`10.7 MB`), then, pushed right, a small `ghost` Button `Show all` and a small `secondary` Button `Save all`; folded, the strip is never taller than four rows.
+`Show all` opens every row in a list that scrolls after six rows; the counting row stays below it reading every file (`16 files 14.8 MB`) with `Show fewer` and `Save all`, and the focus stays on the toggle; one to four files show whole, with no counting row.
 `Save all` saves every file into one new folder in Downloads named for the task; while it saves it reads `Saving` and is off; once saved the line reads `saved in Downloads in the folder <name>` in place of the count, the whole line on hover, and when a file could not be saved the line reads how many were saved and which file was not, and why, in `--fg-2`.
 After `Save all`, each saved row reads `saved in the folder <folder>` with `Open`, and the counting row offers `Open folder`.
 Rows that were not saved still offer `Save`.
@@ -242,19 +251,19 @@ On the phone each file is the same row with `Open` in place of `Save`, folding t
 A past card draws the same rows from the card's latest version, on the desktop and the phone.
 
 **A refused press.**
-When the app refuses a button's press, its reason reads in `--danger` at `--text-sm` with `role="alert"` at the top of the strip of host chrome between the body and the action row (below), so it stays in view beside the buttons however far the body is scrolled.
+When the app refuses a button's press, its reason reads in `--danger` at `--text-sm` with `role="alert"` at the top of the strip of host chrome between the body and the action row (below), so it reads beside the buttons: on the desktop it stays in view however far the body is scrolled, and a phone's page scrolls to it.
 The card keeps its buttons; a card with no body (`bare`) reads it in place of the body.
 
 **A live attachment.**
 A card may carry one live thing the app owns and its author labels: a crewmate's door to its task's own browser (`TaskBrowser.prompt.md`, "From a card"), which may open a page from its task's project, such as a finished game's `Play`.
 It is a strip of host chrome between the body and the action row, on a decision and a note alike: a `--line-1` hairline above it, `--space-2` above and below, 16 px at its sides like the action row, `--text-xs`.
-It reads the micro label `BROWSER`, then the line - the site in mono `--fg-1` (`localhost:5173`), then in `--fg-3` who is driving or what stopped it after `·`, the same words as the record's Browser line - then, pushed right, the author's label as a small `secondary` Button: `Try it`, `View search`, `View booking`.
+It reads the micro label `Browser`, then the line - the site in mono `--fg-1` (`localhost:5173`), then in `--fg-3` who is driving or what stopped it after the gap, the same words as the record's Browser line - then, pushed right, the author's label as a small `secondary` Button: `Try it`, `View search`, `View booking`.
 The line is one line and gives way with an ellipsis; the button never does.
 When the browser the card was emitted with has stopped and a newer one took its place, or Infinitary has quit since, the line reads `this card's browser has stopped` with no site, and the button still opens the view, which says the same.
 A click opens the task's browser view at the front of the stack; the card stays behind it, unanswered, with its buttons, its answers and its merge as they were, and its author is told nothing.
 When the task's browser has stopped and may be opened again, the click also opens it again, as the view's Open again would (`TaskBrowser.prompt.md`, "From a card"); when nothing answers at its page, its author is woken once ("When nothing answers").
 It is navigation, never a card action: it runs no effect, the body's script can neither see nor press it, it stays enabled while the card's buttons wait on a request, and a past card does not draw it.
-A browser button may instead open a page from the task's project, such as a finished game's `Play`: the same strip, the micro label `BROWSER`, then the file's path in mono `--fg-1` (`index.html`) and in `--fg-3` `· opens in this task's browser`, then the author's label as the small `secondary` Button.
+A browser button may instead open a page from the task's project, such as a finished game's `Play`: the same strip, the micro label `Browser`, then the file's path in mono `--fg-1` (`index.html`) and in `--fg-3` `opens in this task's browser`, then the author's label as the small `secondary` Button.
 It needs no browser open when the card goes up, and it stays on a note whose task has closed.
 A click opens the task's browser view at the front of the stack with that page loaded and the captain already in control (`TaskBrowser.prompt.md`, "A page from the project"); the card stays behind it as it was, unanswered, its author told nothing.
 When the app does not open it - the file is not in the project yet, its path goes through a link, the project is gone - the line reads why in `--fg-2` instead, one line with an ellipsis and the whole sentence on hover, until the next click.
@@ -264,15 +273,21 @@ A final payment is asked the same way, on a review card (`TaskBrowser.prompt.md`
 When the site never confirms, the crewmate's decision says the outcome is unknown and that it did not pay again, with `Treat as not booked` and `Open browser and check`, the default; its strip is the same request strip.
 While that request stands the strip is attention: `--warn-dim` behind it with `--radius-m`, `--space-2` inside it, and the line reads `paused for your help`; while the captain has control it is the captain's violet (`--captain-dim`) and reads `you have control`.
 The card's open-browser action does not answer it: the card docks beside the page while the captain has control (`TaskBrowser.prompt.md`, "The request beside the page"), and the captain's Return control takes it down, as it does when the captain took the browser from the task's record, so the captain never comes back to a request the captain has already answered.
+**A terminal in a step's card.**
+Run here on a step that names a command opens a terminal (`docs/terminals.md`, "A step in its card") in the live attachment's place, a `--line-1` hairline above it.
+Its first line names the computer in `--fg-1`, or offers the step's computers as grouped pills before the command runs, then the folder in mono `--fg-3`, with Close terminal at the end as a small `ghost` Button while nothing runs.
+The terminal sits on `--bg-0` with `--radius-m`: the command in mono `--text-sm` after an `--accent` `$`, then the shell's own text in the window's type and colors with an `--accent` cursor.
+Under it one line says what it waits for or why it stopped, in `--warn` when the person must know, and the key that leaves it in `--fg-3` at the end.
+A lost link dims the terminal; a covered one shows only why, with Show terminal as a small `secondary` Button.
 **A sound strip.**
-A card body may carry sound clips (`docs/card-authoring.md`, "Sound clips"): in the body each is its figure with a Listen button the bridge draws at its start, the demo Play button's look with the clip's length (`Listen · 2:10`), above the author's caption; a surface that plays no sound draws no button.
-A press plays the clip in a strip of host chrome in the live attachment's place and style, above any file rows: the micro label `SOUND`, a 28 px icon Button for Play, Pause or Replay, the caption in `--fg-2` that gives way with an ellipsis and the whole caption on hover, a seek slider in `--accent` that takes the rest, and the time in mono `--fg-3` (`0:42 / 2:10`).
+A card body may carry sound clips (`docs/card-authoring.md`, "Sound clips"): in the body each is its figure with a Listen button the bridge draws at its start, the demo Play button's look with the clip's length (`Listen 2:10`), above the author's caption; a surface that plays no sound draws no button.
+A press plays the clip in a strip of host chrome in the live attachment's place and style, above any file rows: the micro label `Sound`, a 28 px icon Button for Play, Pause or Replay, the caption in `--fg-2` that gives way with an ellipsis and the whole caption on hover, a seek slider in `--accent` that takes the rest, and the time in mono `--fg-3` (`0:42 / 2:10`).
 The slider moves five seconds an arrow press; the button reads Play, Pause or Replay like the picture viewer's and carries the `cards.sound` key hint.
 One sound plays in the whole window, at normal speed: a new press replaces the strip, it keeps playing while the window is hidden, and the strip goes when its card leaves the front, which stops it.
 A clip that cannot be played turns the time into `This sound could not be played.` and switches the controls off.
 A past card does not draw the strip.
 At the end of the body on a merge card that waits for the captain's click, one `--fg-3` line (`.inf-muted`), `--space-4` under the crewmate's last words and above everything else the host adds there, says why the app did not merge by itself, such as "No standing direction covers this merge."; it never opens the card, which is itself the asking, while a line that says why the button is gone or what the captain must do does.
-At the end of the body on a card whose button merges, the host draws "Filed while working on this" (`.inf-followups`): one row per open follow-up filed from the task - key in `--font-mono`, title cut with an ellipsis, and one word at the end, which moves to a line of its own under the title when the card is too narrow to keep the title 8em wide beside it (must close first in `--warn` with the warning mark, starts once this merges, “after this merges, waits for your Start” for an on-request one, working, queued, backlog), the full sentence on hover, followed for a crew filing by the first mate's verdict or that the first mate has not looked at it yet.
+At the end of the body on a card whose button merges, and on one the app merges with no click for its task's own change, the host draws "Filed while working on this" (`.inf-followups`): one row per open follow-up filed from the task - key in `--font-mono`, title cut with an ellipsis, and one word at the end, which moves to a line of its own under the title when the card is too narrow to keep the title 8em wide beside it (must close first in `--warn` with the warning mark, starts once this merges, “after this merges, waits for your Start” for an on-request one, working, queued, backlog), the full sentence on hover, followed for a crew filing by the first mate's verdict or that the first mate has not looked at it yet.
 In the body of a plan card that declares parts, after the plan's own words and questions and before its trailing folded sections, the host draws "When each part and step starts" (`.inf-plan-parts`, `planPartsStrip`): a `--line-1` / `--radius-m` panel with that micro label in `--fg-3`, then a chart whose rows touch, split by `--line-1` rules, each in three columns shared through a subgrid.
 The first column holds a part's number in mono `--fg-3`, or "You" in `--captain` for a step; the second its title in `--fg-1` at weight 500, and in `--text-sm` `--fg-2` the moment it starts (when the captain approves the plan, after one need, or after all of a short list of them, an outside event the part waits for counting as one in its own words), "Only if you choose" its condition's option words, "Plans first" for a part that plans, and the part's careful review tick ("Build part 2 with a careful review", an ordinary option row in `--text-sm` `--fg-2`, ticked and tagged for a part its planner recommends, the planner's reason under it in `--fg-3`), or, for a step, when its card asks the captain; an outside event or existing task a part waits on gets a row of its own in `--fg-3`.
 The third is the track, hidden from screen readers: a 1 px `--accent` line where the captain approves, labeled "You approve" in `--text-xs` `--accent` above the first row, a 10 px bar of one length on `--bg-3` with a `--line-2` border where the row starts (a step's on `--captain-dim` with a `--captain` border, a part with a condition dashed), a 2 px `--fg-2` tick partway along a bar another part starts at the approval of, a 10 px `--fg-2` diamond for an outside wait, and 1 px dashed `--fg-3` lines from where each wait clears down and across to the bar it starts.
@@ -344,8 +359,12 @@ Only the presentation shell height interpolates on replacement after initialized
 Height: a card is at most the stage's room for it, and only its reading space gives way to a short window.
 While the camera and microphone row shows, that space keeps 36 px, the row's words and buttons whole, and the field gives way for it.
 Before the body scrolls, the chrome takes its compact form: two or more files fold to one named row, and the count and Decline sit beside the field when the buttons would need two rows (#627).
-The body shrinks and scrolls first; when even the title and the body's box no longer fit together, the title scrolls up out of the body's way, so the head with close, the attachment, the action row and the reply row are never cut.
-The body's 12 px of air above its words sits outside its scroller, so a scrolled line stops 12 px under the line above it (the title, the revised line, the You asked line) and is never cut flush against it; while the body is scrolled from its top, its top 12 px fade from transparent, and while the title has scrolled up under the head, the card's reading area fades its top 12 px the same way.
+A card has one scroller: the title, the revised line, the You asked line and the unsafe-reader line open it, and the body's words follow, so reading on gives their room to the words while, on the desktop, the head with close, the attachment, the action row and the reply row stay.
+On the desktop, once the whole title is out of sight, the head's line shows its words in the meta line's place, in the title's own face at `--text-sm`, cut with an ellipsis, and pressing them scrolls back to the whole title (rest: Back to the title); the meta line returns with the title.
+On a phone's screen (`phone`), in the apps and in a paired browser, that scroller holds the whole card: its top line, the words, the footer (checks, reply row, buttons) and the replies.
+The footer comes after the words while it and the top line take more than a quarter of the stage's room, and otherwise stays at the card's foot under a hairline (`../devices/PhoneView.prompt.md`, "A card in a phone's browser").
+A card too short for its title and any words starts with the title scrolled up, and gets it back when it has the room.
+The title keeps 10 px of air over it, 6 px in a window up to 960 px tall, which scrolls away with it; while the scroller is scrolled from its top, its top 12 px fade from transparent, so a line is never cut flush against the head.
 The focused body drops the fade so its inset ring draws whole.
 The body keeps 12 px of air under its last line.
 A card too short even for those scrolls as a whole rather than cutting them.
@@ -409,8 +428,23 @@ A task record supplies its host header and lifecycle footer to the same surface 
 
 ## A card's camera and microphone
 
-A card whose own code asks for the camera or microphone gets one row between its title and its body (`capture`), with Allow and Not now, then Stop while it runs: `../voice/VoiceInput.prompt.md`, "A card's camera and microphone".
+A card whose own code asks for the camera or microphone gets one row under its head, above its title, that stays while the body is read on and scrolls away only in a card too short for both (`capture`), with Allow and Not now, then Stop while it runs: `../voice/VoiceInput.prompt.md`, "A card's camera and microphone".
 No other card has the row, and it takes no room before the card asks.
+
+## A new version to share
+
+A crewmate's note about a finished change to a panel or runbook the person shared offers to share it as a new version.
+It is host chrome between the body and the buttons, under any attachment and files, one row for each such item, `--space-2` apart.
+
+- The line says what changed and since when: "Tokyo has changed since you shared version 1.0.0."
+  It uses `--font-ui` `--text-xs` `--fg-3`, takes the row's free width and wraps rather than cuts.
+- Share new version is a small secondary Button at the row's end, never the filled one: Got it stays the note's one primary.
+  Its accessible name adds the item's name, since two rows may stand together.
+- Once a share is open the button goes and the line reads "A new version of Tokyo is being shared.
+  A card asks you before anything is public."
+- A refused press keeps the button and puts the reason in the line, in `--fg-1`.
+
+The iPhone and iPad draw the row the same way while both fit, else the button under the line at the trailing edge; Android always draws it under the line.
 
 ## Task keys in a body (FI3-594)
 
@@ -430,7 +464,7 @@ Which findings an answer relies on is the author's call: the app links what the 
 
 - **How it reads.**
   The id stays as written, in mono, as a link in `--accent` with the body's underline, led by a 6px dot in its standing's state color: `--ok` for a finding checked with evidence, `--warn` for one that needs rechecking or has differing evidence, `--fg-3` for the rest and for a concept.
-  Its name for a screen reader, and on hover, is what it is, its id, its words and its standing: `Finding f-ejtt2f: A retry keeps the original message identity · Checked`.
+  Its name for a screen reader, and on hover, is what it is, its id, its words and its standing: `Finding f-ejtt2f: A retry keeps the original message identity Checked`.
   Resting on it gives it the row hover surface (`--bg-3`, `--radius-s`); it opens no summary.
 - **Which words.**
   Only an id that names an entry in a collection the window reads: an id-shaped word that names nothing, an uppercase one, or part of a longer word (`f-abc1234`) stays text, as do ids inside links, controls, drawings and `data-inf-action` elements.
@@ -438,6 +472,31 @@ Which findings an answer relies on is the author's call: the app links what the 
 - **Click.**
   A click or Enter brings the Knowledge browser to the front with its inspector on that entry at its current revision and the keyboard on the inspector's section (`../knowledge/KnowledgeBrowser`); Hide returns to the card.
   It is navigation, never a card action: it records no use, checks nothing, sends nothing to the author, and works on a past card too.
+
+## Standing directions in a body
+
+A standing direction is named by its id - `d:release-review`, in the author's words and in the host's merge lines - and never quoted: the id is a link, with no markup from the author.
+
+- **How it reads.**
+  The id as written, in mono, as a link in `--accent` with the body's underline, as a task key reads.
+  No dot, no short name and no native title.
+- **Rest.**
+  The pointer or the keyboard resting on it opens a summary in the window, where a task key's sits: outside the card and level with the link, or by the link's line where neither side has room.
+  It is the crew summary's panel, 360px at most, and never takes the pointer.
+- **What the summary says.**
+  A head in `--text-xs` and `--fg-3` after the id: the project, Everywhere or First mate only; Instruction or Advice; the revision; then Retired, and Revised since this card when the line that names it read an earlier revision, whose words it shows.
+  Under it the direction's whole words in `--fg-1` at 12.5px, with their own line breaks.
+  Only past the room the window leaves do they end in an ellipsis, with a line saying the rest is in Knowledge.
+  The foot says that a click or Enter opens it in Knowledge.
+- **Click.**
+  A click or Enter brings the Knowledge browser forward on Directions with that direction in the inspector; Hide returns to the card.
+  It is navigation, on a past card too: it records and changes nothing.
+- **Keyboard.**
+  A Tab stop with the focus ring; Escape lets the summary go and keeps the card.
+- **On a phone or tablet.**
+  A tap, or Return on the focused link, shows the same head and words in the system's own popover by the link; long words scroll inside it, never cut.
+  Its one button, Open in Knowledge, does what the desktop's click does, and is absent while the computer serves no Knowledge panel.
+  A tap outside or Escape closes it.
 
 ## Pull request numbers in a body (FI3-1307)
 
@@ -451,7 +510,7 @@ The author writes the link - `<a class="inf-mono" href="its page">PR #N</a>` - w
   A click or Enter opens the pull request in the browser, through the same safe opener as every link in a body.
 
 **The card's one field (INF-680, INF-924).**
-Every card whose author can read a reply - a crewmate's card about its task and the first mate's, merge cards, previews and notes included - carries the app's own field, pinned between the body (and any live attachment) and the action row, so it stays in view however long the body is.
+Every card whose author can read a reply - a crewmate's card about its task and the first mate's, merge cards, previews and notes included - carries the app's own field, between the body (and any live attachment) and the action row, so on the desktop it stays in view however long the body is.
 It is host chrome, never the author's: a `--line-1` hairline above it, `--space-3` above, 16 px at its sides like the action row; it is the reply pill (`CardThread.prompt.md`) reading `anything to add?`, with the clip beside it, no send arrow and nothing else on its row: Point at sits in the head ("Point at").
 The action row ends with **Chat** at its right edge, after the default: the design rule is that the default is the right-most closing choice, and Chat, which closes nothing, sits after the choices.
 In a card too short for the body and the field, the field gives way first: the middle keeps `--space-4` of room, so the body stays in sight, and the field's row shrinks and scrolls.
@@ -466,9 +525,9 @@ It is a shell-held entry like a task record: one per saved card, opened at the f
 Hide only hides; the saved card, its thread and its record keep everything.
 
 - **PAST strip.**
-  The first row, `--text-xs` mono `--fg-3`, uppercase: a `PAST` mark in `--accent`, the task key where the card has a task, then how it ended and when: `You chose Approve and build`, `Closed without choosing`, `Withdrawn by its author`, `Taken down when the task ended`, `Taken down by the app`, `Closed as a duplicate`; the time reads absolute (`2 Oct, 18:14`).
+  The first row, `--text-sm` `--fg-3`: a `Past` mark in `--accent`, the task key where the card has a task, then how it ended and when: `You chose Approve and build`, `Closed without choosing`, `Withdrawn by its author`, `Taken down when the task ended`, `Taken down by the app`, `Closed as a duplicate`; the time reads absolute (`2 Oct, 18:14`).
   `You chose` is only the captain's own click on a footer button; a choice the body's own script made reads in its card author's name, `Your first mate chose Keep this chart` or `Its crewmate chose Keep this chart`.
-  The strip carries no button but Hide.
+  On the desktop, while the title is scrolled out of sight its name takes the ending's place in the strip, and a press scrolls back to it; the strip carries no other button but Hide.
   A first mate card with a recorded writer shows its saved model chip below this strip, above its title; the strip itself does not change.
   Words: past card, never version, lifecycle or resolution.
 - **The body is the version the captain last saw**, in the normal card frame, with its figures and pictures.
@@ -483,7 +542,7 @@ Hide only hides; the saved card, its thread and its record keep everything.
   Closing the thread column is not offered.
 - **Keyboard.**
   Esc hides the shown past card; focus returns to the stage.
-  Disabled buttons are not focusable; Hide is the card's one tab stop before the body, but for the risk chart's dots on a merge card, which only open their notes.
+  Disabled buttons are not focusable; Hide is the card's one tab stop before the body, but for the title's name while it is scrolled away and the risk chart's dots on a merge card, which only open their notes.
 - **Turn context.**
   Only the shown entry supplies the turn hint: while a past card is shown, the captain's words reach the first mate with that card (its ending and task) as context.
 - **Doors.**

@@ -20,6 +20,7 @@ Infinitary kann diese Einrichtung auch für dich übernehmen.
 Wähl beim ersten Start auf deinem anderen Computer **Ein anderer Computer** und tipp die Adresse ein, die du mit SSH für den Computer ohne Bildschirm benutzt, etwa `you@vps`.
 Siehe [Auf einem anderen Computer einrichten](/de/first-launch/#set-it-up-on-another-computer).
 Diese Seite zeigt dieselbe Einrichtung von Hand, mit Befehlen.
+Wie es mit einem iPhone, iPad oder Android-Telefon und ohne anderen Computer geht, steht unter [Nur mit einem Telefon einrichten](#set-it-up-with-only-a-phone).
 
 ## Was du brauchst {#what-you-need}
 
@@ -28,7 +29,7 @@ Diese Seite zeigt dieselbe Einrichtung von Hand, mit Befehlen.
 - **Ein gewöhnliches Konto dort, nicht root.**
   Melde dich für jeden der folgenden Schritte per SSH bei diesem Konto an.
 - **Ein Netzwerk, in dem beide Computer sind.**
-  Infinitary öffnet einen Computer nie zum Internet, also bring beide Computer in dasselbe private Netzwerk, etwa Tailscale, außer sie teilen sich ein lokales Netzwerk.
+  Deine anderen Computer erreichen ihn nicht über das Internet, also bring beide Computer in dasselbe private Netzwerk, etwa Tailscale, außer sie teilen sich ein lokales Netzwerk.
 - **Infinitary auf deinem anderen Computer, noch nicht eingerichtet.**
   Du trittst deinem ersten Offizier bei dessen erstem Start bei.
   Wenn du dort schon einen ersten Offizier eingerichtet hast, siehe [Wenn dein anderer Computer schon einen ersten Offizier hat](#if-your-other-computer-already-has-a-first-mate).
@@ -38,7 +39,7 @@ Diese Seite zeigt dieselbe Einrichtung von Hand, mit Befehlen.
 
 ## 1. Infinitary installieren {#1-install-infinitary}
 
-Kopier auf der [Download-Seite](https://getinfinitary.com/downloads/#linux) den Link des Pakets für das System dieses Computers.
+Kopier auf der [Download-Seite](https://getinfinitary.com/de/downloads/#linux) den Link des Pakets für das System dieses Computers.
 Lade es dann auf dem Computer ohne Bildschirm herunter und installier es.
 Unter Ubuntu:
 
@@ -87,8 +88,10 @@ Damit es nach dem Abmelden weiterläuft und bei jedem Start des Computers starte
 sudo loginctl enable-linger <your account>
 ```
 
+Bis diese Zeile ausgeführt wurde, stoppt Infinitary etwa zehn Sekunden nach deiner Abmeldung.
+
 Nach dem Verbinden findest du diesen Befehl auch unter **Einstellungen → Geräte**, falls der Computer noch die Erlaubnis braucht, vor der Anmeldung zu starten.
-Wähle **Über SSH ausführen**, um ihn mit deinem eigenen SSH-Schlüssel in deinem Fenster auszuführen.
+Wähle **Über SSH ausführen**, um ihn in deinem Fenster auszuführen, angemeldet mit einem SSH-Schlüssel oder dem Passwort dieses Kontos.
 
 Ob Infinitary läuft, prüfst du mit `infinitary status`.
 
@@ -143,6 +146,47 @@ Das Fenster sagt dann „Verbinde eins für deinen ersten Offizier auf“ und de
 Wähl deinen Anbieter und melde dich so an, wie er es verlangt, auf dem Computer, an dem du sitzt.
 Sobald ein Abo antworten kann, öffnet sich das Nachrichtenfeld und dein erster Offizier ist bereit.
 Siehe [Der erste Start](/de/first-launch/#connect-a-subscription).
+
+## Nur mit einem Telefon einrichten {#set-it-up-with-only-a-phone}
+
+Du kannst die Befehle über SSH ausführen und deinen ersten Offizier von der Infinitary-App auf einem iPhone, iPad oder Android-Telefon aus steuern.
+Vorerst braucht ein Schritt noch einmal das Fenster eines anderen Computers: das Verbinden eines Abos.
+
+1. Installier und starte Infinitary wie in den Schritten 1 und 2 oben, samt der Zeile für den Administrator, falls der Befehl eine ausgibt.
+2. Füg den Computer zu deinem Tailscale-Netzwerk hinzu, damit dein Telefon ihn von überall erreicht:
+
+   ```sh
+   infinitary tailscale on
+   ```
+
+   Der Befehl gibt die Anmeldeseite von Tailscale als Link und als Code zum Scannen aus.
+   Melde dich dort mit einem kostenlosen Tailscale-Konto an, und der Befehl sagt, wann der Computer im Netzwerk ist.
+   Überspring diesen Schritt, wenn der Computer schon die Tailscale-App nutzt oder dein Telefon immer in seinem lokalen Netzwerk ist.
+3. Erstell einen Code für dein Telefon:
+
+   ```sh
+   infinitary link --phone
+   ```
+
+   Über dem Code warnt er dich, wenn ein Telefon in einem anderen Netzwerk den Computer nicht erreicht.
+   Darunter nennt er, was noch fehlt: eine Firewall, die du öffnest, oder ein Start beim Hochfahren, den du einrichtest.
+4. Hol dir Infinitary auf dein Telefon, wähl **Code scannen** und scann ihn.
+   Wenn das Telefon den Computer nicht erreicht, drück **Tailscale in dieser App einschalten** und melde dich mit demselben Tailscale-Konto an, oder nutz die Tailscale-App.
+5. Verbinde einmal ein Abo im Fenster eines anderen Computers: Folg dort den Schritten 4 bis 6 oben.
+   Danach kannst du diesen Computer wieder entfernen.
+6. Zurück auf deinem Telefon schreibst du deinem ersten Offizier, was er tun soll, und die Adresse des Repositorys deines Projekts.
+   Er fügt das Projekt hinzu und startet deine erste Aufgabe.
+
+Sobald ein Abo verbunden ist, sendet dein Telefon Nachrichten, beantwortet Karten, genehmigt Merges, verfolgt Aufgaben und verbindet Google.
+Das braucht noch das Fenster eines Computers: ein Abo hinzufügen oder erneuern, dich bei GitHub oder einem anderen Code-Host anmelden, die übrigen Integrationen verbinden und das erste Gerät bestätigen, das Geheimnisse freigeben darf.
+
+Auf einem Mac oder Windows-PC, an dem niemand sitzt, funktionieren dieselben Befehle mit dem vollen Pfad der App statt `infinitary`:
+
+- **Auf einem Mac** tippst du `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
+  Infinitary startet, wenn sich dein Konto anmeldet, also schalte für dieses Konto in den Systemeinstellungen → Benutzer & Gruppen die automatische Anmeldung ein.
+  macOS bietet die automatische Anmeldung nur an, wenn FileVault ausgeschaltet ist; ist FileVault eingeschaltet, meldet das Passwort, das du beim Start des Mac eingibst, das Konto an.
+- **Auf einem Windows-PC** tippst du in PowerShell `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
+  Infinitary läuft nur, solange dein Konto angemeldet ist, also melde dich nach jedem Neustart an und sperr den Bildschirm, statt dich abzumelden.
 
 ## Wenn dein anderer Computer schon einen ersten Offizier hat {#if-your-other-computer-already-has-a-first-mate}
 

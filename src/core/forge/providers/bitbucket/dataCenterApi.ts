@@ -65,14 +65,26 @@ export function parseDataCenterApiRequest(
     example: "/rest/api/latest/projects/KEY/repos/slug/pull-requests/12",
     pageParam: DATA_CENTER_PAGE_PARAM,
   });
+  // The server reads what follows a `;` as a parameter, no part of the word before it.
+  if (segments.some((segment) => decodeURIComponent(segment).includes(";"))) {
+    // i18n-exempt: served to the crewmate in the gateway's answer
+    refuse(
+      "The path holds a `;`, which starts a parameter on Bitbucket Data Center. Give the path without it.",
+    );
+  }
   if (segments[0] !== "rest" || !segments[1] || !segments[2]) {
     // i18n-exempt: served to the crewmate in the gateway's answer
     refuse(`Give a REST path such as /rest/api/latest/... ${SCOPE}`);
   }
-  const [, module = "", version = "", root = "", owner = "", repos = "", slug = "", ...under] =
+  const [, module = "", version = "", lead = "", owner = "", repos = "", slug = "", ...under] =
     segments;
+  // Decoded, as the host reads it, so an escaped letter names the same place.
+  const root = decodeURIComponent(lead);
   const inRepository =
-    (root === "projects" || root === "users") && Boolean(owner) && repos === "repos" && !!slug;
+    (root === "projects" || root === "users") &&
+    Boolean(owner) &&
+    decodeURIComponent(repos) === "repos" &&
+    !!slug;
   const placeholder =
     inRepository && standsForOwnProject([owner, slug], REPOSITORY_PATH, project !== null);
   if (write && verb === "DELETE" && inRepository && under.every((part) => part === "")) {

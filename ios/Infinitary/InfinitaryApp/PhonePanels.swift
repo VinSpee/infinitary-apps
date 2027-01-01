@@ -221,6 +221,17 @@ import SwiftUI
         hosts[panel.id]?.ask(button.id)
     }
 
+    /// Whether the computer serves the Knowledge panel with the browser a direction opens in.
+    var opensDirections: Bool { knowledge != nil }
+    private var knowledge: PhonePanel? { all.first { $0.id == "knowledge" && $0.frame != nil && $0.cards?["browser"] != nil } }
+
+    /// The Knowledge browser at the front of Home on one direction, as the desktop's `openKnowledgeDirection` puts it.
+    func open(_ direction: PhoneCardDirection) {
+        guard let knowledge, let entryID = cards.emitNamed(knowledge, name: "browser", data: direction.opening) else { return }
+        syncCardPages()
+        context.showOnHome = entryID
+    }
+
     /// A page's card actions, checked by the page against the desktop's schema and the panel's card views first.
     private func cardCall(panel: String, _ payload: PhoneJSON) throws(PhoneRequestError) -> PhoneJSON {
         switch payload["op"].text {
@@ -513,7 +524,7 @@ private struct PhonePanelHeader: View {
                     .frame(minHeight: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(panel.shownTitle.uppercased())
+            .accessibilityLabel(panel.shownTitle)
             .accessibilityIdentifier("panel-header-\(panel.id)")
             .accessibilityValue(folded ? "folded" : "open")
             .panelHeader(summary?.line == nil ? .title : .line)
@@ -523,7 +534,7 @@ private struct PhonePanelHeader: View {
             Button(action: fold) {
                 HStack(alignment: .center, spacing: PhoneTheme.space2) {
                     if let owner = panel.owner {
-                        Text(owner).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).lineLimit(1)
+                        Text(owner).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                 }
@@ -564,7 +575,7 @@ private struct PhonePanelHeader: View {
     }
 
     private var title: some View {
-        Text(panel.shownTitle.uppercased()).font(PhoneFont.micro).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
+        Text(panel.shownTitle).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(1)
     }
 
     private func said(_ line: PhonePanelSummary.Line) -> some View {
@@ -584,11 +595,6 @@ private struct PhonePanelHeader: View {
                 .font(PhoneFont.micro).foregroundStyle(part.strong ? PhoneTheme.text : PhoneTheme.muted).lineLimit(1)
                 .allowsHitTesting(false).accessibilityHidden(true)
                 .panelHeader(.part(onRest: part.onRest))
-        }
-        ForEach(Array(summary.parts.dropFirst().enumerated()), id: \.offset) { _ in
-            Text("·").font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).padding(.horizontal, 4)
-                .allowsHitTesting(false).accessibilityHidden(true)
-                .panelHeader(.dot)
         }
         PhonePanelAge(ticks: summary.ages) { now in
             Color.clear.accessibilityElement().accessibilityLabel(summary.spoken(at: now))
@@ -611,7 +617,7 @@ private struct PhonePanelAge<Words: View>: View {
 }
 
 private enum PhonePanelHeaderRole: LayoutValueKey {
-    case title, line, mark, owner, buttons, part(onRest: Bool), dot, spoken
+    case title, line, mark, owner, buttons, part(onRest: Bool), spoken
     static let defaultValue = Self.owner
 }
 
@@ -624,6 +630,7 @@ private extension View {
 /// line in the title's place gives up as much as half the row to them, since it can wrap.
 private struct PhonePanelHeaderRow: Layout {
     private static let gap = 8.0
+    private static let partGap = PhoneTheme.space3
 
     private struct Places {
         var size = CGSize.zero
@@ -648,7 +655,7 @@ private struct PhonePanelHeaderRow: Layout {
     private func places(_ width: CGFloat, _ subviews: Subviews) -> Places {
         var leading: Int?, mark: Int?, owner: Int?, buttons: Int?, spoken: Int?
         var wraps = false
-        var parts: [(view: Int, onRest: Bool)] = [], dots: [Int] = []
+        var parts: [(view: Int, onRest: Bool)] = []
         for view in subviews.indices {
             switch subviews[view][PhonePanelHeaderRole.self] {
             case .title: leading = view
@@ -657,7 +664,6 @@ private struct PhonePanelHeaderRow: Layout {
             case .owner: owner = view
             case .buttons: buttons = view
             case .part(let onRest): parts.append((view, onRest))
-            case .dot: dots.append(view)
             case .spoken: spoken = view
             }
         }
@@ -666,14 +672,13 @@ private struct PhonePanelHeaderRow: Layout {
         let buttonsSize = ideal(buttons), markSize = mark.map(ideal) ?? .zero, ownerSize = ideal(owner)
         let room = max(0, width - buttonsSize.width - markSize.width)
         let partSizes = parts.map { ideal($0.view) }
-        let dot = dots.first.map(ideal)?.width ?? 0
         let leadingIdeal = ideal(leading).width
         // The owner word gives way before the title does.
         let leadingNeeds = min(leadingIdeal, wraps ? room / 2 : room)
-        let fit = PhonePanelPartsFit(widths: zip(parts, partSizes).map { $0.onRest ? nil : $1.width }, dot: dot,
+        let fit = PhonePanelPartsFit(widths: zip(parts, partSizes).map { $0.onRest ? nil : $1.width }, gap: Self.partGap,
                                      beside: max(0, room - leadingNeeds - ownerSize.width - Self.gap), below: width)
         let shown = parts.indices.filter { fit.shown[$0] }
-        let drawn = shown.reduce(0) { $0 + partSizes[$1].width } + dot * CGFloat(max(0, shown.count - 1))
+        let drawn = shown.reduce(0) { $0 + partSizes[$1].width } + Self.partGap * CGFloat(max(0, shown.count - 1))
         let partsWidth = min(drawn, width)
         let beside = fit.below || shown.isEmpty ? 0 : partsWidth + Self.gap
         let leadingWidth = min(leadingIdeal, max(0, room - beside - (wraps ? ownerSize.width : 0)))
@@ -694,11 +699,7 @@ private struct PhonePanelHeaderRow: Layout {
         let start = x
         let middle = fit.below ? row + partsHeight / 2 : row / 2
         for (order, part) in shown.enumerated() {
-            if order > 0 {
-                let size = ideal(dots[order - 1])
-                places.frames.append((dots[order - 1], CGRect(x: x, y: middle - size.height / 2, width: size.width, height: size.height)))
-                x += size.width
-            }
+            if order > 0 { x += Self.partGap }
             let size = partSizes[part]
             places.frames.append((parts[part].view, CGRect(x: x, y: middle - size.height / 2, width: min(size.width, width), height: size.height)))
             x += size.width

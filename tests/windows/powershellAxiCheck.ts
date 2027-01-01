@@ -248,14 +248,14 @@ async function cancelOwnRun(
       );
     // INF-10486 part run-peak-line: the wrapper's last line names the run's peak memory
     // beside its 1024 MiB declaration, after the ended line. This check feeds the line
-    // readings with no process table, which records no peak, so the line says so.
+    // readings with no process table, so the figure is Windows' own count (#3556).
     const peakLine =
-      "peak memory not measured: the run ended before the line's first reading of it (one every 2 seconds); 1024 MiB declared";
+      /^peak memory [1-9]\d* MiB committed of 1024 MiB declared \([^\n]*\); not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it; a later declaration of the same work must cover them too$/;
     await pollUntil(
       () => errors,
       (text) => {
         const after = text.slice(text.indexOf(endedLine) + endedLine.length).trim();
-        return after === peakLine;
+        return peakLine.test(after);
       },
       30_000,
       `${ps.name} cancelled run's peak line after its ended line (${errors})`,
@@ -471,7 +471,10 @@ export async function verifyPowerShellTaskCommands(options: {
     share: {
       items: async () => ({ data: { items: [] } }),
       check: async () => ({ text: "ok" }),
+      version: async () => ({ text: "started" }),
       draft: async () => ({ text: "drafted" }),
+      bring: async () => ({ text: "started" }),
+      bringDraft: async () => ({ text: "drafted" }),
       withdraw: async () => ({ text: "drafted" }),
       status: async () => ({ text: "none" }),
       finish: async () => ({ text: "none" }),

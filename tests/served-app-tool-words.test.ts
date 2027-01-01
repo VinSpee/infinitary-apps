@@ -11,6 +11,7 @@ import { claudeCrewmateTools } from "../src/core/claude/claudeTaskTools";
 import { MERGE_WRITE_REFUSAL } from "../src/core/forge/apiWriteGuard";
 import { renderBriefKnowledge } from "../src/core/knowledge/context";
 import { CREWMATE_ANSWER_ASK } from "../src/core/orchestrator/answerDelivery";
+import { BATCH_SENT_BACK_WORDS } from "../src/core/orchestrator/batchSentBackWords";
 import { captainWordsCards } from "../src/core/orchestrator/captainOverrides";
 import {
   THREAD_APP_CARD_PREAMBLE,
@@ -25,7 +26,6 @@ import {
   programStartedAnswer,
 } from "../src/core/orchestrator/crewmatePrograms";
 import { crewmateRestartText } from "../src/core/orchestrator/crewSession";
-import { BATCH_SENT_BACK_WORDS } from "../src/core/orchestrator/deliveryWakes";
 import { idleNoteNudgeText, idleThreadNudgeText } from "../src/core/orchestrator/idleWakes";
 import {
   renderAnswerBasisSection,
@@ -43,6 +43,7 @@ import { notStandingWords } from "../src/core/orchestrator/keptWriteYes";
 import {
   COVERED_BATCH_STEP,
   COVERED_OUTSIDE_LEFT_OUT_STEP,
+  COVERED_PROJECT_BRANCH_LEFT_OUT_STEP,
 } from "../src/core/orchestrator/mergeAuthorization";
 import { mergeCardAnswer } from "../src/core/orchestrator/mergeCardSteps";
 import { renderPlanCritiqueBrief } from "../src/core/orchestrator/planCritiqueWords";
@@ -705,6 +706,10 @@ async function collectCrewmateSurfaces(): Promise<Surface[]> {
   surfaces.push({ name: "deliveredAsk cut mark", text: CUT_ASK_MARK() });
   surfaces.push({ name: "BATCH_SENT_BACK_WORDS.reproof", text: BATCH_SENT_BACK_WORDS.reproof });
   surfaces.push({ name: "BATCH_SENT_BACK_WORDS.outside", text: BATCH_SENT_BACK_WORDS.outside });
+  surfaces.push({
+    name: "BATCH_SENT_BACK_WORDS.projectBranch",
+    text: BATCH_SENT_BACK_WORDS.projectBranch,
+  });
   const rebuildRefusals: Record<keyof typeof REBUILD_WORDS, string> = {
     beside: REBUILD_WORDS.beside(["head"]),
     same: REBUILD_WORDS.same("inf/fix-pin"),
@@ -745,6 +750,10 @@ async function collectCrewmateSurfaces(): Promise<Surface[]> {
   surfaces.push(...allowedSurfaces());
   surfaces.push({ name: "coveredBatchStep", text: COVERED_BATCH_STEP });
   surfaces.push({ name: "coveredOutsideLeftOutStep", text: COVERED_OUTSIDE_LEFT_OUT_STEP });
+  surfaces.push({
+    name: "coveredProjectBranchLeftOutStep",
+    text: COVERED_PROJECT_BRANCH_LEFT_OUT_STEP,
+  });
   surfaces.push({
     name: "mergeCardAnswer",
     text: mergeCardAnswer({

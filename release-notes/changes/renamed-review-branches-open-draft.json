@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "renamed-review-branches-open-draft",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Renamed task branches keep the review draft",
+      "body": "After a task branch rename, a project that requires review still opens the change as a draft. The review card offers Send for review, or Merge the pull request when your GitHub sign-in can skip review.",
+      "noPicture": "The fix keeps the existing review card's action aligned with the sign-in's review permission after a branch rename; it adds no new view.",
+      "noDocsSite": "No docs site page covers this branch-renaming case.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

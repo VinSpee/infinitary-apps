@@ -107,6 +107,7 @@ A part's named model only this Mac's account-less runtime serves is recorded as 
 The ledger records a non-premium script choice as R11; the existing closed set of user-facing model-reason lines does not render that new rule, rather than attributing it to the kind.
 
 A part's report that carries the answer its program waits for sorts as row 2b, `program-part` (`docs/report-sort.md`): no wake, and the host closes the part done, answered, its working copy retired with its work saved on its kept ref.
+Only a consent card the part closed unanswered in that turn wakes the first mate then, and the program still reads the answer (`docs/report-sort.md`, "A consent card closed unanswered").
 A part that hands its turn to the captain or to the first mate sorts as any other report.
 A part's report that names a `check_back` is progress, not its answer, even beside a result: it names the part's own next look at work not done yet, whether a job of its own runs or only time must pass, so the program reads nothing and the part stays open (INF-2037); a part with a result shape may send it without a result.
 A part dropped by anyone answers `null`.

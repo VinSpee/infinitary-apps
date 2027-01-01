@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "window-waits-test-read-order",
+      "reason": "Tests only: the test of a window's held main process reads the record before it ends its request, so a busy machine cannot fail it by chance; nothing in the app changes."
+    }
+  ]
+}

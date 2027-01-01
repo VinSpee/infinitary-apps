@@ -1,4 +1,8 @@
-import { FRAME_COPIED_WORD_ATTRIBUTE, FRAME_COPY_WORD_ATTRIBUTE } from "@shared/plugins/bridge";
+import {
+  FRAME_COPIED_WORD_ATTRIBUTE,
+  FRAME_COPY_WORD_ATTRIBUTE,
+  FRAME_KEPT_WORDS_ATTRIBUTE,
+} from "@shared/plugins/bridge";
 import { compareWordsAttribute } from "@shared/plugins/frameDocument";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
@@ -92,7 +96,7 @@ describe("cardBodyMarkup", () => {
 
   it("builds a page born held, so its animations wait until the card is shown (FI3-871)", () => {
     expect(buildPrototypeSrcdoc("<p>Plain.</p>", "light")).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="light" data-inf-held data-inf-private>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${FRAME_KEPT_WORDS_ATTRIBUTE}="Words you typed that were not sent" ${compareWordsAttribute("en")} data-theme="light" data-inf-held data-inf-private>`,
     );
   });
 

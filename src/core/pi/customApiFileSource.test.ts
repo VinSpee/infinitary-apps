@@ -1,7 +1,8 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import type { CustomFileConnection } from "@shared/customApiFile";
 import { afterEach, expect, it } from "vitest";
+import { handWatches } from "../../../tests/helpers/handWatches";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { CustomApiFileSource } from "./customApiFileSource";
 
@@ -12,6 +13,7 @@ afterEach(() => {
 });
 
 function source(watchRetryMs?: number) {
+  const watches = handWatches();
   let saved: string | null = null;
   const applied: (string[] | null)[] = [];
   const result = new CustomApiFileSource({
@@ -25,13 +27,15 @@ function source(watchRetryMs?: number) {
   });
   result.start();
   sources.push(result);
-  return { source: result, applied, saved: () => saved };
+  /** The folder's watch says the chosen file changed. */
+  const changed = (path: string) => watches.tell(dirname(path), basename(path));
+  return { source: result, applied, saved: () => saved, changed };
 }
 
 it("reads the chosen file now and again whenever it changes, and never writes it", async () => {
   const path = join(scratchDir("connection-file-"), "models.json");
   writeFileSync(path, fixture);
-  const { source: file, applied, saved } = source();
+  const { source: file, applied, saved, changed } = source();
 
   const view = await file.set(path);
   expect(saved()).toBe(path);
@@ -46,7 +50,8 @@ it("reads the chosen file now and again whenever it changes, and never writes it
   const edited = JSON.parse(fixture);
   delete edited.providers["my-local-server"];
   writeFileSync(path, JSON.stringify(edited));
-  await expect.poll(() => applied.length, { timeout: 5000 }).toBe(2);
+  await changed(path);
+  await expect.poll(() => applied.length).toBe(2);
   expect(applied[1]).toEqual(["my-provider"]);
   expect(readFileSync(path, "utf8")).toBe(JSON.stringify(edited));
 });
@@ -54,15 +59,17 @@ it("reads the chosen file now and again whenever it changes, and never writes it
 it("keeps the last good reading while the file is broken or gone, and says why", async () => {
   const path = join(scratchDir("connection-file-"), "models.json");
   writeFileSync(path, fixture);
-  const { source: file, applied } = source();
+  const { source: file, applied, changed } = source();
   await file.set(path);
 
   writeFileSync(path, '{ "providers": ');
-  await expect.poll(() => file.view().failure, { timeout: 5000 }).toBe("invalid");
+  await changed(path);
+  await expect.poll(() => file.view().failure).toBe("invalid");
   expect(file.view().connections).toHaveLength(2);
 
   rmSync(path);
-  await expect.poll(() => file.view().failure, { timeout: 5000 }).toBe("missing");
+  await changed(path);
+  await expect.poll(() => file.view().failure).toBe("missing");
   expect(file.view().connections).toHaveLength(2);
   expect(applied).toHaveLength(1);
 
@@ -75,18 +82,19 @@ it("keeps the last good reading while the file is broken or gone, and says why",
 it("picks up a file whose folder appears only after it was chosen", async () => {
   const folder = join(scratchDir("connection-file-"), "synced-later");
   const path = join(folder, "models.json");
-  const { source: file, applied } = source(100);
+  const { source: file, applied, changed } = source(100);
   expect((await file.set(path)).failure).toBe("missing");
 
   mkdirSync(folder);
   writeFileSync(path, fixture);
-  await expect.poll(() => applied, { timeout: 5000 }).toEqual([["my-provider", "my-local-server"]]);
+  await expect.poll(() => applied).toEqual([["my-provider", "my-local-server"]]);
 
   // Watched now: a later edit is read too.
   const edited = JSON.parse(fixture);
   delete edited.providers["my-local-server"];
   writeFileSync(path, JSON.stringify(edited));
-  await expect.poll(() => applied.at(-1), { timeout: 5000 }).toEqual(["my-provider"]);
+  await changed(path);
+  await expect.poll(() => applied.at(-1)).toEqual(["my-provider"]);
 });
 
 it("refuses a path that is not a full one", async () => {

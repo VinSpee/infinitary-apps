@@ -1,6 +1,8 @@
 import { windowsWord } from "../helper/windowsTask";
+import { powerShellWord } from "./powerShellWord";
 import { shellWord } from "./shellWord";
 
+export { powerShellWord } from "./powerShellWord";
 export { shellWord } from "./shellWord";
 
 import { dirname } from "node:path";
@@ -112,15 +114,6 @@ export type JoinCommandInput = {
    */
   windows?: { localAppData: string };
 };
-
-/**
- * A PowerShell word: single quotes, each quote inside doubled. PowerShell
- * also reads the typographic single quotes as quotes, so those are doubled
- * too, and nothing inside is expanded.
- */
-export function powerShellWord(text: string): string {
-  return `'${text.replace(/['\u2018\u2019\u201A\u201B]/g, "$&$&")}'`;
-}
 
 /**
  * The line another Windows user on this PC runs in PowerShell (docs/helper.md,

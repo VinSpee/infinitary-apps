@@ -1,4 +1,5 @@
 import { expect, type FrameLocator, type Locator, type Page, test } from "@playwright/test";
+import { keepNames } from "../helpers/keptNames";
 import { card, catalog, decide, envelope, open, option, phone, share } from "./helpers";
 import { SHARE_TEST } from "./server";
 
@@ -111,7 +112,7 @@ test("a note on selected words shows in the notes and lights its words", async (
   // The viewer's own note shows them the notes: beside the card on a desktop, in its body's place on a phone.
   await expect(shown.locator(".notes-column")).toBeVisible();
   if (phone(page))
-    await expect(shown.getByRole("button", { name: "Notes · 1" })).toHaveAttribute(
+    await expect(shown.getByRole("button", { name: "Notes\u20031" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
@@ -789,12 +790,8 @@ test("the card's foot is a ballot, then the note box, and Point at sits in its h
   await expect(point).toHaveAttribute("aria-pressed", "false");
 });
 
-/**
- * INF-15957, the captain's ask to make the page's notes work as the app's: selected words offer Copy and Annotate
- * under them, as on a card in the app. Copy puts the words on the clipboard and reads Copied for a moment; the words
- * stay selected, so Annotate still starts a note on them.
- */
-test("selected words offer Copy and Annotate, as on a card in the app", async ({ page }) => {
+/** Keeps the words the page copies, since not every browser lets a test read the clipboard. */
+async function keepCopied(page: Page): Promise<void> {
   await page.addInitScript(() => {
     const copied: string[] = [];
     Object.defineProperty(window, "copiedWords", { value: copied });
@@ -802,22 +799,59 @@ test("selected words offer Copy and Annotate, as on a card in the app", async ({
       value: { writeText: async (words: string) => void copied.push(words) },
     });
   });
+}
+
+const copied = (page: Page): Promise<string[]> =>
+  page.evaluate(() => (window as unknown as { copiedWords: string[] }).copiedWords);
+
+/**
+ * INF-15957, the captain's ask to make the page's notes work as the app's: selected words offer Copy and Annotate
+ * under them, as on a card in the app. Copy puts the words on the clipboard and reads Copied for a moment; the words
+ * stay selected, so Annotate still starts a note on them.
+ */
+test("selected words offer Copy and Annotate, as on a card in the app", async ({ page }) => {
+  await keepCopied(page);
   const frame = await open(page, (await share(envelope(1))).url);
   const words = "I recommend drawing without the card's scripts.";
   await selectInCard(page, frame, words, words);
   const copy = page.getByRole("button", { name: "Copy", exact: true });
   await expect(copy).toBeVisible();
   await picture(page, "copy-annotate");
+  const names = await keepNames(copy);
   await copy.click();
-  await expect(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
-  expect(
-    await page.evaluate(() => (window as unknown as { copiedWords: string[] }).copiedWords),
-  ).toEqual([words]);
+  await expect.poll(names).toContain("Copied");
+  expect(await copied(page)).toEqual([words]);
   await expect(copy).toBeVisible();
   await page.getByRole("button", { name: "Annotate" }).click();
   await expect(page.locator(".anchor")).toContainText(words);
   await expect(page.getByRole("textbox", { name: "Your note" })).toBeFocused();
   await expect(page.getByRole("button", { name: "Annotate" })).toBeHidden();
+});
+
+/**
+ * INF-15957: Copy puts the words selected on the clipboard. A line the app adds under a question holds no words of the
+ * card, so a note on it takes the card's own around it (INF-23304), and the words copied stay the line's, under a
+ * question with words of its own and one with none.
+ */
+test("Copy takes the app's own line under a question, never the words a note on it quotes", async ({
+  page,
+}) => {
+  await keepCopied(page);
+  const html =
+    '<fieldset data-inf-target="1"><legend>Which day?</legend><select name="day"><option value="thu">Thursday</option>' +
+    '<option value="fri" data-inf-recommended>Friday</option></select></fieldset>' +
+    '<fieldset data-inf-target="2" aria-label="What time?"><select name="time"><option value="nine">Nine</option>' +
+    '<option value="noon" data-inf-recommended>Noon</option></select></fieldset><p>It can wait.</p>';
+  const frame = await open(page, (await share({ ...envelope(1), html })).url);
+  for (const line of ["Default: Friday", "Default: Noon"]) {
+    // Three presses select a line whole, as a person does.
+    await frame.getByText(line, { exact: true }).click({ clickCount: 3 });
+    const copy = page.getByRole("button", { name: "Copy", exact: true });
+    const names = await keepNames(copy);
+    await copy.click();
+    await expect.poll(names).toContain("Copied");
+  }
+  expect(await copied(page)).toEqual(["Default: Friday", "Default: Noon"]);
 });
 
 /**
@@ -905,7 +939,7 @@ test("on a phone the card's head switches between the card and its notes", async
   await open(second, shared.url);
   await second.getByRole("textbox", { name: "Your note" }).fill("Which iPhones?");
   await second.getByRole("button", { name: "Post" }).click();
-  const notesSwitch = shown.getByRole("button", { name: "Notes · 1" });
+  const notesSwitch = shown.getByRole("button", { name: "Notes\u20031" });
   await expect(notesSwitch).toHaveAttribute("aria-pressed", "false");
   await expect(cardSwitch).toHaveAttribute("aria-pressed", "true");
   await expect(shown.locator(".card-body")).toBeVisible();

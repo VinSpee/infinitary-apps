@@ -140,6 +140,7 @@ function comparingPlacement(
       inOrder: orderPolicyOnlyRoute,
       preview: () => mockRoute,
       commit: (_taskId: string, preview: RoutePreview) => preview.result,
+      propose: (_taskId: string, preview: RoutePreview) => preview.result,
     } as unknown as Router,
     repo: (id) => repos.get(id),
     catalog: () => [],

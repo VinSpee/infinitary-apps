@@ -413,8 +413,9 @@ fun CrewStage(
 /** An open summary: the task, and the group it was opened in, which the brackets mark. */
 private data class Opened(val task: String, val computer: String)
 
-/** The group a task without a glyph would sit in: the computer it runs on. */
-private fun groupOf(task: PhoneTask): String = task.executionDeviceId ?: task.place?.let { "legacy:" + it.key } ?: "home"
+/** The group a task without a glyph would sit in: the computer it runs on, or its cloud sandbox provider's. */
+private fun groupOf(task: PhoneTask): String =
+    task.executionDeviceId ?: task.place?.let { "legacy:" + it.key } ?: PhoneCrewGroups.cloudGroup(task.sandbox) ?: "home"
 
 /** Lays the content out with its center at (`x`, `y`) points from the parent's top left. */
 private fun Modifier.centeredAt(x: Double, y: Double): Modifier = layout { measurable, constraints ->

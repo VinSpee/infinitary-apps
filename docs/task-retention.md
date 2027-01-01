@@ -30,7 +30,7 @@ This document is what keeps that durable record honest at scale: what is bounded
   Every other kind stays with its full payload, provenance and specification receipts among them, so an evidence-heavy timeline may exceed the target (`docs/provenance-capture.md`).
   Of the kinds that fold, every line the app reads back later stays too:
   - a `created` line that says why the task was filed or the start policy it was filed with;
-  - a line holding a key of `KEPT_KEYS`, such as a held merge card's `reworkHeld`, where a closed task's work was `saved`, or a review's `reviewVerdict`;
+  - a line holding a key of `KEPT_KEYS`, such as the `commit` a turn saved, a held merge card's `reworkHeld`, where a closed task's work was `saved`, or a review's `reviewVerdict`;
   - the newest line of each key of `NEWEST_KEYS`,
     whose older lines nothing reads:
     a report a failed turn kept,
@@ -356,7 +356,7 @@ A mount made after the check and before the delete is not seen.
 | --- | --- |
 | A closed task's working copy | Its unmerged work is saved while its checkout can be read, nothing in the copy changes, and its record, the feed and the first mate are told once that it stays and why (`docs/task-record.md`, "After the close answers"). Each start tries again, and for a copy on another computer each contact with it. A person's discard is refused the same way. |
 | A working copy no task's record explains | It stays, each start says so in the feed, and the next one tries again. |
-| A copy going back to the pool of warm copies | It is neither reset nor cleaned (`WorktreePool.finishReturn`), and it stays in the pool's folder, unused. Each start tries again. |
+| A copy going back to the pool of warm copies | It is neither registered anew, cleaned nor reset (`WorktreePool.finishReturn`), and it stays in the pool's folder, unused. Each start tries again. |
 | A provisioned temporary folder | It stays as "A task's temporary folder" says. |
 | Leftover files a week after the close | The parts that hold a mount stay and the others go. The record says why once, and each hourly pass tries again. |
 | A resting task's marked cache | It stays and the other caches go. The record says why once, or for a task on another computer that computer's log does, and each later look at the resting task tries again. |
@@ -716,7 +716,8 @@ that no store keeps a due word and none goes without one.
 
 ## Words from outside
 
-What an integration hands an agent from a kind that fences its words, Google's Gmail, Calendar, Drive, Docs and Sheets today (`google-data`, [Integrations](integrations.md#data-from-outside)), stays in saved conversations only for the days that kind declares (`IntegrationBinding.kept`).
+What an integration hands an agent from a kind that fences its words, Google's Gmail, Calendar, Drive, Docs, Sheets and Chat today (`google-data`, [Integrations](integrations.md#data-from-outside)),
+stays in saved conversations only for the days that kind declares (`IntegrationBinding.kept`).
 Google keeps 30, the same as the Claude client's own sweep (`GOOGLE_DATA_KEPT`, the captain's INF-952 answer).
 Once they pass, a note, `[Google content deleted]`, takes the place of each passage (`[Gmail and Calendar content deleted]` in a passage an earlier version replaced), and the conversation stays (the captain's INF-952 answer: "Yes, replace the passage and keep the conversation").
 Delete Google content, in Settings → Integrations' Data section, does the same at once for Google's words read so far, and only Google's (`inf:retention:delete-outside` with the kind's label), and the captain can ask the first mate to delete one kind's, Google's or X's, or every kind's (`delete-outside` with its `kind`, or none for every kind); a home without the `x-integration` change offers one row that deletes every kind's.

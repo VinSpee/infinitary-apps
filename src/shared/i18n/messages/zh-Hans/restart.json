@@ -5,6 +5,7 @@
   "restartWaiting": "应用重新打开后未继续：{reason}。",
   "restartWhyComputerReopened": "它的电脑已重新打开，但还没有确认新的请求",
   "restartWhyComputerUpdate": "需要先更新它的电脑",
+  "restartWhyFolderGone": "你的大副所在的电脑上没有它的文件夹",
   "restartWhyMustUpdateOn": "需要先更新 {computer} 上的 Infinitary",
   "restartWhyNewGuidance": "自动恢复确认之前收到了新的指示",
   "restartWhyNoConversation": "它保存的对话不可用",

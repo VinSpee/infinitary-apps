@@ -1,5 +1,7 @@
+import type { StepReceipt } from "@shared/requiredActions";
 import { describe, expect, it, vi } from "vitest";
 import { wiredHomeUpdates } from "../../../tests/helpers/homeUpdateWired";
+import type { TaskRecord } from "../storage/taskRecords";
 import { saveMacUpdateChannel } from "./macUpdates";
 
 // INF-7992's approved plan: a paired view's Update reaches the window beside
@@ -10,6 +12,20 @@ describe("a paired view's update of this Mac", () => {
     openWindow();
     await handlers["inf:home-update:install"]();
     expect(installs()).toEqual([{ kind: "update", step: "install" }]);
+  });
+
+  // INF-25134: no phone reads a step's run, so the home names the terminals its update ends.
+  it("names each step whose command runs in a terminal inside its card", async () => {
+    const step = (title: string, opened?: StepReceipt) =>
+      ({ title, status: "open", delivery: { captainAction: { opened } } }) as TaskRecord;
+    const { handlers } = wiredHomeUpdates([
+      step("Rebuild the system", { runId: "run-1", computer: "this-mac", here: true }),
+      step("Sign in to the registry", { runId: "run-2", computer: "box", here: true }),
+      step("Turn on the relay", { runId: "run-3", computer: "this-mac" }),
+      step("Fix the footer"),
+    ]);
+    const { stops } = await handlers["inf:home-update:status"]();
+    expect(stops.terminals).toEqual(["Rebuild the system", "Sign in to the registry"]);
   });
 });
 

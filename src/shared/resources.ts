@@ -8,6 +8,7 @@ import {
   diskTasksRequestSchema,
   diskTasksSchema,
 } from "./diskResources";
+import { FACT_GAP } from "./factGap.ts";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { keptFilesOrders } from "./keptFiles";
@@ -30,9 +31,13 @@ export const DISK_TASKS_ORDER = "inf:computer:disk-tasks";
 export const RESOURCE_ORDER = "inf:computer:resources";
 
 const bytes = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
-/** macOS `kern.memorystatus_vm_pressure_level`. The one memory figure counts inactive memory only while this is normal. */
-export const macMemoryPressureSchema = z.enum(["normal", "warning", "critical"]);
-export type MacMemoryPressure = z.infer<typeof macMemoryPressureSchema>;
+/**
+ * macOS's `kern.memorystatus_vm_pressure_level`, or the level a Linux computer works out
+ * (src/core/placed/linuxPressure.ts). On a Mac, the one memory figure counts inactive memory only
+ * while this is normal.
+ */
+export const memoryPressureSchema = z.enum(["normal", "warning", "critical"]);
+export type MemoryPressure = z.infer<typeof memoryPressureSchema>;
 export const resourceMemorySchema = z.object({
   totalBytes: bytes.positive(),
   /** Swap occupancy, not part of installed memory or the placement allowance. */
@@ -46,8 +51,8 @@ export const resourceMemorySchema = z.object({
   /** macOS inactive and speculative pages. Absent on Linux, an older computer, or a failed read. */
   inactiveBytes: bytes.optional(),
   speculativeBytes: bytes.optional(),
-  /** Absent when macOS did not report a pressure level with this sample. */
-  memoryPressure: macMemoryPressureSchema.optional(),
+  /** Absent on Windows, an older computer, or when macOS did not report a level with this sample. */
+  memoryPressure: memoryPressureSchema.optional(),
   /**
    * The one WSL 2 machine on a Windows reading. Absent when the table lists
    * none or more than one, and its Linux figures are absent until this sample
@@ -381,7 +386,7 @@ export function taskResourceWords(share: {
       ? []
       : [m.uiTaskResourceGraphics({ percent: fixed(share.graphicsFraction * 100, 0) })]),
     m.uiTaskResourceUseProcesses({ processes: share.processCount }),
-  ].join(" · ");
+  ].join(FACT_GAP);
 }
 
 function memoryWords(share: { residentBytes: number; heldBytes?: number }): string {

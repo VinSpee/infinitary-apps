@@ -1,5 +1,12 @@
 import * as m from "./i18n/messages.generated";
-import { containerRuntimeSchema, isGuest, RUNTIME_NAMES, type RuntimeFact } from "./runsIn";
+import {
+  CLOUD,
+  environmentKindSchema,
+  isGuest,
+  isWindowsRuntime,
+  RUNTIME_NAMES,
+  type RuntimeFact,
+} from "./runsIn";
 
 /**
  * A project's Runs in, as its row and its change card name it. A saved name
@@ -8,8 +15,9 @@ import { containerRuntimeSchema, isGuest, RUNTIME_NAMES, type RuntimeFact } from
  */
 export function runsInLabel(value: string | null | undefined): string {
   if (value == null) return m.settingsProjectsRunsInWorkingCopy();
-  const known = containerRuntimeSchema.safeParse(value);
-  return known.success ? RUNTIME_NAMES[known.data] : value;
+  const known = environmentKindSchema.safeParse(value);
+  if (!known.success) return value;
+  return known.data === CLOUD ? m.settingsProjectsRunsInCloud() : RUNTIME_NAMES[known.data];
 }
 
 /** Why an app holds no task on the computer that said this, in a few words; nothing where it is ready. */
@@ -20,8 +28,15 @@ export function containerAppMark({ runtime, state }: RuntimeFact): string {
     case "missing":
       return m.settingsProjectsRunsInMissing();
     case "stopped":
-      return m.settingsProjectsRunsInStopped();
+      return isWindowsRuntime(runtime)
+        ? m.settingsProjectsRunsInNoAnswer()
+        : m.settingsProjectsRunsInStopped();
+    case "needs-access":
+      return m.settingsProjectsRunsInNeedsAccess();
+    case "needs-git":
+      return m.settingsProjectsRunsInNeedsGit();
     case "unsupported":
+      if (isWindowsRuntime(runtime)) return m.settingsProjectsRunsInOnlyWindows();
       return isGuest(runtime)
         ? m.settingsProjectsRunsInNeedsMac()
         : m.settingsProjectsRunsInUnsupported();

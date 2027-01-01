@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "launcher-mktemp-stop",
+      "reason": "The command launcher scripts no longer leave an empty temporary file behind when a cancel reaches mktemp between making the file and printing its name; nobody sees such a file, and the visible effect was a failed Linux test run."
+    }
+  ]
+}

@@ -6,20 +6,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.text.TextLayoutResult
 import com.getinfinitary.kit.ApprovalKey
 import com.getinfinitary.kit.ApprovalKeys
 import com.getinfinitary.kit.JoinedMac
@@ -27,6 +36,7 @@ import com.getinfinitary.kit.PhoneAutomationPage
 import com.getinfinitary.kit.PhoneDotTone
 import com.getinfinitary.kit.PhoneIntelligencePage
 import com.getinfinitary.kit.PhoneContract
+import com.getinfinitary.kit.PhoneGoogleWords
 import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneKeptMacs
 import com.getinfinitary.kit.PhoneMessages
@@ -39,9 +49,11 @@ import com.getinfinitary.kit.PhoneSettings
 import com.getinfinitary.kit.SettingsHome
 import com.getinfinitary.kit.SecretsHome
 import com.getinfinitary.kit.StandInComputer
+import com.getinfinitary.kit.text
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -125,6 +137,107 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
         compose.onNode(hasText("ada@example.com", substring = true) and hasTestTag("google-account")).assertIsDisplayed()
         compose.onNodeWithTag("google-client-state").assertTextEquals("Drive, Docs and Sheets not added")
         picture("settings-google")
+    }
+
+    /**
+     * Issue 2439: "A control to replace or remove the added file while the integration is not connected". The notice of
+     * an account that asks to sign in again offers Replace client file, which opens the setup, and Cancel keeps the
+     * file; the notice of a connected account, here to add Drive, offers none. The follow-up to that fix: a person who
+     * has not connected cannot tell what a client file is, so a line says it, only while the button shows.
+     */
+    @Test fun googlesNoticeReplacesTheClientFileOnlyWhileItsAccountIsNotConnected() {
+        val computer = StandInComputer(mapOf(
+            PhoneRequest.`integrations`.raw to PhoneJson.parse(
+                """{"integrations":[{"id":"google","kind":"google","account":"ada@example.com","health":"ok","client":{"kept":true,"withoutDrive":true}},{"id":"google-second01","kind":"google","account":"bo@example.com","health":"needs_reauth","client":{"kept":true}}],"addable":[]}""",
+            ),
+        ))
+        inReach(computer, changes = listOf(PhoneGoogleWords.signInReturn, PhoneGoogleWords.forgetClient))
+        compose.onNodeWithTag("settings-button").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("settings-integrations").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("settings-sheet").performScrollToNode(hasTestTag("settings-integrations"))
+        compose.onNodeWithTag("settings-integrations").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("google-sign-in").fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithTag("google-client-next").performScrollTo().performClick()
+        compose.onNodeWithTag("google-accept").assertExists()
+        compose.onNodeWithTag("google-replace-client").assertDoesNotExist()
+        compose.onNodeWithTag("google-client-about").assertDoesNotExist()
+        compose.onNodeWithTag("google-notice-cancel").performScrollTo().performClick()
+
+        compose.onNodeWithTag("google-sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("google-remove-client").assertDoesNotExist()
+        compose.onNodeWithTag("google-replace-client").performScrollTo().assertTextEquals("Replace client file")
+        compose.onNodeWithTag("google-client-about").performScrollTo()
+            .assertTextEquals("The client file holds your own Google connection, called a client. You added it in setup.")
+        picture("google-notice-replace")
+        compose.onNodeWithTag("google-replace-client").performClick()
+        compose.onNodeWithTag("google-setup-file").assertExists()
+        compose.onNodeWithTag("google-notice").assertDoesNotExist()
+        compose.onNodeWithTag("google-setup-cancel").performScrollTo().performClick()
+        compose.onNodeWithTag("google-setup").assertDoesNotExist()
+        assertEquals(0, computer.invokes.count { it["channel"].text == PhoneRequest.`keepClient`.raw })
+    }
+
+    /** Google's notice for an account not added yet, whose client file [changes]' computer keeps. */
+    private fun noticeOfAKeptFile(changes: List<String>): StandInComputer {
+        val computer = StandInComputer(mapOf(
+            PhoneRequest.`integrations`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":true}}]}"""),
+            PhoneRequest.`keepClient`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":true}}]}"""),
+            PhoneRequest.`forgetClient`.raw to PhoneJson.parse("""{"integrations":[],"addable":[{"kind":"google","name":"Google","client":{"kept":false}}]}"""),
+        ))
+        inReach(computer, changes = listOf(PhoneGoogleWords.signInReturn) + changes)
+        compose.onNodeWithTag("settings-button").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("settings-integrations").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("settings-sheet").performScrollToNode(hasTestTag("settings-integrations"))
+        compose.onNodeWithTag("settings-integrations").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("google-sign-in").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-sign-in").performScrollTo().performClick()
+        compose.onNodeWithTag("google-replace-client").assertExists()
+        return computer
+    }
+
+    /**
+     * The maintainers' review of issue 2439's fix, points 2 and 4: "Offer Remove client file in the iPhone, iPad and
+     * Android apps too", "only when the computer lists `integration-forget-client`", then "open the setup"; and the
+     * notice's buttons are held while the file is being removed.
+     */
+    @Test fun googlesNoticeRemovesTheClientFileOfAnAccountNotAddedYet() {
+        val computer = noticeOfAKeptFile(listOf(PhoneGoogleWords.forgetClient))
+        compose.onNodeWithTag("google-remove-client").performScrollTo().assertTextEquals("Remove client file")
+        compose.onNodeWithTag("google-client-about").performScrollTo().assertIsDisplayed()
+        picture("google-notice-remove")
+        compose.onNodeWithTag("google-remove-client").performClick()
+        until { computer.invokes.any { it["channel"].text == PhoneRequest.`forgetClient`.raw } }
+        compose.onNodeWithTag("google-remove-client").assertTextEquals("Removing…").assertIsNotEnabled()
+        for (tag in listOf("google-accept", "google-notice-cancel", "google-replace-client")) compose.onNodeWithTag(tag).assertIsNotEnabled()
+        until { computer.answer(); compose.onAllNodesWithTag("google-setup-file").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice").assertDoesNotExist()
+        assertEquals(1, computer.invokes.count { it["channel"].text == PhoneRequest.`forgetClient`.raw })
+    }
+
+    /** The review of the phones' Remove: a refusal stays on the notice, and is gone once another file took its place. */
+    @Test fun aRefusedRemoveLeavesGooglesNoticeOnceTheFileIsReplaced() {
+        val refusal = "Google waits for Secrets, which is locked, not set up or cannot open now. Unlock or set it up in Settings -> Secrets."
+        val computer = noticeOfAKeptFile(listOf(PhoneGoogleWords.forgetClient))
+        compose.onNodeWithTag("google-remove-client").performScrollTo().performClick()
+        until { computer.invokes.any { it["channel"].text == PhoneRequest.`forgetClient`.raw } }
+        val asked = computer.invokes.first { it["channel"].text == PhoneRequest.`forgetClient`.raw }
+        computer.frame("t" to "result", "id" to asked["id"], "ok" to false, "error" to refusal)
+        until { compose.onAllNodesWithTag("google-notice-problem").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice-problem").assertTextEquals(refusal)
+        compose.onNodeWithTag("google-remove-client").performScrollTo()
+        picture("google-notice-remove-refused")
+
+        compose.onNodeWithTag("google-replace-client").performScrollTo().performClick()
+        compose.onNodeWithTag("google-setup-file").performScrollTo().performTextReplacement("the file Google gave")
+        compose.onNodeWithTag("google-setup-keep").performScrollTo().performClick()
+        until { computer.answer(only = PhoneRequest.`keepClient`.raw); compose.onAllNodesWithTag("google-accept").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("google-notice-problem").assertDoesNotExist()
+    }
+
+    @Test fun googlesNoticeOffersNoRemoveToAComputerThatDoesNotKnowIt() {
+        noticeOfAKeptFile(emptyList())
+        compose.onNodeWithTag("google-remove-client").assertDoesNotExist()
     }
 
     /**
@@ -357,6 +470,33 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
     }
 
     /**
+     * Issue #646: a model group's two limits are told apart by names longer than their column, so each reads whole on a
+     * narrow phone and at twice the text size. Fixture: the page as the Settings script words an Antigravity account
+     * whose Gemini session reading has passed its reset.
+     */
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi") fun intelligenceNamesEachGroupsLimitsOnANarrowPhone() = groupLimits("narrow")
+    @Test @Config(qualifiers = "w320dp-h640dp-xhdpi", fontScale = 2.0f) fun intelligenceNamesEachGroupsLimitsAtTwiceTheTextSize() = groupLimits("text-200")
+
+    private fun groupLimits(look: String) {
+        val page = PhoneJson.format.decodeFromString(PhoneIntelligencePage.serializer(), GROUP_LIMITS)
+        compose.setContent {
+            PhoneLook(dark = true) {
+                Column(Modifier.fillMaxSize().background(LocalPalette.current.panel).verticalScroll(rememberScrollState()).padding(PhoneTheme.space4)) {
+                    IntelligencePage(page)
+                }
+            }
+        }
+        for (meter in page.groups.single().rows.single().meters) {
+            val laid = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasText(meter.label) and hasAnyAncestor(hasTestTag("intelligence-meter-${meter.id}")), useUnmergedTree = true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(laid) }
+            val name = laid.single()
+            assertFalse("${meter.label} is cut", name.hasVisualOverflow || (0 until name.lineCount).any(name::isLineEllipsized))
+        }
+        picture("settings-intelligence-group-limits-$look")
+    }
+
+    /**
      * INF-17153's approved plan, part "updates-and-withdrawals": the Runbooks page draws an added runbook with a newer
      * version and one stopped as harmful, and Remove asks the computer for nothing until its question is answered.
      * Fixture: the page as the Settings script words those two rows.
@@ -435,21 +575,47 @@ class PhoneSettingsScreensTest : PhoneScreenFixture() {
     @Test @Config(qualifiers = "+sw") fun languageRowForALanguageTheCatalogLacks() = languageRowNames("English", "swahili")
 }
 
+private val GROUP_LIMITS = """
+{
+  "summary": "1 account",
+  "groups": [
+    {
+      "id": "home",
+      "rows": [
+        {
+          "id": "acct_phone_antigravity", "provider": "Antigravity", "name": "Personal", "sub": "Google AI Pro",
+          "dot": "ok", "dotLabel": "ready", "marks": [],
+          "meters": [
+            {"id": "model:claude+gpt:5h", "label": "session (Claude, GPT)", "text": "65%", "fill": 65, "bar": "accent", "figure": "fg-1", "clock": 20, "stale": false, "reset": "resets 7:08am"},
+            {"id": "model:claude+gpt:7d", "label": "weekly (Claude, GPT)", "text": "92%", "fill": 92, "bar": "accent", "figure": "fg-1", "clock": 71, "stale": false, "reset": "resets Sat"},
+            {"id": "model:gemini:5h", "label": "session (Gemini)", "text": "0%", "fill": 0, "bar": "idle", "figure": "fg-3", "stale": true, "reset": "as of 2h ago"},
+            {"id": "model:gemini:7d", "label": "weekly (Gemini)", "text": "80%", "fill": 80, "bar": "accent", "figure": "fg-1", "clock": 79, "stale": false, "reset": "resets Sat"}
+          ],
+          "verdict": {"text": "on pace", "tone": "ok"}
+        }
+      ]
+    }
+  ],
+  "marks": [],
+  "foot": "Sign-ins stay on Test Mac mini. Add, pause or remove an account there."
+}
+"""
+
 /** The Intelligence page the phone check's computer answers with a second computer still connecting, two accounts kept. */
 private val TWO_COMPUTERS = """
 {
-  "summary": "4 accounts · 1 needs a sign-in",
+  "summary": "4 accounts\u20031 needs a sign-in",
   "asOf": "as of 16:52",
   "computers": "Computers",
   "groups": [
     {
       "id": "home",
       "label": "Test Mac mini",
-      "marked": "Test Mac mini: 4 accounts · 1 needs a sign-in",
+      "marked": "Test Mac mini: 4 accounts\u20031 needs a sign-in",
       "rows": [
         {
-          "id": "acct_phone_personal", "provider": "Codex", "name": "Personal", "sub": "Plus · ada@example.com",
-          "dot": "ok", "dotLabel": "ready", "marks": ["firstmate"],
+          "id": "acct_phone_personal", "provider": "Codex", "name": "Personal", "sub": "Plus\u2003ada@example.com",
+          "dot": "ok", "dotLabel": "ready", "marks": ["First mate"],
           "meters": [
             {"id": "session", "label": "session", "text": "74%", "fill": 74, "bar": "accent", "figure": "fg-1", "clock": 33, "stale": false, "reset": "resets in 2h"},
             {"id": "weekly", "label": "weekly", "text": "62%", "fill": 62, "bar": "accent", "figure": "fg-1", "clock": 43, "stale": false, "reset": "resets in 3d"}
@@ -474,7 +640,7 @@ private val TWO_COMPUTERS = """
       "rows": []
     }
   ],
-  "marks": [{"mark": "firstmate", "words": "Your first mate runs on this account"}],
+  "marks": [{"mark": "First mate", "words": "Your first mate runs on this account"}],
   "foot": "Sign-ins stay on Test Mac mini. Add, pause or remove an account there."
 }
 """
@@ -482,7 +648,7 @@ private val TWO_COMPUTERS = """
 /** An added runbook with a newer version listed, and one stopped as harmful, as `runbooksPage` words them. */
 private val ADDED_RUNBOOKS = """
 {
-  "summary": "1 on · 1 off",
+  "summary": "1 on\u20031 off",
   "lead": "Runbooks guide your first mate and crew.",
   "groups": [
     {
@@ -494,7 +660,7 @@ private val ADDED_RUNBOOKS = """
           "name": "Standup notes",
           "description": "Gathers what each task did yesterday into one morning note.",
           "enabled": true,
-          "from": "By ana-r · https://github.com/ana-r/desk/standup-notes · version 1.0.0",
+          "from": "By ana-r\u2003https://github.com/ana-r/desk/standup-notes\u2003version 1.0.0",
           "notes": ["Version 1.1.0 is in Community."],
           "presses": [
             {"kind": "update", "id": "standup-notes", "label": "Update", "refused": "Could not update it, and nothing changed."},
@@ -507,7 +673,7 @@ private val ADDED_RUNBOOKS = """
           "description": "Writes a release's notes from its merged changes.",
           "enabled": false,
           "error": "Stopped: it was withdrawn from Community as harmful. It does nothing until you turn it back on.",
-          "from": "By sam-k · https://github.com/sam-k/books/release-notes · version 2.0.0",
+          "from": "By sam-k\u2003https://github.com/sam-k/books/release-notes\u2003version 2.0.0",
           "presses": [
             {"kind": "turn-on", "id": "release-notes", "label": "Turn back on"},
             {"kind": "remove", "id": "release-notes", "label": "Remove", "ask": {"question": "Remove Release notes? Its files and its panels' saved data go with it.", "confirm": "Remove", "keep": "Keep"}}

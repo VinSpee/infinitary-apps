@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "unsent-words-kept",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A revised card keeps the words you typed",
+      "body": "When a card is revised while you are still typing and the question you were answering is renamed or gone, your words now stay on the card, ready to read and copy, on your computer and your phone. They are never sent as an answer.",
+      "picture": {
+        "dark": "unsent-words-kept-dark.webp",
+        "light": "unsent-words-kept-light.webp",
+        "alt": "A revised card with one empty field, and under it the words typed on the earlier version, each with a Copy button"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

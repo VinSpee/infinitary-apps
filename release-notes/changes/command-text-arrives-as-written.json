@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "command-text-arrives-as-written",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate's words keep their dollar amounts and code names",
+      "body": "Notes, cards, reports and comments your crew writes now arrive exactly as written. Before, an amount such as $14.99 or a name such as $HOME could go missing on the way, with no warning.",
+      "noPicture": "The change is in how text travels from a crewmate to the app; every screen looks the same.",
+      "noDocsSite": "It makes the crew's text arrive as people already expect; no page describes it.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

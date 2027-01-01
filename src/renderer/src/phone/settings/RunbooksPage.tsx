@@ -7,14 +7,12 @@ import type { PhoneChanges, PhonePages } from "./usePhonePages";
 export function RunbooksPage({
   page,
   changes,
-  refresh,
+  presses,
 }: {
   page: PhoneRunbooks;
   changes: PhoneChanges;
-  refresh: PhonePages["refresh"]["runbooks"];
+  presses: Pick<PhonePages["presses"], "setRunbook" | "applyRunbook">;
 }) {
-  const save = (id: string, work: () => Promise<unknown>) =>
-    void changes.run(id, () => work().then(refresh));
   return (
     <>
       <Note>{page.lead}</Note>
@@ -26,6 +24,7 @@ export function RunbooksPage({
             <ul className="phone-list">
               {group.books.map((book) => {
                 const apply = book.apply;
+                const words = changes.words(book.id);
                 return (
                   <li key={book.id} className="phone-row" data-phone-runbook={book.id}>
                     <span className="phone-row-words">
@@ -45,25 +44,20 @@ export function RunbooksPage({
                         <Button
                           variant="secondary"
                           disabled={changes.off}
-                          onClick={() =>
-                            save(book.id, () =>
-                              window.infinitary.settings.applyRunbook(book.id, apply.commit),
-                            )
-                          }
+                          pending={changes.working(book.id)}
+                          onClick={() => void presses.applyRunbook(book.id, apply.commit)}
                         >
                           {apply.label}
                         </Button>
                       )}
-                      {changes.problem?.id === book.id && <Problem words={changes.problem.words} />}
+                      {words && <Problem words={words} />}
                     </span>
                     {!book.error && (
                       <Switch
                         checked={book.enabled}
                         aria-label={book.name}
                         disabled={changes.off}
-                        onChange={(on) =>
-                          save(book.id, () => window.infinitary.settings.setRunbook(book.id, on))
-                        }
+                        onChange={(on) => void presses.setRunbook(book.id, on)}
                       />
                     )}
                   </li>

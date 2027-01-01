@@ -2,6 +2,7 @@ import { DISCORD_APPLICATIONS_PAGE, discordBotPage, discordInvite } from "@share
 import * as m from "@shared/i18n/messages.generated";
 import type { IntegrationsView, IntegrationView } from "@shared/integrations";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import { Button, Input } from "../design";
 
 const RADIO_ROW = { display: "flex", gap: "var(--space-2)", alignItems: "center" } as const;
@@ -46,7 +47,9 @@ export function DiscordSetup({
     setConnecting(true);
     setProblem("");
     try {
-      const added = await window.infinitary.integrations.discord({ ask: "add", token });
+      const added = await sendForAnswer(() =>
+        window.infinitary.integrations.discord({ ask: "add", token }),
+      );
       setToken("");
       if (added.id) onAdded(added.id, added.view);
     } catch (caught) {
@@ -272,7 +275,7 @@ export function DiscordRowDetail({
     setProblem("");
     try {
       const request = { ask: "token" as const, id: integration.id, token };
-      onView((await window.infinitary.integrations.discord(request)).view);
+      onView((await sendForAnswer(() => window.infinitary.integrations.discord(request))).view);
       setToken("");
     } catch (caught) {
       refused(caught);

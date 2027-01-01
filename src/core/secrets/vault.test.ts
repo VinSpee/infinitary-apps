@@ -1,6 +1,6 @@
 import { copyFileSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { RootKeys } from "./custody";
@@ -98,6 +98,44 @@ describe("sealed vault", () => {
     }
     expect((await vault.open("staging-deploy"))?.value.toString()).toBe(TOKEN);
     expect(await vault.list()).toEqual([entry]);
+  });
+
+  // Intent: #2917 - a home that read its records one after another took over a
+  // minute to answer a phone's approvals list, so a whole reading opens them
+  // together (docs/secrets.md, "The vault"). Every read is a real one, watched
+  // from its start to its end.
+  it("reads many records together, in order, and leaves out only a damaged one", async () => {
+    const dir = scratchDir("secrets-vault-reads-");
+    const { keys } = await openKeys();
+    const vault = new SecretVault(dir, keys);
+    const refs = Array.from({ length: 150 }, (_, at) => `made-up-${String(at).padStart(3, "0")}`);
+    for (const ref of [...refs].reverse()) await vault.put(ref, `Made up ${ref}`, Buffer.from(ref));
+
+    const reads = SecretVault.prototype as unknown as { read(path: string): Promise<unknown> };
+    const real = reads.read;
+    let open = 0;
+    let most = 0;
+    const watched = vi.spyOn(reads, "read").mockImplementation(async (path) => {
+      most = Math.max(most, ++open);
+      try {
+        return await real.call(vault, path);
+      } finally {
+        open--;
+      }
+    });
+    try {
+      expect((await vault.list()).map((entry) => entry.ref)).toEqual(refs);
+      expect(most).toBe(64);
+    } finally {
+      watched.mockRestore();
+    }
+    expect((await vault.recoveryEntries())?.map((entry) => entry.ref)).toEqual(refs);
+
+    writeFileSync(join(dir, "values", readdirSync(join(dir, "values"))[70]!), "{}");
+    const left = (await vault.list()).map((entry) => entry.ref);
+    expect(left).toHaveLength(149);
+    expect(left).toEqual(refs.filter((ref) => left.includes(ref)));
+    expect(await vault.recoveryEntries()).toBeUndefined();
   });
 
   it("refuses a relabelled or swapped record instead of showing or delivering it", async () => {

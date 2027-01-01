@@ -104,7 +104,9 @@ const mergeReceiptSchema = z.object({
       item: z.string().optional(),
       // An older build drops a hold it does not know, and `start` with it, so a
       // banned merge also carries its ban as the answer's `choice`.
-      hold: z.enum(["changed", "unread", "risk", "ask", "unpermitted", "banned"]).optional(),
+      hold: z
+        .enum(["changed", "unread", "risk", "ask", "unpermitted", "elsewhere", "banned"])
+        .optional(),
     })
     .optional()
     .catch(undefined),

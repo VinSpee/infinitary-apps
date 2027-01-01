@@ -21,6 +21,7 @@ import {
 import { usePanelKeys } from "../app/keyHints";
 import { pressesSoFar } from "../app/presses";
 import { useShellStore } from "../app/store";
+import { useTaskChange } from "../app/useTaskChange";
 import type { PanelCardBodyProps, PanelSource } from "../plugins/contributions";
 import { FrameMount, PANEL_UNRESPONSIVE_LINE } from "../plugins/frames/FrameMount";
 import { focusFrame, whenFrameHeld } from "../plugins/frames/frameFocus";
@@ -220,6 +221,7 @@ function usePage(content: FramedPanelContent, card?: string) {
   const version = versionOf(content);
   const reads = content.reads.join(",");
   const changes = useChanges(content).join(",");
+  const change = useTaskChange();
   return useMemo(() => {
     // Only the captain's own panel on its rail answers how its body fared.
     const onBody =
@@ -231,6 +233,7 @@ function usePage(content: FramedPanelContent, card?: string) {
       ...(card === undefined ? {} : { card }),
       reads: reads ? reads.split(",") : [],
       moves,
+      change,
       ...(changes ? { settings: changes.split(",") } : {}),
       decides,
       ...(server ? { server: serverCall(id, draft) } : {}),
@@ -246,7 +249,21 @@ function usePage(content: FramedPanelContent, card?: string) {
       ...(onBody ? { onBody } : {}),
       ...(draft ? { draft: { id: personalDraftPanelId(id) } } : {}),
     });
-  }, [id, title, own, personal, draft, server, version, card, reads, moves, changes, decides]);
+  }, [
+    id,
+    title,
+    own,
+    personal,
+    draft,
+    server,
+    version,
+    card,
+    reads,
+    moves,
+    change,
+    changes,
+    decides,
+  ]);
 }
 
 /**

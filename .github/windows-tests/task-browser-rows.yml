@@ -1,0 +1,6 @@
+# The rows a page makes clickable, clicked by their refs in the machine's
+# own Edge, and Chrome where it is installed (docs/task-browser.md, "What
+# a crewmate reads"; #2065). It starts each browser in a throwaway profile
+# under the runner account's temporary folder and stops it.
+name: Click the rows a page makes clickable in Chrome and Edge
+test: src/main/host/chrome/chromeRows.integration.test.ts

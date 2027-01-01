@@ -570,7 +570,7 @@ class Desk {
     if (!this.open.includes(id) && !this.aside.includes(id)) return undefined;
     const made = this.cards.get(id) ?? this.made(id);
     if (made) this.cards.set(id, made);
-    return made;
+    return made && this.aside.includes(id) ? { ...made, minimized: true } : made;
   }
 
   private made(id: string): Card | undefined {
@@ -991,7 +991,7 @@ async function holdCall(
     {
       onGone: () => {},
       moves: true,
-      viewSwitch: true,
+      ...(flag("phone") ? { phone: true } : { viewSwitch: true }),
       held: true,
       turns: true,
       ids: true,
@@ -1092,7 +1092,9 @@ async function holdCall(
         say: request.say,
         ...(request.rest ? { rest: request.rest } : {}),
         route: routeFor(voice, request),
-        ...(request.press && routeFor(voice, request) === "press" ? { press: request.press } : {}),
+        ...(request.press && (routeFor(voice, request) === "press" || request.press.noChoice)
+          ? { press: request.press }
+          : {}),
         ...(request.lookup ? { lookup: request.lookup } : {}),
         ...(request.section && !voice.marks ? { section: request.section } : {}),
         ...(desk.front ? { front: desk.front } : {}),

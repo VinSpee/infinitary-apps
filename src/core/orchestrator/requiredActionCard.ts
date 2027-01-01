@@ -5,7 +5,9 @@ import { said, saidMark } from "@shared/i18n/said";
 import type { CaptainAction, RequiredAction } from "@shared/requiredActions";
 import {
   type RequiredActionTerminal,
+  TERMINAL_HERE_OP,
   TERMINAL_STEP_OP,
+  type TerminalHerePress,
   type TerminalStepPress,
 } from "@shared/terminalStep";
 import type { CardStore } from "../storage/cardStore";
@@ -208,6 +210,24 @@ export function requiredActionCard(
                 } satisfies TerminalStepPress),
               },
             },
+            // The window that draws Run in Terminal keeps it the default; in any
+            // other this button takes its place (`terminalStepFor`).
+            {
+              id: REQUIRED_ACTION_HERE,
+              label: m.cardRequiredActionHere(),
+              variant: "secondary" as const,
+              effect: {
+                kind: "host" as const,
+                op: TERMINAL_HERE_OP,
+                arg: JSON.stringify({
+                  task: taskId,
+                  generation: action.generation,
+                  command: terminal.command,
+                  ...(terminal.folder ? { folder: terminal.folder } : {}),
+                  computers: terminal.on.map((id) => ({ id, name: name(id) })),
+                } satisfies TerminalHerePress),
+              },
+            },
           ]
         : []),
       ...(ranCompletes
@@ -229,6 +249,7 @@ export function requiredActionCard(
 
 export const REQUIRED_ACTION_CREW_BROWSER = "crew-browser";
 export const REQUIRED_ACTION_TERMINAL = "run-in-terminal";
+export const REQUIRED_ACTION_HERE = "run-here";
 
 /** The step's terminal command: shared requirements of one step declare the same one. */
 export function terminalOf(action: CaptainAction | undefined): RequiredActionTerminal | undefined {

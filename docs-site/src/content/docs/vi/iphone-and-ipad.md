@@ -62,6 +62,7 @@ Khi có từ hai dự án trở lên, **Lọc** ở bên phải thanh trên cùn
 
 - **Trang chủ** hiển thị thẻ của bạn, từng thẻ một; vuốt để sang thẻ tiếp theo.
   Trả lời thẻ trên điện thoại như bạn làm trên máy tính.
+  Ở đây, sau khi bạn chạm một lựa chọn đóng thẻ, **Hoàn tác** cũng chờ 4 giây, còn rời ứng dụng sẽ gửi ngay lựa chọn đó; xem [Hoàn tác một lựa chọn](/vi/cards-and-decisions/#taking-back-a-choice).
   **Phản biện**, **Tư vấn** và **Rà soát kỹ** ở đó cũng có mũi tên nhỏ: chạm vào mũi tên, hoặc nhấn giữ nút, để chọn mô hình.
   Khi một thẻ nhờ bạn đăng nhập trong trình duyệt của tác vụ, bạn cũng làm được trên điện thoại; xem [Từ điện thoại hoặc máy tính bảng của bạn](/vi/the-crews-browser/#from-your-phone-or-tablet).
 - **Tác vụ** liệt kê tác vụ của bạn theo cùng các nhóm như trên máy tính, chẳng hạn **Đang chờ bạn**, **Đang làm** và **Đang xếp hàng**.
@@ -95,7 +96,7 @@ Tùy chọn này mặc định tắt và chỉ được lưu trên iPhone hoặc
 - Vuốt ngược lại để đặt ghi chú sang một bên, nhấn nút còn lại duy nhất của thẻ, hoặc mở trình đơn phía trên các mũi tên khi thẻ có nhiều hơn một nút khác hoặc có lựa chọn màu đỏ.
 - Chỉ riêng thao tác vuốt không bao giờ nhấn một lựa chọn màu đỏ, một lựa chọn cần trả lời trên máy tính của bạn, một hành động Bí mật, hay lựa chọn mặc định khi còn câu hỏi bắt buộc chưa trả lời.
 - Một dải đánh dấu trượt ra từ phía sau thẻ và nêu tên lựa chọn trước khi bạn thả tay; khi một lần vuốt không thể quyết định, lý do hiện ở đầu màn hình thay cho các thẻ chuyển trang.
-- **Hoàn tác** giữ câu trả lời vừa vuốt trên điện thoại của bạn trong 4 giây trước khi gửi.
+- **Hoàn tác** giữ câu trả lời vừa vuốt trên điện thoại của bạn trong 4 giây trước khi gửi, giống như lựa chọn bạn chạm.
 
 Khi **Vuốt để quyết định** đang bật, hãy dùng các mũi tên bên dưới thẻ hoặc trình đơn số đếm để chuyển giữa các thẻ mà không trả lời chúng.
 
@@ -133,6 +134,7 @@ Khi có nhiều máy tính, **Của bạn** liệt kê chủ đề từ từng m
 
 Cài đặt → Giao diện → **Nhóm hình động thủy thủ đoàn** trên iPhone hoặc iPad của bạn là của riêng thiết bị đó.
 Chọn **Theo máy tính**, **Theo dự án** hoặc **Không nhóm**, xếp mọi thành viên ngồi quanh thuyền phó.
+**Theo máy tính** cũng xếp thủy thủ đoàn trong sandbox đám mây thành một nhóm cho mỗi nhà cung cấp, chẳng hạn **E2B**.
 Máy tính và các thiết bị khác của bạn giữ lựa chọn riêng, và thành viên trên một máy tính ngoài tầm với vẫn ở cùng máy tính đó.
 Ban đầu nó theo lựa chọn của máy tính của bạn.
 
@@ -201,6 +203,8 @@ Cài đặt của điện thoại có hai phía, chọn ở trên cùng.
 **Thuyền phó** chứa cài đặt của máy tính bạn: hàng của máy, rồi **Dự án**, **Trí tuệ**, **Quy trình**, **Sử dụng**, **Tự động hóa**, **Tích hợp** và **Cộng đồng**, bằng chính ngôn từ của máy tính.
 Trang của máy tính bạn còn cho biết điện thoại này làm được gì ở đó, hiển thị Infinitary trên máy tính đó và chứa **Tailscale trong ứng dụng này**.
 **Cộng đồng** có ba mặt: **Tìm** tìm các quy trình và bảng mọi người chia sẻ, **Đã thêm** cập nhật hoặc gỡ những gì bạn đã thêm, và **Của tôi** chia sẻ những gì bạn làm ra hoặc rút lại.
+Trong **Của tôi**, một mục đã chia sẻ cho biết bản nào đã thay đổi kể từ lần chia sẻ gần nhất: bản của bạn, bản trên GitHub hoặc cả hai.
+**Có gì thay đổi** kể lại bằng lời, còn **Đưa vào** hoặc **Gộp hai bản** giao việc cho một thuyền viên, người sẽ hỏi bạn trên một thẻ trước khi bản của bạn thay đổi.
 Trong **Tìm**, nhấn một mục để mở trang của nó, có những gì bên trong, hình của bảng, các phiên bản và **Báo cáo**.
 Thêm, chia sẻ và rút lại đều hỏi bạn trước trên một thẻ, cùng một thẻ như trên máy tính của bạn.
 **Điện thoại này** (**iPad này** trên iPad) chứa cài đặt của chính thiết bị: **Thông báo**, **Giao diện**, **Quyền duyệt Bí mật** và **Giới thiệu**, kèm phiên bản của ứng dụng và chính sách quyền riêng tư của chúng tôi.

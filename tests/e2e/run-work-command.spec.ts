@@ -147,8 +147,8 @@ function noScreen(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 
 /**
  * INF-1181's accepted plan: on Linux with no display, Infinitary's window
- * says in two plain lines to use Run a command there, and exits 1 without
- * Chromium's crash. Data: the built app started as its window, with the
+ * says in plain lines to use Run a command there, or to list the commands
+ * that start it with no window, and exits 1 without Chromium's crash. Data: the built app started as its window, with the
  * display unset. Completion: the process exits. Linux only: a Mac always
  * has its screen.
  */
@@ -167,7 +167,37 @@ test("on Linux with no screen, the window says to use Run a command there and ex
   });
   const code = await new Promise<number | null>((resolve) => child.once("exit", resolve));
   expect(code).toBe(1);
-  expect(error).toBe(`${NO_SCREEN_WORDS.join("\n")}\n`);
+  // The last line lists the commands as this copy runs them, which an app with no `infinitary` needs.
+  const help = error.trimEnd().split("\n").at(-1)?.trim() ?? "";
+  expect(help).toContain(builtAppDir());
+  expect(help).toMatch(/ help$/);
+  expect(error).toBe(`${NO_SCREEN_WORDS(help).join("\n")}\n`);
+});
+
+/**
+ * The ask: on a computer with no screen, a word infinitary does not know
+ * lists its commands, never the window's own lines. Data: the built app
+ * started with a mistyped word and the display unset. Completion: the
+ * process exits. Linux only: a Mac always has its screen.
+ */
+test("on Linux with no screen, a word it does not know lists its commands and exits 2", async () => {
+  test.skip(process.platform !== "linux", "only Linux starts with no screen");
+  const me = user();
+  const child = spawn(electronPath as unknown as string, [builtAppDir(), "tailscael", "on"], {
+    env: noScreen(me.env),
+    cwd: scratchDir("infinitary-run-work-cwd-"),
+    detached: true,
+  });
+  children.push(trackChildTree(child));
+  let error = "";
+  child.stderr.on("data", (chunk) => {
+    error += String(chunk);
+  });
+  const code = await new Promise<number | null>((resolve) => child.once("exit", resolve));
+  expect(code).toBe(2);
+  expect(error).toContain("Infinitary has no command named tailscael.");
+  expect(error).toContain("  tailscale        ");
+  expect(error).not.toContain("on your other computer");
 });
 
 /**

@@ -1,7 +1,7 @@
 package com.getinfinitary.app.store
 
 import androidx.compose.ui.test.isDisplayed
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -30,6 +30,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class AppInFrontTest {
+    // v2's rule: the older one can run the app's effects off the UI thread (docs/testing/android-compose-rule.md).
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
     private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
     private val launcher = "com.google.android.apps.nexuslauncher"

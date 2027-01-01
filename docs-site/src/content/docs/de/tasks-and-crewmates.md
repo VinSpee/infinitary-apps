@@ -20,7 +20,7 @@ Aufgaben, rechts im Fenster, listet deine Aufgaben danach auf, wo sie stehen:
 - **Backlog**: Sie wartet darauf, dass du sie startest.
   Drück in ihrer Zeile auf **Starten**, wenn sie beginnen soll.
   Eine Aufgabe, die deinem ersten Offizier zugewiesen ist, etwa ein Schritt, den er nach dem Zusammenführen selbst erledigt, wartet ebenfalls hier: Ihr **Starten** übergibt sie deinem ersten Offizier statt einem Crewmitglied. Sobald er sie hat, wandert sie nach **Arbeitet**, zeigt *Bei deinem ersten Offizier* und hat kein **Starten** mehr, und sie bleibt, bis dein erster Offizier sie schließt.
-- **Fertig · 7 T.**: in dieser Woche abgeschlossen.
+- **Fertig, 7 T.**: in dieser Woche abgeschlossen.
 
 Eine Zeile kann nach ihrem Titel ein Wort ergänzen, etwa „blockiert“, „zurückgehalten“, „Überprüfungen“ oder „nicht gestartet“.
 Bei einer Aufgabe, die nicht starten konnte, steht **Erneut versuchen** zur Wahl.
@@ -93,7 +93,7 @@ Das Board zeigt oben „Wartet auf dich“, darunter drei Spalten: Backlog, Eing
 <img class="picture-dark" src="/pictures/task-board-dark.webp" alt="Das Aufgabenboard: eine Reihe mit den Tags des Projekts, oben eine Aufgabe, die auf dich wartet, darunter die Spalten Backlog, Eingereiht und Arbeitet." width="876" height="493" />
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="Das Aufgabenboard: eine Reihe mit den Tags des Projekts, oben eine Aufgabe, die auf dich wartet, darunter die Spalten Backlog, Eingereiht und Arbeitet." width="876" height="493" />
 
-Seine Ansichten listen auch das ganze Backlog, Fertig · 7 T. und die in dieser Woche aufgegebene Arbeit auf.
+Seine Ansichten listen auch das ganze Backlog, **Fertig, 7 T.** und die in dieser Woche aufgegebene Arbeit auf.
 **Deine Anfragen** listet jede deiner Nachrichten, die Arbeit auf dem Board gestartet hat, die neueste zuerst, mit den Aufgaben, die sie gestartet hat.
 Eine gemergte Aufgabe sagt, ob deine App sie schon hat, und fertige Aufgaben sind in einer Zeile zusammengefasst, die du öffnen kannst.
 Gib in **Aufgabe suchen** Wörter ein, um jede Spalte nach Kürzel oder Titel einzugrenzen; **Frühere Treffer** listet ältere fertige Arbeit, die die Wörter irgendwo in ihrem Protokoll enthält.
@@ -121,6 +121,7 @@ Ihre **Aktivität** zeigt, wer sie wieder gestartet hat und worauf hin.
 Unter ihrem Titel steht eine Reihe von Tabs:
 
 - **Info**: worum du gebeten hast, wo sie steht, ihre Tags und wie sie geliefert wird.
+  Baut die Aufgabe auf einer anderen auf, etwa auf einem Plan, den du freigegeben hast, öffnet **Baut auf** diesen Plan so, wie du ihn beantwortet hast.
 - **Zeitleiste**: wohin die Zeit der Aufgabe ging, von ihrer Erstellung bis zu ihrem Abschluss oder bis jetzt. Jede Spur - Arbeitet, Überprüfungen, Review, Wartet auf dich, Wartet auf andere Arbeit, Wartet auf Starten, Wartet in der Schlange, Zusammenführen und Nichts aufgezeichnet - zeigt ihre Abschnitte auf einer gemeinsamen Uhr und ihre Summe. Die Wartezeiten vor dem Start sagen, warum die Aufgabe noch nicht begonnen hatte: Sie brauchte zuerst andere Arbeit, niemand hatte ihren Start verlangt, oder sie stand in der Schlange. Spuren können sich überschneiden, daher können ihre Summen mehr ergeben als das Ganze. Mit den Pfeiltasten nach oben und unten wechselst du zwischen den Spuren, hörst die Summe jeder Spur und siehst ihre Abschnitte. Sobald eine Aufgabe abgeschlossen ist, behält die App ihre ganze Zeit und die Summe jeder Spur, sodass du den ersten Offizier fragen kannst, wohin die Zeit der Aufgaben einer Woche ging, oder sie in einem eigenen Panel darstellen kannst.
 - **Karten**: die Karten, die dir die Aufgabe gezeigt hat, mit ihrer Anzahl.
 - **Dateien**: jede Datei, jedes Bild, jede Aufnahme und jeder Soundclip auf den Karten der Aufgabe, jedes einmal, mit ihrer Anzahl. Speichere oder öffne die Dateien, speichere alle auf einmal und öffne Bilder und Aufnahmen im Bildbetrachter. Eine Datei, die ein PDF, eine Aufnahme, ein Bild oder ein Ton ist, hat **Ansehen**, das sie im eigenen Betrachter der App öffnet.

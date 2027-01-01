@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journeys-name-the-node-they-need",
+      "reason": "A local journey run under a Node older than the project needs now stops and names the Node it needs, instead of failing to load the device, home-move and Tailscale journeys; it changes only how the project is checked, not the app."
+    }
+  ]
+}

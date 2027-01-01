@@ -76,6 +76,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneAutomationPage
 import com.getinfinitary.kit.PhoneChoice
 import com.getinfinitary.kit.PhoneDotTone
@@ -121,7 +122,7 @@ internal fun IntelligencePage(page: PhoneIntelligencePage) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(page.summary, style = PhoneFonts.callout, color = palette.secondary,
                 modifier = Modifier.weight(1f).testTag("intelligence-summary"))
-            page.asOf?.let { Text(it, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("intelligence-as-of")) }
+            page.asOf?.let { Text(it, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("intelligence-as-of")) }
         }
         page.computers?.let { name ->
             Box(Modifier.semantics { contentDescription = name }) {
@@ -136,11 +137,11 @@ internal fun IntelligencePage(page: PhoneIntelligencePage) {
         for (group in shown) {
             Column(Modifier.testTag("intelligence-group-${group.id}"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
                 // The pick names the computer shown, so its group says only why it is away.
-                if (picking) group.note?.let { Text(it, style = PhoneFonts.micro, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
+                if (picking) group.note?.let { Text(it, style = PhoneFonts.caption, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
                 else group.label?.let { label ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { SectionLabel(label) }
-                        group.note?.let { Text(it, style = PhoneFonts.micro, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
+                        group.note?.let { Text(it, style = PhoneFonts.caption, color = palette.warning, modifier = Modifier.testTag("intelligence-away-${group.id}")) }
                     }
                 }
                 group.line?.let { Text(it, style = PhoneFonts.caption, color = palette.secondary) }
@@ -170,7 +171,7 @@ private fun AccountMark(mark: String) {
     val palette = LocalPalette.current
     if (mark.length == 1) Text(mark, style = PhoneFonts.callout, color = palette.accent)
     else Text(
-        mark, style = PhoneFonts.micro, color = palette.secondary,
+        mark, style = PhoneFonts.caption, color = palette.secondary,
         modifier = Modifier.border(1.dp, palette.line, CircleShape).padding(horizontal = 6.dp, vertical = 2.dp),
     )
 }
@@ -191,13 +192,13 @@ private fun AccountRow(row: PhoneIntelligencePage.Row, modifier: Modifier) {
                 for (mark in row.marks) AccountMark(mark)
                 Spacer(Modifier.weight(1f))
                 row.verdict?.let { verdict ->
-                    Text(verdict.text, style = PhoneFonts.mono, color = verdictColor(verdict.tone), textAlign = TextAlign.End,
+                    Text(verdict.text, style = PhoneFonts.caption, color = verdictColor(verdict.tone), textAlign = TextAlign.End,
                         modifier = Modifier.testTag("intelligence-verdict-${row.id}"))
                 }
             }
-            row.group?.caption?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
+            row.group?.caption?.let { Text(it, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("intelligence-caption-${row.id}")) }
             Column(Modifier.alpha(if (row.group?.dimmed == true) 0.62f else 1f), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-                Text(if (row.sub.isEmpty()) PhoneWords.apart(row.name) else PhoneWords.led(row.name, row.sub, " · "), style = PhoneFonts.mono,
+                Text(if (row.sub.isEmpty()) PhoneWords.apart(row.name) else PhoneWords.led(row.name, row.sub, FACT_GAP), style = PhoneFonts.caption,
                     color = palette.secondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 for (meter in row.meters) AllowanceMeter(meter)
             }
@@ -265,31 +266,33 @@ private fun AllowanceMeter(meter: PhoneIntelligencePage.Meter) {
     // The label's and figure's columns grow with the text size, so 200% text still reads whole and the bars line up.
     val scale = LocalDensity.current.fontScale
     val label = 64.dp * scale
-    Column(
+    Row(
         Modifier.semantics(mergeDescendants = true) { contentDescription = listOfNotNull(meter.label, meter.text, meter.reset).joinToString(", ") }
             .testTag("intelligence-meter-${meter.id}"),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-            Text(meter.label, style = PhoneFonts.micro, color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.width(label))
-            Canvas(Modifier.weight(1f).height(8.dp)) {
-                val track = 4.dp.toPx()
-                val top = (size.height - track) / 2
-                val radius = CornerRadius(track / 2)
-                fun x(at: Float) = if (rtl) size.width - at else at
-                drawRoundRect(palette.line, Offset(0f, top), Size(size.width, track), radius)
-                val fill = size.width * (meter.fill / 100).toFloat().coerceIn(0f, 1f)
-                drawRoundRect(bar, Offset(if (rtl) size.width - fill else 0f, top), Size(fill, track), radius)
-                meter.clock?.let { clock ->
-                    val tick = 1.5.dp.toPx()
-                    val at = minOf(size.width - tick, size.width * (clock / 100).toFloat())
-                    drawRect(palette.text, Offset(if (rtl) x(at) - tick else at, 0f), Size(tick, size.height))
+        // The name wraps and is never cut: "session (Gemini)" and "session (Claude, GPT)" differ only past the column's width.
+        Text(meter.label, style = PhoneFonts.caption, color = palette.secondary, modifier = Modifier.width(label).alignByBaseline())
+        Column(Modifier.weight(1f).alignByBaseline(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.weight(1f).height(8.dp)) {
+                    val track = 4.dp.toPx()
+                    val top = (size.height - track) / 2
+                    val radius = CornerRadius(track / 2)
+                    fun x(at: Float) = if (rtl) size.width - at else at
+                    drawRoundRect(palette.line, Offset(0f, top), Size(size.width, track), radius)
+                    val fill = size.width * (meter.fill / 100).toFloat().coerceIn(0f, 1f)
+                    drawRoundRect(bar, Offset(if (rtl) size.width - fill else 0f, top), Size(fill, track), radius)
+                    meter.clock?.let { clock ->
+                        val tick = 1.5.dp.toPx()
+                        val at = minOf(size.width - tick, size.width * (clock / 100).toFloat())
+                        drawRect(palette.text, Offset(if (rtl) x(at) - tick else at, 0f), Size(tick, size.height))
+                    }
                 }
+                Text(meter.text, style = PhoneFonts.mono, color = figure, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(40.dp * scale))
             }
-            Text(meter.text, style = PhoneFonts.mono, color = figure, textAlign = TextAlign.End, maxLines = 1, modifier = Modifier.width(40.dp * scale))
+            meter.reset?.let { Text(it, style = PhoneFonts.caption, color = palette.muted) }
         }
-        meter.reset?.let { Text(it, style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.padding(start = label + PhoneTheme.space2)) }
     }
 }
 
@@ -464,7 +467,7 @@ private fun RunRow(run: PhoneRulePage.Run, ledTo: String, open: Boolean, toggle:
             Dot(run.tone)
             Text(run.state, style = PhoneFonts.body, color = palette.text)
         }
-        Text(run.line, style = PhoneFonts.mono, color = palette.secondary)
+        Text(run.line, style = PhoneFonts.caption, color = palette.secondary)
         run.note?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
         if (run.led.isNotEmpty()) {
             Text(ledTo, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.padding(top = 2.dp))
@@ -520,7 +523,7 @@ internal fun UsagePage(page: PhoneUsagePage, settings: PhoneSettings) {
         Column(verticalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
             Pills(page.periods, page.period, tag = "usage-period") { scope.launch { settings.setUsagePeriod(it) } }
             Pills(page.units, page.unit, tag = "usage-unit") { scope.launch { settings.setUsageUnit(it) } }
-            Text(page.label, style = PhoneFonts.mono, color = palette.muted, modifier = Modifier.testTag("usage-label"))
+            Text(page.label, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.testTag("usage-label"))
         }
         val empty = page.empty
         if (empty != null) {
@@ -608,9 +611,9 @@ private fun Daily(daily: PhoneUsagePage.Daily) {
     Column(Modifier.focusable().testTag("usage-daily"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionLabel(daily.title) }
-            Text(daily.note, style = PhoneFonts.micro, color = palette.muted)
+            Text(daily.note, style = PhoneFonts.caption, color = palette.muted)
         }
-        Text(daily.peak, style = PhoneFonts.micro, color = palette.muted)
+        Text(daily.peak, style = PhoneFonts.caption, color = palette.muted)
         Canvas(Modifier.fillMaxWidth().height(72.dp)) {
             val bars = daily.bars
             if (bars.isEmpty()) return@Canvas
@@ -1066,7 +1069,7 @@ internal fun PageName(words: String) {
 
 @Composable
 internal fun SectionLabel(words: String) {
-    Text(words.uppercase(), style = PhoneFonts.micro.copy(letterSpacing = PhoneFonts.micro.fontSize * 0.06f).ownDirectionFromLeading(), color = LocalPalette.current.secondary,
+    Text(words, style = PhoneFonts.caption.ownDirectionFromLeading(), color = LocalPalette.current.secondary,
         modifier = Modifier.semantics { heading() })
 }
 

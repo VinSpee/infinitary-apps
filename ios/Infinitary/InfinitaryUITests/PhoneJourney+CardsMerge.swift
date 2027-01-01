@@ -229,6 +229,7 @@ extension PhoneJourney {
         waitUntilEnabled(later)
         reveal(later); tapOnPhone(later)
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
+        try await undoRunsOut(closing: title)
         let chosen = try await home("card-state", method: "GET")
         let past = try XCTUnwrap(chosen["merge"] as? [String: Any])
         let answers = try XCTUnwrap(past["answers"] as? [[String: Any]])

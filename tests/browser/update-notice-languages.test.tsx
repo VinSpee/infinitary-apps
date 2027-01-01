@@ -112,6 +112,8 @@ const rowsOf = (notice: HTMLElement): number =>
 
 test.each(CATALOG_LANGUAGES)("both notices keep their buttons inside in %s", async (tag) => {
   speak(tag);
+  const bridge = fakeBridge({ "inf:home-update:status": HOME_OFFERED });
+  Object.assign(window, { infinitary: bridge.api });
   const own = await draw(
     <UpdatePanel status={OFFERED} now={NOW} onAction={() => {}} />,
     "[data-update-channel]",
@@ -122,8 +124,6 @@ test.each(CATALOG_LANGUAGES)("both notices keep their buttons inside in %s", asy
   mounted?.root.unmount();
   mounted?.host.remove();
 
-  const bridge = fakeBridge({ "inf:home-update:status": HOME_OFFERED });
-  Object.assign(window, { infinitary: bridge.api });
   useHomeUpdateState.setState({ update: HOME_OFFERED });
   setUpdateNoticeOpen(true);
   const home = await draw(<HomeUpdateIndicator mac={HOME} />, "[data-home-update-notice]");

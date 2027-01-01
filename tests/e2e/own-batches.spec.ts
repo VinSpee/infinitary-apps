@@ -13,7 +13,7 @@ import {
   presentationBodyLimit,
   presentationMarkdownText,
 } from "../../src/core/forge/presentation";
-import { BATCH_SENT_BACK_WORDS } from "../../src/core/orchestrator/deliveryWakes";
+import { BATCH_SENT_BACK_WORDS } from "../../src/core/orchestrator/batchSentBackWords";
 import { COVERED_BATCH_STEP } from "../../src/core/orchestrator/mergeAuthorization";
 import { BATCH_HELD_OPENING } from "../../src/core/orchestrator/noticeWakes";
 import { openDatabase } from "../../src/core/storage/db";
@@ -218,19 +218,33 @@ test("approved changes of a batched project merge in batches of the captain's ow
         "Enter",
       );
     const fitting = panelBody(page, PANEL).locator("[data-batches-line-practice]");
-    const waitingBatch = (commit = "") =>
-      execFileSync("git", ["-C", repoDir, "rev-parse", `refs/infinitary/practice/head${commit}`], {
-        encoding: "utf8",
-      }).trim();
+    // The app saves what fits before it moves the waiting batch's ref, so each read waits for it.
+    const waitingBatch = () => {
+      const [commit, parent, subject] = execFileSync(
+        "git",
+        [
+          "-C",
+          repoDir,
+          "for-each-ref",
+          "--format=%(objectname)%0a%(parent)%0a%(subject)",
+          "refs/infinitary/practice/head",
+        ],
+        { encoding: "utf8" },
+      ).split("\n");
+      return { commit, parent, subject };
+    };
     await expect(fitting).toContainText(panelWords.batchesPanelPracticeFits({ count: 1 }), {
       timeout: 30_000,
     });
-    const exportFitted = waitingBatch();
+    await expect
+      .poll(() => waitingBatch().subject, { timeout: 30_000 })
+      .toBe(ownBatchTitle("export"));
+    const exportFitted = waitingBatch().commit;
     await approve("legend");
     await expect(fitting).toContainText(panelWords.batchesPanelPracticeFits({ count: 2 }), {
       timeout: 30_000,
     });
-    expect(waitingBatch("^")).toBe(exportFitted);
+    await expect.poll(() => waitingBatch().parent, { timeout: 30_000 }).toBe(exportFitted);
     await pressKey(
       batches.getByRole("button", { name: `Collapse ${batchesManifest.title}` }),
       "Enter",

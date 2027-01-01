@@ -1,3 +1,4 @@
+import { type CloudProvider, knownProvider } from "@shared/cloudSandboxes";
 import type { CrewGrouping } from "@shared/preferences";
 
 /**
@@ -18,12 +19,25 @@ import type { CrewGrouping } from "@shared/preferences";
  * - A crewmate whose project nothing names yet keeps its computer's group.
  *   The stage names a starting crewmate's project from its start's change,
  *   ahead of its board row; an older core's change names none.
+ * - A crewmate in a cloud sandbox has its provider's group in its computer's
+ *   place, and is never away: the first mate's computer reports it.
  */
 
 /** The first mate's own ring, as the stage names it. */
 export const HOME_GROUP = "home";
 /** A project group's id is this, then the project's id: never a computer's id. */
 export const PROJECT_GROUP = "project:";
+
+/** A cloud sandbox provider's group is this, then the provider's id: never a computer's id. */
+export const CLOUD_GROUP = "cloud:";
+
+export const providerGroup = (provider: CloudProvider): string => CLOUD_GROUP + provider;
+
+/** The group of the provider a task's row names; none for one this build does not know. */
+export function cloudGroupOf(provider: string | null | undefined): string | undefined {
+  const known = knownProvider(provider ?? undefined);
+  return known && providerGroup(known);
+}
 
 export type GroupProject = {
   id: string;
@@ -41,7 +55,7 @@ export type CrewGroupingInput = {
   focus: string | null;
 };
 
-/** A crewmate on the stage: the computer it runs on, and whether that computer is away. */
+/** A crewmate on the stage: the computer or cloud provider's group it works in, and whether that is away. */
 export type GroupCrew = { id: string; computer: string; away: boolean };
 
 /** What grouping by project, or not at all, settled for one roster. */

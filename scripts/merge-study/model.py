@@ -85,14 +85,35 @@ class Prompts:
 
 
 class Ranker(Prompts):
-    def __init__(self, name, rank, checkpoint: Path | None = None):
+    def __init__(self, name, rank, checkpoint: Path | None = None, *, raw=False, exporting=False, qlora=False):
+        if raw and (checkpoint or name != "gemma"):
+            raise ValueError("The raw baseline is E4B with no adapter")
+        if qlora and (name != "gemma" or raw or checkpoint or exporting):
+            raise ValueError("Quantize only the frozen E4B base for training")
         super().__init__(name)
         self.device = device()
         source, revision, cls = BASES[name]
         # Turing GPUs can allocate bfloat16 tensors but lack native arithmetic.
         no_bf16 = self.device == "cuda" and not torch.cuda.is_bf16_supported(including_emulation=False)
-        saved = json.loads((checkpoint / "recipe.json").read_text()).get("dtype") if checkpoint else None
-        if self.device == "cpu" or saved == "torch.float32" or (no_bf16 and self.encoder):
+        recipe = json.loads((checkpoint / "recipe.json").read_text()) if checkpoint else {}
+        saved = recipe.get("dtype")
+        options = {}
+        if qlora:
+            import bitsandbytes as bnb
+            from transformers import BitsAndBytesConfig
+            self.dtype = torch.float16
+            options["device_map"] = {"": 0}
+            options["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=self.dtype,
+                bnb_4bit_use_double_quant=True,
+            )
+        elif exporting and name == "gemma" and (raw or saved == "torch.bfloat16" or recipe.get("quantization")):
+            # Merge all adapters into the original bfloat16 base, never the 4-bit training copy.
+            # The T4 serves Q8_0 but needs the Colab CPU for this merge.
+            if no_bf16:
+                self.device = "cpu"
+            self.dtype = torch.bfloat16
+        elif self.device == "cpu" or saved == "torch.float32" or (no_bf16 and self.encoder):
             self.dtype = torch.float32
         elif no_bf16 or saved == "torch.float16":
             if name not in {"qwen", "tev"}:
@@ -105,7 +126,7 @@ class Ranker(Prompts):
         text_keys = {r"^model\.language_model\.": "model."} if name.startswith("gemma") else None
         base, info = cls.from_pretrained(
             source, revision=revision, dtype=self.dtype, output_loading_info=True,
-            attn_implementation="sdpa", weights_only=True, key_mapping=text_keys,
+            attn_implementation="sdpa", weights_only=True, key_mapping=text_keys, **options,
         )
         if info["missing_keys"] or info["mismatched_keys"]:
             raise ValueError(f"Incomplete backbone: {info['missing_keys']}, {info['mismatched_keys']}")
@@ -114,12 +135,28 @@ class Ranker(Prompts):
             self.head = torch.nn.Linear(base.config.hidden_size, 1, bias=False).to(self.device)
             if checkpoint:
                 self.head.load_state_dict(load_file(checkpoint / "head.safetensors"))
-        base.to(self.device)
-        if checkpoint:
+        if qlora:
+            packed = [m for m in base.modules() if isinstance(m, bnb.nn.Linear4bit)]
+            if not packed or not all(m.weight.dtype == torch.uint8 and m.weight.quant_state.quant_type == "nf4"
+                                     and m.weight.quant_state.nested and m.compute_dtype == self.dtype for m in packed):
+                raise ValueError("Expected double-quantized NF4 weights and float16 compute")
+            # Casting the two large frozen embedding tables to float32 would exceed T4 memory.
+            base.requires_grad_(False)
+        else:
+            base.to(self.device)
+        if raw:
+            self.model = base.eval()
+        elif checkpoint:
             self.model = PeftModel.from_pretrained(base, checkpoint).eval()
         else:
             config = LoraConfig(r=rank, lora_alpha=rank * 2, target_modules="all-linear", bias="none")
-            self.model = get_peft_model(base, config)
+            self.model = get_peft_model(base, config, autocast_adapter_dtype=True)
+            if qlora:
+                trainable = [(n, p) for n, p in self.model.named_parameters() if p.requires_grad]
+                if not trainable or not all("lora_" in n and p.dtype == torch.float32 for n, p in trainable):
+                    raise ValueError("Only float32 LoRA parameters may train")
+                if not all(p.is_cuda for p in self.model.parameters()):
+                    raise ValueError("The entire training model must fit on the Colab GPU")
 
     def logits(self, row, keys, training=False):
         ids, positions = self.inputs(row, keys)

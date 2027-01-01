@@ -20,7 +20,7 @@ Tarefas, à direita da janela, lista suas tarefas conforme onde cada uma está:
 - **Backlog**: ela espera você iniciá-la.
   Pressione **Iniciar** na linha dela quando quiser que ela comece.
   Uma tarefa atribuída ao seu imediato, como uma etapa que ele faz sozinho depois de uma mesclagem, também espera aqui: o **Iniciar** dela a entrega ao seu imediato em vez de a um tripulante. Quando seu imediato a recebe, ela passa para **Trabalhando**, mostra *Com seu imediato* e não tem mais **Iniciar**, e fica até seu imediato fechá-la.
-- **Concluídas · 7 d**: terminadas nesta semana.
+- **Concluídas, 7 d**: terminadas nesta semana.
 
 Uma linha pode trazer uma palavra depois do título, como “bloqueada”, “retida”, “verificações” ou “não iniciou”.
 Uma tarefa que não iniciou oferece **Tentar de novo**.
@@ -93,7 +93,7 @@ O quadro mostra Aguardando você no alto e depois três colunas: Backlog, Na fil
 <img class="picture-dark" src="/pictures/task-board-dark.webp" alt="O quadro de tarefas: uma fileira com as etiquetas do projeto, uma tarefa aguardando você no alto e depois as colunas Backlog, Na fila e Trabalhando." width="876" height="493" />
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="O quadro de tarefas: uma fileira com as etiquetas do projeto, uma tarefa aguardando você no alto e depois as colunas Backlog, Na fila e Trabalhando." width="876" height="493" />
 
-As visualizações dele também listam o backlog inteiro, Concluídas · 7 d e o trabalho abandonado nesta semana.
+As visualizações dele também listam o backlog inteiro, **Concluídas, 7 d** e o trabalho abandonado nesta semana.
 **Seus pedidos** lista cada mensagem sua que iniciou trabalho no quadro, a mais recente primeiro, com as tarefas que ela iniciou.
 Uma tarefa mesclada diz se o seu app já a tem, e as tarefas concluídas ficam recolhidas em uma linha que você pode abrir.
 Digite palavras em **Buscar uma tarefa** para filtrar todas as faixas por chave ou título; **Resultados anteriores** lista trabalhos concluídos mais antigos que contêm as palavras em qualquer parte do registro.
@@ -121,6 +121,7 @@ Abra uma tarefa para ver o cartão dela.
 Embaixo do título fica uma fileira de abas:
 
 - **Info**: o que você pediu, onde ela está, as etiquetas dela e como ela é entregue.
+  Quando a tarefa se baseia em outra, como um plano que você aprovou, **Baseia-se em** abre esse plano como você o respondeu.
 - **Linha do tempo**: para onde foi o tempo da tarefa, de quando ela foi criada até quando foi fechada, ou até agora. Cada faixa - Trabalhando, Verificações, Revisão, Aguardando você, Aguardando outro trabalho, Aguardando Iniciar, Esperando na fila, Mesclagem e Nada registrado - mostra seus trechos em um mesmo relógio e seu total. As esperas antes do início dizem por que a tarefa ainda não tinha começado: precisava antes de outro trabalho, ninguém tinha pedido o início dela ou ela esperava a vez na fila. As faixas podem se sobrepor, então os totais podem somar mais que o todo. Passe de uma faixa para outra com as setas para cima e para baixo para ouvir o total de cada uma e ver seus trechos. Quando uma tarefa é fechada, o app guarda o tempo total dela e o total de cada faixa, então você pode perguntar ao imediato para onde foi o tempo das tarefas de uma semana, ou mostrá-lo em um painel seu.
 - **Cartões**: os cartões que a tarefa mostrou a você, com a quantidade.
 - **Arquivos**: cada arquivo, imagem, gravação e clipe de som dos cartões da tarefa, cada um uma vez, com a quantidade. Salve ou abra os arquivos, salve todos de uma vez e abra as imagens e gravações no visualizador de imagens. Um arquivo que é um PDF, uma gravação, uma imagem ou um som tem **Ver**, que o abre no visualizador do próprio app.

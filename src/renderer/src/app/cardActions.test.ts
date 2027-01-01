@@ -15,7 +15,15 @@ import { homeCardsOf } from "./predictedCards";
 import { projectFocus } from "./projectFocus";
 import { project, showBoard } from "./projectFocusTestKit";
 import { useShellStore } from "./store";
-import { card, DECIDE, gesture, resetShell, throughDoor, viewOfOlderHome } from "./storeTestKit";
+import {
+  card,
+  DECIDE,
+  gesture,
+  pressesGoAtOnce,
+  resetShell,
+  throughDoor,
+  viewOfOlderHome,
+} from "./storeTestKit";
 
 vi.mock("../plugins/reads/appExecutor", () =>
   import("./projectFocusTestKit").then((kit) => kit.appExecutorStandIn()),
@@ -63,6 +71,8 @@ const OPENED = {
   target: "browser",
   browser: { taskId: "t1", session: "run-1", generation: 2, cardId: "choice" },
 } as const;
+
+beforeEach(pressesGoAtOnce);
 
 /** What the captain does on a card (./cardActions.ts): a choice's receipt and its effects. */
 

@@ -138,6 +138,7 @@ La carte disparaît, l’équipier poursuit, et les mots laissés dans le champ 
 
 Quand un équipier vous demande de vous connecter ou de créer un compte, ce à quoi vous vous connectez reste dans le profil de navigateur propre à cet ordinateur.
 La connexion couvre tout le site : une connexion faite sur la page de connexion distincte d’example.com sert aussi à ses autres pages, comme developer.example.com.
+Sur une page locale, comme localhost:5173, une connexion conservée ne fonctionne que sur le port exact pour lequel vous l’avez conservée : une app locale qui change de port demande donc une nouvelle connexion.
 Quand vous appuyez sur **Rendre le contrôle**, une question au-dessus de la page demande ce que les tâches suivantes peuvent faire, comme « Votre connexion à example.com reste sur cet ordinateur. Tâches suivantes : » :
 
 - **L’utiliser sans demander** vient en premier et est choisi pour un nouveau site.
@@ -150,7 +151,7 @@ Une règle s’applique aux tâches de tous les projets sur cet ordinateur.
 Un navigateur qui utilise un site connecté n’ouvre que ce site et les pages de connexion par lesquelles il est passé ; tout autre site s’ouvre déconnecté.
 Une tâche garde les sites connectés qu’elle peut utiliser quand son navigateur s’arrête de lui-même ou que l’app redémarre, jusqu’à ce que vous appuyiez sur **Arrêter le navigateur** ou que la tâche se ferme.
 Quand vous vous connectez pour une autre raison, par exemple après avoir appuyé vous-même sur **Prendre le contrôle**, la connexion ne dure en général que jusqu’à l’arrêt de ce navigateur.
-La ligne sous la page indique laquelle, comme « temporaire · garde ce à quoi vous vous êtes connecté jusqu’à son arrêt ».
+La ligne sous la page indique laquelle, comme « temporaire garde ce à quoi vous vous êtes connecté jusqu’à son arrêt ».
 
 Chaque ordinateur garde ses propres connexions, et aucune n’est copiée vers un autre ordinateur ni dans un fichier.
 Elles restent dans le profil de navigateur de cet ordinateur, pas dans le stockage protégé, et sont donc aussi sûres que la session et le disque de cet ordinateur.

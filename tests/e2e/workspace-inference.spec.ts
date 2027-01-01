@@ -116,9 +116,7 @@ test("an ambiguous request yields one clarifying card whose answer reaches First
   await page.getByRole("button", { name: alphaName, exact: true }).click();
   // The choice routes back as an [fm-op] message; nothing card-worthy
   // means no card and no scraped feed line.
-  await expect(shownCard(page, MOCK_WHICH_PROJECT_TITLE)).toHaveCount(0, {
-    timeout: 10_000,
-  });
+  await expectNoCard(page, MOCK_WHICH_PROJECT_TITLE);
   await waitForFirstmateIdle(page);
   await expect(page.getByText(MOCK_FM_CHAT_TEXT)).toHaveCount(0);
 });

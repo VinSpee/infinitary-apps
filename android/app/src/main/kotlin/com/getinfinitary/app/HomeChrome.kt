@@ -38,10 +38,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -126,7 +128,16 @@ class HomeChrome {
     /** The shown page's own reading moved the bar; a bar still returning from the page before moves no words of this one. */
     private var readingMoves = false
     private var readingAside = false
-    private var readingFraction = 0f
+    private var readingFraction by mutableFloatStateOf(0f)
+    /**
+     * The card whose words reading last stepped the edges aside for, on its face or its back. The edges' moves scroll only
+     * that card: a card swiped away while it was read left the return to the next one, which then stood 56 dp below its top.
+     */
+    private var readCard: String? = null
+
+    /** The bar and the row's room stand where the rule has them. While they move, so does the end of the words. */
+    val edgesStill: Boolean get() = readingFraction == (if (barHidden) 1f else 0f) &&
+        (rowAside == null || fold == (if (hidden && inRow) 1f else 0f))
 
     /**
      * The top bar as reading [page] moves it: [aside] while its rule holds it aside, when the lines under the bar fold at
@@ -150,14 +161,15 @@ class HomeChrome {
 
     /**
      * Scrolls the words by the top bar's own moves ([topMoved]) for as long as it is collected, both rules measuring travel
-     * afresh from there; [follows] says whether the words can take this one, in dp, now.
+     * afresh from there; [follows] says whether the words can take this one, in dp, now. A [card]'s words move only when the edges
+     * stepped aside for that card; Panels' one column names none.
      */
-    suspend fun holdWords(scroll: ScrollState, density: Float, follows: (by: Float) -> Boolean = { true }) {
+    suspend fun holdWords(scroll: ScrollState, density: Float, card: String? = null, follows: (by: Float) -> Boolean = { true }) {
         var seen = topMoved
         snapshotFlow { topMoved }.collect { moved ->
             val by = moved - seen
             seen = moved
-            if (by != 0f && follows(by)) {
+            if (by != 0f && (card == null || card == readCard) && follows(by)) {
                 change { rebase() }
                 panels { rebase() }
                 // The app's own scroll is no reader's flick: timed against the reading before it, it showed the bars again.
@@ -182,10 +194,10 @@ class HomeChrome {
     private var lastTravel: Double? = null
 
     /**
-     * One reading of the shown card's scroller, in dp; `zone` is the end zone the row rides over. Its speed is the move
+     * One reading of the shown [card]'s scroller, in dp; `zone` is the end zone the row rides over. Its speed is the move
      * since the last reading over the time between them, so an upward flick shows the chrome.
      */
-    fun scrolled(offset: Double, travel: Double, zone: Double, byReader: Boolean = true) {
+    fun scrolled(offset: Double, travel: Double, zone: Double, byReader: Boolean = true, card: String? = null) {
         val now = System.nanoTime()
         val last = lastReading
         lastReading = offset to now
@@ -205,7 +217,9 @@ class HomeChrome {
         // the room's change moved, whose speed would read as a flick.
         val seconds = last?.let { (now - it.second) / 1e9 }
         val speed = if (!relaid && last != null && seconds != null && seconds > 0 && seconds < 0.1) (offset - last.first) / seconds else null
+        val wasHidden = hidden
         change { scrolled(PhoneChrome.Reading(offset, travel, restOverflow, zone, speed, topLift.toDouble())) }
+        if (hidden && !wasHidden) readCard = card
     }
 
     fun change(block: PhoneChrome.() -> Unit) {
@@ -294,12 +308,13 @@ internal const val CALL_BOX_LEAST = 200f
  * takes under the card with the pager's pill at its start, beside the message box. That room folds away as the chrome
  * steps aside, which grows the card to the screen's edge, and the pill rides back in with the end of the words.
  *
- * While Undo is in the pill ([undoInPill]) the pager keeps at least the width it had and never takes more than the row gives
+ * While a choice waits ([undo]) with Undo in the pill, the pager keeps at least the width it had and never takes more than the row gives
  * it, so neither the card nor, as a rule, the message box moves as a choice lands.
  */
 @Composable
-internal fun PagerPlace(shows: Boolean, count: String?, undoInPill: Boolean, pager: @Composable () -> Unit, new: @Composable () -> Unit) {
+internal fun PagerPlace(shows: Boolean, count: String?, undo: Boolean, pager: @Composable () -> Unit, new: @Composable () -> Unit) {
     val chrome = LocalHomeChrome.current
+    val undoInPill = undo && chrome?.overRow == true
     SideEffect {
         chrome?.count = count?.takeIf { shows }
         if (!shows) chrome?.pillWidth = 0f
@@ -319,7 +334,9 @@ internal fun PagerPlace(shows: Boolean, count: String?, undoInPill: Boolean, pag
         if (shows) Row(Modifier.fillMaxWidth().height(48.dp), verticalAlignment = Alignment.CenterVertically) {
             Spacer(Modifier.weight(1f))
             Box(Modifier.onSizeChanged { pagerWidth = it.width }) { pager() }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { Box(Modifier.onSizeChanged { newWidth = it.width }) { new() } }
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.wholeOrOut(undo).onSizeChanged { newWidth = it.width }) { new() }
+            }
         }
         return
     }
@@ -351,6 +368,16 @@ internal fun PagerPlace(shows: Boolean, count: String?, undoInPill: Boolean, pag
             new()
         }
     }
+}
+
+/**
+ * With [on], draws its content only where it fits whole: Undo's label leaves "3 new" the room of its "3" alone on a narrow
+ * phone. What is inside still measures its whole width, so the pager's place does not depend on whether it shows.
+ */
+private fun Modifier.wholeOrOut(on: Boolean) = if (!on) this else layout { content, room ->
+    val whole = content.measure(Constraints(maxHeight = room.maxHeight))
+    val fits = whole.width <= room.maxWidth
+    layout(if (fits) whole.width else 0, whole.height) { if (fits) whole.placeRelative(0, 0) }
 }
 
 /**

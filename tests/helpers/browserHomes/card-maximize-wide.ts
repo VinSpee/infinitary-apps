@@ -5,7 +5,7 @@ import { openDatabase } from "../../../src/core/storage/db";
 import { TaskService } from "../../../src/core/tasks/taskService";
 import type { HomeRead } from "../browserFreshHome";
 
-const IDS = ["wide-reading", "wide-preview"];
+const IDS = ["wide-reading", "wide-preview", "wide-panel"];
 
 export const asked: HomeRead[] = IDS.map((id) => [
   "inf:cards:thread",

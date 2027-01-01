@@ -63,6 +63,7 @@ Ele para em poucos segundos e não desfaz nada do que já fez, e o que você est
 Sua mensagem mostra então **Interrompida**, com **Tentar de novo** ao lado, que a entrega de novo ao seu imediato.
 Quando seu imediato fica 3 minutos sem dizer nada, uma linha abaixo da caixa de mensagem avisa, com um botão **Interromper**.
 Os apps de iPhone, iPad e Android têm o mesmo botão, a mesma linha e **Tentar de novo**.
+Enquanto o celular mostra um cartão, toque na caixa de mensagem para ver o botão.
 
 ### Adicionar imagens e arquivos {#add-pictures-and-files}
 

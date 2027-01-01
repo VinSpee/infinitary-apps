@@ -1,4 +1,4 @@
-import type { CommittedPlacement } from "@shared/placement";
+import { type CommittedPlacement, placementDevice } from "@shared/placement";
 import type { WorkShape } from "@shared/routingPolicy";
 import type { SpawnIntent } from "../orchestrator/intentBrief";
 import type { AppDatabase } from "./db";
@@ -325,7 +325,7 @@ export class TaskRecordWrites {
         ...(record.recoveryCount ? { recoveryCount: record.recoveryCount } : {}),
         ...(record.recoveryAt != null ? { recoveryAt: record.recoveryAt } : {}),
         ...(record.placement
-          ? { placement: record.placement, deviceId: record.placement.snapshot.computerId }
+          ? { placement: record.placement, deviceId: placementDevice(record.placement.snapshot) }
           : {}),
         ...(turn ? { turn } : {}),
       };
@@ -333,7 +333,7 @@ export class TaskRecordWrites {
     } else if (record.placement && this.columns().has("placement_json"))
       this.update(record.id, {
         placement: record.placement,
-        deviceId: record.placement.snapshot.computerId,
+        deviceId: placementDevice(record.placement.snapshot),
       });
     this.projectChange(record.id, [], true);
   }

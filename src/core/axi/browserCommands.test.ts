@@ -98,6 +98,16 @@ describe("infinitary-browser-axi's commands", () => {
     [["fill", "@g3:e1", "Sam", "Lee"], "act", { action: "set", ref: "g3:e1", text: "Sam Lee" }],
     [["fill", "@g3:e1", ""], "act", { action: "set", ref: "g3:e1", text: "" }],
     [
+      ["typeat", "@g3:e1", "@Ama"],
+      "act",
+      { action: "type", ref: "g3:e1", text: "@Ama", at: "cursor" },
+    ],
+    [
+      ["typeat", "@g3:e1", " please look"],
+      "act",
+      { action: "type", ref: "g3:e1", text: " please look", at: "cursor" },
+    ],
+    [
       ["fillform", "@g3:e1=Ada Lovelace", "@g3:e2=a=b", "@g3:e3="],
       "act",
       {
@@ -149,6 +159,9 @@ describe("infinitary-browser-axi's commands", () => {
     ["drag", "@g3:e1"],
     ["fill", "@g3:e1"],
     ["fillform", "@g3:e1"],
+    ["typeat", "@Ama"],
+    ["typeat", "@g3:e1"],
+    ["typeat", "@g3:e1", ""],
     ["upload"],
     ["press", "Explode"],
     ["scroll", "sideways"],
@@ -172,6 +185,8 @@ describe("infinitary-browser-axi's commands", () => {
   // The approved design (rev-10), with the captain's choice on INF-1454 that a
   // crewmate attaches a file a page asked for from its own working copy, and
   // INF-4585's that it takes back its own request for the captain's help.
+  // Issue #2335 adds `typeat`, which names its field; typing into whatever
+  // has the focus stays out.
   it("offers exactly the approved commands, and nothing that runs script, answers a dialog, emulates, profiles or updates", async () => {
     expect(Object.keys(BROWSER_COMMANDS).sort()).toEqual(
       [
@@ -194,6 +209,7 @@ describe("infinitary-browser-axi's commands", () => {
         "selectpage",
         "snapshot",
         "stop",
+        "typeat",
         "upload",
         "wait",
         "withdraw",

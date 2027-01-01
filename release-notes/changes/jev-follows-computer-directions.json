@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "jev-follows-computer-directions",
+      "kind": "fix",
+      "area": "devices",
+      "title": "With a decision model choosing computers, more of your directions are followed",
+      "body": "When Jev or another decision model decides which computer a new task starts on, it now follows directions such as \"use the Office PC last\", \"use the laptop only when the Mac mini is busy\" and \"leave the laptop alone while I use it\". Before, it often left such a task to the usual rules, which pick the computer with the most room.",
+      "noPicture": "Only which computer a task starts on changes; no screen looks different.",
+      "provenance": {
+        "origin": "change"
+      },
+      "docsSite": [
+        "your-other-computers"
+      ]
+    }
+  ],
+  "exclusions": []
+}

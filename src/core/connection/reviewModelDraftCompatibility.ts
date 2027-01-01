@@ -1,4 +1,5 @@
 import { ALLOW_MENU } from "@shared/allowMenu";
+import { BUILD_MENU } from "@shared/buildMenu";
 import {
   BROUGHT_OVER_PICKS,
   type CardDraft,
@@ -19,6 +20,7 @@ const LATER_PARTS = [
   { part: "unsentPicks", change: contractChange(ENDED_CARD_DRAFTS) },
   { part: "broughtOver", change: contractChange(BROUGHT_OVER_PICKS) },
   { part: "allow", change: contractChange(ALLOW_MENU) },
+  { part: "buildSettings", change: contractChange(BUILD_MENU) },
 ] as const satisfies readonly { part: keyof CardDraft; change: unknown }[];
 
 type LaterPart = (typeof LATER_PARTS)[number]["part"];

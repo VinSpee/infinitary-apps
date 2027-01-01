@@ -14,7 +14,9 @@ import { openWindow } from "./window";
  * card is gone or when the user dismisses the overlay." A choice on the first
  * of two cards brings up the second in the same panel, with focus on it as
  * the window lands it (docs/keyboard.md, "Where focus lands"); the choice
- * on the last one sends the panel away, once.
+ * on the last one sends the panel away, once. A choice waits 4 seconds with
+ * Undo while the panel stays up, and goes at once with the panel (outside
+ * issue #2904's approved plan).
  */
 
 const TITLES = ["Merge the login fix", "Turn on nightly backups"];
@@ -55,10 +57,12 @@ test("a choice on one of two cards brings up the other with focus on it, and the
   await expect
     .poll(() => (document.activeElement as HTMLElement | null)?.dataset.stageEntryId)
     .toBe("stays-2");
-  expect(bridge.requests("inf:cards:act").map(([id]) => id)).toEqual(["stays-1"]);
+  // The first choice waits with Undo while the panel stays up (primitives/predicted-changes.md).
+  await expect.element(page.getByRole("button", { name: /^Undo/ })).toBeVisible();
+  expect(bridge.requests("inf:cards:act")).toEqual([]);
   expect(bridge.requests("inf:overlay:hide")).toEqual([]);
 
-  // Section: the choice on the last card sends the overlay away, once.
+  // Section: the choice on the last card sends the overlay away, once, and both choices with it.
   await userEvent.click(approve());
   await expect.poll(() => bridge.requests("inf:overlay:hide").length).toBe(1);
   expect(bridge.requests("inf:cards:act").map(([id]) => id)).toEqual(["stays-1", "stays-2"]);

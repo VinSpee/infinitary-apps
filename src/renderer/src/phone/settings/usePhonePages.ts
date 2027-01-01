@@ -1,9 +1,11 @@
-import type { AutomationList, AutomationRun } from "@shared/automation";
+import { AUTOMATION_UNREADABLE, type AutomationList, type AutomationRun } from "@shared/automation";
+import type { RepoPolicyPatch } from "@shared/repos";
 import type { UsageSummary, UsageUnit } from "@shared/usage";
 import type { UsagePeriod } from "@shared/usageReadArgs";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useShellStore } from "../../app/store";
 import { changesOff, type ViewMac } from "../../devices/viewWords";
+import { ruleSavePlace, useAutomationRules } from "../../settings/automationPresses";
 import {
   automationPage,
   automationRulePage,
@@ -13,40 +15,30 @@ import {
   runbooksPage,
   usagePage,
 } from "../../settings/phonePages";
+import { PROJECT_DRAWS, pressPlace, refusalOf } from "../../settings/projectPresses";
+import { allSaid, rowAt } from "../../settings/settingSave";
 import { useDeviceSignIns } from "../../settings/useDeviceSignIns";
+import { useListedProjects } from "../../settings/useListedProjects";
+import { useSettingSave } from "../../settings/useSettingSave";
 import { useCatalogReading, useReading } from "./useReading";
 
 /** How often the accounts are read again with nothing said, as Intelligence reads them in a wide window. */
 const ACCOUNTS_EVERY_MS = 10_000;
 
-/** The change being saved, by what asked for it, and why the last one was refused, in the computer's words. */
+/** What a page asks of the presses made on it: whether any can be made now, and what became of each. */
 export type PhoneChanges = {
   off: boolean;
-  busy: string | null;
-  problem: { id: string; words: string } | null;
-  run: (id: string, work: () => Promise<unknown>) => Promise<boolean>;
-  forget: () => void;
+  /** Why the last press on this row was not made. */
+  words: (id: string) => string | undefined;
+  /** Whether a press on this row waits for the computer to judge it. */
+  working: (id: string) => boolean;
 };
 
-export function usePhoneChanges(): PhoneChanges {
-  const off = useShellStore((s) => changesOff(s.thisMac));
-  const [busy, setBusy] = useState<string | null>(null);
-  const [problem, setProblem] = useState<PhoneChanges["problem"]>(null);
-  const run = useCallback(async (id: string, work: () => Promise<unknown>) => {
-    setBusy(id);
-    setProblem(null);
-    try {
-      await work();
-      return true;
-    } catch (caught) {
-      setProblem({ id, words: caught instanceof Error ? caught.message : String(caught) });
-      return false;
-    } finally {
-      setBusy(null);
-    }
-  }, []);
-  const forget = useCallback(() => setProblem(null), []);
-  return { off: off || busy !== null, busy, problem, run, forget };
+/** A saved view reads itself as it opens and as it changes, but not as the link to its computer comes back. */
+function useReadOnceBack(refresh: () => Promise<void>) {
+  const linkBack = useShellStore((s) => s.thisMac?.linkBack ?? 0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a link that came back asks again
+  useEffect(() => void refresh(), [refresh, linkBack]);
 }
 
 /**
@@ -58,6 +50,7 @@ export function usePhoneChanges(): PhoneChanges {
 export function usePhonePages(mac: ViewMac) {
   const api = window.infinitary;
   const home = mac.name;
+  const off = useShellStore((s) => changesOff(s.thisMac));
   const devices = useDeviceSignIns();
   const accounts = useReading(
     "accounts",
@@ -70,11 +63,20 @@ export function usePhonePages(mac: ViewMac) {
       ]),
     ACCOUNTS_EVERY_MS,
   );
-  const repos = useReading("repos", () => api.repos.list());
-  const names = useReading("names", () => api.projects.list());
+  const { listing, press } = useListedProjects();
+  useReadOnceBack(listing.refresh);
   const folder = useReading("folder", () => api.repos.folder());
-  const books = useReading("books", () => api.settings.getRunbooks());
-  const automations = useCatalogReading<AutomationList>("automation.list", {});
+  const books = useSettingSave(() => api.settings.getRunbooks());
+  useReadOnceBack(books.refresh);
+  const saved = useAutomationRules();
+  const { rules, failed } = saved;
+  const automations = useMemo<AutomationList | null>(
+    () =>
+      failed
+        ? { state: "unavailable", reason: AUTOMATION_UNREADABLE, rules: rules ?? [] }
+        : rules && { state: "ready", rules },
+    [rules, failed],
+  );
   const [period, setPeriod] = useState<UsagePeriod>(PHONE_USAGE_QUERY.period);
   // The unit starts as the window's and changes nothing it saves.
   const [unit, setUnit] = useState<UsageUnit>(() => useShellStore.getState().usageUnit);
@@ -83,30 +85,19 @@ export function usePhonePages(mac: ViewMac) {
   const [lastUsage, setLastUsage] = useState(usage);
   if (usage && usage !== lastUsage) setLastUsage(usage);
 
-  const { refresh: readRepos } = repos;
-  useEffect(
-    () =>
-      api.events.on((event) => {
-        if (/^repo_(setup|unregistered|configured|runs_on|batch)$/.test(event.type))
-          void readRepos();
-      }),
-    [readRepos],
-  );
-
   return {
     home,
     projects: useMemo(
       () =>
-        repos.value &&
+        listing.value &&
         projectsPage({
-          repos: repos.value,
-          projects: names.value ?? [],
+          ...listing.value,
           folder: folder.value?.path ?? null,
           devices,
           accounts: accounts.value?.[0] ?? [],
           home,
         }),
-      [repos.value, names.value, folder.value, devices, accounts.value, home],
+      [listing.value, folder.value, devices, accounts.value, home],
     ),
     intelligence: useMemo(() => {
       if (!accounts.value) return null;
@@ -134,8 +125,40 @@ export function usePhonePages(mac: ViewMac) {
       [automations, home],
     ),
     usagePick: { period, setPeriod, unit, setUnit },
-    raw: { automations: automations, names: names.value },
-    refresh: { projects: repos.refresh, runbooks: books.refresh },
+    raw: { automations, projects: listing.value?.projects ?? null },
+    changes: {
+      projects: { off, words: (id) => refusalOf(listing.errors, [id]), working: () => false },
+      runbooks: {
+        off,
+        words: (id) => books.errors?.[id],
+        working: (id) => books.working?.includes(id) === true,
+      },
+      automation: {
+        off,
+        words: (id) => allSaid(saved.errors?.[id], saved.errors?.[ruleSavePlace(id)]),
+        working: (id) => [id, ruleSavePlace(id)].some((at) => saved.working?.includes(at) === true),
+      },
+    } satisfies Record<string, PhoneChanges>,
+    presses: {
+      configure: (id: string, patch: RepoPolicyPatch) =>
+        press(
+          () => api.repos.configure(id, patch),
+          PROJECT_DRAWS.patch(id, patch),
+          pressPlace(id, Object.keys(patch)[0] ?? ""),
+        ),
+      setRunbook: (id: string, enabled: boolean) =>
+        books.save(
+          () => api.settings.setRunbook(id, enabled),
+          (all) => all.map((one) => (one.id === id ? { ...one, enabled } : one)),
+          rowAt(id, "on"),
+        ),
+      applyRunbook: (id: string, commit: string) =>
+        books.send(() => api.settings.applyRunbook(id, commit), undefined, rowAt(id, "file")),
+      setRule: saved.setState,
+      applyRule: saved.applyFile,
+      pauseAll: saved.pauseAll,
+      saveRule: saved.saveRule,
+    },
   };
 }
 
@@ -165,11 +188,11 @@ export function useRulePage(id: string | null, pages: PhonePages) {
         rule,
         dates: dates.value,
         runs,
-        projects: pages.raw.names ?? [],
+        projects: pages.raw.projects ?? [],
         integrations: integrations.value,
         home: pages.home,
         now: Date.now(),
       }),
-    [rule, dates.value, runs, pages.raw.names, integrations.value, pages.home],
+    [rule, dates.value, runs, pages.raw.projects, integrations.value, pages.home],
   );
 }

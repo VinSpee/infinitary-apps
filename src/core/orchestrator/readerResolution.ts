@@ -2,18 +2,25 @@ import type { Card, CardAction } from "@shared/cards";
 import { cardWords } from "@shared/cardWords";
 import type { CardResolution } from "../storage/cardStore";
 import type { CardThreads } from "./cardThreads";
-import { answersWithAuthorWordsMarked, choiceWithAuthorWordsMarked } from "./readerData";
+import {
+  answersWithAuthorWordsMarked,
+  carriedWithAuthorWordsMarked,
+  choiceWithAuthorWordsMarked,
+} from "./readerData";
 
 type ReaderCards = {
-  readonly threads: Pick<CardThreads, "readerCard" | "servedCardWords">;
+  readonly threads: Pick<
+    CardThreads,
+    "consents" | "readerCard" | "servedCardBody" | "servedCardWords"
+  >;
   newestForTask(taskId: string): Card | undefined;
   newestResolutionForTask(taskId: string): CardResolution | undefined;
 };
 
-/** A task's newest card body as the by-key read serves it (`CardThreads.servedCardWords`). */
+/** A task's newest card body as the by-key read serves it (`CardThreads.servedCardBody`). */
 export function servedNewestBody(cards: ReaderCards, taskId: string): string | undefined {
   const card = cards.newestForTask(taskId);
-  return card ? cards.threads.servedCardWords(card, card.body) : undefined;
+  return card ? cards.threads.servedCardBody(card) : undefined;
 }
 
 /**
@@ -23,34 +30,43 @@ export function servedNewestBody(cards: ReaderCards, taskId: string): string | u
  */
 export function servedNewestWords(cards: ReaderCards, taskId: string): string | undefined {
   const card = cards.newestForTask(taskId);
-  return card ? cards.threads.servedCardWords(card, cardWords(card.body)) : undefined;
+  return card ? cards.threads.servedCardBody(card, cardWords) : undefined;
 }
 
 /**
  * A task's newest captain resolution as the by-key read serves it
  * (`newestResolutionForTask`): a reader's card and closing offer with
- * their title, body, choices and the option labels in the
- * captain's answers marked as data, the captain's own written words left
- * as written, with the same marks as the newest body, so a body the two
- * share is still shown once.
+ * their title, body, choices, the option labels in the captain's answers
+ * and the words the captain's notes picked marked as data, the captain's own
+ * written words left as written, with the same marks as the newest body, so
+ * a body the two share is still shown once.
  */
 export function servedResolutionForTask(
   cards: ReaderCards,
   taskId: string,
 ): CardResolution | undefined {
-  const resolved = cards.newestResolutionForTask(taskId);
-  if (!resolved || !cards.threads.readerCard(resolved.card)) return resolved;
-  const card = resolved.card;
+  const saved = cards.newestResolutionForTask(taskId);
+  if (!saved) return undefined;
+  const { card } = saved;
+  // Every body of one card says where it stands now, the version it closed on included.
+  const standing = (body: string) => cards.threads.consents.body({ ...card, body });
+  const resolved: CardResolution = {
+    ...saved,
+    card: { ...card, body: standing(card.body) },
+    ...(saved.offer ? { offer: { ...saved.offer, body: standing(saved.offer.body) } } : {}),
+  };
+  if (!cards.threads.readerCard(card)) return resolved;
   const words = (text: string) => cards.threads.servedCardWords(card, text);
   const actions = (list: CardAction[]) =>
     list.map((action) => choiceWithAuthorWordsMarked(action, words));
   return {
     ...resolved,
     ...(resolved.answers ? { answers: answersWithAuthorWordsMarked(resolved.answers, words) } : {}),
+    ...(resolved.carried ? { carried: carriedWithAuthorWordsMarked(resolved.carried, words) } : {}),
     card: {
       ...card,
       title: words(card.title),
-      body: words(card.body),
+      body: words(resolved.card.body),
       actions: actions(card.actions),
     },
     ...(resolved.offer

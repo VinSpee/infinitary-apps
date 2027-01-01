@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server, type Socket } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { LOCAL_DOOR_FILES, LOCAL_DOOR_FOLDER } from "@shared/connection";
 import type { HomeMoveOrderChannel, HomeMoveProgress } from "@shared/homeMove";
 import { onTestFinished, vi } from "vitest";
@@ -130,10 +130,14 @@ export function destination(
   handOver?: (homeData: string) => HandOverHost,
   /** Start at login there, given its data folder and home folder; absent, it can set none. */
   homeAtLogin?: (homeData: string, homeDir: string) => HomeAtLogin,
+  /** Claude's own folder there, given its home folder; absent, it has none. */
+  claudeDir?: (homeDir: string) => string,
+  /** The folders of a home that stepped down, for the first mate to come back to; absent, a new computer's. */
+  again?: Pick<ReturnType<typeof oldHome>, "userData" | "homeDir">,
 ) {
-  const root = scratchDir("infinitary-home-move-new-");
-  const homeData = join(root, "data");
-  const homeDir = join(root, "home");
+  const root = again ? dirname(again.userData) : scratchDir("infinitary-home-move-new-");
+  const homeData = again?.userData ?? join(root, "data");
+  const homeDir = again?.homeDir ?? join(root, "home");
   mkdirSync(join(homeData, "work"), { recursive: true });
   const started: string[] = [];
   const firstMate = firstMateAt(homeData);
@@ -145,13 +149,14 @@ export function destination(
     start = startHome,
     atLogin = homeAtLogin,
     selfUpdate?: () => Promise<boolean | undefined>,
+    undoAgainMs?: number,
   ) =>
     new IncomingHomeMove({
       homeData,
       remoteAccessSignal,
       arrivingDir: join(homeData, "work", HOME_ARRIVING_DIR),
       homeDir,
-      claudeDir: null,
+      claudeDir: claudeDir?.(homeDir) ?? null,
       appVersion: VERSION,
       addresses: () => ["192.168.1.30:47213"],
       reach: listensEverywhere(() => ["192.168.1.30:47213"]),
@@ -165,6 +170,7 @@ export function destination(
       ...(handOver ? { handOver: handOver(homeData) } : {}),
       ...(atLogin ? { homeAtLogin: atLogin(homeData, homeDir) } : {}),
       ...(selfUpdate ? { selfUpdate } : {}),
+      ...(undoAgainMs === undefined ? {} : { undoAgainMs }),
       log: () => {},
     });
   return {
@@ -239,6 +245,7 @@ export function move(
     removeMovedHome: () => {},
     localTasks: async () => [],
     moveTask: async () => ({ ok: true, text: "" }),
+    lookAgain: () => {},
     cancelTask: () => {},
     projects: () => [{ id: "r1", path: old.project }],
     providers: () => [{ id: "claude", name: "Claude" }],

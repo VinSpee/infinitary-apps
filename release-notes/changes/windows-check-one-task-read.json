@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-check-one-task-read",
+      "reason": "Checks only: the fresh Windows check reads one scheduled task by its name alone, so a step goes on while the app deletes another task and a read that fails is never taken for no task; nothing in the app changes."
+    }
+  ]
+}

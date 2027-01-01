@@ -719,6 +719,12 @@ describe("resolving a release", () => {
     expect(resolve(clone, { CANDIDATE: fixed }).outputs.version).toBe("0.1.26-alpha.7");
     const broke = outside("feat(cards)!: sort cards by their project", TRAILER);
     expect(resolve(clone, { CANDIDATE: broke }).outputs.version).toBe("0.2.0-alpha.7");
+    // One on a branch of the project carries its own trailer and counts the same.
+    const project = outside(
+      "fix(cards): sort cards by their project",
+      "\n\nInfinitary-Pull-Request: acme/infinitary#43",
+    );
+    expect(resolve(clone, { CANDIDATE: project }).outputs.version).toBe("0.1.26-alpha.7");
     // Only the trailer makes it one change: an ordinary merge's commits each count.
     const ordinary = outside("Merge branch 'contributor'", "");
     expect(resolve(clone, { CANDIDATE: ordinary }).outputs.version).toBe("0.2.0-alpha.7");

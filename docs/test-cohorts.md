@@ -9,17 +9,33 @@ A test that spawns real work carries a budget sized to that work; an in-memory t
 The full check's Mac unit stage runs only the reviewed files in `scripts/mac-unit-tests.ts`, through the same runner and cohorts.
 Those files contain native Mac cases, Mac-only branches or real Mac readings that Linux cannot cover; mixed files stay whole.
 Mock-only macOS tests need no additional Mac full-check coverage.
-An edited file on that list keeps three local rounds on a Mac beside its three in the branch check on Linux, which skips its Mac cases (`docs/testing.md`, "This project's rulings on tests").
+An edited file on that list keeps three local rounds on a Mac beside its three in the branch check on Linux,
+which skips its Mac cases (`docs/testing.md`,
+"This project's rulings on tests");
+one that starts an installed browser runs them on a Mac check machine by request instead (`docs/testing/installed-browsers.md`).
 Linux keeps every file, including every probe, in test groups that name only projects and shards: no unit file moves off Linux or disappears from the full check.
 When adding a case that needs macOS, add its file to that list; the scratch Keychain probes retain their existing opt-in gates.
 `tests/release-workflows-verification.test.ts` uses real Vitest file discovery to check the Mac selection, its cohort assignments and its inclusion in the complete Linux suite.
 
-Requested runs (`ci.yml`) run the same projects on separate machines, and so does a push to `main`, once, in the full check's Linux test groups (`verify.yml`); PRs omit the full unit, integration and probe sweeps: `unit-tests` and `integration-tests` run `pure`, `unit`, `unit-isolated`, `browser` and `integration` in the full check's own groups below, one machine each, and `probe-tests` runs every file of `probe` on one ("Probes" below, `docs/testing.md`).
+Requested runs (`ci.yml`) run the same projects on separate machines,
+and so does a push to `main`,
+once,
+in the full check's Linux test groups (`verify.yml`);
+PRs omit the full unit,
+integration and probe sweeps:
+`unit-tests` and `integration-tests` run `pure`,
+`unit`,
+`unit-isolated`,
+`browser`,
+`integration` and `integration-alone` in the full check's own groups below,
+one machine each,
+and `probe-tests` runs every file of `probe` on one ("Probes" below,
+`docs/testing.md`).
 One hosted machine took more than an hour over the in-memory and browser files, so those groups are the requested sweep's too, and its test steps end at the full check's 60 minutes (INF-11196); `tests/release-workflows-pr-checks.test.ts` holds the sweep to those groups.
 The full check's `linux-tests` job splits them across ten machines with vitest's own `--shard`:
 `pure`,
 `unit` and `unit-isolated` in three groups,
-`integration` in three,
+`integration` and `integration-alone` in three,
 `probe` in two and `browser` in two,
 each a machine of its own (INF-2646).
 The three unit groups are balanced by measured time, not by file name: `tests/helpers/timeBalancedSequencer.ts` replaces vitest's path-hash split with a longest-first packing of `tests/helpers/shardTimings.json`, the seconds each unit file took (`scripts/shard-balance.ts`, INF-2674).
@@ -47,19 +63,30 @@ starts one task that commits them unless one is already open.
 | --- | --- | --- |
 | `pure` | `src/shared/**/*.test.ts` | Shared contracts and math. One module cache (`isolate: false`) with per-test guards against mutated globals (`tests/helpers/pureProject.ts`). In memory, like `unit`. |
 | `unit` | every other test file not listed as integration | Most files share loaded code (`isolate: false`) with the same process-state leak guard as `pure`; the module-mocking, environment/global-mutating or SDK-loading files run as `unit-isolated` with `isolate: true` (the explicit list in `vitest.config.ts`). Both use vitest's 5 s default. May not start a child process, drive real git or sleep on a real clock. |
-| `integration` | the list below | Real git, pnpm, a shell, a stub executable or the installed Claude client. Eight workers on macOS, or the job's size when the Mac mini's placement service names a smaller one, four elsewhere, and no more than the computer's memory holds with the programs each file starts (`integrationWorkers`), in a group that starts after `pure` and `unit` finish, so the suite does not load the host it measures. Each file carries a budget sized to its measured work. |
+| `integration` | the list below | Real git, pnpm, a shell, a stub executable or the installed Claude client. Eight workers on macOS, or the job's size when the Mac mini's placement service names a smaller one, four elsewhere, and no more than the computer's memory holds with the programs each file starts (`integrationWorkers`), in a group that starts after `pure` and `unit` finish, so the suite does not load the host it measures. Each file carries a budget sized to its measured work. The files too large to share the machine run one at a time after the others, as the project `integration-alone` (`docs/test-cohorts/integration-files-alone.md`). |
 | `browser` | `tests/browser/**/*.test.{ts,tsx}` | The window drawn in headless Chromium behind the shared fake bridge (`docs/testing.md`, "The browser layer"). One page per file. Its global setup boots one real core in Node for the fresh home's answers, about two seconds per run. |
-| `probe` | the files of the list below that `PROBE_FILES` names | Integration files that can fail with no code change ("Probes" below). The same workers and budgets as `integration`, except on Linux: one worker keeps CPU-heavy probe subprocesses from competing with those started by other probe files. This group starts after `integration` finishes. |
+| `probe` | the files of the list below that `PROBE_FILES` names | Integration files that can fail with no code change ("Probes" below). The same workers and budgets as `integration`, except on Linux: one worker keeps CPU-heavy probe subprocesses from competing with those started by other probe files. This group starts after `integration-alone` finishes. |
 
 `pure`, `unit` and `unit-isolated` each use `Math.max(2, cores - 1)` workers, where cores are the job's size when the placement service names one and the machine's otherwise (`scripts/job-cores.ts`): the two-CPU hosted runner uses both CPUs, and a larger machine still reserves one CPU.
 They also start no more workers than the computer's memory holds at 2 GiB each, with one more share for Vitest's own process (`inMemoryWorkers`), and never fewer than one.
 An in-memory worker keeps what each file it ran leaves behind, so cores alone are no bound: with ten workers on an 11-core, 9 GB Linux guest with no swap, one died in the middle of a file, and the same files with ten workers peaked at 11.2 GiB on a Mac (INF-5103).
 So a worker shared across files (`isolate: false`) is replaced before its next file once its resident memory passes that 2 GiB share (`vmMemoryLimit` in `vitest.config.ts`): published Vitest replaces only a vm pool's worker, and `patches/vitest@4.1.12.patch` holds the forks pool to the same limit (`tests/shared-worker-memory.test.ts`).
 Unheld, the unit groups' workers on GitHub's hosted 4-core, 16 GB Ubuntu runner grew to 3.4 to 6.7 GB each, two of the three groups filled the runner and swapped, and a merge batch's check lost the runner to a shutdown signal (INF-15027); held, the three groups peaked at 10 to 11.5 GB with no swap, each fresh worker costing its setup and imports once more.
-A worker still ends a file past its share by what that file holds, up to 2.9 GB for `src/core/storage/settingsStore.test.ts` there, and a run of one worker gets all its files as one task, which Vitest never replaces.
+A worker still ends a file past its share by what that file adds,
+at most one more share,
+which each file is held to on Linux (`docs/test-cohorts/file-memory-share.md`),
+and a run of one worker gets all its files as one task,
+which Vitest never replaces.
 Vitest's mock registry holds each mock weakly, as Vitest 5 does (`patches/@vitest__spy@4.1.12.patch`), so a worker frees a file's mocks, and everything they reach, once no test reaches them (`tests/shared-worker-mocks.test.ts`).
 A spy (`vi.spyOn`) still keeps the object it replaced a method on until it is restored, so a file whose cases spy on objects that reach large data restores its spies after each case with `vi.restoreAllMocks()`, as `src/core/orchestrator/crewSteer.frameRefusal.test.ts` does for its frame-sized orders.
-`integration` and non-Linux `probe` runs hold to the same 2 GiB shares, each worker's share holding the programs its file starts as well as the worker: four integration workers on a 2-core, 8 GB Linux place with no swap ran the quick check's programs and the phone's generated-file checks beside Vitest's own 1.4 GiB process with as little as 278 MiB free, and a SIGKILL ended that process, most likely from the kernel's out-of-memory killer (INF-5632), so two run there.
+`integration` and non-Linux `probe` runs hold to the same 2 GiB shares,
+each worker's share holding the programs its file starts as well as the worker:
+four integration workers on a 2-core,
+8 GB Linux place with no swap ran the quick check's programs and the phone's generated-file checks beside Vitest's own 1.4 GiB process with as little as 278 MiB free,
+and a SIGKILL ended that process,
+most likely from the kernel's out-of-memory killer (INF-5632),
+so two run there,
+and a file that outgrows a worker's place on GitHub's runner runs alone (`docs/test-cohorts/integration-files-alone.md`).
 The guard checks environment names, clock/timer identities and the stack formatter (`Error.prepareStackTrace`, through which Vitest maps a stack to source lines) after each test and after file teardown; it fails rather than silently repairing a leak.
 After file teardown it also fails a file that leaves Vitest spies on `node:fs`'s own objects, as `vi.mock("node:fs", { spy: true })` does: that autospy spies the methods of Node's real `fs`, `fs.promises` and stream prototypes in place, and a spied `ReadStream.prototype.open` leaves every later `createReadStream` in the worker unopened (`tests/run-temp-root.test.ts`).
 Module mocks, `node:fs` autospies, stubbed globals/environment, the Claude SDK's import-time `NoDefaultCurrentDirectoryInExePath` write, and electron-builder code whose `builder-util` installs source-map-support on load belong in `unit-isolated`, never on an environment allowlist.
@@ -150,7 +177,11 @@ Measure each limit on the Linux machine that runs the checks.
 The rule: take each test's fastest measured run; the budget is **five times the slowest of those, rounded up to a whole 5 s**, and never below vitest's 5 s default.
 The investigation measured the ordinary loaded regime on the shared Mac at 1.5 to 3 times a quiet run on sequential spawn chains, so five times leaves headroom above the worst ordinary slowdown without hiding a tenfold regression.
 Past about 25 times (the concurrent-suite regime the investigation also recorded) no budget survives, and none is sized for it.
-On a Mac the product runs every git below the UI (`taskpolicy -c utility`, `src/core/utilityQos.ts`), where it yields to every busier process, so a long chain of them on a Mac loaded by other runs waits on that load rather than its own work, well past five times.
+On a Mac the product runs the home's git below the UI (`taskpolicy -c utility`,
+`src/core/utilityQos.ts`),
+where it yields to every busier process,
+so a long chain of them on a Mac loaded by other runs waits on that load rather than its own work,
+well past five times.
 A file whose cases chain the product's git, or other programs the product starts below the UI, and are not about that clamp runs them at the run's own priority: its `vi.mock` of `atUtilityQos` goes through `tests/helpers/unclampedQos.ts`, which gives it a host with no `taskpolicy`, and its row below says "at the run's own priority".
 `src/core/utilityQos.test.ts` holds the clamp itself, and `src/core/workspace/git.test.ts` keeps running the app's own git under it.
 
@@ -208,7 +239,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `tests/eval-task-shell.test.ts` | the app's own launchers run in a real shell, 64 times, from environments the evaluation runner has left, against a stand-in app's task channel and HTTPS local door on loopback | 30 s (Mac whole file 1.2 s) |
 | `src/core/update/sourceUpdates.test.ts` | real git: a throwaway project where it lives and a clone of it, at the run's own priority | 5 s default (Mac slowest case 0.32 s) |
 | `src/core/tasks/firstTag.integration.test.ts` | real git: throwaway projects with tags, some with a local origin, at the run's own priority | 5 s default (Mac slowest case 0.66 s) |
-| `src/core/workspace/gitCleanup.integration.test.ts` | real git: throwaway projects fetched until git's cleanup is due, and git's own trace of the programs it started, at the run's own priority; one case cleans 48 copies of a project up side by side, one for each setup | 20 s for the case over every setup (Linux fastest 3.0 s), 10 s for the two on the project's settings (1.4 s), 5 s default for the others (0.7 s) |
+| `src/core/workspace/gitCleanup.integration.test.ts` | real git: throwaway projects fetched until git's cleanup is due, and git's own trace of the programs it started, at the run's own priority; one case cleans 48 copies of a project up side by side, one for each setup, and one commits a turn in a throwaway personal workspace | 20 s for the case over every setup (Linux fastest 3.0 s), 10 s for the two on the project's settings (1.4 s), 5 s default for the others (0.7 s) |
 | `src/core/workspace/gitFetchLocks.integration.test.ts` | real git: throwaway clones fetched through the app's own git past an empty lock beside a branch, at the run's own priority | 5 s default (Mac slowest case 0.33 s) |
 | `src/core/workspace/projectTags.integration.test.ts` | real git: throwaway folders, a clone and a shallow clone, whose ancestry answers a tag look keeps, at the run's own priority | 5 s default (Mac slowest case 0.19 s) |
 | `src/core/workspace/projectTags.bounded.test.ts` | real git: one throwaway folder holding every history of up to four commits, asked 400 times which commits hold each one, at the run's own priority | 25 s for its one case (Mac 4.3 s) |
@@ -226,7 +257,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/policy/readPolicy.registry.integration.test.ts` | Windows' own `reg.exe` adds, reads and deletes a throwaway policy key under the account's own hive, one of whose rights PowerShell denies, and with a `reg.exe` that refuses every query Windows PowerShell reads it in Full and Constrained Language Mode; it runs only on Windows, in the Windows check's tests job (`.github/workflows/windows.yml`), which a batch runs whenever it touches the reader | 5 s default |
 | `src/core/policy/readPolicy.run.integration.test.ts` | real Node programs, one stopped at a 0.5 s time limit, one exiting with a refusal and a path where no program is, through the policy reader's own program runner | 5 s default (Mac slowest case 0.51 s) |
 | `src/core/windowsSavedPath.integration.test.ts` | Windows' own `reg.exe` adds two folders to the account's own `Path`, one through a variable saved with it, after the test started, and the app's reading of the saved `Path`, the Claude and Antigravity locators and a `cmd.exe` child find stand-ins there; the account's Environment key is exported first and imported back; it runs only on Windows, in the Windows check's tests job (`.github/workflows/windows.yml`) | 5 s default |
-| `src/core/hooks/hookRunner.integration.test.ts` | the real system shell runs hooks whose program is missing, cannot run, or exits on its own, before and after a call: `sh` on a Mac or Linux, and `cmd.exe` on Windows, in the Windows check's tests job (`.github/workflows/windows.yml`), which a batch runs whenever it touches the runner | 5 s default |
+| `src/core/hooks/hookRunner.integration.test.ts` | the real system shell runs hooks whose program is missing, cannot run, or exits on its own, before and after a call: `sh` on a Mac or Linux, and `cmd.exe` on Windows, where a program named with no folder also comes from the search path alone, in the Windows check's tests job (`.github/workflows/windows.yml`), which a batch runs whenever it touches the runner | 5 s default |
 | `src/core/placed/windowsJobRestart.integration.test.ts` | real Node programs in a real Windows job that a separate Node program led through the app's own `WindowsJobs` before it exited, reopened by the job's name; it runs only on Windows, in the Windows check's tests job (`.github/workflows/windows.yml`) | 30 s |
 | `src/core/placed/loadCancel.windows.integration.test.ts` | the real load launcher and wrapper under Git Bash, the task channel's command process and the line with Windows' own process table and jobs, a native program and a Git Bash script running two sleeps cancelled by their run's id; it runs only on Windows, in the Windows check's tests job (`.github/workflows/windows.yml`) | 120 s per case, 90 s of it for the run's start, and 60 s for a case's cleanup: a hosted Windows machine at times stalls the programs it starts, and a start that usually takes about a second took more than 30 s in a failed alpha |
 | `src/core/placed/windowsCrew.integration.test.ts` | real Node programs in real nested Windows jobs under a 256 MiB crew memory limit, and Windows' own refusals on the crew job's port; it runs only on Windows, in the Windows check's tests job (`.github/workflows/windows.yml`) | 30 s |
@@ -246,7 +277,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/orchestrator/changeChecks.watch.test.ts` | real git at the run's own priority | 5 s default (Mac slowest case 0.36 s) |
 | `src/core/orchestrator/changeCutover.test.ts` | real Git project setup and isolated forge | 5 s default |
 | `src/core/orchestrator/changeMerge.test.ts` | real git at the run's own priority, the put-in's 300 + 900 ms backoff | 10 s (Mac slowest case 1.3 s, the retried put-in) |
-| `src/core/orchestrator/changePublication.test.ts` | real git at the run's own priority | 5 s default (Mac slowest case 0.66 s) |
+| `src/core/orchestrator/changePublication.test.ts` | real git at the run's own priority | 5 s default (Mac slowest case 0.84 s) |
 | `src/core/orchestrator/workingBranchRange.test.ts` | real git: a bare origin, a project folder and the task branch it pushes, at the run's own priority | 5 s, the budget its working branch cases carried; 10 s for the cases whose pull request is open onto another branch (Mac slowest case 1.4 s, the merge card walk) |
 | `src/core/orchestrator/changePublication.stories.test.ts` | real git at the run's own priority | 5 s default (Mac slowest case 0.63 s) |
 | `src/core/orchestrator/carefulRepair.story.integration.test.ts` | real git with an isolated forge, at the run’s own priority; publishes an approved repair or refuses an attestation it cannot supply | 5 s default |
@@ -269,7 +300,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `tests/githubStubRepo.test.ts` | real git: a project's folder and the GitHub stand-in's own bare repository of it, with the stand-in on a local port | 5 s default (Mac slowest case 0.80 s) |
 | `src/core/orchestrator/reviewCarry.rebuild.test.ts` | real git: a project with batch versions and rebuilds of one change on them, at the run's own priority | 10 s, 30 s for the bounded check over every rebuild case (Mac fastest 1.7 s, the bounded check 5.6 s) |
 | `src/core/orchestrator/reviews.covered.test.ts` | real git in scratch projects for a review asked on a covered version, at the run's own priority | 10 s (Mac fastest 1.1 s) |
-| `src/core/workspace/changeReading.test.ts` | real git: a bare origin, a clone that writes and a folder that last fetched before main moved, at the run's own priority | 5 s default (Mac fastest 0.81 s) |
+| `src/core/workspace/changeReading.test.ts` | real git: a bare origin, a clone that writes and a folder that last fetched before main moved, at the run's own priority | 5 s default (Mac fastest 0.81 s); 30 s for the 131 recorded versions a review start reads, counted in git processes |
 | `src/core/orchestrator/settleService.test.ts` | real git for a pure update and an edited line, at the run's own priority | 15 s |
 | `src/core/orchestrator/settleService.localLand.git.test.ts` | real git in a project that lives only on the computer, landed through the crew harness's settle, at the run's own priority | 10 s (Mac fastest 1.5 s, the captain's press) |
 | `src/core/projectFiles/githubRebaseApproval.git.test.ts` | real git: throwaway projects rebase-merged the way GitHub does, through the GitHub forge against the GitHub stand-in on a local port, and read by the settings reader, over every case of one bounded check, at the run's own priority | 65 s (Mac fastest 12.2 s, on a loaded host) |
@@ -285,7 +316,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/workspace/takeBackCopy.bounded.test.ts` | real git: every case of the rule that a start takes back a copy at its task's path only when switching it loses nothing, 128 copies with an index, 64 without one and 96 on their branch as a cut `git worktree add -b` leaves them, each set in four lanes at once, and one real cut of `git worktree add -b` by a checkout filter (not on Windows), at the run's own priority | 35 s for each of its three bounded checks (Mac fastest 6.6 s with an index) |
 | `src/core/workspace/detachedReviewCopy.bounded.test.ts` | real git: every case of the rule that a review's copy its reviewer left detached on its branch's own commit moves to the next version and any other detached or edited copy is refused, as its files were checked out and once a pass over resting files traded them, 42 copies each in four lanes at once, at the run's own priority | 35 s for each bounded check (Mac fastest 6.0 s) |
 | `src/core/workspace/unmarkedBranch.bounded.test.ts` | real git: every case of the rule that a start takes an unmarked branch as its task's only when a quit left it in the task's own copy, 48 copies in four lanes at once, at the run's own priority | 15 s for the bounded check (Mac fastest 2.8 s) |
-| `src/core/workspace/unmergedWork.bounded.test.ts` | real git on the home's and a computer's working copies: every case of the rule that a copy's unmerged commits are those it made, never those it only checked out, and that its removal keeps both, 84 fresh and pooled copies a side in four lanes at once, at the run's own priority | 305 s for the home's sweep and 390 s for the computer's (busy Mac 61 s and 78 s) |
+| `src/core/workspace/unmergedWork.bounded.test.ts` | real git on the home's and a computer's working copies: every case of the rule that a copy's unmerged commits are those it made, never those it only checked out, and that its removal keeps both, 84 fresh and pooled copies a side in fourteen groups of six by the kind of copy and how it takes in commits, one test a side for each group, a group's two sides at once in three lanes each, at the run's own priority | 90 s per group's test (Linux check slowest test 11.1 s, whole file 112 to 114 s run alone) |
 | `src/core/workspace/managedCheckoutRefresh.test.ts` | real git: a project's folder brought up to date from a bare origin after a merge and at app start, and a fetch that a lock, a missing origin or a slow one stops, at the run's own priority | 15 s |
 | `src/core/workspace/savedWorkRefs.bounded.test.ts` | real git in scratch projects: every state of one saved-work ref and every pair of the main ones, four lanes at once, and a cleanup stopped before each of its steps by a stand-in for git's own programs, at the run's own priority | 30 s (Mac pairs fastest of five 2.6 s, the cleanup's steps 2.3 s) |
 | `src/core/workspace/clone.test.ts` | real git: the one clone of a project from a bare repository on disk, at the run's own priority | 5 s default (Mac whole file 1.4 s) |
@@ -345,7 +376,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/placed/placedLocalProject.test.ts` | real git on both sides of a placed task's working copy, at the run's own priority: a project with no origin's history crossing there and its work coming home, and a review there of a task with no project | 25 s (Mac slowest case 4.0 s alone) |
 | `src/core/placed/placedComputers.test.ts` | real git on both sides of a placed task's working copy, at the run's own priority | 10 s |
 | `src/core/placed/placedMoveLeftoverBranch.test.ts` | real git on both sides of a started task's move to a computer whose clone fetched its branch, at the run's own priority | 20 s (Mac fastest of the slowest case 3.3 s) |
-| `src/core/placed/placedMoveKeeps.test.ts` | real git on both sides of a started task's move home, at the run's own priority, and the stops' and kept jobs' commands run on the computer it leaves, or on the one a first mate's move left them on | 20 s (Mac slowest case 3.4 s) |
+| `src/core/placed/placedMoveKeeps.test.ts` | real git on both sides of a started task's move home, at the run's own priority, and the stops' and kept jobs' commands run on the computer it leaves, on the one a first mate's move left them on, or for a stronger-model retry of the task | 20 s (Mac slowest case 3.4 s) |
 | `src/core/placed/placedMoveSoak.test.ts` | real Git and Pi across four successful crossings, two restarts, one cancellation and one refused landing, at the run's own priority | 135 s (Mac reference 26.1 s) |
 | `src/core/placed/placedStays.test.ts` | real git and Pi on both sides of a started task's moves there and back, at the run's own priority | 30 s |
 | `src/core/placed/placedMoveRehearsal.test.ts` | real git on both sides of a started task's move whose rehearsal the computer it moves to answers, at the run's own priority | 20 s, as `placedMoveLeftoverBranch.test.ts` |
@@ -368,14 +399,14 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/claude/claudeModelProbe.test.ts` | the installed Claude client | 10 s |
 | `tests/replay-captain-session.test.ts` | the replay CLI, git | 60 to 240 s |
 | `tests/replay-synthetic-recordings.test.ts` | the replay engine's git, over recordings each test writes | 5 s default, 10 s on the card retirements (Linux fastest 1.9 s for the slowest), 60 s on each card-thread, crewmate-turn and labels-and-surfaces replay |
-| `tests/release-contract.test.ts` | node, a scratch clone of the installed Homebrew with its own HOME for `brew style` (skipped without `brew`; style gems the installed one lacks come from rubygems.org), and on a Mac the Electron binary running the release gates' stand-in app (`tests/fixtures/launch-gate-app`) | 10 s default, 50 s on each gate's run of the stand-in (Mac fastest: launch gate 9.5 s, data-folder check 4.7 s), 180 s on brew style |
+| `tests/release-contract.test.ts` | node, a scratch clone of the installed Homebrew with its own HOME for `brew style` (skipped without `brew`, and skipped, naming the folder, where `brew --repository` holds no Homebrew checkout, as under nix-homebrew; style gems the installed one lacks come from rubygems.org), and on a Mac the Electron binary running the release gates' stand-in app (`tests/fixtures/launch-gate-app`) | 10 s default, 50 s on each gate's run of the stand-in (Mac fastest: launch gate 9.5 s, data-folder check 4.7 s), 180 s on brew style |
 | `tests/release-contract.linux.test.ts` | node and git: the Linux packages' configuration, recipes and per-chip publication, run in a scratch repository | 10 s default |
 | `tests/mac-app-launcher.test.ts` | Apple's compiler, Electron's own app cloned as a stand-in and started, ad-hoc `codesign`, `open` and LaunchServices in the runner's login session (Mac only, a probe) | 15 s on each case that starts the stand-in (Mac fastest 3.0 s, an Electron start), 10 s on making the stand-in (Mac fastest 1.2 s) |
 | `tests/release-workflows-*.test.ts` (one file per workflow owner) | node, git, shell stand-ins, and real Vitest file discovery; portable workflow contracts, isolated in the integration cohort and absent from the Mac-only file list | 10 s default, 15 s on file discovery |
 | `tests/release-publication.test.ts` | the release workflow's tap and release-asset scripts: real git on a stand-in tap, the publication CLI, a stand-in `gh`, `brew` and `curl` | 50 s |
 | `tests/release-windows-zip.test.ts` | node and bash running the release workflow's own Windows file check and fetch-back line on a scratch folder | 5 s default, 10 s on the case that names the zip (Linux fastest 1.0 s) |
 | `tests/release-notes.test.ts` | the release-notes gate: real git on scratch repositories with commits and tags, the `scripts/release-notes.ts` CLI | 10 s |
-| `tests/requested-version.test.ts` | a by-hand check request's version guard run through bash and real git, against a scratch bare repository standing in for GitHub's address | 5 s default |
+| `tests/requested-version.test.ts` | a by-hand check request's version guard and a focused request's own checks run through bash, node and real git, against a scratch bare repository standing in for GitHub's address | 5 s default |
 | `tests/universal-file-types.test.ts` | the system `file` behind a counting stand-in, over Electron's distribution and darwin prebuilds | 15 s (Mac whole file 2.4 s) |
 | `tests/osx-sign-walk.test.ts` | eight seeded app bundles of the repository's own files copied to scratch folders, walked by osx-sign in a Node child under a 256-file limit | 40 s (Linux check 7.4 s; Mac fastest 4.5 s, on a loaded host) |
 | `tests/cask-consumers.test.ts` | a scratch clone of the installed Homebrew (macOS only, skipped without it), git, ditto, the publication CLI | 340 s |
@@ -586,7 +617,7 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/core/batches/practice.test.ts` | real git against a bare host, at the run's own priority | 10 s (Mac slowest 1.55 s) |
 | `src/core/batches/practice.waits.test.ts` | real git against a bare host: which changes one practice of the waiting line holds back, at the run's own priority | 10 s (Mac slowest 1.88 s) |
 | `src/core/batches/practice.behind.test.ts` | real git against a bare host: the version a clashing change is told and its place once it comes back, at the run's own priority | 10 s (Mac slowest 2 s) |
-| `src/core/batches/practice.moves.bounded.test.ts` | real git against a bare host once per question, then every move of the line, and pairs of the ones that reach the tip, at every step a practice waits on, the same with changes whose own checks still run, in memory, at the run's own priority | 90 s (Mac slowest case 55 s on a loaded host) |
+| `src/core/batches/practice.moves.bounded.test.ts` | real git against a bare host once per question, then every move of the line, and pairs of the ones that reach the tip, at every step a practice waits on, the same with changes whose own checks still run, with one whose kept mark names a merged batch's version and with two just approved while the tip is built again, in memory, at the run's own priority | 90 s (Mac slowest case 55 s on a loaded host) |
 | `src/core/batches/ownEdits.bounded.test.ts` | real git in a scratch repository: whether two changes' own edits clash, for every pair of edits and starts, at the run's own priority | 90 s per case (Mac slowest 6.91 s) |
 | `src/core/orchestrator/baseFollow.test.ts` | real git in a scratch repository, at the run's own priority | 12 s (Mac slowest 2.4 s) |
 | `src/core/orchestrator/repairLineage.bounded.test.ts` | real git in a scratch repository: every case of the rule that a repair declared none is accepted only when its paths and the approved version's own paths agree, at the run's own priority | 55 s for each approved base, one test of 18 cases (Mac slowest 10.1 s) |
@@ -666,9 +697,9 @@ A file whose slowest test fits the 5 s default under the rule carries none.
 | `src/main/host/linuxFreshAuthentication.test.ts` | stand-in `pkcheck`, `pkaction` and `busctl` scripts, and the system's polkit where installed (Linux only) | 5 s default |
 | `src/core/secrets/protected.test.ts` | `/bin/sh` recipients started from private copies, `mkfifo` | 5 s default, 30 s on the owner restarts (Linux fastest 5.6 s for the slowest) |
 | `src/core/secrets/protected.notStarted.test.ts` | a recipient with no `#!` line that macOS refuses to start (macOS only) | 5 s default |
-| `src/main/host/chrome/chromeEngine.integration.test.ts` | the installed Google Chrome, started on its private pipe against a local site and the real connection guard, and a local collector for the audit stream's case; skipped where Chrome is not installed, and the kept session sign-in's case on Linux with no display until INF-12325 (a probe) | 15 s (Mac slowest case 3.4 s, the rest about 1.1 s) |
-| `src/main/host/chrome/chromeEngine.ownBrowser.integration.test.ts` | the same Chrome, site and guard, and a second start of that Chrome on the same profile, as macOS hands it a link or a Dock click; skipped where Chrome is not installed, the Dock's cases on Linux and Linux's own case elsewhere (a probe) | 15 s; 30 s on the zoomed window's Dock case, which starts Chrome twice and watches the Dock for 3 s (virtual Mac 7.0 s to 7.6 s, 11.8 s on Chrome's first start) |
-| `src/main/host/chrome/chromeEngine.profiles.integration.test.ts` | the same Chrome, site and guard on fresh and kept profiles, and stand-in Chromes run by Node that are too old, end at their start or refuse to make a browser; the cases that start the installed Chrome are skipped where it is not installed (a probe) | 15 s, also on the wait, once the disk cache cases end, for the clean-up a Mac's Chrome starts as it exits (0.1 s to 0.3 s on a hosted Mac) |
+| `src/main/host/chrome/chromeEngine.integration.test.ts` | the installed Google Chrome, started on its private pipe against a local site and the real connection guard, and a local collector for the audit stream's case; skipped where Chrome is not installed or may not start (`docs/testing/installed-browsers.md`), and the kept session sign-in's case on Linux with no display until INF-12325 (a probe) | 15 s (Mac slowest case 3.4 s, the rest about 1.1 s) |
+| `src/main/host/chrome/chromeEngine.ownBrowser.integration.test.ts` | the same Chrome, site and guard, and a second start of that Chrome on the same profile, as macOS hands it a link or a Dock click; skipped where Chrome is not installed or may not start (`docs/testing/installed-browsers.md`), the Dock's cases on Linux and Linux's own case elsewhere (a probe) | 15 s; 30 s on the zoomed window's Dock case, which starts Chrome twice and watches the Dock for 3 s (virtual Mac 7.0 s to 7.6 s, 11.8 s on Chrome's first start) |
+| `src/main/host/chrome/chromeEngine.profiles.integration.test.ts` | the same Chrome, site and guard on fresh and kept profiles, and stand-in Chromes run by Node that are too old, end at their start or refuse to make a browser; every case is skipped where no test may start an installed browser (`docs/testing/installed-browsers.md`), and the cases that start the installed Chrome also where it is not installed (a probe) | 15 s, also on the wait, once the disk cache cases end, for the clean-up a Mac's Chrome starts as it exits (0.1 s to 0.3 s on a hosted Mac) |
 | `src/main/host/chrome/installedBrowserPolicy.integration.test.ts` | the installed Google Chrome under a real managed policy file that `sudo` writes in `/etc/opt/chrome/policies/managed`, a packed extension served from a local site, and the real connection guard; acts only on a throwaway GitHub-hosted Linux runner with `INFINITARY_INSTALLED_BROWSER_POLICY=1` (`installed-browser-policy.yml`), skipped everywhere else (a probe) | 90 s (the forced extension's install and the 30 s extension wait) |
 | `src/main/host/keychainProcess.integration.test.ts` | bundled native-reader orchestration in real child processes, with blocked-call stand-ins | 5 s default |
 | `src/main/faultSignals.integration.test.ts` | two Node children that load proper-lockfile and stop on a real trap instruction; one that freezes instead is ended at 5 s (not on Windows) | 10 s per case (Mac case about 0.1 s) |
@@ -701,7 +732,21 @@ pnpm exec vitest run --project integration --testTimeout=180000 --reporter=json 
 
 Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
 
-- Test cohorts (captain's A1, 2026-09-24; `docs/test-cohorts.md` is the one home): vitest runs three cohorts in five projects - `pure` (`src/shared`, one shared module cache), `unit`/`unit-isolated` (in memory, vitest's 5 s default) and `integration` (real git, pnpm and child processes: eight workers on Mac, four elsewhere, no more than memory holds, after the other two, each file stating a budget sized to its measured work), whose probes run as `probe` after it.
+- Test cohorts (captain's A1,
+  2026-09-24;
+  `docs/test-cohorts.md` is the one home):
+  vitest runs three cohorts in six projects - `pure` (`src/shared`,
+  one shared module cache),
+  `unit`/`unit-isolated` (in memory,
+  vitest's 5 s default) and `integration` (real git,
+  pnpm and child processes:
+  eight workers on Mac,
+  four elsewhere,
+  no more than memory holds,
+  after the other two,
+  each file stating a budget sized to its measured work),
+  whose largest files run one at a time as `integration-alone` and whose probes run as `probe`,
+  both after it.
   The integration list is ONE list, the exclusions of biome.json's unit-cohort override: that override runs `tests/lint/unit-cohort.grit` (no `child_process` or `timers/promises` import in a unit test, and none of the product's spawn-only modules, `workspace/git`, `sql/forkChildProcess`, `devices/ssh`, `devices/relay` and `devices/dnsSd`; type-only imports pass) and `vitest.config.ts` reads the same list.
   A new test that spawns fails `pnpm check` until it is listed there with a measured budget; never raise a unit test's timeout instead.
   `pnpm test --project <name> <files>` runs one cohort's files.

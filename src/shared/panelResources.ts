@@ -9,7 +9,7 @@ export const RESOURCE_DEMAND_RENEW_MS = 5_000;
 
 /**
  * What a panel is given for `computers.resources`: installed memory, the one
- * figure, Mac pressure, known disks and graphics use. The raw counts stay on the published reading and
+ * figure, memory pressure, known disks and graphics use. The raw counts stay on the published reading and
  * never reach a panel, so a panel cannot compute its own RAM used.
  */
 export function panelComputerResources(view: ComputerResourcesView): PanelComputerResources {

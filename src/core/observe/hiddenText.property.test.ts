@@ -84,6 +84,7 @@ const MARKS: readonly (readonly [RegExp, string])[] = [
   [KEY_FORMATS.slack, "[redacted token]"],
   [KEY_FORMATS.googleClientSecret, "[redacted api key]"],
   [KEY_FORMATS.googleApiKey, "[redacted api key]"],
+  [KEY_FORMATS.healthchecksPing, "[redacted api key]"],
 ];
 
 function replaced(text: string): string {

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-private-file-keeps-log",
+      "reason": "Repo rule only: the script that reproduces this project's bug reports on GitHub's machines keeps its command log when a reproduction holds a private file; nothing in the app changes."
+    }
+  ]
+}

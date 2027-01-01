@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "prompt-foot-page-fraction",
+      "reason": "The main message's foot now counts from the page's own height rather than the rounded window height, so at a Size that leaves part of a pixel in the page's height it stands exactly on the collapsed Activity and Tasks headers instead of up to one page pixel over their empty top edge; nothing a person can see changes."
+    }
+  ]
+}

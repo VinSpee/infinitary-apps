@@ -55,7 +55,7 @@ export function CustomAllowance({
           pace={meter.pace}
           {...(meter.resetText ? { resetText: meter.resetText } : {})}
           {...(meter.clock !== undefined ? { clockPercent: meter.clock } : {})}
-          stale={reading.kind === "stale"}
+          stale={meter.stale}
         />
       ))}
       {reading.verdict && (

@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "home-move-asks-a-silent-computer-again",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A move to another computer waits out a short silence",
+      "body": "When the computer your first mate is moving to stops answering while your started tasks move, Infinitary now says it is not answering and asks again for a minute. Before, the move stopped at once and could say that computer's system could not be read.",
+      "noPicture": "The change is one line of text under a move's step, shown only while the other computer is silent.",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    },
+    {
+      "id": "home-move-sets-the-old-record-aside",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A Windows PC your first mate moved off sets its old files aside",
+      "body": "After a move off a Windows PC, Infinitary now closes your first mate's old files before it sets them aside, and tries again when another program has one open. If one still cannot move, the window names it and offers Try again. No first mate starts there over the old files.",
+      "noPicture": "The notice is two lines of text and a button, shown only while another program holds a file.",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

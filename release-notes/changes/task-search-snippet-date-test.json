@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "task-search-snippet-date-test",
+      "reason": "The tasks search's snippet test closes its work on a fixed day in December, so it finds that closed work in every year. No shipped behavior changed."
+    }
+  ]
+}

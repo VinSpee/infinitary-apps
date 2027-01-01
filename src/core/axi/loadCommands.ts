@@ -3,7 +3,9 @@ import { RESOURCE_REFRESH_MS } from "@shared/resources";
 import { encode } from "@toon-format/toon";
 import { AxiError } from "axi-sdk-js";
 import type { JobStop } from "../jobs/jobManager";
+import type { DownloadRelay } from "../placed/downloadPresence";
 import type { LoadCancel, LoadClaim, LoadGroup, LoadPeak, LoadReceipt } from "../placed/loadLine";
+import { hostPlatform } from "../platform";
 import type { TaskAxiCli } from "./cli";
 import type { ChannelReply, IntegrationChannelAnswer } from "./protocol";
 
@@ -14,7 +16,8 @@ export type LoadOp =
   | "load.groups"
   | "load.cancel"
   | "load.peak"
-  | "load.own";
+  | "load.own"
+  | "load.pace";
 export type LoadConnection = {
   call: (
     command: string,
@@ -115,18 +118,51 @@ function programEnded(run: LoadRun): string[] {
   ];
 }
 
+/** What `--memory-mib` declares on a Windows computer, whose memory ceiling refuses by committed memory (docs/windows.md). */
+// i18n-exempt: command help served to a model in English
+const WINDOWS_MEMORY_HELP =
+  "On this Windows computer --memory-mib declares committed memory, all the run's programs allocate whether or not they touch it, not resident memory: Windows refuses a program memory once every task's programs together have committed the memory ceiling, so a run that declares too little can start and be refused halfway.";
+
+/** What `--download` does, and what it cannot slow (docs/paced-downloads.md). */
+// i18n-exempt: command help served to a model in English
+const DOWNLOAD_HELP =
+  "With --download alone the program starts at once, takes no place in the line and has no id to cancel: stop it as you stop any command of yours. While someone uses this computer it gives way to everything else on the link, and at least 256 KB a second stays its own; with nobody there it runs at full speed. It works through the proxy variables curl, wget, git, npm, pnpm, pip, uv, Go, Python and Hugging Face's tools read. Tart and a Docker image pull do not read them, and uploads are not slowed. Add --processors and --memory-mib when the program also needs those.";
+
+/** The help lines only a Windows computer adds; the command runs on the computer whose line it asks. */
+const windowsHelp = (): string[] => (hostPlatform() === "win32" ? [WINDOWS_MEMORY_HELP] : []);
+
 const MIB = 1024 ** 2;
 
 /**
  * The one line a run's wrapper prints on standard error when its program ends:
  * what the line measured beside what the caller declared, in the MiB the
  * declaration names. It reports only; the app never resizes a declaration.
+ * The figure counts the run's own process group alone, so the line names what
+ * that leaves out: a booted simulator's `launchd_sim` and a machine the
+ * system's launcher starts run in groups of their own, and the line's credit
+ * for memory outside the group stops at the declaration (docs/heavy-runs.md,
+ * "Capacity and pressure"), so a declaration sized from the figure alone would
+ * reserve nothing for them. Resident memory also leaves out what the system
+ * compressed or swapped out; a footprint peak and a committed one count it, so
+ * only the resident one names it.
  */
 export function peakLine(peak: LoadPeak): string {
   // i18n-exempt: part of the wrapper's answer served to a model in English
   const declared = `${Math.ceil(peak.demand.memoryBytes / MIB)} MiB declared`;
   // i18n-exempt: part of the wrapper's answer served to a model in English
   const every = `one every ${RESOURCE_REFRESH_MS / 1000} seconds`;
+  const leftOut =
+    peak.peakFootprint || peak.peakCommitted
+      ? // i18n-exempt: part of the wrapper's answer served to a model in English
+        "not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it; a later declaration of the same work must cover them too"
+      : // i18n-exempt: part of the wrapper's answer served to a model in English
+        "not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it, and memory the system compressed or swapped out; a later declaration of the same work must cover them too";
+  if (peak.peakCommitted && peak.peakBytes !== undefined)
+    // i18n-exempt: a line the crewmate's shell reads, served to a model in English
+    return withLeft(
+      peak,
+      `peak memory ${Math.ceil(peak.peakBytes / MIB)} MiB committed of ${declared} (the most the run's own process group had committed together, touched or not and any refused request included, which Windows counts against the memory ceiling; declare more than this for the same work, and more still if Windows refused it memory; work that needs more than the whole memory ceiling must use less); ${leftOut}`,
+    );
   const counted = peak.peakFootprint
     ? // i18n-exempt: part of the wrapper's answer served to a model in English
       "summed memory, graphics and compressed memory included,"
@@ -136,7 +172,12 @@ export function peakLine(peak: LoadPeak): string {
   const measured =
     peak.peakBytes === undefined || peak.readings === 0
       ? `peak memory not measured: the run ended before the line's first reading of it (${every}); ${declared}`
-      : `peak memory ${Math.ceil(peak.peakBytes / MIB)} MiB measured of ${declared} (${counted} of the run's processes, highest of ${peak.readings} ${peak.readings === 1 ? "reading" : "readings"}, ${every})`;
+      : `peak memory ${Math.ceil(peak.peakBytes / MIB)} MiB measured of ${declared} (${counted} of the run's own process group, highest of ${peak.readings} ${peak.readings === 1 ? "reading" : "readings"}, ${every}); ${leftOut}`;
+  return withLeft(peak, measured);
+}
+
+/** The peak line of a run whose program left processes running says so. */
+function withLeft(peak: LoadPeak, measured: string): string {
   // i18n-exempt: a line the crewmate's shell reads, served to a model in English
   return peak.ended
     ? measured
@@ -159,7 +200,7 @@ export function loadAxi(
     name: LOAD_COMMAND,
     // i18n-exempt: command help served to a model in English
     description:
-      "This task's declared heavy runs, in this computer's line. The line never kills, pauses or slows running work; only cancel stops a run, and only one of this task's own.",
+      "This task's declared heavy runs, in this computer's line. The line never kills, pauses or slows running work; cancel stops only a run of this task's own. A --download run gives way on the network while someone uses this computer. On a Mac about to run out of memory, Infinitary stops the largest crew program outside the line or at twice its declared memory.",
     version,
     connect,
     // i18n-exempt: served to the crew in English
@@ -170,7 +211,7 @@ export function loadAxi(
         await connection.call("load", "load.read", {}),
       ) as Partial<LoadSnapshot>;
       // i18n-exempt: command help served to a model in English
-      return `${encode(read)}\n${encode({ help: [...(read.runs ?? []).flatMap(programEnded), ...(read.scheduler === "off" ? [SCHEDULER_OFF_HELP] : []), `Use ${LOAD_COMMAND} run --processors <number> --memory-mib <number> -- <program> [arguments]`, "The caller declares the whole run's needs, including processes it starts outside its tree.", `Use ${LOAD_COMMAND} cancel <id> to stop one of this task's runs, waiting or running, or one of its background jobs whose start named this command, by that id; never stop a run by its command text or a process number.`] })}\n`;
+      return `${encode(read)}\n${encode({ help: [...(read.runs ?? []).flatMap(programEnded), ...(read.scheduler === "off" ? [SCHEDULER_OFF_HELP] : []), `Use ${LOAD_COMMAND} run --processors <number> --memory-mib <number> -- <program> [arguments]`, "The caller declares the whole run's needs, including processes it starts outside its tree.", `Use ${LOAD_COMMAND} run --download -- <program> [arguments] for a download of a few gigabytes. ${DOWNLOAD_HELP}`, ...windowsHelp(), `Use ${LOAD_COMMAND} cancel <id> to stop one of this task's runs, waiting or running, or one of its background jobs whose start named this command, by that id; never stop a run by its command text or a process number.`] })}\n`;
     },
     commands: {
       // i18n-exempt: command help served to a model in English
@@ -228,6 +269,21 @@ export function loadAxi(
         },
       },
       // i18n-exempt: command help served to a model in English
+      pace: {
+        usage: "pace",
+        description:
+          "The run wrapper's request as a --download program starts, for this computer's relay program and the folder it hears in whether someone is here. An answer with no relay runs the download at full speed.",
+        flags: {},
+        run: async (args, connection) => {
+          if (args.positional.length)
+            throw new AxiError("pace takes no arguments.", "VALIDATION_ERROR");
+          const { relay, folder } = answered(
+            await connection.call("pace", "load.pace", {}),
+          ) as DownloadRelay;
+          return `${relay ? `relay: ${relay}\n` : ""}folder: ${folder}\n`;
+        },
+      },
+      // i18n-exempt: command help served to a model in English
       groups: {
         usage: "groups",
         description:
@@ -277,10 +333,14 @@ export function loadAxi(
         },
       },
       run: {
-        usage: "run --processors <number> --memory-mib <number> -- <program> [arguments]",
-        description:
-          "Wait in this computer's line, which this task shows, then run the program with its original input, output, environment and exit status. Processors stay reserved until a complete reading covers verified launch, then measured load counts instead; memory growth stays reserved until the group exits. When the program ends, the wrapper's last line on standard error names the run's peak memory as the line measured it beside the declaration; a later declaration of the same work may use it.",
-        flags: { "--processors": "value", "--memory-mib": "value" },
+        usage:
+          "run [--download] [--processors <number> --memory-mib <number>] -- <program> [arguments]",
+        description: [
+          "Wait in this computer's line, which this task shows, then run the program with its original input, output, environment and exit status. Processors stay reserved until a complete reading covers verified launch, then measured load counts instead; memory growth stays reserved until the group exits. When the program ends, the wrapper's last line on standard error names the run's peak memory as the line measured it beside the declaration: the summed memory of the run's own process group, which on a Mac includes graphics and compressed memory and on Windows is what the group committed. That figure leaves out programs outside the group, such as a simulator the run boots or a virtual machine or container the system starts for it, and on Linux, memory the system compressed or swapped out, so a later declaration of the same work may start from it but must cover those too.",
+          DOWNLOAD_HELP,
+          ...windowsHelp(),
+        ].join(" "),
+        flags: { "--download": "switch", "--processors": "value", "--memory-mib": "value" },
         run: async () => {
           throw new AxiError(
             "Run this through the supplied infinitary-load-axi launcher.",

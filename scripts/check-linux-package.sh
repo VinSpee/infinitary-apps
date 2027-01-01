@@ -8,7 +8,8 @@
 #
 #   ubuntu-host  this runner's own Ubuntu: the Ubuntu package with apt, its
 #                AppArmor profile loaded and the system's restriction on
-#                user namespaces left on
+#                user namespaces left on; then the package is upgraded while
+#                it runs (scripts/linux-upgrade-case.sh)
 #   ubuntu       the Ubuntu package with apt in a clean container of IMAGE
 #   fedora       the Fedora package with dnf in a clean container of IMAGE
 #   opensuse     the Fedora package with zypper in a clean openSUSE container
@@ -403,6 +404,7 @@ case "$SYSTEM" in
     INFINITARY_INSTALLED_APP=/usr/bin/infinitary INFINITARY_INSTALLED_VERSION="$VERSION" \
       INFINITARY_INSTALLED_EVIDENCE="$EVIDENCE" INFINITARY_INSTALLED_SECRET_POLICY="$SECRET_POLICY" \
       CI=1 "${JOURNEY[@]}"
+    "$WORKSPACE/scripts/linux-upgrade-case.sh" "$DEB" "$EVIDENCE"
     ;;
   ubuntu)
     start_box

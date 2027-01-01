@@ -23,9 +23,10 @@ export function startLoadRun(
   program: string,
   argv: string[],
   env: NodeJS.ProcessEnv,
+  cwd = scratchDir("load-run-cwd-"),
 ): LoadRunProcess {
   const child = spawn(program, argv, {
-    cwd: scratchDir("load-run-cwd-"),
+    cwd,
     env: hostEnv({ INFINITARY_LOAD_HOLD: "", ...env }),
     stdio: ["ignore", "pipe", "pipe"],
   });

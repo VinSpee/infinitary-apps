@@ -3,13 +3,13 @@ import { writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { shellQuote } from "../../src/core/terminalStep/wrapper";
-import { containerRuntimeSchema, isGuest } from "../../src/shared/runsIn";
+import { containerRuntimeSchema, isGuest, WINDOWS_RUNTIMES } from "../../src/shared/runsIn";
 import { scratchDir } from "../helpers/scratchDirs";
 
 /** The runtime this computer has, as the journey's own shell reaches it: never through the app. */
-export const RUNTIME = containerRuntimeSchema.parse(
-  process.env.INFINITARY_CONTAINER_RUNTIME ?? "docker",
-);
+export const RUNTIME = containerRuntimeSchema
+  .exclude(WINDOWS_RUNTIMES)
+  .parse(process.env.INFINITARY_CONTAINER_RUNTIME ?? "docker");
 
 const GUEST = isGuest(RUNTIME);
 
@@ -89,3 +89,16 @@ export function mountCount(name: string): number {
   }[];
   return (found?.Mounts ?? found?.configuration?.mounts ?? []).length;
 }
+
+/** The files in a container's own folders that hold `text`, one to a line. */
+export const searchInside = (name: string, text: string): string =>
+  run(
+    "exec",
+    name,
+    "sh",
+    "-c",
+    // grep ends with 1 for finding nothing.
+    'grep -rslF -- "$1" /etc /home /opt /root /run /tmp /var /Users /private 2>/dev/null || [ $? -le 2 ]',
+    "search",
+    text,
+  );

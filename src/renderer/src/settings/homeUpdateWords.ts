@@ -93,9 +93,10 @@ const followsByItself = (follower: HomeFollower) =>
 /**
  * What Update confirms against: the open lines stay short however much runs
  * there - how many tasks finish what they are running first, how many
- * background jobs stop, the computers that follow, and that nothing undoes
- * it from here - and the names wait in `list`, shown on demand. A home from
- * before `jobsBy` names no jobs, only their count.
+ * background jobs stop, the computers that follow, the terminals open now
+ * by step and that nothing undoes it from here - and the names
+ * wait in `list`, shown on demand. A home from before `jobsBy` names no jobs,
+ * only their count.
  */
 export function homeUpdateConfirm(
   update: HomeUpdate,
@@ -125,6 +126,8 @@ export function homeUpdateConfirm(
         names: formatList(follow),
       }),
     );
+  const terminals = update.stops.terminals ?? [];
+  if (terminals.length > 0) lines.push(m.updateEndsTerminals({ names: formatList(terminals) }));
   lines.push(m.viewHomeUpdateConfirmNoUndo({ name }));
   const jobsBy = update.stops.jobsBy ?? [];
   return {

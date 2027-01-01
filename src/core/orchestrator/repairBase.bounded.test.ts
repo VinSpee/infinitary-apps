@@ -13,7 +13,7 @@ import { FakeForge } from "../../../tests/helpers/prCiHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
-import { withBatchVersions } from "../batches/branchVersions";
+import { withBatchVersions, withShownVersion } from "../batches/branchVersions";
 import type { MergeAuthorization } from "../storage/taskRecordTypes";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
@@ -515,8 +515,14 @@ const BATCHES = {
   "an earlier version of the open batch": "with its changes",
   "an early run's version, with its fix": "with its changes",
   "an ended batch's version, whose changes had all merged": "never",
+  "an ended batch's version, whose changes had all merged, on the change's own mark":
+    "with its changes",
   "an ended batch's version, with the changes it carried": "with its changes",
   "an ended batch's version, whose changes no record names": "never",
+  "a version of the waiting batch, with the changes it carried": "with its changes",
+  "a version of the waiting batch the record only names, on the change's own mark":
+    "with its changes",
+  "a version of the waiting batch the record only names": "never",
 } as const;
 
 /** The project in real git: main with two commits past where the release branch left it, and work on neither. */
@@ -569,6 +575,8 @@ function batchOf(
   };
   const recombined = { ...open, head: "recombined", members: [member("legend", "legend-head")] };
   const repairSet = { held: ["recombined"], members: [], sentBack: [] };
+  const line = [{ ...member(ownId, "own-head"), onBatch: { head: on, members: [carried] } }];
+  const marked = { ...EMPTY_BATCH_RECORD, line };
   switch (base) {
     case "a version the crewmate was told to rebuild on":
       return {
@@ -612,6 +620,15 @@ function batchOf(
       };
     case "an ended batch's version, whose changes had all merged":
       return { ...EMPTY_BATCH_RECORD, endedVersions: [{ head: on, at: 1, tasks: [] }] };
+    case "an ended batch's version, whose changes had all merged, on the change's own mark":
+      return { ...marked, endedVersions: [{ head: on, at: 1, tasks: [] }] };
+    case "a version of the waiting batch, with the changes it carried":
+      return withShownVersion(EMPTY_BATCH_RECORD, { head: on, members: [carried] }, 1);
+    // As once twenty newer tips showed: the pass that marked the change read what it carried.
+    case "a version of the waiting batch the record only names, on the change's own mark":
+      return withShownVersion(marked, { head: on, members: [] }, 1);
+    case "a version of the waiting batch the record only names":
+      return withShownVersion(EMPTY_BATCH_RECORD, { head: on, members: [] }, 1);
     case "an ended batch's version, with the changes it carried":
       return withBatchVersions({ ...EMPTY_BATCH_RECORD, open }, EMPTY_BATCH_RECORD, 1);
     // As a record saved before the app kept what an ended batch's version carried.
@@ -687,7 +704,7 @@ it.each(RIGORS)(
         );
     }
     expect(wrong.slice(0, 5)).toEqual([]);
-    expect(cases).toHaveLength(40);
+    expect(cases).toHaveLength(56);
   },
 );
 

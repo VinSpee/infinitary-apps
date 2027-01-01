@@ -44,9 +44,13 @@ export const gitStatus: Scenario =
     }
     const version = result.match(/git version \d+\.\d+\.\d+/)?.[0];
     const branch = result.match(/## [^\s"\\]+/)?.[0];
+    // Anything else is quoted by its first line, so a failure names what
+    // answered in git's place, such as a hook in the machine's managed Claude
+    // folder refusing the command (docs/e2e-contracts.md).
     const answer =
       version && branch
         ? `${version} on ${branch}`
-        : (result.match(/command not found|not found/)?.[0] ?? "nothing");
+        : (result.match(/command not found|not found/)?.[0] ??
+          (result.trim().split("\n")[0] || "nothing"));
     return { calls: [{ name: "report", args: { text: `${MOCK_GIT_REPORT_PREFIX} ${answer}.` } }] };
   };

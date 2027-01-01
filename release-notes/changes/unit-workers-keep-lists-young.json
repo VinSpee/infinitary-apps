@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unit-workers-keep-lists-young",
+      "reason": "Internal: this project's unit test workers turn off one guess of V8's that let parsed files pile up past a test file's share of memory, and one bounded test lets go of simulated states nothing reads. The app does not change."
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import {
   planCritiqueVerdictOf,
 } from "@shared/planCritique";
 import type { PlanPart } from "@shared/planParts";
+import { type PutOffUntil, savesToBacklog } from "@shared/putOff";
 import type { EmittedAction } from "../session/tools";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { PlanCritique, PlanCritiqueRun } from "../storage/taskRecordTypes";
@@ -73,8 +74,12 @@ export function planCardVersion(card: {
 /**
  * Whether a card is a ready plan its captain may have critiqued: an open
  * answer task's decision that is a plan (its task's shape, or parts it
- * declares), asks nothing more, is no design-only preview, and has exactly
- * one default and no host effect, so its one choice is the approval.
+ * declares), is no design-only preview, and has exactly one default and no
+ * host effect, so its one choice is the approval. Its Save and defer may put
+ * the plan back in the backlog (`savesToBacklog`); any other put-off is no
+ * ready plan's. Parts settle it whatever the planner declared in `asking`:
+ * pressing that default approves them and answers the card's question at
+ * once. With no parts, `asking` means the card only asks.
  */
 export function isReadyPlanCard(
   task: TaskRecord | undefined,
@@ -82,17 +87,28 @@ export function isReadyPlanCard(
     planParts?: readonly unknown[];
     asking?: boolean;
     designOnly?: boolean;
-    actions?: readonly { default?: boolean; effect?: unknown; care?: unknown; until?: unknown }[];
+    actions?: readonly {
+      default?: boolean;
+      effect?: unknown;
+      care?: unknown;
+      until?: PutOffUntil;
+    }[];
   },
 ): boolean {
   if (task?.kind !== "work" || TaskService.isClosed(task)) return false;
   if (deliverableOf(task) !== "answer" || task.shape?.kind === "review") return false;
-  if (task.shape?.kind !== "plan" && !card.planParts?.length) return false;
-  if (card.asking || card.designOnly) return false;
+  const parts = Boolean(card.planParts?.length);
+  if (task.shape?.kind !== "plan" && !parts) return false;
+  if (card.designOnly || (card.asking && !parts)) return false;
   const actions = card.actions ?? [];
   return (
     actions.filter((action) => action.default).length === 1 &&
-    !actions.some((action) => action.effect || action.care || action.until)
+    !actions.some(
+      (action) =>
+        action.effect ||
+        action.care ||
+        (action.until && (action.default || !savesToBacklog(action.until))),
+    )
   );
 }
 
@@ -118,7 +134,8 @@ function carriesCritique(critique: PlanCritique | undefined, cardId: string | un
  * A crewmate's card as it goes up, with the plan's Critique button and block
  * when it is a ready plan; its version is what the planner declared, read
  * before the host added anything. A critiqued card revised into anything
- * else, such as one that asks a question, still says what the critique found.
+ * else, such as one that only asks a question, still says what the critique
+ * found.
  */
 export function withPlanCritique<C extends { body: string; actions: EmittedAction[] }>(
   tasks: Tasks,
@@ -130,14 +147,25 @@ export function withPlanCritique<C extends { body: string; actions: EmittedActio
   const critique = planCritiqueOf(tasks.get(taskId));
   const ready = isReadyPlanCard(tasks.get(taskId), declared);
   if (!ready && !carriesCritique(critique, cardId)) return card;
-  return drawnWithCritique(card, critique?.run, planCardVersion(declared), ready);
+  const offered = ready ? { ...card, actions: withBuildSettings(declared, card.actions) } : card;
+  return drawnWithCritique(offered, critique?.run, planCardVersion(declared), ready);
+}
+
+/**
+ * The approval of a plan that declares parts, marked so its arrow opens the
+ * settings its builds start with (docs/task-graph.md, "Settings picked at
+ * approval"). A plan of steps alone files no build.
+ */
+function withBuildSettings(declared: PlanCardInput, actions: EmittedAction[]): EmittedAction[] {
+  if (!declared.planParts?.length) return actions;
+  return actions.map((action) => (action.default ? { ...action, builds: true as const } : action));
 }
 
 /**
  * Keep the plan card up now and its version, which the Critique press and
  * block read; a revision that is no ready plan any more takes `shown` back,
- * so nothing critiques a card that asks a question, and keeps `drawnOn`, so
- * the block stays and follows a critique still running.
+ * so nothing critiques a card that only asks a question, and keeps
+ * `drawnOn`, so the block stays and follows a critique still running.
  */
 export function keepPlanShown(
   tasks: Tasks,

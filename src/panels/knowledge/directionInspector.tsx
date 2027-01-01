@@ -1,10 +1,51 @@
-import type { PanelKnowledgeDirectionRead } from "@infinitary/contracts";
+import type { PanelKnowledgeDirection, PanelKnowledgeDirectionRead } from "@infinitary/contracts";
 import { Button, focusWithRing } from "@infinitary/ui";
 import { AskButton, Block, Words } from "./inspector";
 import { Pager } from "./lists";
 import * as m from "./messages.generated";
 import type { Section } from "./place";
-import { directionHeard, directionOrigin, directionScopeName, OP_WORDS, whenOf } from "./words";
+import {
+  directionConfirmed,
+  directionHeard,
+  directionOrigin,
+  directionScopeName,
+  directionWaiting,
+  heardOnConfirmingCard,
+  OP_WORDS,
+  whenOf,
+} from "./words";
+
+/** A direction's words before and after a change, each under its own name. */
+function OldAndNew({ from, to }: { from: string; to: string }) {
+  return (
+    <>
+      <p className="fm-kb-note">{m.knowledgePanelOldWords()}</p>
+      <p data-knowledge-direction-words="old">
+        <Words text={from} />
+      </p>
+      <p className="fm-kb-note">{m.knowledgePanelNewWords()}</p>
+      <p data-knowledge-direction-words="new">
+        <Words text={to} />
+      </p>
+    </>
+  );
+}
+
+/** What a card asks about the direction, and the words and reach a yes would save. */
+function Waiting({ note }: { note: PanelKnowledgeDirection }) {
+  const { waiting } = note;
+  if (!waiting) return null;
+  const { text, scope, scopeName = "" } = waiting;
+  return (
+    <Block title={m.knowledgePanelWaitingTitle()}>
+      <p data-knowledge-direction-waiting={waiting.kind}>{directionWaiting(waiting)}</p>
+      {text !== undefined && text !== note.text ? <OldAndNew from={note.text} to={text} /> : null}
+      {scope !== undefined && scope !== note.scope ? (
+        <p>{m.knowledgePanelWaitingReach({ reach: directionScopeName({ scope, scopeName }) })}</p>
+      ) : null}
+    </Block>
+  );
+}
 
 export function DirectionInspector({
   read,
@@ -97,19 +138,33 @@ export function DirectionInspector({
       <div className="fm-kb-section" role="tabpanel" data-knowledge-section-body={tab}>
         {tab === "overview" ? (
           <>
+            <Waiting note={note} />
+            <Block title={m.knowledgePanelConfirmTitle()}>
+              <p
+                data-knowledge-direction-confirmed={
+                  note.paused === undefined ? (note.confirmed?.from ?? "none") : "paused"
+                }
+              >
+                {note.paused === undefined
+                  ? directionConfirmed(note.confirmed)
+                  : m.knowledgePanelPaused({ when: whenOf(note.paused) })}
+              </p>
+            </Block>
             <Block title={m.knowledgePanelAppliesTo()}>
               <p>{directionScopeName(note)}</p>
-              <p className="fm-kb-count">{note.scope}</p>
+              <p className="fm-kb-id">{note.scope}</p>
             </Block>
             <Block title={m.knowledgePanelRecordedOrigin()}>
               <p>{directionOrigin(note.origin)}</p>
-              <p className="fm-kb-count">{note.origin}</p>
+              <p className="fm-kb-id">{note.origin}</p>
             </Block>
-            <Block title={m.knowledgePanelHeardTitle()}>
-              <p data-knowledge-direction-heard={note.heard?.from ?? "none"}>
-                {directionHeard(note.heard)}
-              </p>
-            </Block>
+            {note.paused === undefined && heardOnConfirmingCard(note) ? null : (
+              <Block title={m.knowledgePanelHeardTitle()}>
+                <p data-knowledge-direction-heard={note.heard?.from ?? "none"}>
+                  {directionHeard(note.heard)}
+                </p>
+              </Block>
+            )}
             <p className="fm-kb-note">{m.knowledgePanelDirectionNote()}</p>
             <p className="fm-kb-count">
               {m.knowledgePanelDirectionDates({
@@ -117,7 +172,7 @@ export function DirectionInspector({
                 updated: whenOf(note.updatedAt),
               })}
             </p>
-            <p className="fm-kb-count">{`d:${note.id}`}</p>
+            <p className="fm-kb-id">{`d:${note.id}`}</p>
           </>
         ) : (
           <>
@@ -143,12 +198,23 @@ export function DirectionInspector({
                   })}
                 </div>
                 <p>{directionOrigin(revision.origin)}</p>
-                <p data-knowledge-direction-heard={revision.heard?.from ?? "none"}>
-                  {directionHeard(revision.heard)}
-                </p>
-                <p>
-                  <Words text={revision.text ?? m.knowledgePanelDirectionRetiredRevision()} />
-                </p>
+                {revision.op === "retire" ? null : (
+                  <p data-knowledge-direction-confirmed={revision.confirmed?.from ?? "none"}>
+                    {directionConfirmed(revision.confirmed)}
+                  </p>
+                )}
+                {revision.op !== "retire" && heardOnConfirmingCard(revision) ? null : (
+                  <p data-knowledge-direction-heard={revision.heard?.from ?? "none"}>
+                    {directionHeard(revision.heard)}
+                  </p>
+                )}
+                {revision.was === undefined ? (
+                  <p>
+                    <Words text={revision.text ?? m.knowledgePanelDirectionRetiredRevision()} />
+                  </p>
+                ) : (
+                  <OldAndNew from={revision.was} to={revision.text} />
+                )}
                 <p className="fm-kb-note">
                   <Words text={revision.evidence} />
                 </p>

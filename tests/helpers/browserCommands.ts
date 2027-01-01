@@ -16,10 +16,16 @@ import type {
   WordGesture,
 } from "./browserProvided";
 import { GRADES_BUDGETS } from "./budgets";
-import { firstmateIdleReadings, layoutReadings, pressOnNewPicture } from "./journeyHelperPages";
+import {
+  firstmateIdleReadings,
+  keyOnMarkedOff,
+  layoutReadings,
+  pressOnNewPicture,
+} from "./journeyHelperPages";
 import { processorShare } from "./loadClock";
 import { pageGuardCopies } from "./pageGuardCopies";
 import { pageGuardHolds } from "./pageGuardHolds";
+import { pageGuardLeaves } from "./pageGuardLeaves";
 import { pageGuardCaptures, pageGuardMedia } from "./pageGuardMedia";
 import { pageGuardPasskeys } from "./pageGuardPasskeys";
 import { pageGuardReads } from "./pageGuardReads";
@@ -683,7 +689,7 @@ const secretCommandCards: BrowserCommand<[argv: string[]], Promise<SecretCommand
   };
   const asked = row("report", "Build the weekly report", "Collect this week's usage", argv);
   const short = row("upload", "Upload the build", "Upload tonight's build", ["sh", "upload.sh"]);
-  const buttons = { task: true, always: true };
+  const buttons = { task: true, project: true, always: true };
   return {
     one: secretApprovalBody(asked.use, asked.ask, [secret], undefined, true),
     rows: secretRowsBody([asked, short], [secret], undefined, "here", [], buttons, false),
@@ -724,8 +730,10 @@ export const browserCommands = {
   layoutReadings,
   firstmateIdleReadings,
   pressOnNewPicture,
+  keyOnMarkedOff,
   pageGuardCopies,
   pageGuardHolds,
+  pageGuardLeaves,
   pageGuardCaptures,
   pageGuardMedia,
   pageGuardPasskeys,

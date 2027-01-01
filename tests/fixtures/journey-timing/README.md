@@ -24,3 +24,8 @@ The overflow job `130197735864` (23:15:05–23:17:47 UTC) is the report's job; i
 `jobs` projects the nine journey jobs of the attempt's job list to the fields the timing reader reads, keeping only the two timing steps of each.
 `runs` holds two entries of the batch workflow's run list from the same hour: an outside contributor's pull request, its owner renamed `contributor`, and the passing run.
 `hosted-request.json` lists the 177 journeys journey request run [47068477973](https://github.com/infinitary-labs/infinitary-apps/actions/runs/47068477973) named, read from its `journey-placement` artifact; its serial part ran 49 minutes beside four parallel parts of 9 to 11.
+
+`wide-branch-check.json` holds the times behind branch check run [53042515234](https://github.com/infinitary-labs/infinitary/actions/runs/53042515234), whose chooser could not read the newest passing batch's jobs and placed 603 journeys, 117 of them edited, in five parts.
+`batch` is each journey's hosted time in milliseconds in that batch, run [53011739068](https://github.com/infinitary-labs/infinitary/actions/runs/53011739068), for all 706 journeys, summed from the compact reports its groups kept.
+`verify` is each journey's Mac time in milliseconds in verify run [51196063016](https://github.com/infinitary-labs/infinitary/actions/runs/51196063016), which the chooser read, for the 577 journeys it had run that the batch also holds.
+`edited` lists the journeys the change edited and `unrequested` the 103 journeys of the batch it did not select.

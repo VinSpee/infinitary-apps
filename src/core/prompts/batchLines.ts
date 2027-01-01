@@ -299,11 +299,13 @@ function stateWords(open: Open, host: (said: string) => string): string {
     const since = `Held since ${when(hold.at)}: `;
     if (hold.reason === "rules") return `${since}the project's branch rules refuse the merge.`;
     if (hold.reason === "merge-way")
-      return hold.unconfirmed
-        ? `${since}the merge was not confirmed where the project lives, and the pull request is still open.`
-        : hold.detail
-          ? `${since}the merge was refused: ${host(hold.detail)}`
-          : `${since}the project's merge settings refuse this way to merge.`;
+      return hold.mergedUnknown
+        ? `${since}its pull request merged at a version the app does not know, so which changes went in is not known. app_change project-batch-answer try-again puts its changes back in line for a new pull request.`
+        : hold.unconfirmed
+          ? `${since}the merge was not confirmed where the project lives, and the pull request is still open.`
+          : hold.detail
+            ? `${since}the merge was refused: ${host(hold.detail)}`
+            : `${since}the project's merge settings refuse this way to merge.`;
     const { failed, cancelled, unknown, first } = redChecks(
       hold.checks,
       hold.cancelled,

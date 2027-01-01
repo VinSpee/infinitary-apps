@@ -4,10 +4,17 @@ import { createApi } from "./api";
 import { readableRequest } from "./readableRequest";
 
 // A card's Save shows its refusal in the file's row, as act and reply show theirs (INF-3757).
-const channels = ["inf:cards:act", "inf:cards:reply", "inf:cards:save-file"] as const;
+// A task's press shows its refusal on the row or record it was made from, in the home's words.
+const channels = [
+  "inf:cards:act",
+  "inf:cards:reply",
+  "inf:cards:save-file",
+  "inf:task:pin",
+] as const;
 const FALLBACKS = {
   "inf:cards:act": /^Could not use this choice\. Please try again\.$/,
   "inf:cards:reply": /^Could not send this reply\. Please try again\.$/,
+  "inf:task:pin": /^Could not apply this change\. Please try again\.$/,
   "inf:cards:save-file": /^Could not save this file\. Please try again\.$/,
 } as const;
 
@@ -167,9 +174,9 @@ describe("inf:accounts:custom:address", () => {
   });
 });
 
-// The approved plan for instant presses in Settings: a refusal puts the control back with the home's
-// words beside it. Each of these is a press whose refusal Settings shows as it came.
-describe("a refused Settings press says the home's own words", () => {
+// The approved plan for instant presses: a refusal puts the control back with the home's words beside
+// it. Each of these is a press whose refusal the window shows as it came.
+describe("a refused press says the home's own words", () => {
   const REFUSAL = "Studio is out of reach, so nothing was sent.";
   const api = createApi(
     {
@@ -185,13 +192,16 @@ describe("a refused Settings press says the home's own words", () => {
     app,
     automation,
     browser,
+    cardLinks,
     devices,
     forges,
     integrations,
     models,
+    plugins: { personal: panels },
     projects,
     settings,
     update,
+    voice,
   } = api;
   it.each<[string, () => Promise<unknown>]>([
     ["a sign-in on another computer", () => forges.signIn("github.com", "studio")],
@@ -237,6 +247,18 @@ describe("a refused Settings press says the home's own words", () => {
     ["the inbox's link", () => integrations.linkInbox()],
     ["the sign-in page", () => integrations.openSignInPage()],
     ["a sign-in's cancel", () => integrations.cancelSignIn()],
+    ["a task browser's Stop", () => browser.stop("task")],
+    ["a task browser's Open again", () => browser.reopen("task")],
+    ["End on another device's call", () => voice.callEnd("call")],
+    ["a stopped panel's Try again", () => panels.retry("growth")],
+    ["a paused panel's Update", () => panels.update("growth")],
+    ["a panel's Allow", () => panels.allow("growth")],
+    ["a failing panel's Ask the first mate", () => panels.askFirstmate("growth")],
+    ["a panel's Ask again", () => panels.askAgain("growth", "github", "list")],
+    ["the share panel's posts switch", () => cardLinks.postSwitch(true)],
+    ["the share panel's Show decision", () => cardLinks.showDecision("link", true)],
+    ["Remove on a reader's note", () => cardLinks.removeNote("card", "note")],
+    ["Pause all automations", () => automation.pauseAll()],
   ])("%s", async (_press, ask) => {
     await expect(ask()).rejects.toMatchObject({ message: REFUSAL });
   });

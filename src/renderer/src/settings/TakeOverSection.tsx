@@ -1,4 +1,5 @@
 import type { SteppedDown, TakeOverOffer } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { useState } from "react";
 import { Button } from "../design";
@@ -395,7 +396,9 @@ export function SteppedDownNote({ steppedDown, now }: { steppedDown: SteppedDown
               <span className="fm-devices-text">
                 <span className="fm-devices-name">{line.task}</span>
                 <span className="fm-devices-detail">
-                  {line.text} · {joinedWhen(line.at, now)}
+                  {line.text}
+                  {FACT_GAP}
+                  {joinedWhen(line.at, now)}
                 </span>
               </span>
             </div>

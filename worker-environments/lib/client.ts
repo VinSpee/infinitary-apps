@@ -24,6 +24,32 @@ export type DriverCommand = {
   env: Readonly<Record<string, string | undefined>>;
 };
 
+/** One program to start, with what it needs beyond the driver's environment. */
+export type Launch = {
+  command: string;
+  args: readonly string[];
+  env: Readonly<Record<string, string>>;
+};
+
+/** Says how one command starts inside, for right before it does. */
+export type Launcher = (
+  command: readonly string[],
+  values: Readonly<Record<string, string>>,
+) => Launch;
+
+/**
+ * An exec face that is called instead of started: it says which program runs
+ * a command, and afterwards whose failure its end was. For a host that can
+ * start no program of the driver's, or whose system would leave the command
+ * running once that program was ended.
+ */
+export type ExecFace = {
+  /** Fails when the driver has no such environment. */
+  open(id: string): Promise<Launcher>;
+  /** `launch` is what started the command that ended so. */
+  failure(id: string, code: number | null, launch: Launch): Promise<Failure | undefined>;
+};
+
 type Waiting = { method: Method; resolve(result: never): void; reject(error: Error): void };
 
 /** One running serve face. A driver that ends or breaks the contract fails every call it still owes. */
@@ -181,6 +207,17 @@ export async function startExec(
     stdio,
     windowsHide: true,
   });
+  return watched(child, async () => {
+    const text = await readFile(file, "utf8").catch(() => undefined);
+    await rm(folder, { recursive: true, force: true });
+    return text ? failureIn(text) : undefined;
+  });
+}
+
+function watched(
+  child: ChildProcess,
+  failureAfter: (code: number | null) => Promise<Failure | undefined>,
+): Exec {
   let unstarted: Failure | undefined;
   child.once("error", (error) => {
     const message = `the driver did not start: ${error.message}`;
@@ -189,11 +226,37 @@ export async function startExec(
   const ended = new Promise<ExecEnd>((resolve) => {
     // A child that never started still closes, with a negative code.
     child.once("close", async (code, signal) => {
-      const text = await readFile(file, "utf8").catch(() => undefined);
-      await rm(folder, { recursive: true, force: true });
-      const failure = unstarted ?? (text ? failureIn(text) : undefined);
+      const told = await failureAfter(code);
+      const failure = unstarted ?? told;
       resolve({ code: unstarted ? null : code, signal, ...(failure && { failure }) });
     });
   });
   return { child, ended };
+}
+
+/** `startExec` through a face that is called. `env` is the environment every driver program gets. */
+export async function startThrough(
+  face: ExecFace,
+  env: DriverCommand["env"],
+  id: string,
+  command: readonly string[],
+  values: ExecValues = {},
+  stdio: StdioOptions = "pipe",
+): Promise<Exec> {
+  const launcher = await face.open(id);
+  // No await from here, for `startExec`'s reason.
+  const launch = launcher(command, typeof values === "function" ? values() : values);
+  const child = spawn(launch.command, launch.args, {
+    env: { ...env, ...launch.env },
+    stdio,
+    windowsHide: true,
+  });
+  let asked = false;
+  const kill = child.kill.bind(child);
+  child.kill = (signal) => {
+    asked = true;
+    return kill(signal);
+  };
+  // An end its own caller asked for is no failure of the driver's.
+  return watched(child, async (code) => (asked ? undefined : face.failure(id, code, launch)));
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "leave-beside-test-waits-for-link",
+      "reason": "Test-only repair: the test of Leave after joining from beside a command's first mate waits for the open link before it leaves, so its check that the other computer's list is empty no longer depends on timing; nothing in the app changes."
+    }
+  ]
+}

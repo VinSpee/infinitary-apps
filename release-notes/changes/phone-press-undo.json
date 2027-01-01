@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "phone-press-undo",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Undo a choice on a card for 4 seconds on your phone",
+      "body": "Tapped the wrong button on a card? On iPhone, iPad and Android, Undo now stands where the card count was for 4 seconds, and nothing is sent until they are up. Tap it, and the same card is back with your note, picks and photos. It works with Swipe to decide on or off. Leaving the app sends your choice at once.",
+      "picture": {
+        "dark": "phone-press-undo-dark.webp",
+        "light": "phone-press-undo-light.webp",
+        "alt": "Undo with a ring showing the time left, between the two arrows at the foot of the next card on a phone"
+      },
+      "docsSite": ["iphone-and-ipad"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

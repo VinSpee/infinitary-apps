@@ -20,7 +20,19 @@ import { MergeSigner } from "./workspace/signedMerge";
  * helper of its own.
  */
 
-const BASH = process.platform === "win32" ? windowsBash() : "bash";
+const windows = process.platform === "win32";
+const BASH = windows ? windowsBash() : "bash";
+
+/**
+ * How long one program may run before it is ended. A hosted Windows machine starts Git for
+ * Windows' own programs slowly the first time: on ten fresh machines the first git case took
+ * 1 to 5.1 s, and under 0.5 s when run again on the same one. Windows has no disk-wait counter
+ * for the load clock to leave such a wait out of a test's limit
+ * (docs/testing/flush-heavy-tests.md). A program that waits on a window still fails its case,
+ * by what it said once it is ended.
+ */
+const PROGRAM_MS = windows ? 90_000 : 30_000;
+if (windows) vi.setConfig({ testTimeout: PROGRAM_MS + 30_000 });
 
 let work: string;
 let askpass: string;
@@ -50,7 +62,7 @@ function run(program: string, args: readonly string[], env: NodeJS.ProcessEnv) {
     const child = execFile(
       program,
       [...args],
-      { cwd: work, env, timeout: 30_000, detached: true } as Parameters<typeof execFile>[2],
+      { cwd: work, env, timeout: PROGRAM_MS, detached: true } as Parameters<typeof execFile>[2],
       (error, _stdout, stderr) =>
         resolve({
           failed: error !== null,

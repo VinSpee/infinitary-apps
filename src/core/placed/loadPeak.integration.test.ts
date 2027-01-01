@@ -181,6 +181,11 @@ const COUNTED =
   process.platform === "darwin"
     ? "summed memory, graphics and compressed memory included,"
     : "summed resident memory";
+/** What the end line names as left out: compressed or swapped memory only where resident memory is read. */
+const LEFT_OUT =
+  process.platform === "darwin"
+    ? "not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it; a later declaration of the same work must cover them too"
+    : "not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it, and memory the system compressed or swapped out; a later declaration of the same work must cover them too";
 
 describe("a declared run's end line", () => {
   it("prints the measured peak after the program's output, as the release entry writes it", async () => {
@@ -196,7 +201,7 @@ describe("a declared run's end line", () => {
     expect(peakMiB).toBeGreaterThanOrEqual(300);
     expect(program.errors()).toMatch(
       new RegExp(
-        `peak memory ${peakMiB} MiB measured of 1024 MiB declared \\(${COUNTED} of the run's processes, highest of ${release?.readings} readings?, one every 2 seconds\\)\\n$`,
+        `peak memory ${peakMiB} MiB measured of 1024 MiB declared \\(${COUNTED} of the run's own process group, highest of ${release?.readings} readings?, one every 2 seconds\\); ${LEFT_OUT}\\n$`,
       ),
     );
   });
@@ -208,7 +213,7 @@ describe("a declared run's end line", () => {
     expect(release?.readings).toBeGreaterThan(0);
     expect(errors).toMatch(
       new RegExp(
-        `^${ENDED}peak memory ${Math.ceil((release?.peakBytes ?? 0) / MIB)} MiB measured of 1024 MiB declared \\(${COUNTED} of the run's processes, highest of ${release?.readings} readings?, one every 2 seconds\\)\\n$`,
+        `^${ENDED}peak memory ${Math.ceil((release?.peakBytes ?? 0) / MIB)} MiB measured of 1024 MiB declared \\(${COUNTED} of the run's own process group, highest of ${release?.readings} readings?, one every 2 seconds\\); ${LEFT_OUT}\\n$`,
       ),
     );
   });

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "hook-path-letter-case",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A hook keeps its files' copies in any letter case of the path",
+      "body": "On a Windows PC, and on a Mac whose disk ignores letter case, a hook could name a file in your home or project folder in another letter case, such as c:\\users\\sam for C:\\Users\\Sam. Settings → General → Hooks then listed no file for it, and the hook ran whatever that file held later. Such a hook now follows the same rule as any other: its script runs from the copy kept when you turned it on, and a program that changed stops the call. If you already turned on a hook like this, it shows Changed and runs its files as they are until you press Turn on again.",
+      "noPicture": "The Hooks list shows such a hook's files with the words and layout it already has.",
+      "noDocsSite": "The docs site describes the Hooks list and its states; it does not describe how a hook's command writes a path.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

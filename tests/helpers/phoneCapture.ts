@@ -1,6 +1,5 @@
 import { readFileSync } from "node:fs";
 import type { Core } from "@core/index";
-import { allowSimulatorMicrophone } from "./simulatorMicrophone";
 
 /** Standard web code that runs unchanged as a website, as a desktop card and here (tests/e2e/card-capture.spec.ts). */
 const PAGE = readFileSync(new URL("../e2e/scenarios/capture-page.html", import.meta.url), "utf8");
@@ -95,7 +94,6 @@ export function phoneCapture(core: Core, cardRequests: { channel: string; args: 
     async command(command: string): Promise<unknown> {
       switch (command) {
         case "POST capture-cards": {
-          allowSimulatorMicrophone();
           for (const card of core.services.supervisor.cards.snapshot())
             await core.dispatch(
               card.noteDone && !card.noteDone.closesTask

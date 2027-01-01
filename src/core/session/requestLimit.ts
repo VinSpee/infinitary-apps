@@ -31,15 +31,19 @@ export type LimitedRequest = OpenRequest & {
 type Running = OpenRequest & {
   touched: number;
   limited: Promise<never>;
+  /** Its work goes on to its end past the limit (`RequestsToTheirEnd`). */
+  goesOn?: true;
 };
 
-const current = new AsyncLocalStorage<{
+type Current = {
   step(step: string): void;
   touch(): void;
   /** Aborted when the home gives up on the work, so late work stops where it can. */
   signal: AbortSignal;
   running?: Running;
-}>();
+};
+
+const current = new AsyncLocalStorage<Current>();
 
 /**
  * Names the step the current crewmate request is at; naming one is progress.
@@ -128,8 +132,16 @@ export function outsideRequest<T>(work: () => T): T {
   return current.exit(work);
 }
 
-/** What the crewmate hears when the home gives up on a request. */
-export function limitText(channel: ToolRequest, tool: string, step: string): string {
+/**
+ * What the crewmate hears when the home gives up on a request; `goesOn` when
+ * the work behind it runs to its end and that end is told (`RequestsToTheirEnd`).
+ */
+export function limitText(
+  channel: ToolRequest,
+  tool: string,
+  step: string,
+  goesOn = false,
+): string {
   const minutes = REQUEST_QUIET_MS / 60_000;
   // i18n-exempt: an answer served to the crewmate's tool, not shown to a person
   if (workRequests[channel].effect === "read")
@@ -139,8 +151,86 @@ export function limitText(channel: ToolRequest, tool: string, step: string): str
     "updating this task",
     "the change may already be recorded",
   ];
+  if (goesOn)
+    // i18n-exempt: an answer served to the crewmate's tool, not shown to a person
+    return `${HOME.The} had no progress for ${minutes} minutes while ${action} (its last step: ${step}), so it stopped waiting, but the work goes on there. A message tells you how it ended, within ${WORK_END_MS / 60_000} minutes of your call, so do not send this call again before then. If none has come by then, that computer may have restarted: ${changeRecoveryCheck(channel)}`;
   // i18n-exempt: an answer served to the crewmate's tool, not shown to a person
   return `${HOME.The} had no progress for ${minutes} minutes while ${action} (its last step: ${step}), so ${result}. ${changeRecoveryCheck(channel)}`;
+}
+
+/**
+ * How long work that outlives its request may take in all. A branch of this
+ * project's size once took 34 minutes to arrive, and work that never ends
+ * would leave its crewmate waiting for word.
+ */
+export const WORK_END_MS = 60 * 60_000;
+
+/** How work that outlived its request ended. */
+export type LateEnd<T> = { value: T } | { error: unknown };
+
+/**
+ * Requests whose work runs to its end though the home stops waiting for it
+ * (docs/helper/repair-ends-late.md). Aborting it as other late work is would
+ * lose what the crewmate declared and tell nobody. `late` hears the end once,
+ * only when every request that asked was already answered at its limit. The
+ * same `key` asked again meanwhile waits on the work that runs: a second run
+ * could be refused for what the first one records.
+ */
+export class RequestsToTheirEnd<T> {
+  private readonly going = new Map<string, { asking: Set<Current>; end: Promise<T> }>();
+
+  run(key: string, work: () => Promise<T>, late: (end: LateEnd<T>) => void): Promise<T> {
+    const request = current.getStore();
+    if (!request?.running) return work();
+    request.running.goesOn = true;
+    const going = this.going.get(key);
+    if (going) {
+      going.asking.add(request);
+      return going.end;
+    }
+    const asking = new Set([request]);
+    const abort = new AbortController();
+    let giveUp: (error: Error) => void = () => undefined;
+    const limited = new Promise<never>((_resolve, reject) => {
+      giveUp = reject;
+    });
+    limited.catch(() => undefined);
+    let last = request.running.step;
+    const cancel = scheduleTimeout(WORK_END_MS, () => {
+      // i18n-exempt: an answer served to the crewmate's tool, not shown to a person
+      const said = new Error(`it had not ended after ${WORK_END_MS / 60_000} minutes, at ${last}`);
+      giveUp(said);
+      abort.abort(said);
+    });
+    const end = Promise.race([
+      current.run(
+        {
+          running: { ...request.running, limited },
+          signal: abort.signal,
+          step: (step) => {
+            last = step;
+            for (const one of asking) one.step(step);
+          },
+          touch: () => {
+            for (const one of asking) one.touch();
+          },
+        },
+        work,
+      ),
+      limited,
+    ]);
+    this.going.set(key, { asking, end });
+    const ended = (how: LateEnd<T>) => {
+      cancel();
+      this.going.delete(key);
+      if ([...asking].every((one) => one.signal.aborted)) late(how);
+    };
+    end.then(
+      (value) => ended({ value }),
+      (error: unknown) => ended({ error }),
+    );
+    return end;
+  }
 }
 
 function scheduleTimeout(ms: number, run: () => void): () => void {
@@ -216,7 +306,7 @@ export class RequestLimit {
         hit = true;
         const again = this.limitedLast.get(taskId) === tool;
         this.limitedLast.set(taskId, tool);
-        const said = new Error(limitText(channel, tool, running.step));
+        const said = new Error(limitText(channel, tool, running.step, running.goesOn));
         fail(said);
         abort.abort(said);
         this.options.onLimit({
@@ -230,7 +320,7 @@ export class RequestLimit {
       });
     };
     arm(REQUEST_QUIET_MS);
-    const store = {
+    const store: Current = {
       running,
       signal: abort.signal,
       step: (step: string) => {

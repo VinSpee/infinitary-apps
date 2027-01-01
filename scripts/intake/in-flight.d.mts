@@ -3,11 +3,13 @@ export type TaskAnswer = Record<string, unknown>;
 export type Quiet = { number: number; holder: number | null; review: boolean; since: number };
 /** The crew's reviews of outside pull requests: those open, and when the others ended. */
 export type Reviews = { live: number[]; ended: Record<number, number> };
-/** One row of the record's lists, reads, rounds, finished steps and reviews; times in milliseconds, null while a review is open. */
+/** One row of the record's lists, reads, rounds, finished steps, steps that merged or were dropped (`ended`) and reviews; times in milliseconds, null while a review is open. */
 export type RoundRow = {
-  step: "list" | "read" | "round" | "finished" | "review";
+  step: "list" | "read" | "round" | "finished" | "ended" | "review";
   at: number | null;
   key: string;
+  /** A list's, read's or round's own status. */
+  status?: string | null;
   goal?: string | null;
   said_at?: number | null;
   line?: string | null;
@@ -39,3 +41,7 @@ export type TaskRow = { key: string; status: string; title: string; waiting?: st
 export function waitingRows(answers: Record<string, TaskAnswer | unknown[]>, file: string): { rows: TaskRow[]; read?: { file: string; command: string } };
 export function inFlightFrom(answers: Record<string, TaskAnswer>, options?: { newsSince?: string | null; waitingTasks?: boolean; markings?: boolean; rounds?: boolean; accepted?: number[] | null }): InFlight;
 export function readTaskAnswers(dir: string): Record<string, TaskAnswer>;
+/** How much earlier a list or a round counts as started, since the record's clock and GitHub's differ. */
+export const CLOCK_MARGIN: number;
+export function rowsAnswer(dir: string, file: string): { rows: Record<string, unknown>[] | null };
+export function savedRounds(dir: string): RoundRow[] | null;

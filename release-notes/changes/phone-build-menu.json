@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "phone-build-menu",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Choose a plan's settings from your phone",
+      "body": "On iPhone, iPad and Android, the main button of a plan that lists its tasks now carries the small arrow it has on your computer. Tap it, or hold the button, to set which computer and model the tasks run on, when they start, their priority, and whether they merge on their own. What you pick shows in one line above the buttons and starts nothing until you press. A pick made on one device shows on the others. On an iPad keyboard, Option-Command-1 opens the menu.",
+      "picture": {
+        "dark": "phone-build-menu-dark.webp",
+        "light": "phone-build-menu-light.webp",
+        "alt": "A plan card on a phone whose approve button has its settings menu open, with a row each for start, model, priority and merging, where high priority and merging on its own are picked"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "refused-codex-sign-in-asks-again",
+      "kind": "fix",
+      "title": "A ChatGPT sign-in that ended asks you to sign in again",
+      "body": "When ChatGPT stops accepting your Codex sign-in, your first mate and its tasks now stop on a card that asks you to sign in again, or to move to another connected subscription. Before, your first mate offered only Retry, and tasks kept retrying the ended sign-in for hours. When ChatGPT, OpenRouter or a custom connection gives its own reason for another failure, your first mate's problem card now shows it.",
+      "area": "subscriptions",
+      "noPicture": "The card is the one other lost sign-ins already show; only when it appears changes.",
+      "noDocsSite": "The troubleshooting page already describes this card and what to press; this fix makes it appear for ChatGPT too.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

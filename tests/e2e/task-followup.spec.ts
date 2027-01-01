@@ -47,7 +47,14 @@ const REPORTED_ON_TASK = (() => {
   const crewmate = "crewmate-named-here";
   const task = "task-named-here";
   const text = REPORT_WORDS.report(
-    { kind: "report", crewmate, task: { id: task, title: "" }, excerpt: "", filed: [], cards: [] },
+    {
+      kind: "report",
+      crewmate,
+      task: { id: task, title: "" },
+      excerpt: "Done.",
+      filed: [],
+      cards: [],
+    },
     { ways: [], text: "" },
   );
   const words = text.slice(text.indexOf(crewmate) + crewmate.length, text.indexOf(task));

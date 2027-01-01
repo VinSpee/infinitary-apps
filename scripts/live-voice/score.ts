@@ -527,6 +527,14 @@ export function scoreReplay(records: readonly RequestRecord[], judged: Judged) {
       (press, record) => record.press?.noChoice === true && CHOICE_ACTS.has(press.act),
       (press) => (press.button ? `named ${press.button}` : (press.result ?? "")),
     ),
+    // Putting a card aside brings up the next one by itself, so a next beside it hides a card.
+    passedOver: records.flatMap((record) => {
+      const upNext = record.press?.upNext;
+      const landed = record.presses.filter((press) => press.ran).at(-1)?.landed;
+      return upNext === undefined || landed === undefined || landed === upNext
+        ? []
+        : [`"${record.say}" → ${pressNames(record)} left ${landed} in front`];
+    }),
     // The person goes on as if the button were pressed. No work can press for a
     // request that belongs to a press, so a claim after its result is as false
     // as one before it. For any other request, words after a work result tell

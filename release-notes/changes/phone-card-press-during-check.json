@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "phone-card-press-during-check",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A press on an iPhone or iPad card or panel counts every time",
+      "body": "Now and then, pressing a link, a picture or another control inside a card or a panel on an iPhone or iPad did nothing, because the press landed at the very moment the app was updating or checking on it. Those presses now count.",
+      "noPicture": "Cards and panels look the same; a press that was sometimes ignored now works.",
+      "noDocsSite": "The docs site already describes what these presses do; it never said that one could be ignored.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

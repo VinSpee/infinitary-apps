@@ -253,7 +253,8 @@ export function holdSentence(open: Open, hold: HoldState): string {
     case "card":
       return m.batchesPanelWhoCard({ key });
     case "setting":
-      // Before `detail`, which an unconfirmed hold carries too: the host never refused that merge.
+      // Before `detail`, which both carry too: the host never refused these merges.
+      if (open.hold?.mergedUnknown) return m.batchesPanelWhoMergedUnknown();
       if (open.hold?.unconfirmed) return m.batchesPanelWhoUnconfirmed();
       return open.hold?.detail ? m.batchesPanelWhoRefused() : m.batchesPanelWhoNoWay();
     case "rule":
@@ -344,7 +345,9 @@ export function stateFull(open: Open): string {
     const since = clock(hold.at);
     if (hold.reason === "rules") return m.batchesPanelHoldRules({ time: since });
     if (hold.reason === "merge-way")
-      return hold.unconfirmed
+      return hold.mergedUnknown
+        ? m.batchesPanelHoldMergedUnknown({ time: since })
+        : hold.unconfirmed
         ? m.batchesPanelHoldUnconfirmed({ time: since })
         : hold.detail
           ? m.batchesPanelHoldRefused({ time: since, detail: hold.detail })
@@ -381,7 +384,7 @@ export function batchName(number: number | null): string {
     : m.batchesPanelBatchName({ number: String(number) });
 }
 
-/** A batch's title: `Batch #1795 · 16 changes`, or a new one before its pull request. */
+/** A batch's title: `Batch #1795  16 changes`, or a new one before its pull request. */
 export function batchTitle(number: number | null, count: number): string {
   return number === null
     ? m.batchesPanelNewBatchTitle({ count })

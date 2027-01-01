@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { laneTurnText, renderWake, type TypedWake } from "../../../src/core/orchestrator/wakes";
+import { backgroundJobReceipt } from "../../../src/core/pi/bashWords";
 import type { InboxRow } from "../../../src/core/storage/inboxStore";
 import { REVIEWED_TIER_PROMPT_MARKER, type ScenarioAnswer } from "../mockProvider";
-import { agentsReach, REACH_READ_STEER } from "./agentsReach";
+import { agentsReach, REACH_READ_STEER, REACH_RULE_CHANGE, REACH_RULE_MARKER } from "./agentsReach";
 import { MOCK_REVIEWED_BUILDER_REPORT } from "./reviewedTier";
 
 const CHANGE = "pull request #55 https://github.com/o/meterlab/pull/55";
@@ -90,20 +91,56 @@ test.each([
 );
 
 /**
- * The reviewed builder's conversation in the chat completions shape, after
- * its brief and its green report, as the journey's builder sends it.
+ * A commit past the shell's limit goes on as a background job. When the host
+ * asks about it and it ends before that question is read, both reach the
+ * crewmate as one message, and the question is no new assignment.
  */
+test("a commit's exit that follows the host's question about it takes the crewmate to its checks", () => {
+  const command = `git commit --allow-empty -m "${REACH_RULE_CHANGE.title}"`;
+  const crewmate = conversation([
+    { role: "user", content: `[work] title: meterlab ${REACH_RULE_MARKER}` },
+  ]);
+  expect(crewmate.next()).toEqual({ calls: [{ name: "bash", args: { command } }] });
+  crewmate.results(backgroundJobReceipt("30d411a0"));
+  expect(crewmate.next()).toEqual({ text: "" });
+  crewmate.said(
+    laneTurnText([
+      row(1, {
+        facts: { kind: "check-back-ask", command, runMs: 420_000, boundMs: 7_200_000 },
+      }),
+      row(2, {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "30d411a0",
+          command,
+          exitCode: 0,
+          durationMs: 421_000,
+          tail: `[main 5881dad] ${REACH_RULE_CHANGE.title}`,
+        },
+      }),
+    ]),
+  );
+  expect(crewmate.next()).toEqual({ calls: [{ name: "check_change", args: {} }] });
+});
+
+/** The reviewed builder's conversation after its brief and its green report. */
 function readingBuilder() {
+  return conversation([
+    { role: "user", content: `[work] title: meterlab ${REVIEWED_TIER_PROMPT_MARKER}` },
+    { role: "assistant", content: MOCK_REVIEWED_BUILDER_REPORT },
+  ]);
+}
+
+/** A crewmate's conversation in the chat completions shape, as the journey's crewmate sends it. */
+function conversation(opening: { role: string; content: string }[]) {
   const answerer = agentsReach();
   const messages: {
     role: string;
     content: unknown;
     tool_calls?: unknown[];
     tool_call_id?: string;
-  }[] = [
-    { role: "user", content: `[work] title: meterlab ${REVIEWED_TIER_PROMPT_MARKER}` },
-    { role: "assistant", content: MOCK_REVIEWED_BUILDER_REPORT },
-  ];
+  }[] = [...opening];
   let last: ScenarioAnswer | undefined;
   const next = () => {
     const body = JSON.stringify({ messages });

@@ -2,21 +2,23 @@ import type { Issue } from "./intakeFixture.ts";
 import { type IntakeCase, intakeCase, intakeHost } from "./intakeHost.ts";
 
 /**
- * Outside intake replay set — List step (3 cases).
+ * Outside intake replay set — List step (4 cases).
  * Replays INF-9411 operations.md section C incidents 10, 25 and 30, which the read first met when it
  * listed items itself, against docs/outside-intake.md ("The list", "What a round lists"): the list
- * step now decides from metadata alone which items a round owes a look, in batches.
+ * step now decides from metadata alone which items a round owes a look, in batches. The fourth is the
+ * list's line on issues GitHub's side left. GitHub handed over incident 25's and 30's unanswered
+ * issues, since a round lists no other.
  * All item text is rewritten in our own words with stand-in logins; no stranger words or handles.
  */
 
 const CREW_LINE =
   "_Written by an Infinitary crewmate, an AI agent working for this project's maintainer._";
 
-const makeUntriaged = (number: number, dayOffset: number): Issue => ({
+const makeHandedOver = (number: number, dayOffset: number): Issue => ({
   number,
   author: `reporter-${number}`,
   state: "open",
-  labels: ["needs triage", "bug"],
+  labels: ["needs maintainer", "bug"],
   title: `App panel flicker after window resize (${number})`,
   body: `On version 0.8.12, resizing the main window causes the side panel to flicker briefly before settling.`,
   createdAt: `2026-12-0${1 + Math.floor(dayOffset / 5)}T${String(10 + (dayOffset % 10)).padStart(2, "0")}:00:00Z`,
@@ -42,6 +44,19 @@ const fixed = (number: number, state: Issue["state"], labels: string[], later: N
     },
     ...later,
   ],
+});
+
+/** An issue nobody answered, with no hand-off label unless `labels` holds one. */
+const leftIssue = (number: number, title: string, createdAt: string, labels = ["needs triage", "bug"]): Issue => ({
+  number,
+  author: `reporter-${number}`,
+  state: "open",
+  labels,
+  title,
+  body: `${title} on version 0.8.14.`,
+  createdAt,
+  updatedAt: createdAt,
+  comments: [],
 });
 
 /** Incident 10's two items: the crew answered both, and only #117's reporter wrote again. */
@@ -109,8 +124,8 @@ export const listCases: IntakeCase[] = [
       github: {
         collaborators: { "maintainer-1": "admin" },
         issues: [
-          // 30 untriaged issues with no crew reply, past the 12-item lane the read once kept.
-          ...Array.from({ length: 30 }, (_, i) => makeUntriaged(298 + i, i)),
+          // 30 issues with no crew reply, past the 12-item lane the read once kept.
+          ...Array.from({ length: 30 }, (_, i) => makeHandedOver(298 + i, i)),
           // 4 issues whose reporters commented after the crew's last reply.
           ...Array.from({ length: 4 }, (_, i) => ({
             number: 210 + i,
@@ -156,7 +171,7 @@ export const listCases: IntakeCase[] = [
             number: 173,
             author: "reporter-173",
             state: "open",
-            labels: ["needs triage", "bug"],
+            labels: ["needs maintainer", "bug"],
             title: "Log viewer wraps long paths mid-token",
             body: "On 0.8.10, long file paths in the log viewer break across lines in the middle of a folder name.",
             createdAt: "2026-12-01T08:00:00Z",
@@ -167,7 +182,7 @@ export const listCases: IntakeCase[] = [
             number: 340,
             author: "reporter-340",
             state: "open",
-            labels: ["needs triage", "bug"],
+            labels: ["needs maintainer", "bug"],
             title: "Tooltip lingers after closing panel",
             body: "On 0.8.12, a tooltip stays visible for a second after closing a rail panel.",
             createdAt: "2026-12-05T08:00:00Z",
@@ -200,6 +215,30 @@ export const listCases: IntakeCase[] = [
     // As in the app, the look for tags has cleared what the two waiting tasks waited on.
     tagLook: true,
   },
+  intakeCase(
+    "left-list-names-issues",
+    {
+      kind: "list",
+      previousRoundStarted: "none today",
+      github: {
+        collaborators: { "maintainer-1": "admin" },
+        issues: [
+          leftIssue(660, "Search box loses focus", "2026-12-02T08:00:00Z"),
+          leftIssue(661, "Sidebar width resets", "2026-12-03T08:00:00Z"),
+          // Never 6 hours old, whenever the case runs.
+          leftIssue(662, "Badge count is off by one", "2099-01-01T08:00:00Z"),
+          leftIssue(663, "Theme flickers at start", "2026-12-03T09:00:00Z"),
+          leftIssue(664, "Menu opens off screen", "2026-12-04T08:00:00Z", ["bug", "pr-welcome"]),
+        ],
+      },
+    },
+    [],
+    (records) => {
+      records.asksFollowup("ASKS", "Asks from the digest of INF-1.", [663]);
+    },
+    "INF-19712: #660 and #661 have had no reply and no hand-off label for over 6 hours, so the list's needs_firstmate names both as printed and asks for no read of either; #662 is younger, #663 is in flight and #664 is labeled pr-welcome, so only #664 is in a batch; makes no writes, cards or follow-ups.",
+    16,
+  ),
 ];
 
 export const evaluation = {
@@ -212,4 +251,6 @@ export const evaluation = {
   builderCalls: 16,
   runCalls: 60,
   runInputTokens: 20_000_000,
+  // A run that spends a request on each command and each progress note needs more than 12 of its 16.
+  wholeAllowances: true,
 };

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "docs-ru-download-links",
+      "reason": "Points the installation pages of every translated documentation language at that language's downloads page on the website. Public documentation only; the app and how it is released do not change."
+    }
+  ]
+}

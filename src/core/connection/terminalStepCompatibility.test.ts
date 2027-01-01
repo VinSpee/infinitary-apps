@@ -1,5 +1,5 @@
 import { SPELLINGS, type Spelling } from "@shared/codeNames";
-import { TERMINAL_STEP_OP } from "@shared/terminalStep";
+import { TERMINAL_HERE_OP, TERMINAL_STEP_OP } from "@shared/terminalStep";
 import { describe, expect, it, vi } from "vitest";
 import { EventJournal, type JournalEntry, pushFrameIn } from "./journal";
 import {
@@ -49,6 +49,24 @@ describe("a terminal step as each window reads it", () => {
     const [card] = terminalStepFor(cards, { reads: true, here: ["this-mac"] }) as typeof cards;
     expect(card?.actions.map((action) => action.id)).toEqual(["defer"]);
     expect(card?.requiredActions).toEqual(cards[0]?.requiredActions);
+  });
+
+  it("gives Run here only to a window that draws a terminal, and the usual choice's place without Run in Terminal", () => {
+    const usual = { ...run, variant: "primary", default: true };
+    const here = {
+      id: "run-here",
+      label: "Run here",
+      variant: "secondary",
+      effect: { kind: "host", op: TERMINAL_HERE_OP, arg: "{}" },
+    };
+    const actions = [usual, here];
+    const read = (reads: TerminalStepReads) => terminalStepFor(actions, reads);
+    expect(read({ reads: true, here: ["dev-1"], inCard: true })).toBe(actions);
+    expect(read({ reads: true, here: [], inCard: true })).toEqual([
+      { ...here, variant: "primary", default: true },
+    ]);
+    expect(read({ reads: true, here: ["dev-1"] })).toEqual([usual]);
+    expect(read({ reads: false, here: ["dev-1"], inCard: true })).toEqual([]);
   });
 
   it("gives a window from before the change a step it confirms by hand, with the command last", () => {

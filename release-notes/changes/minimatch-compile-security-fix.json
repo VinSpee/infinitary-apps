@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "minimatch-compile-security-fix",
+      "reason": "Library upgrade: the bundled Pi library, the packager and the lint tools move to minimatch 11.0.33, to fix its maintainer's advisory about patterns that are slow to read; file searches match the same files as before, so nothing a person does in the app changes."
+    }
+  ]
+}

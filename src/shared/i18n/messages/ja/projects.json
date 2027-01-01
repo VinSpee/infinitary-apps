@@ -1,6 +1,19 @@
 {
   "projectsAddressDiffers": "このプロジェクトのフォルダに、保存済みとは異なるアドレスが見つかりました。",
   "projectsAddressKept": "変更を適用するまで、プロジェクトは保存済みのアドレスのままです。",
+  "projectsAddressKeyCopies": "バージョン {version} より前の Infinitary は、このようなアドレスをキーごと保存しており、モデルがキーを読める状態でした。現在の Infinitary はキーを保存しませんが、過去の会話やバックアップに古いコピーが残っていることがあります。",
+  "projectsAddressKeyFolder": "フォルダの Git も同じキーでサインインするため、そこのアドレスも更新してください。",
+  "projectsAddressKeyFolderMany": "フォルダにキーが残っている場合、Git はそのキーでサインインするため、そこのアドレスも更新してください。",
+  "projectsAddressKeyInFolder": "{project} のフォルダにあるアドレスに、パスワードまたはアクセストークンが含まれています。",
+  "projectsAddressKeyMany": "次のプロジェクトのアドレスに、パスワードまたはアクセストークンが含まれていました。",
+  "projectsAddressKeyReplace": "{place} でキーを置き換えれば、それらのコピーは無害になります。",
+  "projectsAddressKeyReplaceEach": "それぞれのキーをプロジェクトのホスト先で置き換えれば、それらのコピーは無害になります。",
+  "projectsAddressKeyTitle": "{project} のアドレスにあるキーを置き換えてください",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "other": "{count}件のプロジェクトのアドレスにあるキーを置き換えてください"
+  },
+  "projectsAddressKeyWasSaved": "{project} の保存済みのアドレスに、パスワードまたはアクセストークンが含まれていました。",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{project} のタスク{count}件は、プルリクエストを作らずにローカルで作業するようになりました。"
@@ -19,6 +32,7 @@
   "projectsFolderNotBundled": "{path} をバンドルできませんでした: {reason}。",
   "projectsForgeAccountUpdate": "コードのホストで複数あるアカウントの 1 つを使うプロジェクトで作業する前に、{name} を更新する必要があります。",
   "projectsHost": "プロジェクトのホスト",
+  "projectsLeftCopyStays": "このタスクが {copy} に残した作業コピーは別のリポジトリのもので、先に保存して削除できなかったため、タスクは開始しませんでした: {error}",
   "projectsMoveAfterNew": "単独のプロジェクト（{key}）",
   "projectsMoveAfterRevive": "再び単独のプロジェクト（{key}）",
   "projectsMoveApply": "移動を適用",
@@ -110,7 +124,7 @@
   "projectsSetupWorkLead": "「開始」をクリックすると {name} がプロジェクトに追加され、乗組員が作業を始めます。「開始」をクリックするまで、何も変更されません。",
   "projectsSetupWorkLeadInto": "「開始」をクリックするとリポジトリ {name} が {project}（キー {key}）に追加され、乗組員が作業を始めます。「開始」をクリックするまで、何も変更されません。",
   "projectsSetupWorkStart": "開始",
-  "projectsSetupWorkSuggested": "提案された設定 · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "提案された設定\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{name} のクローンで「{work}」を始めますか？",
   "projectsSetupWorkTitleFolder": "{name} で「{work}」を始めますか？",
   "projectsSetupWorkTitleNew": "新しいプロジェクトで「{work}」を始めますか？",

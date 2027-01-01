@@ -9,11 +9,16 @@ struct PhoneCommunityView: View {
     let page: PhoneCommunityPage
     let community: PhoneCommunity
     let raised: (String) -> Void
+    /// Leaves for the record of the task a change names, by its id.
+    let openTask: (String) -> Void
     let back: () -> Void
     @Environment(\.openURL) private var openURL
     @FocusState private var finding: Bool
     @State private var words = ""
     @State private var asking: Asked?
+    /// The rows of Mine whose changes are open in place, and the listing whose choices are up.
+    @State private var told: Set<String> = []
+    @State private var picking: String?
     /// Whether the page still shows once a press is answered: a person who left it is not brought to the card.
     @State private var showing = true
 
@@ -35,6 +40,8 @@ struct PhoneCommunityView: View {
         for section in page.sections {
             for row in section.rows {
                 if let item = row.open { stops.append(PhoneStop(id: Self.stop(row), press: { open(item) })) }
+                stops += PhoneCommunityCopy.stops(row, open: told.contains(row.id), act: act)
+                if row.pick != nil { stops.append(PhoneStop(id: PhoneCommunityPicker.stop(row), press: { if canPress(row.id) { picking = row.id } })) }
                 stops += row.presses.map { press in PhoneStop(id: Self.stop(row, press), press: { self.press(row.id, press) }) }
             }
             if section.more != nil { stops.append(PhoneStop(id: "community-more-\(section.id)", press: { more(section) })) }
@@ -44,7 +51,7 @@ struct PhoneCommunityView: View {
 
     fileprivate static func stop(_ row: PhoneCommunityPage.Row) -> String { "community-item-\(row.id)" }
 
-    fileprivate static func stop(_ row: PhoneCommunityPage.Row, _ press: PhoneCommunityPage.Press) -> String {
+    static func stop(_ row: PhoneCommunityPage.Row, _ press: PhoneCommunityPage.Press) -> String {
         "community-\(press.kind.rawValue)-\(row.id)"
     }
 
@@ -66,6 +73,10 @@ struct PhoneCommunityView: View {
             Button(asked.ask.confirm, role: .destructive) { send(asked.press, on: asked.row) }
             Button(asked.ask.keep, role: .cancel) {}
         }
+        // A change that comes after this one was settled starts closed: its line was never opened.
+        .onChange(of: page.sections) { _, sections in
+            if community.side == .mine { told.formIntersection(sections.flatMap(\.rows).filter { $0.copy?.changed != nil }.map(\.id)) }
+        }
         .onAppear { showing = true; words = community.words }
         .onDisappear { showing = false; community.restart() }
     }
@@ -80,7 +91,8 @@ struct PhoneCommunityView: View {
             if let notice = page.notice { self.notice(notice, ring) }
             if let none = page.none { PhoneNoteLine(none).accessibilityIdentifier("community-none") }
             ForEach(page.sections) { section in
-                PhoneCommunitySection(section: section, community: community, ring: ring, press: { press($0.id, $1) }, more: more, open: open)
+                PhoneCommunitySection(section: section, community: community, ring: ring, told: told, picking: $picking,
+                                      press: { press($0.id, $1) }, act: act, more: more, open: open)
             }
             if let links = page.links { PhoneCommunityLinks(links: links, ring: ring, open: open) }
         }
@@ -158,8 +170,19 @@ struct PhoneCommunityView: View {
 
     private func retry() { Task { await community.read(fresh: true) } }
 
+    private func act(_ act: PhoneCommunityCopy.Act) {
+        switch act {
+        case .toggle(let row): if told.remove(row.id) == nil { told.insert(row.id) }
+        case .press(let row, let press): self.press(row.id, press)
+        case .page(let address): if let url = URL(string: address) { openURL(url) }
+        case .task(let task): openTask(task.id)
+        }
+    }
+
+    private func canPress(_ row: String) -> Bool { community.canPress && !community.pressing.contains(row) }
+
     private func press(_ row: String, _ press: PhoneCommunityPage.Press) {
-        guard community.canPress, !community.pressing.contains(row) else { return }
+        guard canPress(row) else { return }
         finding = false
         if let ask = press.ask { asking = Asked(row: row, press: press, ask: ask) } else { send(press, on: row) }
     }
@@ -178,7 +201,10 @@ private struct PhoneCommunitySection: View {
     let section: PhoneCommunityPage.Section
     let community: PhoneCommunity
     let ring: PhoneStopRing
+    let told: Set<String>
+    @Binding var picking: String?
     let press: (PhoneCommunityPage.Row, PhoneCommunityPage.Press) -> Void
+    let act: (PhoneCommunityCopy.Act) -> Void
     let more: (PhoneCommunityPage.Section) -> Void
     let open: (PhoneCommunityPage.Open) -> Void
     @Environment(\.dynamicTypeSize) private var textSize
@@ -254,14 +280,23 @@ private struct PhoneCommunitySection: View {
     }
 
     /// One short button stands beside the row's words. Two, or Mine's long Share new version, would squeeze them, so
-    /// they go under, and Mine's Share with them to keep its rows alike.
+    /// they go under, and Mine's others with them to keep its rows alike.
     private func row(_ row: PhoneCommunityPage.Row) -> some View {
-        let beside = row.presses.count == 1 && row.presses[0].kind != .share
+        let beside = row.presses.count == 1 && row.copy == nil && ![.share, .bring].contains(row.presses[0].kind)
+        let enabled = community.canPress && !community.pressing.contains(row.id)
         return PhoneCommunityRow {
             PhoneCommunityOpener(row: row, ring: ring, open: open) { PhoneCommunityWords(title: row.name, lines: row.lines, opens: row.open != nil) }
         } below: {
             facts(row).padding(.top, 2)
+            if let copy = row.copy {
+                PhoneCommunityCopy(row: row, copy: copy, open: told.contains(row.id), enabled: enabled, ring: ring, act: act)
+            }
             error(row)
+            if let pick = row.pick {
+                PhoneCommunityPicker(row: row, pick: pick, enabled: enabled, ring: ring,
+                                     asking: Binding(get: { picking == row.id }, set: { picking = $0 ? row.id : nil })) { press(row, $0) }
+                    .padding(.top, PhoneTheme.space2)
+            }
             if !beside, !row.presses.isEmpty {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: PhoneTheme.space3) { buttons(row) }

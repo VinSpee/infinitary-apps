@@ -138,7 +138,13 @@ export class MergeCardSteps {
         return taken;
       });
       const story = this.context.options.tasks.delivery.changePresentation(taskId, branch);
-      return { ...walk, ...(branch && story?.revisions.length ? { branch } : {}) };
+      const off =
+        walk.stop && branch ? await this.publication.earlyRunOff(taskId, branch) : undefined;
+      return {
+        ...walk,
+        did: [...walk.did, ...(off ? [off] : [])],
+        ...(branch && story?.revisions.length ? { branch } : {}),
+      };
     } finally {
       // A story the walk stopped before preparing leaves no staged copy behind.
       if (staged) await presentations?.discardStaged(taskId, staged);
@@ -280,11 +286,14 @@ export class MergeCardSteps {
       (ledger()?.published || selectedRequest !== undefined)
     ) {
       let merged: MergedStory | undefined;
+      let prior: Awaited<ReturnType<ChangePublication["priorStoryFor"]>> | undefined;
       try {
         open = await requestFor(forge, branch);
         if (selectedRequest !== undefined && open?.number !== selectedRequest) open = null;
         if (!open && ledger()?.published)
           merged = await mergedStory(options.tasks, taskId, forge, branch);
+        if (selectedRequest !== undefined && open && !ledger())
+          prior = await this.publication.priorStoryFor(taskId, forge, branch, open);
       } catch (caught) {
         // A failed read stops the walk before the story step: words saved
         // while a merged pull request cannot be read would be a newer
@@ -325,13 +334,16 @@ export class MergeCardSteps {
             `The pull request that carried this story for ${branch} is no longer open. Publication stops; the app does not reopen or replace it. Reopen it where the project lives, or close this task.`,
             "captain",
           );
-        if (!ledger())
-          return stop(
-            "story",
-            // i18n-exempt: a tool refusal served to the crewmate
-            `The selected ${label} predates saved stories. Use ${appTool("emit_card")} with its explicit merge review. Nothing was published.`,
-            "crewmate",
-          );
+        if (!ledger()) {
+          if (prior?.kind === "active") return stop("story", prior.said, "crewmate");
+          if (prior?.kind !== "prior")
+            return stop(
+              "story",
+              // i18n-exempt: a tool refusal served to the crewmate
+              `The selected ${label} predates saved stories. Use ${appTool("emit_card")} with its explicit merge review. Nothing was published.`,
+              "crewmate",
+            );
+        }
       }
     }
 

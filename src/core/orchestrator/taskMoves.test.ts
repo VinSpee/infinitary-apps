@@ -369,6 +369,8 @@ describe("a started task's move", () => {
           reason: { m: "recordMoveOutOfReach", a: { computer: "Spare MacBook Pro" } },
         },
       },
+      // Out of reach refused nothing, so a move of the first mate asks again (INF-24173).
+      unanswered: true,
     });
     expect(await h.supervisor.moves.requestComputerMove("nope", MINI, "captain")).toEqual({
       ok: false,

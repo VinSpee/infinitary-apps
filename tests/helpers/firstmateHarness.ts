@@ -11,7 +11,7 @@ import type { PanelMounts } from "@shared/personal/mounts";
 import type { ModelsCatalogView, Slot } from "@shared/quota";
 import { parseServedInput, type ServedWakeOrigin, withoutWordsMarks } from "@shared/servedFrame";
 import { decode } from "@toon-format/toon";
-import { afterEach, beforeEach, expect, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, TestRunner, vi } from "vitest";
 import { z } from "zod";
 import { heardFromActor } from "../../src/core/dispatcher/catalogDispatch";
 import { knowledgeHandlers } from "../../src/core/dispatcher/knowledgeHandlers";
@@ -710,6 +710,29 @@ function reactingSeats(
   return wrapped;
 }
 
+const madeIn = new WeakMap<object, WeakRef<FirstmateAgent>[]>();
+
+/**
+ * A wake opens the first mate's conversation in the background, and the opening makes folders
+ * under the app folder. A case can end with one under way, which would make the app folder
+ * again once the file's scratch folders are removed; the quit stops it and waits for it.
+ * One hook holds a test's agents weakly, or a long test would keep every case's agent until it
+ * ends (docs/test-cohorts/long-tests-close-databases.md).
+ */
+function disposeAtTestEnd(agent: FirstmateAgent): void {
+  const test = TestRunner.getCurrentTest();
+  const made = test && madeIn.get(test);
+  if (made) {
+    made.push(new WeakRef(agent));
+    return;
+  }
+  const first = [new WeakRef(agent)];
+  onTestFinished(async () => {
+    await Promise.all(first.map((held) => held.deref()?.dispose()));
+  });
+  if (test) madeIn.set(test, first);
+}
+
 export function createTrackedAgent(
   options: ConstructorParameters<typeof FirstmateAgent>[0],
   tracking: { silent?: boolean } = {},
@@ -727,10 +750,7 @@ export function createTrackedAgent(
   admission.drainInbox = admissionClock.track(admission.drainInbox.bind(agent));
   const seat = admission.seat;
   seat.moveFlagship = admissionClock.track(seat.moveFlagship.bind(seat));
-  // A wake opens the first mate's conversation in the background, and the opening makes folders
-  // under the app folder. A case can end with one under way, which would make the app folder
-  // again once the file's scratch folders are removed; the quit stops it and waits for it.
-  onTestFinished(() => agent.dispose());
+  disposeAtTestEnd(agent);
   return agent;
 }
 
@@ -819,7 +839,7 @@ export const FIX_MERGE_RULE =
  * The core's catalog path for the `direction` line, as the dispatcher runs
  * it for the first mate (src/core/dispatcher.ts): the line's permission for
  * the wake the agent stamps, where the captain's words for it were heard
- * as the dispatcher sets it (`heardFromActor`), the knowledge service's
+ * and whose click stands behind it as the dispatcher sets them (`heardFromActor`), the knowledge service's
  * change, and the trail's word back to the agent.
  */
 export function bindDirections(agent: FirstmateAgent, knowledge: KnowledgeService): void {

@@ -278,7 +278,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
         compose.onNodeWithTag("task-record").assertIsDisplayed()
         picture("task-record-facts")
         for ((tag, words) in listOf(
-            "model" to "gpt-6.1-terra", "reasoning" to "High", "change" to "#612", "checks" to "2 passed · 1 skipped in 14m",
+            "model" to "gpt-6.1-terra", "reasoning" to "High", "change" to "#612", "checks" to "2 passed\u20031 skipped in 14m",
             "reasoning-note" to "Reasoning one step lower for Quick rigor.",
         )) compose.onNodeWithTag("task-record-$tag").assertTextEquals(words)
     }
@@ -747,7 +747,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
 
         computer.frame("t" to "push", "seq" to 1, "channel" to "inf:cards", "payload" to JsonArray(read + held))
         until { computer.answer(); compose.onAllNodesWithTag("phone-notice").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("phone-notice").assertTextContains("NEW CARD").assertTextContains("Relight the lamp")
+        compose.onNodeWithTag("phone-notice").assertTextContains("New card").assertTextContains("Relight the lamp")
         val pill = compose.onNodeWithTag("phone-notice").fetchSemanticsNode().boundsInRoot
         val row = compose.onNodeWithTag("focus-row").fetchSemanticsNode().boundsInRoot
         assertTrue("The pill sits under the focus row, leaving its × and count uncovered", pill.top >= row.bottom)
@@ -1022,7 +1022,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
         until { computer.answer(); compose.onAllNodesWithTag("card-c-chart").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("card-c-buoys").assertDoesNotExist()
         compose.onNodeWithTag("card-kind").assertTextEquals("Past")
-        compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart · ", substring = true)
+        compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart\u2003", substring = true)
         compose.onNodeWithTag("past-sent-words").assertTextEquals("${PhoneCardWords.sentWithChoice} Use the March soundings")
         compose.onNodeWithTag("card-action-publish").assertIsNotEnabled()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Chosen"))
@@ -1158,7 +1158,7 @@ class PhoneScreensTest : PhoneScreenFixture() {
             until { computer.answer(); compose.onAllNodesWithTag("card-c-chart").fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag("card-c-buoys").assertDoesNotExist()
             compose.onNodeWithTag("card-kind").assertTextEquals("Past")
-            compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart · ", substring = true)
+            compose.onNodeWithTag("past-ending").assertTextContains("You chose Publish the chart\u2003", substring = true)
         }
         fun recordTab(tab: String) {
             until { computer.answer(); compose.onAllNodesWithTag("record-tab-$tab").fetchSemanticsNodes().isNotEmpty() }
@@ -1188,6 +1188,46 @@ class PhoneScreensTest : PhoneScreenFixture() {
         pastCardShows()
         // Each open reads the card again, as the iPhone's record does, so Home shows it as the computer keeps it now.
         assertEquals(listOf("c-chart", "c-chart"), pastReads())
+    }
+
+    /**
+     * Outside request #471: the plan a saved build is grounded in opens from the build's record, on its Builds on row, as
+     * the past card the captain answered, which a message sent beside it names; hiding it opens the build's record again.
+     */
+    @Test fun aBuildsRecordOpensThePlanItBuildsOnAndHidingItReturnsToTheRecord() {
+        val board = reading("several projects")["board"]!!
+        val task = board["tasks"].list.first { it["waitingCardId"].text == null && it["parentId"].text == null }
+        val basis = PhoneJson.obj(
+            "ref" to JsonPrimitive("DEMO-7"), "verified" to JsonPrimitive(true),
+            "task" to PhoneJson.obj(
+                "id" to JsonPrimitive("t-plan"), "key" to JsonPrimitive("DEMO-7"),
+                "title" to JsonPrimitive("Plan the northern entrance chart"), "cardId" to JsonPrimitive("c-chart"),
+            ),
+        )
+        val computer = StandInComputer(mapOf(
+            PhoneRequest.`board`.raw to board,
+            PhoneRequest.`detail`.raw to JsonObject(task.jsonObject + mapOf("basis" to basis)),
+            PhoneCardRequest.`past`.raw to closedChart(),
+        ))
+        inReach(computer, cards = JsonArray(StandInComputer.home.list.filter { it["id"].text != "c-chart" }))
+        fun rowShows() = until { computer.answer(); compose.onAllNodesWithTag("task-record-builds-on-open").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("tab-tasks").performClick()
+        compose.onNodeWithTag("task-${task["id"].text}").performClick()
+        rowShows()
+        compose.onNodeWithTag("task-record-builds-on-open").performScrollTo().assertTextEquals("Plan the northern entrance chart")
+        picture("task-record-builds-on")
+        compose.onNodeWithTag("task-record-builds-on-open").performClick()
+        until { computer.answer(); compose.onAllNodesWithTag("card-c-chart").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("card-kind").assertTextEquals("Past")
+        picture("home-past-card-from-builds-on")
+        val before = computer.invokes.size
+        compose.onNodeWithTag("message-input").performTextInput("Why was the chart published?")
+        compose.onNodeWithTag("send-button").performClick()
+        until { computer.invokes.drop(before).any { it["channel"].text == PhoneRequest.`converse`.raw } }
+        assertEquals("c-chart", computer.invokes.drop(before).last { it["channel"].text == PhoneRequest.`converse`.raw }["args"].list[0]["pastCardId"].text)
+        compose.onNodeWithTag("card-aside").performClick()
+        rowShows()
+        compose.onNodeWithTag("task-record-builds-on-open").assertIsDisplayed()
     }
 
     /**

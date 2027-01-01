@@ -1,0 +1,6 @@
+# The same rows in the built-in task browser in a real Electron
+# (docs/task-browser.md, "What a crewmate reads"; #2065). It serves its
+# page on loopback and writes only throwaway folders, and its Electron
+# ends with it.
+name: Click the rows a page makes clickable in the built-in task browser
+test: src/main/host/taskBrowserRows.windows.integration.test.ts

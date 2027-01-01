@@ -58,6 +58,8 @@ import Observation
     @ObservationIgnored private var runbooks = PhoneJSON.null
     @ObservationIgnored private var panels = PhoneJSON.null
     @ObservationIgnored private var mine = PhoneJSON.null
+    /// The person's listings no item of theirs is linked to.
+    @ObservationIgnored private var unmatched = PhoneJSON.array([])
     @ObservationIgnored private var starred = false
     @ObservationIgnored private var asking = false
     @ObservationIgnored private var failed: Set<Side> = []
@@ -112,7 +114,9 @@ import Observation
             "failed": .object(Dictionary(uniqueKeysWithValues: Side.allCases.map { ($0.rawValue, .bool(failed.contains($0))) })),
             "question": question.json,
             "answered": pages.isEmpty ? .null : .object(["question": answered.json, "pages": .array(pages)]),
-            "runbooks": runbooks, "panels": panels, "mine": mine, "said": .object(said), "starred": .bool(starred),
+            "runbooks": runbooks, "panels": panels, "mine": mine, "unmatched": unmatched,
+            "copies": .object(["brings": .bool(session.homeBringsShared), "keepsGitHub": .bool(session.homeVersionKeepsGitHub)]),
+            "said": .object(said), "starred": .bool(starred),
             "item": opened.map { .object(["opened": $0.json, "look": look]) } ?? .null,
             "home": .string(session.mac.name), "now": .number(Date().timeIntervalSince1970 * 1000),
         ], as: PhoneCommunityPage.self)) ?? page
@@ -120,8 +124,11 @@ import Observation
 
     // MARK: - Reading
 
-    /// Reads the side shown. `fresh` has the computer ask for the public list again first rather than read its kept copy.
-    public func read(fresh: Bool) async {
+    /// Reads the side shown. `fresh` has the computer ask for the public list again first rather than read its kept copy,
+    /// and `copies` has it ask GitHub how each shared copy stands once Mine shows what it last knew.
+    public func read(fresh: Bool) async { await read(fresh: fresh, copies: fresh) }
+
+    private func read(fresh: Bool, copies: Bool) async {
         guard reach(side) == .ready else { build(); return }
         reading += 1
         let turn = reading
@@ -140,6 +147,7 @@ import Observation
         if let opened, look["state"].text ?? "refused" == "refused" || standing(opened) != stood { await lookInside() }
         // The star's line changes in place once it is known; no side waits for it.
         if let answer = await star { starred = answer["starred"].flag; build() }
+        if copies, side == .mine { await readCopiesAnew() }
     }
 
     /// Asks Find's question again, down to the page the person had reached.
@@ -190,20 +198,38 @@ import Observation
         askedMine += 1
         let turn = askedMine
         do {
-            let answer = try await session.request(.listingsMine, as: PhoneJSON.self)
+            // An older computer knows no shared copy, and answers the items alone.
+            let answer = session.homeLinksCopies
+                ? try await session.request(.listingsCopies, args: [false], as: PhoneJSON.self)
+                : .object(["items": try await session.request(.listingsMine, as: PhoneJSON.self)])
             guard turn == askedMine else { return }
-            let open = Self.open(mine), stillOpen = Self.open(answer)
-            mine = answer
-            failed.remove(.mine)
-            // A share task that closed may have changed the public list, which was last read before that.
-            if !open.subtracting(stillOpen).isEmpty {
-                build()
-                await look(fresh: true)
-                await readMine()
-            }
+            await drawMine(answer)
         } catch {
             if turn == askedMine, !Self.wentAway(error) { failed.insert(.mine) }
         }
+    }
+
+    /// Has the computer read each shared copy on GitHub, which can outlast the wait that ends a connection. What Mine
+    /// shows stands meanwhile, and stays when the read comes to nothing.
+    private func readCopiesAnew() async {
+        guard reach(.mine) == .ready, session.homeLinksCopies else { return }
+        let turn = askedMine
+        guard let answer = try? await session.request(.listingsCopies, args: [true], as: PhoneJSON.self, waits: false) else { return }
+        // The computer kept what this read of GitHub said, which an answer asked for since may have missed.
+        if turn == askedMine { askedMine += 1; await drawMine(answer) } else { await readMine() }
+        build()
+    }
+
+    private func drawMine(_ answer: PhoneJSON) async {
+        let closed = Self.open(mine).subtracting(Self.open(answer["items"]))
+        mine = answer["items"]
+        unmatched = .array(answer["unmatched"].list)
+        failed.remove(.mine)
+        // A share task that closed may have changed the public list, which was last read before that.
+        guard !closed.isEmpty else { return }
+        build()
+        await look(fresh: true)
+        await readMine()
     }
 
     /// The made items whose share task is open.
@@ -225,7 +251,7 @@ import Observation
         guard side != self.side else { return }
         self.side = side
         leaveItem()
-        await read(fresh: false)
+        await read(fresh: false, copies: side == .mine)
     }
 
     public func find(_ words: String) async {
@@ -350,7 +376,8 @@ import Observation
         switch side {
         case .find: pages.flatMap { $0["rows"].list }.first { $0["id"].text == item.id }
         case .added: (item.kind == "runbook" ? runbooks : panels).list.first { $0["added"]["id"].text == item.id }?["added"]
-        case .mine: mine.list.first { $0["id"].text == item.id && $0["kind"].text == item.kind }
+        // A made item's page opens by its listing's id, which may differ from the item's own.
+        case .mine: mine.list.first { ($0["listing"].text ?? $0["id"].text) == item.id && $0["kind"].text == item.kind }
         }
     }
 
@@ -373,7 +400,7 @@ import Observation
     /// Sends a row's press, and answers with the card the computer put up for it, if any. Nothing is added or made public
     /// here: that card's own choice does.
     public func press(_ press: PhoneCommunityPage.Press, on row: String) async -> String? {
-        guard canPress, !pressing.contains(row) else { return nil }
+        guard canPress, takes(press.kind), !pressing.contains(row) else { return nil }
         pressing.insert(row)
         defer { pressing.remove(row) }
         said[row] = nil
@@ -398,6 +425,15 @@ import Observation
         return raised
     }
 
+    /// Whether the computer knows a press that came after Mine did.
+    private func takes(_ kind: PhoneCommunityPage.Press.Kind) -> Bool {
+        switch kind {
+        case .bring: session.homeBringsShared
+        case .keep, .match, .unlink: session.homeLinksCopies
+        case .add, .update, .turnOn, .remove, .share, .takeBack: true
+        }
+    }
+
     private func send(_ press: PhoneCommunityPage.Press) async throws -> PhoneJSON {
         switch press.kind {
         // The computer fetches the item's files before it answers, which can outlast the wait that ends a connection.
@@ -406,7 +442,11 @@ import Observation
         case .turnOn: try await session.request(.addedTurnOn, args: [press.id], as: PhoneJSON.self)
         case .remove: try await session.request(press.item == "panel" ? .addedPanelRemove : .runbookRemove, args: [press.id], as: PhoneJSON.self)
         case .share: try await session.request(.share, args: [["kind": press.item, "id": press.id]], as: PhoneJSON.self)
-        case .takeBack: try await session.request(.share, args: [["kind": press.item, "id": press.id, "ask": "take-back"]], as: PhoneJSON.self)
+        case .bring, .takeBack:
+            try await session.request(.share, args: [["kind": press.item, "id": press.id, "ask": press.kind.rawValue]], as: PhoneJSON.self)
+        // The computer may read the shared copy before it answers.
+        case .keep, .match, .unlink:
+            try await session.request(.listingsLink, args: [(press.change ?? .null).foundation], as: PhoneJSON.self, waits: false)
         }
     }
 }

@@ -16,3 +16,11 @@ export const CONTROL_REFUSED =
 /** A control service that asks for sign-in: the first line carries its link. */
 export const WITH_LINK =
   '{"event":"status","backendState":"NeedsLogin","authUrl":"http://127.0.0.1:57146/auth/329e2f8329ad470fc8cc","selfName":"OS-HOSTNAME","magicDnsEnabled":false,"httpsEnabled":false}';
+
+/**
+ * Written from the helper's code, never recorded: signed in on that page, on a
+ * network that approves new devices. The helper names the page until it runs
+ * (`readStatus`, tailscale-helper/bridge.go).
+ */
+export const APPROVAL_OWED =
+  '{"event":"status","backendState":"NeedsMachineAuth","authUrl":"http://127.0.0.1:57146/auth/329e2f8329ad470fc8cc","selfName":"OS-HOSTNAME","magicDnsEnabled":false,"httpsEnabled":false}';

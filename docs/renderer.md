@@ -125,7 +125,7 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   arrivals keep local selection,
   project focus holds other projects back,
   and every snapshot applies the card owner's exact released-update seen marks,
-  with this window's own presses and sightings drawn over them until the owner shows them (`primitives/predicted-changes.md`).
+  with this window's own presses and sightings drawn over them until the owner shows them (`primitives/predicted-changes.md`), as the last turn, the tasks and a crewmate's transcript take theirs.
   Reading, elapsed time and paging never hide notes; only ordinary lifecycle actions remove them.
   The card layer (`CardLayer`) reports a sighting after its shown document draws in a foreground window, and reconnect waits for fresh state before reporting again.
   A sighting the owner does not take goes again, after 2, 5 and 15 seconds and then every 30, for as long as the same update stays drawn in front with someone there (`sendUntilTaken`, `useSeenReport.ts`).
@@ -218,6 +218,7 @@ plus a populated Info document only during the same task’s tab visit and the t
 
 - **Shown**: the selected entry, in flow; the shell measures only it.
 - **Prepared successor** (`warm`): the entry a close would bring up - `dismissalSuccessor`, the same action-specific `departureIndex` rule the stack uses, never the next arrow - drawn invisibly at its own final width once its thread history is read, with only its body (no chrome), inert and hidden from assistive technology.
+  It lies under the shown card, because iOS Safari gives a finger's drag to the frame on top, even an inert one nobody can see.
   Hide on a task record or past card prepares the first live card, even if already read; ordinary departure prepares the first unread card, falling back to the live card after the shown one, then the one before it, then a held entry.
   A live card opened from the conversation has no prepared successor: the conversation comes back in its place, and it draws when shown.
   Any ordinary ready card is prepared, with a script or without: its page is born held (below), so nothing of its own runs before it is shown.
@@ -237,6 +238,9 @@ and a refused card behind another keeps it until it is shown.
 Any other destination mounts afresh.
 Paging and replacements retain the leaving drawing while the selected card gets ready, with a shield taking clicks meant for the held drawing.
 The pager updates its position at the press and dims that numeral to 40% opacity while it holds the previous drawing, restoring it to full opacity at reveal.
+While a choice waits for Undo,
+the pill stands between the arrows in the page number's place (`UndoPress` in `src/renderer/src/app/stage/UndoPress.tsx`),
+and alone in the pager's place once fewer than two cards are left.
 The unread dots, New badge and New jump use the held entry’s position until reveal; repeated New jumps keep their one-pass order and undrawn return.
 Arrows still step from the latest selection and the total updates immediately.
 A card that leaves the stack starts its drop immediately, independently of the next body’s readiness; choices, confirmed closes and withdrawals share this path.
@@ -300,9 +304,17 @@ It measures a card as laid out, never as drawn:
 the last frames of an arrival draw it under half a pixel short,
 and a card sized by them would rest with a scrollbar and nothing to scroll (`tests/browser/card-settles-whole.test.tsx`).
 Initial thread history resolves before a body is born, so a card/pair is not born at a provisional width.
+A card the home lists with no thread (`Card.hasThread`,
+`src/shared/contract-changes/card-has-thread.md`) has that history already,
+so its body is born at once while the read of its thread is still out (`loadThread`);
+a card listed with one, and every card of an older home, waits for the read (`tests/browser/card-draws-with-no-thread.test.tsx`).
+A window that controls another computer reads the thread of each card put aside ahead of time (`asideThreads.ts`), so bringing one back draws it at the press.
 Stage widths and folded rails resolve without easing; widths never tween.
 The shell stays at the previous height, bounded by current chrome and the stage envelope, until the shown entry is ready, then eases height only over the shared 360ms with the glide (`--ease-out`) and a fixed centre.
 An entry revealed by expiry follows the held shell again while its body is pending, rather than keeping its unseen natural layout, so later body growth cannot move a control during a pointer press.
+It is never shorter than its own layout:
+a card maximized before its body arrives has the whole room at once,
+so it stays inside the window and clear of the stack's arrows however late the body is (`tests/browser/card-maximize-slow-body.test.tsx`).
 The easing ends when its animation finishes, even before the deadline the shell read from the page's clock: the animation's clock can start a frame earlier, and the shown card settles then, so the next successor is prepared (INF-624).
 A press on the card holds it still until the release, so the control under the pointer stays under it, then settles at once.
 The hold starts in the window's capture phase, before any document listener: a document listener's state change can make React commit the card's pending growth, and the shell's watchers move it in a microtask before the next listener runs.
@@ -567,6 +579,7 @@ A row's press, Enter or Space opens it (`openListRow`); Esc, the switch's List s
 The return rule: an open entry stays open while it is on the stack, so arrivals, other cards leaving and replies move nothing; once it leaves, the list rests, lit where the stack view would show a card (`departureIndex`), unless a conversation tile opened it (`ConversationEntry.opened`), which brings the conversation back over the list as it stood when the tile was pressed (`listOpenAfter`, `reconcileStack`, `returnedConversation`); a held view put away (`closeHeld`) shows the list unless it returns to the card it came from or to the conversation.
 A lit row that leaves the resting list - through its quick action, `cards.minimize`, `cards.done` or another device - opens nothing: the list stays at rest, lit on the next row.
 With fewer than `LIST_LEAST` entries the list view shows the lone entry open, as the stack does, and the switch offers no List segment; it stays open when a second one arrives.
+Undo of a choice pressed in the list is the exception: the list comes back with that card's row lit, even when the choice had left a lone entry open.
 Esc on the resting list closes nothing, a lit held view included.
 The head's minus is a Tab stop before the listbox; the resting list's listbox is the window's card part (`data-window-region`), so F6 and the part commands still land on its lit row.
 Choosing Stack lets `listOpen` go and today's rules apply.
@@ -670,23 +683,54 @@ Window minimums and the thread's separate placement ladder are unchanged.
 A short page leaves a card little to read.
 A 1280 × 720 screen, common on small laptops and remote desktops, leaves the window about 650px, and a larger size makes the page shorter still: at 150% a 1200 × 800 window is 533px tall to the page, and the smallest window 427px.
 The stage's vertical layout is fixed pixels, so the room under them went to the card first: its body shrank to a line, and its buttons and title were cut off.
-`--stage-squeeze` (`design/styles.css`) is how far the page falls short of 864px, up to the 144px of air the stage can spare: 864px is the lowest page that gives a 720px page all of it.
+`--stage-squeeze` (`design/styles.css`) is half of how far the page falls short of 1248px,
+up to the 144px of air the stage can spare,
+so a page 960px tall or shorter gives back all of it and a page 1248px or taller none.
+Half a pixel for each pixel keeps a taller window from ever giving a card less room: the cap loses a pixel of the page and gets half of one back.
+`tests/browser/stage-room.bounded.test.ts` checks that for every page height from 400px to 1600px.
 The air gives way in proportion, all of it together: the 46px between the top bar and the stack (`--stage-yield-top`), the 14px between the pager and the last turn (`--stage-yield-lane`), and 84 of the 96px under the input (`--prompt-floor`).
-The card's cap (`CARD_MAX_HEIGHT`), the input's foot and the stage's centre (`STAGE_TOP`) read those variables, so a card keeps the room it has in an 864px page down to a 720px one (a 1280 × 720 window, or 125% in a 1440 × 900 one), and below that gives way only as much as the page does.
+Inside the card, 4 of the 10px between the head's line and the title go with them (`--stage-yield-lead`).
+The card's cap (`CARD_MAX_HEIGHT`),
+the input's foot and the stage's centre (`STAGE_TOP`) read those variables,
+so a card on a laptop's window reads nearly to the top bar and to the message box,
+and below 960px it gives way only as much as the page does.
 The input's foot sits at the same place with a card up or not, so it comes down in a short page on the home screen too.
-This short-window adjustment moves nothing at 864px and taller.
+This short-window adjustment moves nothing at 1248px and taller.
 The notices under the input publish their height (`--prompt-notices`, written by `HomePrompt`'s `usePromptFoot`, `app/promptFoot.ts`), and the input's foot never comes down past what they need, so a notice is never cut off; whenever a notice needs more than the reserved space, the input and the card make room for it.
 `promptShellMax` keeps its own arithmetic: the air given back only moves the input's top further from the first mate's frame, so its bound stays safe.
 
-Below that, the card itself gives way, and only its reading space does.
-`ResponseCard` holds the title, the revised line and the body in one middle scroller (`data-card-middle`) between the head and the rows under it.
-The body yields first, as before; when the middle cannot hold the title and the body's box together, the title scrolls up out of the body's way rather than the buttons being cut.
-The middle is a reversed column, so it starts scrolled to its end with the body in sight, and `order` keeps the title on top and the reading order as written.
-That matters beyond looks: Chromium does not render a sandboxed frame that is out of sight, so a body clipped out of view never reported its drawing, and the stage held the previous card for the full hold limit before showing this one undrawn.
-The middle's own scrollbar is hidden so it takes no width from the frame; the body's bar shows there is more.
+**One scroller, title first.**
+A card has one scroller,
+its body (`data-card-body`),
+and the title opens it:
+the title,
+the revised line,
+the You asked line and the unsafe-reader line stand in `data-card-lead`,
+the scroller's first child,
+so reading on gives their room to the words.
+On the desktop,
+once the whole title is out of sight the head's line shows its words in the meta line's place,
+cut with an ellipsis,
+and pressing them scrolls back to the whole title (`useTitleAway`,
+`design/cards/cardLead.ts`).
+A past card's title and risk chart open its scroller the same way, and on the desktop its PAST strip shows the title's words in the ending's place.
+A place in the body is kept beside the lead's height it was read with (`cards/cardReadingPlace.ts`),
+so a revised line or a longer title above the words leaves the line being read where it stood;
+Find,
+notes,
+revision steps and maximizing read the same scroller.
+A card too short for its title and any of its words starts with the title scrolled up rather than cutting its buttons, and gets the title back when it has the room, until the person scrolls it.
+That matters beyond looks:
+Chromium does not render a sandboxed frame that is out of sight,
+so a body scrolled out of view never reports its drawing,
+and the stage would hold the previous card for the full hold limit before showing this one undrawn.
 A card too short even for its head and the rows under it scrolls as a whole rather than cutting them off: at 150% in the smallest window, while a notice takes room or under several rows of chrome.
-`cardPresentation` counts the head, the title, the revised line and the rows as chrome and observes them, never the middle itself.
-`window-size.spec.ts` ("a card in a short window keeps its reading room and every control") checks that a card first shown at 150% in the smallest window draws with its controls whole, that a 1280 × 720 window gives the card the room it has at 1280 × 864, that at 1280 × 650 and at 150% in a 1200 × 800 window the card gives way only as much as the page with its title and controls whole, and that a notice under the input stays on screen.
+On the desktop `cardPresentation` counts the head, the camera and microphone row and the rows under the middle as chrome.
+On a phone's page the body holds those rows too, and no line repeats the title (`docs/browser-door.md`, "On a phone's screen").
+The lead is part of the body's own height, watched there with the body's other children, and the middle itself is never observed.
+`window-size.spec.ts` ("a card in a short window keeps its reading room and every control") checks that a card first shown at 150% in the smallest window draws with its controls whole,
+that at 1280 × 650 and at 150% in a 1200 × 800 window the card gives way only as much as the page with its title and controls whole,
+and that a notice under the input stays on screen.
 
 The Crewmate tab follows the same rule through `RecordPaneChrome`'s optional `data-record-middle`: its title, tabs and transcript scroll together below the pinned top row.
 The transcript shrinks to its one-line floor first, then the title and tabs give way, leaving the status line and whole message box in sight.
@@ -697,8 +741,17 @@ Its heading clips the tab underline, and keyboard focus scrolls the tabs back in
 ### Collapsed headers under the input
 
 A collapsed side panel at a rail's foot keeps its header on the rail and, unless it is held ("The header-only fallback"), takes no card room, so on a narrow page the input shares columns with the Activity and Tasks headers.
-Where the input's foot comes down to their top it would be drawn over them: in a short page (a narrow window under 864px tall, such as 1100 × 720 or the smallest window, or a short window at a larger size), or over a stack of collapsed headers at any size.
+Where the input's foot comes down to their top it would be drawn over them:
+in a short page (a narrow window under 1248px tall,
+such as 1100 × 720 or the smallest window,
+or a short window at a larger size),
+or over a stack of collapsed headers at any size.
 `usePromptFoot` (`app/promptFoot.ts`, in `HomePrompt`) measures the collapsed panels at a rail's foot that share columns with the input, each only within its rail so a folded rail counts for nothing, and publishes how high the highest reaches above the floor as `--prompt-panels`.
+The floor is the bottom of the input's containing block,
+which keeps the part of a pixel a Size can leave in the page's height (426.67 page px for a 640px window at 150%),
+where `innerHeight` rounds it,
+down on some displays,
+and would put the input over the headers by that part.
 A rail that already ends above the input, because it holds an expanded panel ("Expanded panels beside the input"), has no header at its foot for the input to stand on, so its collapsed panels count for nothing either; a header-only rail is the exception ("The header-only fallback").
 With no card up, `--prompt-floor` is the larger of that and `--prompt-floor-base`, the foot the window and the notices give, so the input stands on the headers, and the card's cap and the stage's centre follow it as they do for a notice.
 While a card is up (`data-card-stack-open`) the floor stays at `--prompt-floor-base`, so the card keeps the room the short-window rule gives it.

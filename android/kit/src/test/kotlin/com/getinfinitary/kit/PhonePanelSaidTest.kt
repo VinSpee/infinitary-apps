@@ -192,14 +192,14 @@ class PhonePanelSaidTest {
      */
     @Test fun onlyWholePartsShowInOrderAndTheFirstAlwaysDoes() {
         val choices = listOf(null, 40.0, 90.0, 200.0)
-        val dot = 14.0
+        val gap = 12.0
         var cases = 0
         fun check(widths: List<Double?>) {
             for (step in 0..12) for (below in listOf(120.0, 361.0)) {
                 val beside = step * 30.0
                 if (below < beside) continue
                 cases += 1
-                val fit = PhonePanelPartsFit(widths, dot, beside, below)
+                val fit = PhonePanelPartsFit(widths, gap, beside, below)
                 val drawable = widths.indices.filter { widths[it] != null }
                 val shown = widths.indices.filter { fit.shown[it] }
                 val why = "$widths beside $beside, below $below: ${fit.shown}"
@@ -207,7 +207,7 @@ class PhonePanelSaidTest {
                 assertEquals(why, widths[drawable.first()]!! > beside, fit.below)
                 assertTrue(why, shown.isNotEmpty() && shown == drawable.take(shown.size))
                 val room = if (fit.below) below else beside
-                fun taken(count: Int) = drawable.take(count).sumOf { widths[it]!! } + dot * (count - 1)
+                fun taken(count: Int) = drawable.take(count).sumOf { widths[it]!! } + gap * (count - 1)
                 assertTrue(why, shown.size == 1 || taken(shown.size) <= room)
                 assertTrue(why, shown.size == drawable.size || taken(shown.size + 1) > room)
             }

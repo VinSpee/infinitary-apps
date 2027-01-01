@@ -10,6 +10,7 @@ import { build } from "vite";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
 import { readLoadJournal } from "../../../tests/helpers/loadJournal";
+import { runInLimit } from "../../../tests/helpers/runInLimit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { verifyPowerShellTaskCommands } from "../../../tests/windows/powershellAxiCheck";
 import { AxiChannel } from "../axi/channel";
@@ -135,7 +136,9 @@ setInterval(()=>{},1000);
  * its first argument names in the folder its second names through the real
  * JobManager, writes the outcome to the file its third names and exits. The
  * outcome goes to a file because the app's own modules log to its output,
- * such as the `[host-env]` line the search path's reading leaves.
+ * such as the `[host-env]` line the search path's reading leaves. It holds the
+ * limit's clock as `runInLimit` does, with Node's own timers, since Vitest's
+ * never reach another process.
  */
 async function bundleStandInApp(dir: string): Promise<string> {
   const root = resolve(__dirname, "../../..");
@@ -143,9 +146,13 @@ async function bundleStandInApp(dir: string): Promise<string> {
   writeFileSync(
     entry,
     `import { writeFileSync } from "node:fs";
-import { JobManager } from ${JSON.stringify(resolve(__dirname, "../jobs/jobManager.ts"))};
+import { mock } from "node:test";
+import { JobManager, SYNC_CAP_MS } from ${JSON.stringify(resolve(__dirname, "../jobs/jobManager.ts"))};
 const jobs = new JobManager({ onExit: () => {} });
-const outcome = await jobs.run({ ownerId: "task", command: process.argv[2] ?? "", cwd: process.argv[3] ?? "." });
+mock.timers.enable({ apis: ["setTimeout"] });
+const running = jobs.run({ ownerId: "task", command: process.argv[2] ?? "", cwd: process.argv[3] ?? "." });
+mock.timers.tick(SYNC_CAP_MS - 1);
+const outcome = await running;
 writeFileSync(process.argv[4] ?? "", JSON.stringify(outcome));
 process.exit(0);
 `,
@@ -337,7 +344,7 @@ describe.skipIf(!windows)("the Windows reading of programs", () => {
       shellGroups: shells,
     });
     const node = process.execPath.replace(/\\/g, "/");
-    const outcome = await jobs.run({
+    const outcome = await runInLimit(jobs, {
       ownerId: "task",
       command: `"${node}" "${program.replace(/\\/g, "/")}" > /dev/null 2>&1 & echo started`,
       cwd: dir,
@@ -621,16 +628,17 @@ describe.skipIf(!windows)("a heavy run on Windows through its command", () => {
         expect(await journalEvents(dir)).not.toContain("exited");
         child.stdin?.end("finish\n");
         expect(await ended).toBe(7);
-        // INF-10486 part run-peak-line: the wrapper's last line names the peak of the one
-        // reading above, as the run's release entry writes it, after the program's output.
+        // INF-10486 part run-peak-line: the wrapper's last line names the run's peak, as its
+        // release entry writes it, after the program's output. #3556: on Windows that is the
+        // most its job had committed.
         const release = (await readLoadJournal(dir)).find((entry) => entry.event === "release");
-        expect(release?.readings).toBe(1);
+        expect(release).toMatchObject({ readings: 1, peakCommitted: true });
         // The exit can come before the wrapper's last output arrives.
         await expect
           .poll(() => errors)
           .toMatch(
             new RegExp(
-              `peak memory ${Math.ceil((release?.peakBytes ?? 0) / 1024 ** 2)} MiB measured of 1024 MiB declared \\(summed resident memory of the run's processes, highest of 1 reading, one every 2 seconds\\)\\n$`,
+              `peak memory ${Math.ceil((release?.peakBytes ?? 0) / 1024 ** 2)} MiB committed of 1024 MiB declared \\([^\\n]*\\); not in this figure: programs outside that group, such as a simulator the run booted or a virtual machine or container the system started for it; a later declaration of the same work must cover them too\\n$`,
             ),
           );
         await expect.poll(() => line.snapshot().runs, { timeout: 30_000 }).toEqual([]);

@@ -25,6 +25,8 @@ test("the organization's list keeps each kind of remote connection open or close
   const folder = scratchDir("remote-allow-list-");
   const file = join(folder, "managed-policy.json");
   const app = await launchApp({
+    // Signed in, so a join keeps its first mate and the top line names it.
+    withMockProvider: true,
     env: { INFINITARY_MANAGED_POLICY_DIR: folder, INFINITARY_JOINS_FROM_ANOTHER_MAC: "1" },
   });
   const peers: Awaited<ReturnType<typeof connectClient>>[] = [];
@@ -50,6 +52,8 @@ test("the organization's list keeps each kind of remote connection open or close
     const firstPhone = await connectClient(phone, asPhone);
     peers.push(view, work, firstPhone);
     await resizeWindow(app.app, page, { width: 1280, height: 1200 });
+    const topLine = page.locator("[data-first-mate-switcher]");
+    await expect(topLine).toBeVisible();
     await openDevices(page);
     const notice = page.locator("[data-devices-remote-policy]");
     const add = (kind: string) => page.locator(`[data-device-add="${kind}"]`);
@@ -70,8 +74,18 @@ test("the organization's list keeps each kind of remote connection open or close
     await expect(add("mac")).toBeVisible();
     await expect(add("phone")).toHaveCount(0);
     await expect(add("user")).toHaveCount(0);
-    // Another first mate would be reached as its window, so this app offers none.
+    // Another first mate would be reached as its window, so this app offers none and says why.
     await expect(page.locator("[data-first-mates-add]")).toHaveCount(0);
+    const closed = page.locator("[data-first-mates-closed]");
+    await expect(closed).toContainText(
+      m.settingsPolicyListAllowedOnly({ items: m.settingsPolicyRemoteKindWork() }),
+    );
+    await expect(closed).toContainText(m.settingsFirstMatesOrganization());
+    // Its own only first mate has nothing to switch to or connect to, so the top left is empty.
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-settings-column]")).toHaveCount(0);
+    await expect(topLine).toHaveCount(0);
+    await openDevices(page);
     await page.locator(`[data-device-select="${mac.deviceId}"]`).click();
     const control = page.locator(
       `[data-device-abilities="${mac.deviceId}"] [data-ability="control"]`,
@@ -139,6 +153,7 @@ test("the organization's list keeps each kind of remote connection open or close
       JSON.stringify({ disableRemoteAccess: true, allowRemoteAccess: ["phones"] }),
     );
     await expect(add("phone")).toHaveCount(0);
+    await expect(closed).toContainText(m.settingsPolicyRemoteOff());
     await expect(connectClient(mac, { as: "work" })).rejects.toThrow();
 
     rmSync(file);

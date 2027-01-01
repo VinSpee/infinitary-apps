@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "act-recorded-before-power-cut",
+      "kind": "fix",
+      "area": "other",
+      "title": "A merge or push is on disk before it starts",
+      "body": "If the computer lost power just as the app merged a change, pushed a batch or used a secret, the app could restart without knowing it had begun, and do it again. The app now waits until the disk holds the record of each such step before it starts. If the disk does not confirm it, the step still goes ahead, so a failing disk stops no merge or push.",
+      "noPicture": "What changes is when a merge, push or secret use starts, a few milliseconds later, which no picture shows.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

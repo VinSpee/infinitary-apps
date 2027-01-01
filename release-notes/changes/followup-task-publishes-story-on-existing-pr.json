@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "followup-task-publishes-story-on-existing-pr",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Follow-up tasks update a closed task's pull request story and Careful review record",
+      "body": "When a follow-up task updates an open pull or merge request that a closed task originally opened with a saved story, Infinitary now replaces the earlier story in place, preserves surrounding text, protects human edits and renames, and writes the Careful review record for the new commit instead of refusing the pull request as predating saved stories.",
+      "noPicture": "Nothing in the app's windows changes; the difference is in pull and merge request publication on GitHub, GitLab and Bitbucket.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

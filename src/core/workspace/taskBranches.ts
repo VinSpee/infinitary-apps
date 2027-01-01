@@ -2,8 +2,10 @@ import { existsSync, realpathSync } from "node:fs";
 import { BATCH_BRANCH_PREFIX, batchBranchName } from "@shared/batchBranchName";
 import { type SaidPart, saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
+import type { RepoView } from "@shared/repos";
 import { defaultBranchName, isAncestor, resolveCommit } from "./changeReading";
-import { configMatching, git, withWorktreeFiles } from "./git";
+import { configMatching, git, taskRemoteName, withWorktreeFiles } from "./git";
+import { CLONE_REFS } from "./workspaceRefs";
 
 /**
  * A task's branch (docs/architecture.md, "A task's branch"): how a new one
@@ -92,19 +94,24 @@ export function gitRefusal(name: string): string | undefined {
 
 /**
  * Filing checks Git syntax and reserves `fm/task-` names, `infinitary-batch`
- * and its descendants, and the same under the project's own batch branch name.
+ * and its descendants, and the same under the project's own batch branch name and one that waits.
  * Ownership and collisions need the destination at start.
  */
 export function branchNameRefusal(
   name: string,
-  project?: { batchBranch?: string },
+  project?: Pick<RepoView, "batchBranch" | "batchNames">,
 ): string | undefined {
   const refused = gitRefusal(name);
   if (refused) return `The branch name "${name}" ${refused}; git takes no such branch name.`;
   if (name.startsWith(TASK_BRANCH_PREFIX))
     // i18n-exempt: the agent receives this refusal when filing a branch or declaring a rebuild.
     return `The branch name "${name}" starts with ${TASK_BRANCH_PREFIX}, which the app keeps for existing tasks.`;
-  for (const batches of [BATCH_BRANCH_PREFIX, batchBranchName(project ?? {})]) {
+  const waiting = project?.batchNames?.wait?.name;
+  for (const batches of [
+    BATCH_BRANCH_PREFIX,
+    batchBranchName(project ?? {}),
+    ...(waiting ? [waiting] : []),
+  ]) {
     if (name.startsWith(batches))
       return `The branch name "${name}" starts with ${batches}, which the app keeps for its batches.`;
     if (batches.startsWith(`${name}/`))
@@ -125,6 +132,13 @@ export type TaskBranchStem = ({ name: string } | { stem: string }) & {
 };
 
 /**
+ * The branch a task's record holds and that was pushed for it before, where
+ * its working copy is made again: a remote-tracking copy of it is the task's
+ * own work, so it neither takes the name nor is left behind (`pushedTipOf`).
+ */
+export type PushedTaskBranch = { pushed: string };
+
+/**
  * A started task's own branch, arriving where the task moves with its work
  * at an exact commit (docs/helper.md, "Moving a started task"). The name is
  * already the task's, so it is never chosen again there; a branch of that
@@ -134,14 +148,34 @@ export type MovingTaskBranch = { moving: string };
 
 /** A placed working copy receives the home's final name; older orders carry the task ID's branch. */
 function taskBranchRequest(
-  named: string | TaskBranchStem | undefined,
+  named: string | TaskBranchStem | PushedTaskBranch | undefined,
   taskId: string,
-): TaskBranchStem | undefined {
-  return typeof named !== "string"
-    ? named
-    : named && named !== defaultTaskBranch(taskId)
-      ? { name: named, savedByAnother: () => false }
-      : undefined;
+): (TaskBranchStem & { pushed?: boolean }) | undefined {
+  const pushed = typeof named === "object" && "pushed" in named;
+  if (typeof named === "object" && !("pushed" in named)) return named;
+  const name = pushed ? named.pushed : named;
+  return name && name !== defaultTaskBranch(taskId)
+    ? { name, savedByAnother: () => false, pushed }
+    : undefined;
+}
+
+/** The commit a remote-tracking copy of `branch` holds in `repoDir`, from the task's own remote, then origin, then any. */
+export async function pushedTipOf(repoDir: string, branch: string): Promise<string | undefined> {
+  const own = `refs/remotes/${taskRemoteName(branch)}/${branch}`;
+  const found = new Map<string, string>();
+  const refs = await git(repoDir, [
+    "for-each-ref",
+    // i18n-exempt: a git format
+    "--format=%(objectname) %(refname)",
+    "refs/remotes",
+  ]);
+  for (const line of refs.split("\n")) {
+    const [sha = "", ref = ""] = line.split(" ");
+    const [, remote, name] = /^refs\/remotes\/([^/]+)\/(.+)$/.exec(ref) ?? [];
+    if (ref === own) return sha;
+    if (remote && name === branch) found.set(remote, sha);
+  }
+  return found.get("origin") ?? [...found.values()][0];
 }
 
 /**
@@ -152,7 +186,7 @@ function taskBranchRequest(
 export async function branchForWorktree(
   repoDir: string,
   taskId: string,
-  named: string | TaskBranchStem | MovingTaskBranch | undefined,
+  named: string | TaskBranchStem | MovingTaskBranch | PushedTaskBranch | undefined,
   targets: (string | null | undefined)[],
   copy?: string,
 ) {
@@ -287,9 +321,10 @@ export async function nameTaskBranch(
 }
 
 async function unusedTaskBranch(
-  input: { taskId: string; repoDir: string | undefined } & TaskBranchStem,
+  input: { taskId: string; repoDir: string | undefined; pushed?: boolean } & TaskBranchStem,
 ): Promise<string> {
   const { taskId, repoDir } = input;
+  const own = input.pushed && "name" in input ? input.name : undefined;
   const refs = repoDir
     ? await git(repoDir, [
         "for-each-ref",
@@ -303,7 +338,7 @@ async function unusedTaskBranch(
     if (ref.startsWith("refs/heads/")) names.add(ref.slice("refs/heads/".length));
     // A remote-tracking branch's name follows its remote's: refs/remotes/<remote>/<name>.
     const remote = /^refs\/remotes\/[^/]+\/(.+)$/.exec(ref);
-    if (remote?.[1]) names.add(remote[1]);
+    if (remote?.[1] && remote[1] !== own) names.add(remote[1]);
   }
   const available = (name: string) => {
     const blocker = [...names].find((other) => name.startsWith(`${other}/`));
@@ -380,6 +415,32 @@ export async function taskBranches(repoDir: string): Promise<{ branch: string; t
   return taskBranchesAmong(heads, settings);
 }
 
+/**
+ * What a repository holds of each task's work: its branch, and the commits
+ * its own clone brought home off it (`cloneRefPrefix`). Unlike
+ * `taskBranches`, throws when git cannot list them.
+ */
+export async function taskWorkIn(
+  repoDir: string,
+): Promise<Map<string, { branch: string; tips: string[] }>> {
+  const strays = await git(repoDir, ["for-each-ref", "--format=%(refname)", CLONE_REFS]);
+  const branches = taskBranchesAmong(
+    await headsIn(repoDir),
+    await configMatching(repoDir, TASK_MARKS),
+  );
+  const found = new Map<string, { branch: string; tips: string[] }>();
+  for (const { taskId, branch } of branches) {
+    const tips = [...(found.get(taskId)?.tips ?? []), `refs/heads/${branch}`];
+    found.set(taskId, { branch, tips });
+  }
+  for (const ref of strays.split("\n").filter(Boolean)) {
+    const taskId = ref.slice(CLONE_REFS.length).split("/")[0] ?? "";
+    const work = found.get(taskId) ?? { branch: "", tips: [] };
+    found.set(taskId, { ...work, tips: [...work.tips, ref] });
+  }
+  return found;
+}
+
 const headsIn = (repoDir: string, limitMs?: number): Promise<string> =>
   git(repoDir, ["for-each-ref", "--format=%(refname)", "refs/heads"], limitMs ? { limitMs } : {});
 
@@ -406,11 +467,16 @@ function taskBranchesAmong(
   return [...found].map(([branch, taskId]) => ({ branch, taskId }));
 }
 
+/** The task the repository's own mark gives `branch`; null without one, whatever the branch is named. */
+export async function markedTaskOf(repoDir: string, branch: string): Promise<string | null> {
+  return (
+    (await git(repoDir, ["config", "--get", `branch.${branch}.${MARK}`]).catch(() => "")) || null
+  );
+}
+
 /** The task a branch belongs to, by its mark or its `fm/task-<id>` name; null for any other. */
 export async function taskOfBranch(repoDir: string, branch: string): Promise<string | null> {
-  const marked = await git(repoDir, ["config", "--get", `branch.${branch}.${MARK}`]).catch(
-    () => "",
-  );
+  const marked = await markedTaskOf(repoDir, branch);
   if (marked) return marked;
   return branch.startsWith(TASK_BRANCH_PREFIX) ? branch.slice(TASK_BRANCH_PREFIX.length) : null;
 }

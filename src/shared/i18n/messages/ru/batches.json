@@ -16,10 +16,10 @@
   "batchesPanelBatchName": "Пакет #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Пакет #{number} · {count} изменение",
-    "few": "Пакет #{number} · {count} изменения",
-    "many": "Пакет #{number} · {count} изменений",
-    "other": "Пакет #{number} · {count} изменения"
+    "one": "Пакет #{number}\u2003{count} изменение",
+    "few": "Пакет #{number}\u2003{count} изменения",
+    "many": "Пакет #{number}\u2003{count} изменений",
+    "other": "Пакет #{number}\u2003{count} изменения"
   },
   "batchesPanelChangeClashesKey": "Конфликтует с {key}",
   "batchesPanelChangeClashesTrial": "Конфликтует на раннем прогоне #{number}",
@@ -63,7 +63,7 @@
   "batchesPanelCountQueued": "{count} ждут в очереди своей CI",
   "batchesPanelCountQueuedFor": "ждёт в очереди своей CI уже {duration}",
   "batchesPanelEmpty": "В этом проекте нет пакетов",
-  "batchesPanelEndedTook": "{time} · длился {took}",
+  "batchesPanelEndedTook": "{time}\u2003длился {took}",
   "batchesPanelFix": "исправление {keys}",
   "batchesPanelFixRunFailed": "проверки с исправлением {key} не прошли до его одобрения",
   "batchesPanelFixRunPassed": "проверки с исправлением {key} прошли до его одобрения",
@@ -71,6 +71,7 @@
   "batchesPanelHeld": "приостановлен {duration}",
   "batchesPanelHoldChecks": "Приостановлен с {time}: проверки не пройдены",
   "batchesPanelHoldMergeWay": "Приостановлен с {time}: настройки слияния вашего проекта не разрешают такой способ слияния",
+  "batchesPanelHoldMergedUnknown": "Приостановлен с {time}: там, где размещён ваш проект, он слит в версии, которую Infinitary не знает",
   "batchesPanelHoldRefused": "Приостановлен с {time}: слияние отклонено ({detail})",
   "batchesPanelHoldRules": "Приостановлен с {time}: правила веток вашего проекта не разрешают слияние",
   "batchesPanelHoldUnconfirmed": "Приостановлен с {time}: там, где размещён ваш проект, слияние не подтверждено, и пул-реквест всё ещё открыт",
@@ -111,10 +112,10 @@
   "batchesPanelNewBatch": "Новый пакет",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "Новый пакет · {count} изменение",
-    "few": "Новый пакет · {count} изменения",
-    "many": "Новый пакет · {count} изменений",
-    "other": "Новый пакет · {count} изменения"
+    "one": "Новый пакет\u2003{count} изменение",
+    "few": "Новый пакет\u2003{count} изменения",
+    "many": "Новый пакет\u2003{count} изменений",
+    "other": "Новый пакет\u2003{count} изменения"
   },
   "batchesPanelNext": "следующий в {time}",
   "batchesPanelNextAfter": "после {key}",
@@ -295,7 +296,7 @@
     "many": "{count} ждут",
     "other": "{count} ждут"
   },
-  "batchesPanelWaitingHeading": "ожидают",
+  "batchesPanelWaitingHeading": "Ожидают",
   "batchesPanelWaitsForWords": "ждёт {key} {duration}",
   "batchesPanelWhoApprove": "Задача {key} подготовила исправление. Одобрите его, чтобы слить этот пакет.",
   "batchesPanelWhoCard": "Задаче {key} нужен ваш ответ, чтобы продолжить.",
@@ -304,6 +305,7 @@
   "batchesPanelWhoFixRunning": "Проверки снова идут с исправлением {key}.",
   "batchesPanelWhoFixRunningFailed": "Проверки снова идут с исправлением {key}, и некоторые уже не прошли.",
   "batchesPanelWhoFixing": "Задача {key} подготовила исправление. Оно войдёт в этот пакет, и проверки запустятся снова.",
+  "batchesPanelWhoMergedUnknown": "Infinitary не знает, какие изменения вошли. «Повторить» вернёт их в очередь для нового пул-реквеста, без уже слитых.",
   "batchesPanelWhoNoWay": "Настройки слияния вашего проекта не разрешают такой способ слияния.",
   "batchesPanelWhoNone": "Этот пакет никто не чинит. Вашему старпому сообщили, когда пакет приостановился.",
   "batchesPanelWhoOwn": "{key} чинит своё изменение. От вас ничего не требуется.",

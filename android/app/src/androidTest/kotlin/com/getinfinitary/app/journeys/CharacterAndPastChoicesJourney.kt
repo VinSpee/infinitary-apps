@@ -570,6 +570,7 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         picture("saved-sign-in-choice")
         reveal(By.res("card-action-saved"), "Use my saved sign-in").tapWhenStill()
         requireThat(waitForGone(By.res("card-title").text(saved)), "The saved sign-in's card stayed")
+        undoRunsOut(closing = saved)
         val accepted = home("card-state", method = "GET")
         requireThat(accepted.optJSONObject("saved")?.optJSONObject("ending")?.optString("actionId") == "saved", "The computer did not hear the saved sign-in's choice: ${accepted.opt("saved")}")
         showCard(fallback)
@@ -600,6 +601,7 @@ class CharacterAndPastChoicesJourney : TalkJourney() {
         picture("saved-answer-recovery")
         reveal(By.res("card-action-keep"), "Keep this note").tapWhenStill()
         requireThat(waitForGone(By.res("card-title").text(fallback)), "The stopped card stayed after its choice")
+        undoRunsOut(closing = fallback)
         val result = home("card-state", method = "GET")
         val answers = result.optJSONObject("fallback")?.optJSONArray("answers")
         fact("The choice carries the last saved answer") {

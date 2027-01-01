@@ -1,10 +1,12 @@
 import { cutText } from "@shared/textCut";
 import type { HostBrowserNetwork, HostConsoleLevel } from "../host";
-import { hideKeys } from "../keyFormats";
+import { HiddenValues } from "./hiddenValues";
 
 /** Bounded, page-local diagnostics; never request bodies, headers or cookies. */
 export const DIAGNOSTICS_KEPT = 100;
 const TEXT_MAX = 300;
+/** How much of an address is kept, so a key in it is hidden whole before it is cut to `TEXT_MAX`. */
+const ADDRESS_KEPT = 4_096;
 
 function address(url: string): string {
   try {
@@ -14,7 +16,9 @@ function address(url: string): string {
     parsed.password = "";
     parsed.search = "";
     parsed.hash = "";
-    return cutText(parsed.href, TEXT_MAX);
+    const { href } = parsed;
+    if (href.length <= ADDRESS_KEPT) return href;
+    return href.slice(0, href.lastIndexOf("/", ADDRESS_KEPT) + 1);
   } catch {
     return "(unreadable address)";
   }
@@ -83,14 +87,18 @@ export class PageDiagnostics {
     }
   }
 
-  private rows(hidden: boolean): { method: string; url: string; type: string; result: string }[] {
+  private rows(
+    hidden: boolean,
+    known = new HiddenValues(),
+  ): { method: string; url: string; type: string; result: string }[] {
     return [...this.network.values()].map((entry) => ({
       ...entry,
-      url: hidden ? hideKeys(entry.url) : entry.url,
+      url: cutText(hidden ? known.hideAddress(entry.url) : entry.url, TEXT_MAX),
     }));
   }
 
-  list(show: "console" | "network", hidden: boolean): DiagnosticsList {
+  /** `known` is what the page's browser has hidden, which a hidden list's addresses hide too. */
+  list(show: "console" | "network", hidden: boolean, known?: HiddenValues): DiagnosticsList {
     if (show === "console") {
       const total = [...this.counts.values()].reduce((sum, count) => sum + count, 0);
       return {
@@ -103,11 +111,11 @@ export class PageDiagnostics {
     return {
       show,
       total: this.requests,
-      rows: this.rows(hidden),
+      rows: this.rows(hidden, known),
     };
   }
 
-  read(show: "console" | "network", hidden: boolean): string {
+  read(show: "console" | "network", hidden: boolean, known?: HiddenValues): string {
     if (show === "console") {
       const total = [...this.counts.values()].reduce((sum, count) => sum + count, 0);
       const counts = [...this.counts].map(([level, count]) => `${level}: ${count}`).join(", ");
@@ -123,7 +131,7 @@ export class PageDiagnostics {
     }
     return [
       `Network: ${this.requests} requests; ${this.network.size} kept. Addresses omit credentials, query and fragment; no bodies, headers or cookies.`,
-      ...this.rows(hidden).map(
+      ...this.rows(hidden, known).map(
         (entry) => `- ${entry.method} ${entry.url} (${entry.type}; ${entry.result})`,
       ),
       ...(this.requests > this.network.size

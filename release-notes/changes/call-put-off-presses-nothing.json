@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "call-put-off-presses-nothing",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Skipping a card on a call no longer answers it",
+      "body": "On a call, words such as “skip this one”, “leave that for later” or “not now” put the card aside or show the next one. Before, the voice could press one of the card's buttons for them, such as Leave it as it is, and it could press one when you only read the choices aloud. When a card goes aside, the voice now names that card and the one that comes up.",
+      "noPicture": "The cards look the same; only what the voice does with your words changes, and a still picture cannot show it.",
+      "noDocsSite": "The first mate page already says your first mate presses a button only when you ask for what it does; this fix keeps the call to that.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

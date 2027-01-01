@@ -6,6 +6,7 @@ import {
   progressCounter,
   REQUEST_QUIET_MS,
   RequestLimit,
+  RequestsToTheirEnd,
   requestAbort,
   requestSignal,
   throwIfGivenUp,
@@ -81,6 +82,28 @@ describe("RequestLimit", () => {
       },
     ]);
     expect(requests.steps("t1")).toEqual([]);
+  });
+
+  // requestsToTheirEnd.bounded.test.ts owns who hears the end; this case owns the answer's words.
+  it("says work that goes on past the limit goes on, and that its end will be told", async () => {
+    const { requests } = limit();
+    const repairs = new RequestsToTheirEnd<string>();
+    const out = heard(
+      requests.run("t1", "check_change", "inf:work:check-change", () =>
+        repairs.run(
+          "t1",
+          () => {
+            noteStep("checking the commits that arrived");
+            return never();
+          },
+          () => undefined,
+        ),
+      ),
+    );
+    await vi.advanceTimersByTimeAsync(REQUEST_QUIET_MS);
+    expect(out.error).toBe(
+      "The computer where your first mate lives had no progress for 5 minutes while checking this change (its last step: checking the commits that arrived), so it stopped waiting, but the work goes on there. A message tells you how it ended, within 60 minutes of your call, so do not send this call again before then. If none has come by then, that computer may have restarted: Check your task with infinitary-task-axi tasks before checking the change again.",
+    );
   });
 
   it("answers a read that never finishes 'ask again', saying nothing was changed", async () => {

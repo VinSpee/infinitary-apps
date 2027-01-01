@@ -3,6 +3,7 @@
 `installed-browser-policy.yml` runs `src/main/host/chrome/chromeEngine.linuxDesktop.integration.test.ts` once the policy test's file is gone,
 since a policy binds every Chrome on the computer.
 It drives Chrome and Edge beside an X server and a Wayland compositor that only count who connects (`docs/task-browser.md`, "Installed browser engines").
+Then it runs `src/main/host/chrome/chromeRows.integration.test.ts`, which clicks the rows a page makes clickable, in both.
 Edge on Linux exists only for x64, so a local arm64 machine runs the Chrome cases alone.
 
 The workflow prepares GitHub's Ubuntu image first:

@@ -11,6 +11,9 @@ type Rules = AutomationRule[];
 /** The place Pause all's refusal stands at. */
 export const PAUSE_ALL = "pause-all";
 
+/** The place a rule's saved form waits at, and its refusal stands at. */
+export const ruleSavePlace = (id: string) => `save:${id}`;
+
 /** The rules with this one as the home answered it, a new one last until the list is read again. */
 function withRule(rules: Rules, rule: AutomationRule): Rules {
   return rules.some(({ id }) => id === rule.id)
@@ -71,7 +74,7 @@ export function useAutomationRules() {
     if (!rules) throw new Error(m.settingsAutomationUnreadable());
     return rules;
   });
-  const { apply, refresh, save, send, orSay, value, saved, errors } = writer;
+  const { apply, refresh, save, send, orSay, value, saved, errors, working } = writer;
   home.current = saved ?? [];
   useEffect(
     () =>
@@ -89,16 +92,19 @@ export function useAutomationRules() {
     [apply, heard],
   );
 
-  /** One press on one rule, whose answer is that rule: a push meanwhile was not taken, so the list is read again. */
+  /** One press on one rule, whose answer is that rule, or null once the press removed it: a push meanwhile was not taken, so the list is read again. */
   const press = async (
-    write: () => Promise<AutomationRule>,
+    id: string | undefined,
+    write: () => Promise<AutomationRule | null>,
     draw: SettingDraw<Rules> | undefined,
     at: string,
   ): Promise<boolean> => {
     const made = await save(
       async () => {
         const rule = await plain(write);
-        home.current = withRule(home.current, rule);
+        home.current = rule
+          ? withRule(home.current, rule)
+          : home.current.filter((one) => one.id !== id);
         return home.current;
       },
       draw,
@@ -112,9 +118,11 @@ export function useAutomationRules() {
     rules: value,
     failed,
     errors,
+    working,
     refresh,
     setState: (id: string, change: "pause" | "resume") =>
       press(
+        id,
         () => window.infinitary.automation.setState(id, change),
         drawn(id, change === "pause" ? paused : resumed),
         rowAt(id, "state"),
@@ -132,10 +140,11 @@ export function useAutomationRules() {
      */
     saveRule: async (request: AutomationSave, when: string | undefined) => {
       const { id } = request;
-      const at = `save:${id ?? "new"}`;
+      const at = ruleSavePlace(id ?? "new");
       let answer: AutomationRule | undefined;
       await orSay(
         press(
+          id,
           async () => {
             answer = await window.infinitary.automation.save(request);
             return answer;
@@ -147,6 +156,9 @@ export function useAutomationRules() {
       );
       return answer?.id ?? id;
     },
+    /** A rule kept in a file, as its newest commit has it: what that comes to is the home's to say. */
+    applyFile: (id: string, commit: string) =>
+      press(id, () => window.infinitary.automation.apply(id, commit), undefined, rowAt(id, "file")),
     remove: (id: string) =>
       send(
         () => plain(() => window.infinitary.automation.delete(id)),

@@ -1,9 +1,9 @@
 /**
- * An override that cites a heard direction (INF-6987's approved plan, piece
+ * An override that cites a confirmed direction (INF-6987's approved plan, piece
  * A2; docs/delivery-rigor.md, "The override"): update_task override may cite
- * a heard, current direction of the task's project by its d: id, on any
+ * a current direction of the task's project that the captain confirmed, by its d: id, on any
  * turn, a scheduled check's included; the override ends when that direction
- * is revised or retired, at once or at the next start; and the captain's own
+ * is revised, paused or retired, at once or at the next start; and the captain's own
  * words stand over it, both ways. Each case drives the first mate's own
  * tools, or the crew's CaptainOverrides, over the real knowledge collection
  * and task record.
@@ -16,6 +16,7 @@ import { overridePasses } from "@shared/holds";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { saidSchema, wordedLine } from "@shared/i18n/said";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import { setup as crewSetup, fakeCrewmate, reboot } from "../../../tests/helpers/crewHarness";
 import {
   bindDirections,
@@ -45,7 +46,7 @@ const DOCS = "Docs checks on Harbor may run without asking me.";
 async function override(
   h: Harness,
   task: string,
-  value: { holds: string[]; until: "version" | "task"; from?: string },
+  value: { holds: string[]; until: "version" | "task"; from?: string; quote?: string },
 ): Promise<string> {
   const result = await toolsOf(h.specs)
     .get("update_task")
@@ -53,16 +54,19 @@ async function override(
   return result?.content[0]?.text ?? "";
 }
 
-/** A direction the captain's own words were heard for this turn, as app_change saves one. */
-function heard(knowledge: KnowledgeService, id: string, scope: string, text: string) {
-  knowledge.directions.change({
-    op: "add",
-    id,
-    scope,
-    text,
-    reason: "The captain said so.",
-    heard: { from: "turn" },
-  });
+/** A direction the captain confirmed by a click on its words. */
+function confirmed(knowledge: KnowledgeService, id: string, scope: string, text: string) {
+  knowledge.directions.change(
+    {
+      op: "add",
+      id,
+      scope,
+      text,
+      reason: "The captain said so.",
+      heard: { from: "turn" },
+    },
+    CONFIRMED,
+  );
 }
 
 /** The newest timeline line on a task whose text the check names. */
@@ -82,12 +86,12 @@ async function harbor(): Promise<{ h: Harness; knowledge: KnowledgeService; repo
   return { h, knowledge: h.knowledge as KnowledgeService, repo: repo.id };
 }
 
-describe("an override citing a heard direction", () => {
+describe("an override citing a confirmed direction", () => {
   // The captain's pick on INF-7021's review: the row names each hold the
   // direction passes, in every language the app speaks.
   it("records the direction's words with its id and revision, and names it and each hold it passes on the row", async () => {
     const { h, knowledge, repo } = await harbor();
-    heard(knowledge, "release-checks", repo, RULE);
+    confirmed(knowledge, "release-checks", repo, RULE);
     await h.agent.converse("Use my Harbor release rule for this release's checks.");
 
     const answer = await override(h, "t-release", {
@@ -127,19 +131,25 @@ describe("an override citing a heard direction", () => {
       text: "Release checks may merge without asking.",
       reason: "The first mate's reading of an earlier choice.",
     });
-    heard(knowledge, "first-mate-only", "captain", "Merge on green everywhere.");
-    heard(knowledge, "lighthouse", other.id, "Lighthouse checks may merge without asking.");
-    heard(knowledge, "retired", repo, "Retired rule.");
-    knowledge.directions.change({
-      op: "retire",
-      id: "d:retired",
-      reason: "The captain dropped it.",
-      heard: { from: "turn" },
-    });
+    confirmed(knowledge, "first-mate-only", "captain", "Merge on green everywhere.");
+    confirmed(knowledge, "lighthouse", other.id, "Lighthouse checks may merge without asking.");
+    confirmed(knowledge, "retired", repo, "Retired rule.");
+    knowledge.directions.change(
+      {
+        op: "retire",
+        id: "d:retired",
+        reason: "The captain dropped it.",
+        heard: { from: "turn" },
+      },
+      CONFIRMED,
+    );
     await h.agent.converse("Use my rules for this release's checks.");
 
     const attempts = [
-      ["d:own-judgment", "d:own-judgment's current revision was not heard from the captain"],
+      [
+        "d:own-judgment",
+        "d:own-judgment is no yes: the captain has not confirmed its current words by a click",
+      ],
       ["d:first-mate-only", "d:first-mate-only is not a direction"],
       [
         "d:first-mate-only",
@@ -156,7 +166,7 @@ describe("an override citing a heard direction", () => {
       expect(h.tasks.get("t-release")?.delivery?.override).toBeUndefined();
     }
     // A task with no project reads no project's directions, so it cannot cite
-    // one (it may cite a heard Everywhere one: the captain's pick on #395's review).
+    // one (it may cite a confirmed Everywhere one: the captain's pick on #395's review).
     seedTask(h.tasks, { id: "t-loose", title: "Tidy the release notes", status: "idle" });
     const loose = await override(h, "t-loose", {
       holds: ["checks"],
@@ -170,7 +180,7 @@ describe("an override citing a heard direction", () => {
 
   it("records one on a scheduled check, which cites none of the captain's own words", async () => {
     const { h, knowledge, repo } = await harbor();
-    heard(knowledge, "release-checks", repo, RULE);
+    confirmed(knowledge, "release-checks", repo, RULE);
     const replied = h.supervisor.cards.addFirstmateCard({
       id: "fm-harbor-release",
       taskId: "t-release",
@@ -242,9 +252,9 @@ describe("an override citing a heard direction", () => {
   it("ends the override when its direction is revised or retired", async () => {
     const { h, knowledge, repo } = await harbor();
     bindDirections(h.agent, knowledge);
-    heard(knowledge, "release-checks", repo, RULE);
-    heard(knowledge, "deploy-checks", repo, DEPLOY);
-    heard(knowledge, "docs-checks", repo, DOCS);
+    confirmed(knowledge, "release-checks", repo, RULE);
+    confirmed(knowledge, "deploy-checks", repo, DEPLOY);
+    confirmed(knowledge, "docs-checks", repo, DOCS);
     seedTask(h.tasks, {
       id: "t-docs",
       title: "Publish the harbor docs",
@@ -261,8 +271,7 @@ describe("an override citing a heard direction", () => {
         await override(h, task, { holds: ["checks"], until: "task", from: `d:${id}` }),
       ).toContain("Recorded an override on");
 
-    // The first mate revises one through the direction line on the captain's
-    // words; the captain retires the other in Knowledge.
+    // The first mate's own proposal saves nothing, so the yes and what rests on it stand.
     const revised = await toolsOf(h.specs)
       .get("app_change")
       ?.execute("direction-narrow", {
@@ -277,12 +286,29 @@ describe("an override citing a heard direction", () => {
         evidence: "The captain narrowed the release rule this turn.",
       });
     expect(revised?.content[0]?.text).not.toContain(DIRECTION_REFUSED);
-    knowledge.directions.change({
-      op: "retire",
-      id: "d:deploy-checks",
-      reason: "The captain dropped it.",
-      heard: { from: "window" },
-    });
+    await tick();
+    expect(h.tasks.get("t-release")?.delivery?.override).toMatchObject({ words: RULE });
+
+    // The captain's click on the app's card revises that one, and they retire the other.
+    knowledge.directions.change(
+      {
+        op: "revise",
+        id: "d:release-checks",
+        expectedRevision: 1,
+        text: "Release checks on Harbor may run without asking me; ask before merging on red.",
+        reason: "The captain narrowed it.",
+      },
+      CONFIRMED,
+    );
+    knowledge.directions.change(
+      {
+        op: "retire",
+        id: "d:deploy-checks",
+        reason: "The captain dropped it.",
+        heard: { from: "window" },
+      },
+      CONFIRMED,
+    );
     await tick();
 
     for (const task of ["t-release", "t-deploy"]) {
@@ -324,14 +350,49 @@ describe("an override citing a heard direction", () => {
     });
   });
 
+  // INF-23140: the first mate may pause a confirmed yes at once, and an override rests on that yes.
+  it("ends the override at once when its direction is paused", async () => {
+    const { h, knowledge, repo } = await harbor();
+    bindDirections(h.agent, knowledge);
+    confirmed(knowledge, "release-checks", repo, RULE);
+    await h.agent.converse("Stop using my Harbor release rule for now.");
+    await override(h, "t-release", { holds: ["checks"], until: "task", from: "d:release-checks" });
+    expect(h.tasks.get("t-release")?.delivery?.override).toMatchObject({ words: RULE });
+
+    await toolsOf(h.specs)
+      .get("app_change")
+      ?.execute("direction-pause", {
+        action: "direction",
+        value: { op: "pause", id: "d:release-checks" },
+        evidence: "The captain asked to stop using it for now.",
+      });
+    await tick();
+    expect(h.tasks.get("t-release")?.delivery?.override).toBeUndefined();
+    expect(
+      line(
+        h.tasks,
+        "t-release",
+        "Your direction d:release-checks is paused or not confirmed by your click, so it stops passing the checks on this task.",
+      ),
+    ).toMatchObject({ kind: "note", actor: "host" });
+    // Nor can the paused one be cited again.
+    expect(
+      await override(h, "t-release", {
+        holds: ["checks"],
+        until: "task",
+        from: "d:release-checks",
+      }),
+    ).toContain("or it is paused, so it passes no hold");
+  });
+
   it("keeps the captain's own words standing over a direction, and lets theirs replace one", async () => {
     const { h, knowledge, repo } = await harbor();
-    heard(knowledge, "release-checks", repo, RULE);
+    confirmed(knowledge, "release-checks", repo, RULE);
     const words = "Merge the harbor release once its checks finish, whatever they say.";
     await h.agent.converse(words);
-    expect(await override(h, "t-release", { holds: ["checks"], until: "task" })).toContain(
-      "Recorded the captain's override",
-    );
+    expect(
+      await override(h, "t-release", { holds: ["checks"], until: "task", quote: words }),
+    ).toContain("Recorded the captain's override");
 
     const refused = await override(h, "t-release", {
       holds: ["checks", "waits"],
@@ -349,38 +410,44 @@ describe("an override citing a heard direction", () => {
     expect(
       await override(h, "t-deploy", { holds: ["checks"], until: "task", from: "d:release-checks" }),
     ).toContain("Recorded an override on");
-    expect(await override(h, "t-deploy", { holds: ["checks", "waits"], until: "task" })).toContain(
-      "Recorded the captain's override",
-    );
+    expect(
+      await override(h, "t-deploy", { holds: ["checks", "waits"], until: "task", quote: words }),
+    ).toContain("Recorded the captain's override");
     expect(h.tasks.get("t-deploy")?.delivery?.override).toMatchObject({
       words,
       holds: ["checks", "waits"],
     });
     expect(h.tasks.get("t-deploy")?.delivery?.override?.direction).toBeUndefined();
     // The captain's words now stand there, so revising the direction leaves them.
-    knowledge.directions.change({
-      op: "revise",
-      id: "d:release-checks",
-      expectedRevision: 1,
-      text: `${RULE} Ask before red merges.`,
-      reason: "The captain narrowed it.",
-      heard: { from: "turn" },
-    });
+    knowledge.directions.change(
+      {
+        op: "revise",
+        id: "d:release-checks",
+        expectedRevision: 1,
+        text: `${RULE} Ask before red merges.`,
+        reason: "The captain narrowed it.",
+        heard: { from: "turn" },
+      },
+      CONFIRMED,
+    );
     await tick();
     expect(h.tasks.get("t-deploy")?.delivery?.override).toMatchObject({ words });
   });
 
   it("refuses a direction's words at a revision that is no longer current", async () => {
     const { h, knowledge, repo } = await harbor();
-    heard(knowledge, "release-checks", repo, RULE);
-    knowledge.directions.change({
-      op: "revise",
-      id: "d:release-checks",
-      expectedRevision: 1,
-      text: `${RULE} Ask before red merges.`,
-      reason: "The captain narrowed it.",
-      heard: { from: "turn" },
-    });
+    confirmed(knowledge, "release-checks", repo, RULE);
+    knowledge.directions.change(
+      {
+        op: "revise",
+        id: "d:release-checks",
+        expectedRevision: 1,
+        text: `${RULE} Ask before red merges.`,
+        reason: "The captain narrowed it.",
+        heard: { from: "turn" },
+      },
+      CONFIRMED,
+    );
 
     const declared = h.supervisor.overrides.declareOverride("t-release", {
       words: RULE,
@@ -397,7 +464,7 @@ describe("an override citing a heard direction", () => {
 
   it("ends a closed task's override that its live part reads", async () => {
     const { h, knowledge, repo } = await harbor();
-    heard(knowledge, "release-checks", repo, RULE);
+    confirmed(knowledge, "release-checks", repo, RULE);
     await h.agent.converse("Use my Harbor release rule for the release.");
     await override(h, "t-release", { holds: ["checks"], until: "task", from: "d:release-checks" });
     seedTask(h.tasks, {
@@ -409,12 +476,15 @@ describe("an override citing a heard direction", () => {
     });
     h.tasks.close("t-release", { status: "done", reason: "finished", actor: "host" });
 
-    knowledge.directions.change({
-      op: "retire",
-      id: "d:release-checks",
-      reason: "The captain dropped it.",
-      heard: { from: "turn" },
-    });
+    knowledge.directions.change(
+      {
+        op: "retire",
+        id: "d:release-checks",
+        reason: "The captain dropped it.",
+        heard: { from: "turn" },
+      },
+      CONFIRMED,
+    );
     await tick();
 
     expect(h.tasks.get("t-release")?.delivery?.override).toBeUndefined();
@@ -426,7 +496,7 @@ describe("an override citing a heard direction", () => {
 
   it("carries the direction when the standing words name more holds, and closes nothing on them", async () => {
     const { h, knowledge, repo } = await harbor();
-    heard(knowledge, "release-checks", repo, RULE);
+    confirmed(knowledge, "release-checks", repo, RULE);
     await h.agent.converse("Use my Harbor release rule for this release.");
     await override(h, "t-release", { holds: ["checks"], until: "task", from: "d:release-checks" });
     expect(
@@ -462,7 +532,7 @@ describe("a direction's own words", () => {
   it("never hear a direction change cited from the override that rests on them", async () => {
     const { h, knowledge, repo } = await harbor();
     bindDirections(h.agent, knowledge);
-    heard(knowledge, "release-checks", repo, RULE);
+    confirmed(knowledge, "release-checks", repo, RULE);
     await h.agent.converse("Use my Harbor release rule for this release.");
     await override(h, "t-release", { holds: ["checks"], until: "task", from: "d:release-checks" });
     const key = h.tasks.get("t-release")?.key ?? "t-release";
@@ -490,7 +560,7 @@ describe("a direction's own words", () => {
 });
 
 describe("a direction changed while the app was closed", () => {
-  /** A crew over a Harbor project whose two tasks' overrides cite two heard directions. */
+  /** A crew over a Harbor project whose two tasks' overrides cite two confirmed directions. */
   async function closedCrew(dir?: string) {
     let knowledge: KnowledgeService | undefined;
     const opened = (repos: RepoRegistry) => {
@@ -509,7 +579,7 @@ describe("a direction changed while the app was closed", () => {
       ["t-deploy", "Deploy the harbor build", "deploy-checks", DEPLOY],
     ] as const) {
       seedTask(first.tasks, { id: task, title, status: "idle", repoId: repo.id });
-      heard(knowledge, id, repo.id, words);
+      confirmed(knowledge, id, repo.id, words);
       const cited = first.supervisor.overrides.citedDirection(task, `d:${id}`);
       if (!cited.ok) throw new Error(cited.text);
       expect(
@@ -553,12 +623,15 @@ describe("a direction changed while the app was closed", () => {
     const { first, knowledge } = crew;
 
     // The captain retires one rule in Knowledge while the crew is closed.
-    knowledge.directions.change({
-      op: "retire",
-      id: "d:release-checks",
-      reason: "The captain dropped it.",
-      heard: { from: "turn" },
-    });
+    knowledge.directions.change(
+      {
+        op: "retire",
+        id: "d:release-checks",
+        reason: "The captain dropped it.",
+        heard: { from: "turn" },
+      },
+      CONFIRMED,
+    );
     await tick();
     expect(first.tasks.get("t-release")?.delivery?.override).toMatchObject({ words: RULE });
 

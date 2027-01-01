@@ -21,6 +21,9 @@ export function sinceFrom(cursor, now, sends = GITHUB_HANDS_OVER) {
   return windowOf(cursor?.day === dayOf(now) ? (cursor.since ?? null) : null, sends);
 }
 
+/** What the day's runs read, each item's number to the act it was read at: nothing yet on a new Pacific day. */
+export const readToday = (cursor, now) => (cursor?.day === dayOf(now) ? (cursor.read ?? {}) : {});
+
 /** Whether `kept`, an item's act time in a cursor, is `act` or newer; false when either is missing. */
 const covers = (kept, act) => Date.parse(kept) >= Date.parse(act);
 
@@ -32,7 +35,7 @@ const covers = (kept, act) => Date.parse(kept) >= Date.parse(act);
  * item with no act time is kept.
  */
 export function dropAlreadyRead(listing, cursor, { now, batchSize = 20 }) {
-  const read = cursor?.day === dayOf(now) ? (cursor.read ?? {}) : {};
+  const read = readToday(cursor, now);
   const keep = listing.batches.flat().filter((n) => !covers(read[n], listing.acts?.[n]));
   const batches = [];
   for (let i = 0; i < keep.length; i += batchSize) batches.push(keep.slice(i, i + batchSize));
@@ -44,15 +47,17 @@ export function dropAlreadyRead(listing, cursor, { now, batchSize = 20 }) {
  * every step. `read` adds each finished item's act time. An item whose batch did not finish, or that
  * the digest left out, goes in `failed` and is read once more; after a second failure at the same
  * act it counts as read, so a batch or an answer that always fails cannot use up the day's batches.
- * The window moves to this run's start only when the list read the metadata and left nothing to
- * read, since a later window would not list a waiting or failed item again. It also stays while
- * `settled` is false, when the posting job failed: an item it was to hand over with no agent is in
- * no batch, so only the window lists it again.
+ * While GitHub's side hands over, `fresh` is every issue this list knows nobody answered: any other
+ * leaves `read`, which is how a later list, whose window may start after the crew's reply, still
+ * knows of it (`githubList`). The window moves to this run's start only when the list read the
+ * metadata and left nothing to read, since a later window would not list a waiting or failed item
+ * again. It also stays while `settled` is false, when the posting job failed: an item it was to hand
+ * over with no agent is in no batch, so only the window lists it again.
  */
-export function nextCursor(cursor, { now, listedMetadata, waiting, started, acts, finished, settled = true }) {
+export function nextCursor(cursor, { now, listedMetadata, waiting, started, acts, finished, fresh = null, settled = true }) {
   const day = dayOf(now);
   const same = cursor?.day === day ? cursor : null;
-  const read = { ...same?.read };
+  const read = Object.fromEntries(Object.entries(readToday(cursor, now)).filter(([n]) => !fresh || fresh.includes(Number(n))));
   const failed = { ...same?.failed };
   let again = false;
   for (const n of started) {
@@ -99,7 +104,7 @@ function main() {
   console.log(`Read ${run.started.length - unfinished.length} of the ${run.started.length} items started; the next list reads since ${next.since ?? "none today"}.`);
   if (unfinished.length) console.log(`Not finished: ${unfinished.join(", ")}.`);
   const twice = unfinished.filter((n) => covers(next.read[n], run.acts[n]));
-  if (twice.length) console.log(`Not finished twice, so left until a new outside act or the next Pacific day: ${twice.join(", ")}.`);
+  if (twice.length) console.log(`Not finished twice, so not read again before a new outside act or the next Pacific day: ${twice.join(", ")}.`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

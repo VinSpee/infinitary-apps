@@ -105,7 +105,7 @@ test("the link panel makes, copies, stops, joins and expires one link at a time"
     expect(panel.getAttribute("data-panel-holds")).toBe("link");
     expect(panel.querySelector("[data-device-link]")?.textContent).toBe(linkOf(1));
     expect(panel.textContent).toContain(PANEL_WORDS.link.label);
-    expect(panel.textContent).toMatch(/works once · (?:30:00|29:\d\d) left/);
+    expect(panel.textContent).toMatch(/works once\u2003(?:30:00|29:\d\d) left/);
   }
 
   // Section: Copy writes the link, reads Copied, and reads Copy link again.

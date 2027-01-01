@@ -2,6 +2,7 @@ import type { CardAction } from "@shared/cards";
 import type { FrameAnswer } from "@shared/plugins/bridge";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { fakeBridge } from "./bridge";
 import { draftStandIn, seededHome, subscribed } from "./freshHome";
 import { bodyDrawn, inCardBody, stageAtRest } from "./stack";
@@ -45,6 +46,7 @@ test("a preview that cannot apply another window's settings sends what it holds,
   bridge.answer("inf:cards:act", { refusal: "Not this time." });
   await openSize();
   await openWindow(bridge);
+  pressesGoAtOnce();
   await bodyDrawn(TITLE);
   await stageAtRest();
   const press = async () => {

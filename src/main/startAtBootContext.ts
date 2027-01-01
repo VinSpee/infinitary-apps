@@ -1,15 +1,18 @@
 import { existsSync } from "node:fs";
+import { access } from "node:fs/promises";
 import { homedir, userInfo } from "node:os";
 import { systemSchtasks, systemSystemctl } from "@core/helper/background";
 import { carriedProxy } from "@core/helper/carriedProxy";
 import { appLauncher } from "@core/helper/launcher";
-import { userUnitsDir } from "@core/helper/serviceLifecycle";
+import { startsAtLogin } from "@core/helper/runAgent";
+import { type Launcher, userUnitsDir } from "@core/helper/serviceLifecycle";
 import { type Schtasks, windowsAccount } from "@core/helper/windowsTask";
 import { hostEnv } from "@core/hostEnv";
 import { hostPlatform } from "@core/platform";
 import { findOnPath } from "@core/userBin";
 import { runLabelOf } from "@shared/codeNames";
 import { SETTING_PREFIXES, settingFrom } from "@shared/envSettings";
+import * as m from "@shared/i18n/messages.generated";
 import { ALLOW_UPDATES, ALLOW_UPDATES_LINE, ROOT_UPDATER } from "@shared/passwordFreeUpdates";
 import { app } from "electron";
 import type { StartEntry } from "./besideRun";
@@ -19,9 +22,12 @@ import {
   bootAsked,
   helpWords,
   MAC_DAEMONS_DIR,
+  macHandAgentFile,
+  ownCommand,
   readLinger,
   runStartAtBoot,
   startEntryInPlace,
+  startLeft,
 } from "./startAtBoot";
 import { ownRunFlavor } from "./workContext";
 
@@ -72,19 +78,73 @@ export async function needsLinger(dataDir: string): Promise<boolean> {
   );
 }
 
-export async function answerBootCommand(
-  asked: { boot: string[] | null; help: string[] | null },
-  dataDir: string,
-): Promise<BootResult> {
-  const env = process.env;
-  const launcher = appLauncher({
+function ownLauncher(): Launcher {
+  return appLauncher({
     packaged: app.isPackaged,
     platform: hostPlatform(),
     execPath: process.execPath,
     appDir: app.getAppPath(),
     resourcesDir: process.resourcesPath,
-    env,
+    env: process.env,
   });
+}
+
+/**
+ * The line that runs one of this app's commands here: a Linux package's own
+ * `infinitary` where the search path has it, else this app's full path, which
+ * a Mac, a Windows PC and an AppImage need.
+ */
+export function ownCommandLine(words: string): string {
+  const launcher = ownLauncher();
+  const named =
+    app.isPackaged &&
+    hostPlatform() === "linux" &&
+    !process.env.APPIMAGE &&
+    findOnPath("infinitary", hostEnv()) !== undefined;
+  return `${named ? "infinitary" : ownCommand(launcher, hostPlatform())} ${words}`;
+}
+
+const isThere = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false,
+  );
+
+/** What `link --phone` says is left of a start at boot (`startLeft`). */
+export async function ownStartLeft(dataDir: string): Promise<string[]> {
+  const platform = hostPlatform();
+  const user = userInfo().username;
+  const files = {
+    platform,
+    unitsDir: userUnitsDir(process.env, homedir()),
+    daemonsDir: MAC_DAEMONS_DIR,
+    homeDir: homedir(),
+    label: runLabelOf(ownRunFlavor()),
+    dataDir,
+  };
+  const set =
+    startsAtLogin(platform, files) ||
+    ownStartEntry(dataDir) === "mac-daemon" ||
+    (platform === "darwin" && (await isThere(macHandAgentFile(homedir()))));
+  const linger =
+    platform === "linux" && set
+      ? await readLinger(program("LOGINCTL", "loginctl"), user)
+      : undefined;
+  return startLeft({ platform, user, set, linger }, ownCommandLine("start-at-boot"));
+}
+
+/** A word this app has no command for, on a computer with no screen: it says so and lists the commands. */
+export function answerUnknownCommand(word: string): string {
+  const { lines } = helpWords([], ownLauncher(), hostPlatform());
+  return `${[m.commandUnknown({ word }), "", ...lines].join("\n")}\n`;
+}
+
+export async function answerBootCommand(
+  asked: { boot: string[] | null; help: string[] | null },
+  dataDir: string,
+): Promise<BootResult> {
+  const env = process.env;
+  const launcher = ownLauncher();
   if (asked.help) {
     // A deb or rpm that ships its own updater names the one line that lets it update with no password.
     const ships =

@@ -429,7 +429,7 @@ describe("waiting on you holds only what the captain can act on now", () => {
     expect(nowGroupOf({ ...held, requiredAction: stepOf("ready") })).toBe("waiting");
     expect(taskStatusOf({ ...held, requiredAction: stepOf("deferred") })).toMatchObject({
       mark: "waiting",
-      reason: "Put off · nothing is set to bring its card back",
+      reason: "Put off. Nothing is set to bring its card back",
     });
   });
 

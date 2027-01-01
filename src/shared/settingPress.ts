@@ -30,3 +30,25 @@ export const settingPressArgSchema = z.strictObject({
   stands: z.string().min(1).max(64),
 });
 export type SettingPressArg = z.infer<typeof settingPressArgSchema>;
+
+/**
+ * What the button on a standing direction's card carries under the same op
+ * (docs/knowledge.md, "Confirmed by a click"): the card alone, whose asks the
+ * home holds, and the digest of what it says. It is the same kind of press, one
+ * a call's voice never makes and an older window draws without its button.
+ */
+export const directionPressArgSchema = z.strictObject({
+  card: z.string().min(1).max(200),
+  action: z.literal("direction"),
+  stands: z.string().min(1).max(64),
+});
+export type DirectionPressArg = z.infer<typeof directionPressArgSchema>;
+
+/** Whether a press under `CHANGE_SETTING_OP` is a direction's rather than a setting's. */
+export function isDirectionPress(raw: string | undefined): boolean {
+  try {
+    return directionPressArgSchema.safeParse(JSON.parse(raw ?? "")).success;
+  } catch {
+    return false;
+  }
+}

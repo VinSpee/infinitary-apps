@@ -36,6 +36,16 @@ export const USER_DATA_FOLDERS: Readonly<Record<Spelling, Readonly<Record<BuildF
     inf: { release: RELEASE_USER_DATA_FOLDER, dev: DEV_USER_DATA_FOLDER },
   };
 
+/**
+ * A data folder that has moved to Infinitary. The one-time move
+ * writes this marker into the old folder once the new folder holds everything,
+ * and Firstmate 3000 never opens a folder that carries it, so two apps never
+ * write the same saved work. The marker's presence is the whole rule: a marker
+ * that does not parse still retires the folder, because a folder that says it
+ * moved is never guessed open.
+ */
+export const RETIRED_PROFILE_MARKER = "retired-profile.json";
+
 /** The spellings in the order they were named: each one's app moves the folders before it. */
 const NAMED_IN_ORDER: readonly Spelling[] = ["fm", "inf"];
 

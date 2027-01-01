@@ -11,6 +11,7 @@
  */
 import type { IntegrationAsk } from "@shared/writeAsk";
 import { afterEach, describe, expect, it } from "vitest";
+import { CONFIRMED } from "../../../../../tests/helpers/confirmedDirections";
 import { cleanup } from "../../../../../tests/helpers/githubGatewayHarness";
 import { oneCard } from "../../../../../tests/helpers/oneCardGateway";
 import { KnowledgeService } from "../../../knowledge/knowledgeService";
@@ -264,14 +265,17 @@ describe("an intake send task's reply on its own project", () => {
     const knowledge = new KnowledgeService({
       projects: { get: (id) => (id === meter.id ? meter : undefined), list: () => [meter] },
     });
-    knowledge.directions.change({
-      op: "add",
-      id: "intake-replies",
-      scope: meter.id,
-      text: "Outside intake send tasks may post replies that plainly follow the intake page; anything odd waits for my click.",
-      reason: "The captain said so in their own words.",
-      heard: { from: "turn" },
-    });
+    knowledge.directions.change(
+      {
+        op: "add",
+        id: "intake-replies",
+        scope: meter.id,
+        text: "Outside intake send tasks may post replies that plainly follow the intake page; anything odd waits for my click.",
+        reason: "The captain said so in their own words.",
+        heard: { from: "turn" },
+      },
+      CONFIRMED,
+    );
     return knowledge.directions;
   }
   const reply = {
@@ -280,7 +284,7 @@ describe("an intake send task's reply on its own project", () => {
     body: '{"body":"Thanks."}',
   };
 
-  it("goes with no card when it names a heard direction, and waits on the approval card when it names none", async () => {
+  it("goes with no card when it names a confirmed direction, and waits on the approval card when it names none", async () => {
     const { writeAs, presented, seen } = await oneCard(true, heardDirection());
     const before = seen.length;
     const named = (

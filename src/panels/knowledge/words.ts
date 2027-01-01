@@ -1,7 +1,9 @@
 import type {
   PanelKnowledgeCollection,
   PanelKnowledgeConnection,
+  PanelKnowledgeDirectionConfirmed,
   PanelKnowledgeDirectionHeard,
+  PanelKnowledgeDirectionWaiting,
   PanelKnowledgeEntryConnection,
   PanelKnowledgeOrigin,
   PanelKnowledgeSource,
@@ -100,11 +102,46 @@ export function directionOrigin(origin: string): string {
   return m.knowledgePanelOriginAgent();
 }
 
-/**
- * Where the captain's own words for a direction's revision were heard, or
- * that they were not, so the revision approves nothing on its own
- * (docs/knowledge.md, "Heard from the captain").
- */
+/** Whether a revision of a direction has the person's yes (docs/knowledge.md, "Confirmed by a click"). */
+export function directionConfirmed(
+  confirmed: PanelKnowledgeDirectionConfirmed | undefined,
+): string {
+  if (!confirmed) return m.knowledgePanelNotConfirmed();
+  if (confirmed.from === "window") return m.knowledgePanelConfirmedWindow();
+  return m.knowledgePanelConfirmedCard({ title: confirmed.title ?? confirmed.card ?? "" });
+}
+
+/** Whether the card a direction was heard on is the one its yes names, so one line says both. */
+export function heardOnConfirmingCard({
+  heard,
+  confirmed,
+}: {
+  heard?: PanelKnowledgeDirectionHeard;
+  confirmed?: PanelKnowledgeDirectionConfirmed;
+}): boolean {
+  return (
+    heard?.from === "card" &&
+    confirmed?.from === "card" &&
+    heard.card !== undefined &&
+    heard.card === confirmed.card
+  );
+}
+
+/** What a card asks the person about a direction. */
+export function directionWaiting(waiting: PanelKnowledgeDirectionWaiting): string {
+  switch (waiting.kind) {
+    case "confirm":
+      return m.knowledgePanelWaitingConfirm();
+    case "change":
+      return m.knowledgePanelWaitingChange();
+    case "retire":
+      return m.knowledgePanelWaitingRetire();
+    case "resume":
+      return m.knowledgePanelWaitingResume();
+  }
+}
+
+/** Where the person said a direction's words, or that no record of it was kept. */
 export function directionHeard(heard: PanelKnowledgeDirectionHeard | undefined): string {
   if (!heard) return m.knowledgePanelNotHeard();
   if (heard.from === "turn") return m.knowledgePanelHeardTurn();

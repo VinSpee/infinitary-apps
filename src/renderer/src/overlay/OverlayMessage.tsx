@@ -6,7 +6,7 @@ import { mainInputHeld } from "../app/composer";
 import { inputPlaceholder, useReturnToMessageKey } from "../app/HomePrompt";
 import { interruptFromField, useMessageBoxInterrupt } from "../app/interrupt";
 import { LastTurnRound, UNRECORDED } from "../app/LastTurn";
-import { pressedAway } from "../app/pressLedger";
+import { pressUnderWay } from "../app/pressLedger";
 import { QuietNotice } from "../app/QuietNotice";
 import { useShellStore } from "../app/store";
 import { newestTurn } from "../app/strip";
@@ -107,7 +107,7 @@ export function OverlayMessage({ alone }: { alone: boolean }) {
   // Alone, the box is what the key opened: it takes the keys' focus, its words' caret at their end.
   // Not while the last card's press is under way: the panel leaves once it is made, and keys
   // meant for the app behind would be words that hold it up.
-  const takesKeys = useShellStore((s) => alone && pressedAway(s.presses).length === 0);
+  const takesKeys = useShellStore((s) => alone && !pressUnderWay(s));
   useEffect(() => {
     if (!takesKeys) return;
     const input = inputRef.current;

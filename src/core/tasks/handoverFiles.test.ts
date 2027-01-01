@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { BroadcastChannel } from "node:worker_threads";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { appPathsFor, crewmateHandoverDir } from "../paths";
 import { openInMemoryDatabase } from "../storage/db";
@@ -105,6 +106,28 @@ describe("files one task hands another", () => {
   // and an unrelated file read in the app waited 1.4 seconds behind them.
   describe("a file the system holds", () => {
     const heldFs = resolve(__dirname, "../../../tests/helpers/heldFileSystem.cjs");
+    const stallMs = 300;
+
+    // The keep's limit runs on a clock only the test moves, and only while the stand-in
+    // holds the thread, so the time this computer's own disk takes never counts as a held file.
+    let waits: BroadcastChannel;
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
+      waits = new BroadcastChannel("held-file-system");
+    });
+    afterEach(() => {
+      waits.close();
+      vi.useRealTimers();
+    });
+
+    /** Calls `next` each time a thread starts to wait in the stand-in, with what lets that wait end. */
+    function onWait(next: (letGo: () => void) => void): void {
+      waits.onmessage = ({ data: gate }: { data: Int32Array }) =>
+        next(() => {
+          Atomics.store(gate, 0, 1);
+          Atomics.notify(gate, 0);
+        });
+    }
 
     it("gives up when nothing moves for the limit, naming the held path, and holds up no other read", async () => {
       const source = clientFile();
@@ -116,25 +139,31 @@ describe("files one task hands another", () => {
         writeFileSync(file, `log ${n}\n`);
         return file;
       });
-      const started = performance.now();
+      const allHeld = new Promise<void>((resolve) => {
+        let waiting = 0;
+        onWait(() => {
+          waiting += 1;
+          if (waiting === held.length) resolve();
+        });
+      });
       const keeps = held.map((file, n) =>
-        keepHandoverFiles([source, file], outs[n] ?? "", { stallMs: 300, fs: heldFs }).then(
+        keepHandoverFiles([source, file], outs[n] ?? "", { stallMs, fs: heldFs }).then(
           () => "kept",
           (error: Error) => error.message,
         ),
       );
-      // Five keeps are held at once, more than Node's pool has threads, and a pool read still answers.
-      const unrelated = performance.now();
+      await allHeld;
+      // Five keeps are held at once, more than Node's pool has threads, and none is given up
+      // while the clock stands still: a pool read still answers.
       await expect(readFile(source, "utf8")).resolves.toContain(SECRET);
-      expect(performance.now() - unrelated).toBeLessThan(250);
+      vi.advanceTimersByTime(2 * stallMs);
       const refusals = await Promise.all(keeps);
-      expect(refusals).toEqual(held.map((file) => heldFileWords(file, 300)));
-      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(refusals).toEqual(held.map((file) => heldFileWords(file, stallMs)));
       // The file kept before the held one is not left behind as a copy no report names.
       for (const out of outs) expect(readdirSync(out)).toEqual([]);
       expect(JSON.stringify(refusals)).not.toContain(SECRET);
       // A held thread is never handed the next keep.
-      const [kept] = await keepHandoverFiles([source], outs[0] ?? "", { stallMs: 300, fs: heldFs });
+      const [kept] = await keepHandoverFiles([source], outs[0] ?? "", { stallMs, fs: heldFs });
       expect(readFileSync(join(outs[0] ?? "", kept?.file ?? ""))).toEqual(readFileSync(source));
     });
 
@@ -142,15 +171,15 @@ describe("files one task hands another", () => {
       const source = join(scratchDir("infinitary-handover-slow-"), "slow-trace.bin");
       writeFileSync(source, "a slow disk answers every read, late\n");
       const out = join(scratchDir("infinitary-handover-out-"), "handover-out");
-      const started = performance.now();
-      const [kept] = await keepHandoverFiles([source], out, {
-        stallMs: 300,
-        fs: heldFs,
-        chunkBytes: 4,
+      // Each read takes two thirds of the limit.
+      onWait((letGo) => {
+        vi.advanceTimersByTime((2 / 3) * stallMs);
+        letGo();
       });
-      // The source is read twice, ten reads each at 40 ms, so the keep runs well past the
-      // 300 ms limit; the copy's own read-back is not slow.
-      expect(performance.now() - started).toBeGreaterThan(750);
+      const started = performance.now();
+      const [kept] = await keepHandoverFiles([source], out, { stallMs, fs: heldFs, chunkBytes: 4 });
+      // The source is read twice, over ten reads each.
+      expect(performance.now() - started).toBeGreaterThan(10 * stallMs);
       expect(readFileSync(join(out, kept?.file ?? ""))).toEqual(readFileSync(source));
       expect(readdirSync(out)).toEqual([kept?.file]);
     });

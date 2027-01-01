@@ -251,7 +251,7 @@ describe("a pull request GitHub reads as conflicting with its base (#544, #1757)
     );
     expect(cell(tasks)).toMatchObject({
       overall: "pending",
-      words: "conflicts with newer work · 3 passed",
+      words: "conflicts with newer work\u20033 passed",
       dot: "warn",
     });
     const refusal = await gate();

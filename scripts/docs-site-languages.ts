@@ -122,6 +122,16 @@ function keptFrontmatter(lines: string[]): string[] {
   });
 }
 
+/** The marketing site the docs link to, which serves a translated downloads page under its language's segment. */
+export const WEBSITE_ORIGIN = "https://getinfinitary.com";
+
+/**
+ * The downloads page on the marketing site, English's at its root. Each translated
+ * page links to its own language's downloads page (`/<segment>/downloads/`), so
+ * English's link compares as the translation's address when the page is checked against it.
+ */
+const DOWNLOADS_PAGE = "/downloads/";
+
 /** The address Starlight builds a page at, from its path in its language's folder. */
 function routeOf(name: string, segment?: string): string {
   const page = name.replace(/\.mdx?$/, "").replace(/(^|\/)index$/, "");
@@ -153,8 +163,15 @@ export type Structure = {
  * A page's structure. On a translated page, segment is its language's address
  * segment, left out of its links so they compare with English's, and each
  * heading's id is the one it names (`{#id}`); on English, the one its words make.
+ * On English, translatedSegment is the segment of the translation it is compared
+ * with: its link to the downloads page compares as that translation's own page.
  */
-export function structureOf(text: string, name: string, segment?: string): Structure {
+export function structureOf(
+  text: string,
+  name: string,
+  segment?: string,
+  translatedSegment?: string,
+): Structure {
   const { lines, body } = splitPage(text);
   const fences = [...body.matchAll(/^```[^\n]*\n([\s\S]*?)^```/gm)].map((match) => match[1] ?? "");
   const prose = body.replace(/^```[^\n]*\n[\s\S]*?^```/gm, "");
@@ -164,6 +181,13 @@ export function structureOf(text: string, name: string, segment?: string): Struc
   const route = `${SITE_ORIGIN}${routeOf(name, segment)}`;
   const unprefixed = (href: string) => {
     const url = URL.parse(href, route);
+    // A translated page's downloads link is its own language's address, and English's
+    // downloads link compares as the checked translation's address; every other website link is kept as written.
+    if (url?.origin === WEBSITE_ORIGIN) {
+      if (!segment && translatedSegment && url.pathname === DOWNLOADS_PAGE)
+        return `${WEBSITE_ORIGIN}/${translatedSegment}${DOWNLOADS_PAGE}${url.search}${url.hash}`;
+      return href;
+    }
     if (!url || url.origin !== SITE_ORIGIN) return href;
     const path = url.pathname;
     const at = `${url.search}${url.hash}`;
@@ -303,7 +327,7 @@ export function languageProblems(site: SiteLanguages): string[] {
           );
         }
       }
-      for (const problem of structureProblems(structureOf(source, name), structureOf(text, name, segment))) {
+      for (const problem of structureProblems(structureOf(source, name, undefined, segment), structureOf(text, name, segment))) {
         problems.push(`${segment}/${name}: ${problem}`);
       }
     }

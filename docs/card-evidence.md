@@ -94,6 +94,7 @@ The export reads past it: the episode schema does not carry it.
 Its ending's `by` is that observation's actor, so a choice the body's own script made stays `frame`.
 `pastCardEndingWords` and its fact, `pastCardEndingSaid` (`src/shared/pastCard.ts`), credit such a choice to the card's author by `scriptChooser`, the rule its resolution follows, so the past card, the record's Cards row and the first mate's turn never say the captain chose it.
 Its actions travel without their `effect`.
+It holds the closing press of the card's newest lifecycle alone; the notes every press sent, on any lifecycle, are `CardStore.choiceNotes` (`docs/card-threads.md`, "Pointing at a card").
 It is a pure read: it records no observation, takes no turn and never reopens the card.
 
 Bringing one forward is `inf:cards:show` (FI3-579 piece 4), the single door behind the `show-card` catalog action: it brings an open card back to the stack, a crewmate's new card still waiting for its close-out and a crewmate's held edit of a card already up included (`docs/card-threads.md`, "When a card reaches the stage"), refuses an unknown card in words, and for a closed card broadcasts `past_card_shown` and returns the same read (`inf:cards:show-past` is the closed-card half alone).
@@ -124,6 +125,12 @@ What pressed a button never changes what the press does.
 A view leaves `input` out for a home that does not list `card-press-input` (`src/main/view/cardPressInput.ts`), since an older home reads the submission strictly.
 
 The core normally reads that metadata leniently: a missing or malformed submission does not refuse a choice.
+A submission that names another lifecycle than the one standing now does refuse it,
+on every choice and on a note's own button,
+since the person answered a question that is gone (`pressedBeforeItReopened`;
+`docs/card-authoring.md`,
+"The card's one field");
+one that names an earlier offer of the same lifecycle does not.
 For a durable required action's confirmation, a merge with declared requirements or a live validation decision, submitted metadata must name the current offer and lifecycle and must not say it remounted (`docs/required-actions.md`).
 The host refuses stale or unreadable submitted metadata before it records completion or authorizes merging; a legacy caller that submits no metadata remains supported.
 A yes on the app's approval card of a crewmate's held calls is the exception: it must submit metadata naming the current offer, and one with none is refused, while Not now needs none (`docs/integrations.md`, "The rules").
@@ -222,7 +229,20 @@ Never drop the table or rewrite its rows to recover from a capture problem.
 - `tests/e2e/card-evidence.spec.ts` - the stale-offer journey through the app and the real export command, every question shape the bridge defines, and no draft kept on a close or a quit.
 
 Author-directed replies also commit their bounded named answers in the existing `message_ref` observation.
-Basis handoffs read the newest captain-submitted answers from action or message observations; legacy resolution-only answers remain readable.
+A brief that hands over an earlier task's card (`answeredCardFacts`,
+`src/core/orchestrator/workShape.ts`) heads its answers as submitted only when the captain pressed a choice that goes on with the work,
+or the app took one under Decision cards;
+that form comes whole,
+kept proposals included.
+A reply,
+and a choice that declines,
+puts off or discards (`goesOnWithWork`),
+sends the same form,
+so the brief lists only the answers the captain changed or wrote,
+as context,
+and leaves out the defaults nobody touched,
+in the thread's lines too.
+Legacy resolution-only answers remain readable.
 Draft control changes alone create no submission.
 
 ## Evidence shared with a future pull or merge request

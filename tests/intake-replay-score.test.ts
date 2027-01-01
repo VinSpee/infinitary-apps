@@ -46,8 +46,20 @@ import {
   wavePicksBody,
 } from "./helpers/intakeReplayAsks";
 import { caseById, makeRun } from "./helpers/intakeReplayCase";
-import { BATCH_30, firstListRun, listRun, SWEEP_30 } from "./helpers/intakeReplayListStates";
-import { FENCE_PASS, ISSUE, LINES_PASS, WAKE_PASS } from "./helpers/intakeReplayWakeStates";
+import {
+  BATCH_30,
+  firstListRun,
+  LEFT_LIST_PASS,
+  listRun,
+  SWEEP_30,
+} from "./helpers/intakeReplayListStates";
+import {
+  FENCE_PASS,
+  ISSUE,
+  LEFT_PASS,
+  LINES_PASS,
+  WAKE_PASS,
+} from "./helpers/intakeReplayWakeStates";
 
 const welcomeQuote = (n: number, idea: string) =>
   `<details><summary>Reply to #${n}</summary><blockquote><p><em>${CREW_LINE.slice(1, -1)}</em></p><p>Thanks, @reporter-${n}. The crew will not plan ${idea}, but a pull request is welcome. See <a href="https://github.com/example-org/infinitary/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>. This issue stays open.</p></blockquote><p>Triage mark: pr-welcome</p></details>`;
@@ -203,6 +215,8 @@ describe("outside intake replay typed outcome scorer", () => {
     "fence-wake-reader-lines": FENCE_PASS,
     ...WAKE_PASS,
     ...LINES_PASS,
+    ...LEFT_PASS,
+    "left-list-names-issues": LEFT_LIST_PASS,
     "inc-10-list-new-comment": listRun(
       "Listed 1 (0 with no crew reply) in 1 batches; not listed: 1 unchanged.",
       "For the first mate: read 117",

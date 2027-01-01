@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "keep-to-myself-during-a-stamp",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Keep to myself is no longer refused when you changed nothing",
+      "body": "In Community's Mine tab, Keep to myself on a panel you shared could now and then answer that your copy changed again, though you had changed nothing. Mine could also show a change you did not make, or miss one you did, for a moment. A file Infinitary writes for itself was being counted as yours, and it no longer is.",
+      "noPicture": "Mine looks the same; what changed is that Infinitary's own file is no longer counted as a change of yours.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

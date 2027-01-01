@@ -278,8 +278,8 @@ import PhoneTestIdentity
     /// `ReadOnlySession.patience` while it awaits no answer. The computer cut a long frame into parts a quarter of what
     /// it lets go ahead of an answer, measured on the link as it was, so a link that slowed after a fast spell carried
     /// the next frame in messages sized for the faster link, and the phone cut its own connection while one arrived.
-    /// A card list of about a megabyte goes out on a fast link here; the link then slows so that the list without it,
-    /// the heavy card's, takes about 25 s: longer than the phone's patience, and shorter than the computer's 30 s
+    /// A card list of about a megabyte goes out on a fast link here; the link then slows so that the changed cards
+    /// sent as it closes, the heavy card written anew, take about 25 s: longer than the phone's patience, and shorter than the computer's 30 s
     /// heartbeat, so the computer keeps the connection and only the phone could cut it.
     func testALinkThatSlowedAfterAFastSpellKeepsItsConnection() async throws {
         let session = try await joined()
@@ -381,7 +381,12 @@ import PhoneTestIdentity
         let up = try XCTUnwrap(before?["up"] as? Int)
         let archived = try await home("heavy-archive")
         let archive = try XCTUnwrap(archived["card"] as? String)
-        let pieces = 60, spoken = [Float](repeating: 0.2, count: PhoneContract.callAudioInRate / 10)
+        // Sound with no pattern: a steady tone packs to almost nothing, and the relay counts what crossed.
+        var sound: UInt32 = 17_322
+        let pieces = 60, spoken = (0..<PhoneContract.callAudioInRate / 10).map { _ -> Float in
+            sound = sound &* 1_664_525 &+ 1_013_904_223
+            return Float(sound >> 16) / 32_767.5 - 1
+        }
         for _ in 0..<pieces {
             microphone.hear?(spoken)
             try await watch.hold(0.1)
@@ -391,8 +396,8 @@ import PhoneTestIdentity
         try await watch.hold(1)
         let after = try await readings().dials.last
         let carried = try XCTUnwrap(after?["up"] as? Int) - up
-        // Each sample is two bytes, and base64 makes four characters of three.
-        XCTAssertGreaterThan(carried, pieces * spoken.count * 2 * 4 / 3, "Words sent never reached the computer")
+        // Each sample is two bytes, and base64 of sound with no pattern packs to no less than those bytes.
+        XCTAssertGreaterThan(carried, pieces * spoken.count * 2, "Words sent never reached the computer")
         call.hangUp()
         _ = try await home("away-cleanup")
         try await finish(session)

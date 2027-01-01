@@ -33,6 +33,7 @@ import {
   SEQUENCES_SKILL_RELATIVE_PATH,
   sequencesSha,
 } from "../personal/sequencesSkill";
+import { allowanceLine, allowanceState } from "../quota/homeQuota";
 import { RESTART_RESUMED_WORDS } from "../tasks/recordActivity";
 import type { TaskSeed } from "../tasks/seedTask";
 import { DELIVERY_CHANGES, DELIVERY_COMPACT, DELIVERY_COMPLETE } from "./contextDelivery";
@@ -1601,6 +1602,60 @@ describe("a wake's changes carry what moved, never what only the clock moved (IN
     const spent = await turn("can it go on?");
     expect(spent.quota).toBe("codex 0% (resets Sat, Dec 26, 1:00 PM PST)");
     expect(spent.recent_fleet_outcomes).toBeUndefined();
+  });
+
+  // Issue #646: a five-hour limit with room left ends its cycle while its week
+  // stands, with no new report, and the held line must not keep the old room.
+  it("replaces the held allowance line once a five-hour reading's cycle ends", async () => {
+    const readAt = Date.parse("2026-12-08T07:59:00Z");
+    const reset = readAt + 60 * 60_000;
+    const limit = (id: string, label: string, percentRemaining: number, resetsAtMs: number) => ({
+      id,
+      label,
+      percentRemaining,
+      resetsAtMs,
+    });
+    const reading = {
+      where: "",
+      limitRefused: [],
+      readerless: [],
+      allowance: {
+        fetchedAt: readAt,
+        generatedAt: new Date(readAt).toISOString(),
+        providers: [
+          {
+            provider: "antigravity",
+            label: "Antigravity",
+            status: "ok" as const,
+            stale: false,
+            windows: [
+              limit("model:gemini:5h", "session (Gemini)", 65, reset),
+              limit("model:gemini:7d", "weekly (Gemini)", 80, readAt + 5 * 24 * 60 * 60_000),
+            ],
+          },
+        ],
+      },
+    };
+    const { agent, session } = setup({
+      quotaLine: () => allowanceLine([reading], {}),
+      quotaState: () => allowanceState([reading], {}),
+    });
+    const quotaServed = async (words: string) => {
+      await agent.converse(words);
+      const context = decodeContext(session.prompts.at(-1) as string) as unknown as Changes;
+      session.emitTurnEnd("Noted.");
+      session.resolveNextPrompt();
+      await tick();
+      return context.quota;
+    };
+    using now = vi.spyOn(Date, "now").mockReturnValue(reset - 2);
+    expect(await quotaServed("how much is left?")).toBe(
+      "antigravity session (Gemini) 65%, weekly (Gemini) 80%",
+    );
+    now.mockReturnValue(reset - 1);
+    expect(await quotaServed("and now?")).toBeUndefined();
+    now.mockReturnValue(reset);
+    expect(await quotaServed("and after the reset?")).toBe("antigravity weekly (Gemini) 80%");
   });
 
   // On the measured day a started task back in the backlog was sent again each

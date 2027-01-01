@@ -95,7 +95,7 @@ Leave and Forget act on the computer their question named; forgetting the shown 
 A computer that removes the phone is forgotten alone: while another is kept, that one shows with a line saying the removed one removed this device; otherwise the removed screen shows as before.
 A first mate moved to another computer (`docs/devices.md`, "Moving the first mate") is followed as the iPhone follows it (`PhoneHomeMove`): each welcome names its home's number, a phone keeps the highest it heard and refuses a welcome with a lower one, and the live frame `inf:home:moved` with a higher number puts the new home's addresses first, keeps the old ones behind them and the same pinned key, and ends the connection so the next dial reaches the new home.
 `PhoneHomeMoveTest` checks that rule on `PhoneHomeMove` across every sequence of up to four welcomes and moves, and two of its examples check that the session refuses a lower welcome and follows a move.
-The Settings button tells TalkBack the computer shown and its reach, as Your computer's row in Settings reads, such as Test Mac mini · Live.
+The Settings button tells TalkBack the computer shown and its reach, as Your computer's row in Settings reads, such as Test Mac mini Live.
 The `homes` part (`HomesJourney`) joins the test home and a second real home (`tests/helpers/phoneSecondHome.ts`) by its pasted link, checks each shows only its own cards, follows the other computer's mark as its home goes offline and back with no switch, switches with Enter, keeps both through a relaunch and leaves each in turn to the first screen; `PhoneKeptMacsTest` checks the list's order across every sequence of up to five joins, shows and forgets of three computers, and `JoinedStoreTest` the saved list and the move from `joined.json`.
 
 ### Joining by its address
@@ -145,7 +145,15 @@ The first screen says the app works with Infinitary on a computer, links the dow
 `PhoneSampleHome` in the kit answers the same connection a joined computer answers, in this process, through a `PhoneSocket` that stands in for the pinned WebSocket; the app's own views draw its cards, tasks and Activity.
 Its words are the catalog's `phoneSample*` messages in the phone's language, its data is the iPhone's three cards and four tasks, and it dials nothing and keeps nothing: no key in Android Keystore, no saved computer, no notification ask and nothing in the home screen widget, which keeps saying no computer is joined.
 Answering a card takes it off the stack and moves its task to Done; a reply under a card joins its thread; a message to the first mate gets one fixed reply saying it stayed on the phone; a started task's Crewmate tab reads an empty session; any other ask is refused with a line saying the sample cannot do it.
-A line under the bar says it is a sample with **Leave the sample**, Settings' Your computer row reads Sample computer · Sample, and Your computer shows only the sample with the same control, which has focus as the page opens from a keyboard, while Enter or Space on the sheet itself leaves after a tap has put the phone in touch mode; leaving, or joining a computer, returns to the first screen, and opening it again starts over.
+A line under the bar says it is a sample with **Leave the sample**,
+Settings' Your computer row reads Sample computer Sample,
+and Your computer shows only the sample with the same control,
+which has focus as the page opens from a keyboard,
+while Enter or Space on the sheet itself leaves after a tap has put the phone in touch mode;
+leaving,
+or joining a computer,
+returns to the first screen,
+and opening it again starts over.
 The first screen itself holds focus as it opens, so a hardware keyboard's first Tab rings the downloads link, then the three ways in (scan, paste and join by its address) and the sample row.
 Each way in and the sample row, here and under Add another computer, ends in a Settings row's arrow (`RowChevron`), which points the way a line reads: right, and left in a right-to-left language such as Arabic, as the iPhone's row chevron does; `PhoneScreensTest` reads each arrow's way from the drawn pixels in English and Arabic.
 Play's reviewers open the sample from the first screen, since the app needs no sign-in.
@@ -202,7 +210,13 @@ A decision whose body asks questions starts its choices' first line with the cou
 The count keeps its whole line beside the choices, which go on to the next line when it leaves them no room, as the iPhone's choice row places them.
 From one question a person can reach, the count is a stepper as on the iPhone (`docs/keyboard.md`, "Moving between a card's questions"): a tap on it goes to the next question with no answer, from two questions an arrow before it goes to the previous question and one after it to the next, each going round past either end, and the card's scroller brings the question to the middle of its view, or to its top when the question is taller, as it does for the body's own Enter or Shift+Enter.
 A preview's staged settings, which a person cannot step to, show only the words.
-A choice, a note's button, a reply and Put aside are shown at the tap, as on the iPhone: the card leaves the row before the computer answers, and a refusal brings it back with the computer's words in the change notice.
+A choice,
+a note's button,
+a reply and Put aside are shown at the tap,
+as on the iPhone:
+the card leaves the row before the computer answers,
+and a refusal brings it back with the computer's words in the change notice,
+or puts what the press carried in the message box when its question is gone (`docs/android/refusals-inside-an-answer.md`).
 One tapped while the computer is out of reach comes back with the session's changes-off words,
 which say nothing will be sent later,
 as on the iPhone (`PhoneSessionTapChanges.shown`),
@@ -312,7 +326,7 @@ The app counts its windows' starts and stops (`PhoneOnScreen`), since Android ca
 With **Swipe to decide** on under Settings, Appearance (off by default, saved on this device alone in `PhoneSwipeToDecide`, never sent to the computer), Home draws the cards as a deck, as the iPhone does (`docs/ios.md`, "Cards on the phone"): up to two card edges peek 8 dp apart under the shown card's foot at 97% scale, and the chevrons, the count's menu and Ctrl+Shift+] and [ change cards (`CardDeck.kt`).
 The kit holds the iPhone's typed parts in Kotlin (`PhoneSwipeToDecide.kt`):
 `PhoneSwipeDecision` resolves each side from the buttons the card offers,
-`PhoneSwipeHold` keeps a thrown choice for 4 seconds,
+`PhoneSwipeHold` keeps a choice for 4 seconds,
 `PhoneCardDeckOrder` picks the card that comes up after a throw,
 the card drawn under it,
 a new card first,
@@ -327,14 +341,14 @@ Toward the main choice presses the card's default or a note's one button; the ot
 A throw alone never presses a danger choice, one that must happen on the computer, a Secrets approval, save or bring, or a default with a required question unanswered: on the main side the card moves 30% as far as the finger, its reason shows in a pill at the deck's top and the card returns, stepping to the unanswered question; on the other side the menu opens.
 Before the card's body draws, a throw toward its choices or a note's one button resists with still loading in the pill, as their taps wait ("Home").
 The card that comes up is the one drawn underneath when the throw began, and a card arriving while the menu is open waits behind it.
-A thrown choice or a menu row waits 4 seconds with an Undo capsule in the count's place (the undo mark,
+A thrown, picked or tapped choice (`docs/android/press-undo.md`) waits 4 seconds with an Undo capsule in the count's place (the undo mark,
 the choice and a draining ring;
 beside the message box the pill leaves the choice's name to TalkBack,
 `docs/android/reading-nearly-full-screen.md`),
 which Undo or Ctrl+Z takes back;
 leaving the app,
-the next throw,
-a button's tap or turning the switch off sends it at once,
+the next choice,
+a press that goes at once or turning the switch off sends it at once,
 and a changed or closed card or losing reach drops it unsent,
 the card coming back with a line saying why.
 A button that discards the task is an exception: picking its menu row opens the same inline question as tapping its button instead of holding a choice for Undo.
@@ -390,7 +404,16 @@ and a press on a lane lists its stretches;
 a home that sends neither shows no Timeline tab.
 Info folds the captain's words, why the task was filed and why it has no plan under the goal, shows its tags, and closes the crewmate, branch and policies in a More row.
 Above More, under a rule, Info sets the iPhone's row of facts (`FactStrip`): the model with its level, the reasoning level, the change and its checks with their counts and time, a review's verdict, how the work lands and where it runs, then why that reasoning level was picked; the change opens its page, and the crew summary leaves the reasoning and the counts to this row.
-Its bar offers Drop, Dismiss and the next step (Start, Try again, Continue, Start again, Show the card or Done), and the Crewmate tab shows the transcript, Stop and the Steer box with photos; a steer's sent pictures and files show under its words.
+Its bar offers Drop,
+Dismiss and the next step (Start,
+Reopen the plan,
+Try again,
+Continue,
+Start again,
+Show the card or Done),
+and the Crewmate tab shows the transcript,
+Stop and the Steer box with photos;
+a steer's sent pictures and files show under its words.
 The record's own read names the computer as the board's rows do (`PhoneTask.read`'s `home`), so why a start could not begin, a failed or interrupted task's newest problem under what needs attention, and the Activity lines in the computer's own words name it where they say this computer, as the iPhone's do (`docs/i18n.md`, "On the phone").
 Info's Now row carries its age, and Progress counts the done items against those not skipped, marks a skipped item as skipped, gives each done item its age and folds past eight items the finished ones before the last finished one under Show earlier, as `PhoneTaskFacts.foldPlan` reads it.
 Activity shows the task's last eight rows, oldest first, with Show earlier for the rest; each row has its age and words, a row that came from another task links that task's key, and a row with events or actions folded under it counts them and opens them in time order on a press or Enter.
@@ -406,7 +429,12 @@ Cards lists every card the task showed, newest first, as the iPhone's record doe
 Each Cards row names the card's kind, Note or Decision, and where it stands: On Home, Put aside, or for a closed card how it ended and when, in the app's language, worded from the fact the Mac saved beside its English (`endingSaid`, read by `PhoneTask.CardRow.read`), or in that English from an older Mac.
 Files shows when the task's cards carry any, with their count (`PhoneTaskFiles.list`, as the Mac's `TaskFilesView` lists them): one group per card, newest first, under a link that shows that card on Home as its Cards row does; a group's files are its card's rows with Open, its pictures and recordings thumbnails that open the picture viewer or play, the viewer paging every picture of the list, and its sound clips rows whose Listen plays in a strip that stops when another tab shows.
 Activity lists the computer's lines, newest at the bottom, follows new lines while the reader is at the bottom, and opens a line's summary or its task's record.
-The project filter (`PhoneProjectFocus`) narrows Tasks, Activity and Home's cards to one project, lights that project's crew in the scene and dims the rest, is saved on the phone per computer, and says how many tasks wait elsewhere.
+The project filter (`PhoneProjectFocus`) narrows Tasks,
+Activity,
+Panels (`docs/android/panels-follow-the-filter.md`) and Home's cards to one project,
+lights that project's crew in the scene and dims the rest,
+is saved on the phone per computer,
+and says how many tasks wait elsewhere.
 A card that arrives while the app is open raises the iPhone's new-card notice, which, like the phone's notifications, does not follow the computer's Notifications switch (`PhoneSession.notice`): a pill at the top of a compact window's Tasks and Activity, under the reach line and the focus row, with New card and the card's title.
 Its tap, or Enter once Tab reaches it, opens the card on Home, letting a card the project filter holds back through until the focus changes, as a Tasks row's card does, and a swipe up or to the side dismisses it.
 The first read after joining or a reload learns the cards without announcing them, a card put aside is not news, and a new card's notice stays until its card is read on Home, the pill is tapped or swiped, or the connection stops, and Home and a wide window count a new card beside the pager instead of showing its pill.
@@ -691,7 +719,18 @@ Every row, button, switch and choice is a keyboard stop: the arrows and Tab move
 
 #### Google in Settings
 
-Settings → Integrations has the computer's Google row, the iPhone's (`docs/ios.md`, "Google in Settings"): who is signed in there, the person's own client set up from its file, Google's notice before anything is asked, Sign in, the client's states with Google Cloud's steps, and Sign out (`PhoneGoogle`, `GoogleSection.kt`).
+Settings → Integrations has the computer's Google row,
+the iPhone's (`docs/ios.md`,
+"Google in Settings"):
+who is signed in there,
+the person's own client set up from its file,
+Google's notice before anything is asked,
+with Replace client file while a kept file's account is not connected and Remove client file for one not added yet,
+over the line that says what the client file is,
+Sign in,
+the client's states with Google Cloud's steps,
+and Sign out (`PhoneGoogle`,
+`GoogleSection.kt`).
 The sign-in runs on the computer and its keys stay there.
 On `inf:app:sign-in-page` the phone listens on the same port of its own loopback address (`PhoneSignInReturnListener`) and opens the page in a Custom Tab, the phone's own browser over the app, since Google refuses its sign-in in an app's own web view; a phone with no browser that offers Custom Tabs opens it in the browser it has.
 The listener passes only GET, as its path, to `inf:integrations:sign-in-return` and answers the browser with the page the computer said; when it cannot listen, or the return could not reach the computer, the row asks for the address the browser ended on.
@@ -703,7 +742,13 @@ Each of the computer's Google accounts is its own row, with the iPhone's Add ano
 #### Updating the computer
 
 The computer's page in Settings shows Infinitary on the computer, with where its update stands, Update as the main button, Check for updates beside it where the computer answers one, and Update later; the line under the message box shows the same words while the versions differ, an update moves or the last one failed, as on the iPhone (`docs/ios.md`, "Updating the computer"; `PhoneHomeUpdate`, `HomeUpdateControls.kt`).
-Update checks first where the computer answers a check, then asks in a dialog whose open lines carry only counts, the computers that follow and that it cannot be undone, with the names closed under What stops in a box at most 200dp tall; a phone that only reads still sends Update, Update later and Check for updates.
+Update checks first where the computer answers a check,
+then asks in a dialog whose open lines carry only counts,
+the computers that follow,
+the open terminals it ends and that it cannot be undone,
+with the names closed under What stops in a box at most 200dp tall;
+a phone that only reads still sends Update,
+Update later and Check for updates.
 While the update waits for words typed or dictated at the computer,
 the line says so;
 while the computer saves work,
@@ -868,7 +913,7 @@ The `move-reach` part (`MoveReachJourney`) has the test home's computers a move 
 | Ctrl+Alt+C | Call the first mate while the message box shows; during a call, end it from anywhere |
 | Ctrl+Alt+U | Mute or unmute yourself during a call |
 | Ctrl+backslash | Turn the shown card over to its thread, or back to its face |
-| Ctrl+Z on Home | Undo a choice Swipe to decide holds |
+| Ctrl+Z on Home | Undo the choice that waits |
 | Ctrl+C | Stop in the Crewmate tab, and Interrupt in the message box with nothing selected (`docs/android/interrupt.md`) |
 | Context-menu key on a row | Open record, Pin and the row's moves |
 | Arrow keys on the theme tiles | Pick a theme |
@@ -951,7 +996,7 @@ The levels a phone is meant to hold are in "The emulator tiers"; the thresholds 
 Settings → Appearance holds Group crew animation, this phone's own choice of By computer, By project or No grouping (`docs/crew-orbits.md`, "Grouping the crew"; INF-14053's plan), kept in the app's preferences beside its Theme (`PhoneCrewGrouping`, owned by `PhoneAppearance`) and never sent to the computer, as on the iPhone (`docs/ios.md`, "Grouping the crew").
 Three pills sit under its name with the line "Set on this {device} only.
 Your computer and your other devices keep their own choice.", one Tab stop whose left and right arrows move the choice.
-The row shows while the computer lists `crew-grouping` and has two projects of the person's own, a second computer runs work, or the choice is other than By computer.
+The row shows while the computer lists `crew-grouping` and has two projects of the person's own, a second computer runs work, crew work in a cloud sandbox, or the choice is other than By computer.
 A phone with no saved choice takes the computer's current choice once: it reads it at each reach and from the preferences push, and saves the first it hears as its own (`PhoneCrewGrouping.seed`), so later readings change nothing it draws; it lists `crew-grouping-none`, so it hears No grouping as it is.
 The crew stage seats each crewmate as the desktop's rule does (`PhoneCrewGroups`, replayed in `PhoneCrewGroupsTest`): with No grouping, every crewmate in reach on the first mate's unnamed ring and an away computer's crew in that computer's group.
 
@@ -1063,8 +1108,16 @@ How a task requests it and how its journeys are chosen is `docs/testing.md`'s, "
 
 ## Releases on Google Play
 
-`.github/workflows/android-release.yml` is dispatched from merged `main` with a numeric Android `version`, such as `0.1.0`; a dispatch from a branch is refused before anything is built.
-Every job runs on GitHub's free `ubuntu-24.04` runners and checks out the commit the dispatch recorded; none takes a Mac.
+`.github/workflows/android-release.yml` is dispatched from merged `main`,
+for a build with a numeric Android `version`,
+such as `0.1.0`,
+and for the store listing with none ("The listing");
+a dispatch from a branch is refused before anything is built.
+Every job runs on GitHub's free `ubuntu-24.04` runners and none takes a Mac.
+They build the commit the dispatch recorded or, for a crashed build's replacement, the commit in `source`:
+that build's own source plus fixes already on `main`,
+which the first job recomputes from `main` and refuses when it holds any other change (`docs/android/release-steps.md`,
+"Build the fix on the build people have").
 The version code is the workflow's run number, so every upload has a new one, and Play refuses a version code it already holds.
 A rerun of an upload is refused, as `ios-release.yml` refuses one, by the bundle job itself before it lays out the upload key and by the upload job before it reads Play's credentials, since rerunning failed jobs keeps the first attempt's request checks.
 An upload whose outcome is unknown is never sent again: Play Console's internal track shows what it holds, and a new request uploads under a new version code.
@@ -1073,7 +1126,7 @@ An upload whose outcome is unknown is never sent again: Play Console's internal 
 An upload runs six jobs in order, each only after the one before passed:
 
 1. **Android checks.**
-   The whole Android lane, `android.yml`, at the recorded commit, with every emulator journey part, the join on Android 10 through 15 and the release launch check on an unsigned bundle.
+   The whole Android lane, `android.yml`, at the build's source, with every emulator journey part, the join on Android 10 through 15 and the release launch check on an unsigned bundle.
 2. **The bundle.**
    `:app:bundleRelease` builds the release app bundle with R8 in full mode and resource shrinking, and with the Baseline Profiles the libraries ship, such as Compose's, and the app's own once it writes one.
    The build signs it with the upload key, and a check refuses a bundle that `jarsigner` does not verify, or one without a Baseline Profile or the R8 mapping Play needs to read its crash reports.
@@ -1087,18 +1140,26 @@ An upload runs six jobs in order, each only after the one before passed:
    The job reads Play's internal track back and passes only when it holds the build's version code in a completed release.
    Play offers no API for the pre-launch report, so the run's summary says where to read it: Play Console, Test and release, Pre-launch report, when Google makes one.
 6. **The tag.**
-   The build's source commit is tagged `android-v<version>`, apart from the desktop's `v<version>` and the iPhone's `phone-v<version>`, as "The phone's tag" in `docs/ios.md` says; it is the only job whose token may write.
+   The build's source commit is tagged `android-v<version>`,
+   apart from the desktop's `v<version>` and the iPhone's `phone-v<version>`,
+   as "The phone's tag" in `docs/ios.md` says;
+   it is the only job whose token may write to the repository.
 
 Play App Signing holds the key the installed app is signed with, so the upload key only proves that an upload came from this project, and Google can replace a lost one.
-The upload key and the service account's key are kept in Infinitary's Secrets and copied to the `android-release` environment, which only `main` may use; only the bundle, upload, internal track and move jobs and the desktop release's Play job, which lists the production track's releases for a stable, name it, and the bundle and upload jobs read `main`'s Gradle cache without writing one.
+The upload key and the service account's key are kept in Infinitary's Secrets and copied to the `android-release` environment,
+which only `main` may use;
+only the bundle,
+upload,
+internal track,
+move, step and listing jobs and the desktop release's Play job,
+which lists the production track's releases for a stable,
+name it,
+and the bundle and upload jobs read `main`'s Gradle cache without writing one.
 
-A move sends a build the internal track already holds to the closed test (Play's `alpha` track) or to production: dispatch with `move` and `build`, the upload run's number.
-Each move asks the captain first, as TestFlight's external groups and the App Store do.
-The move job captures and validates the localized listing,
-then sends its supported assets and the build to Play in one commit,
-so Google's review of the listing never refuses the build (`docs/android/play-commits-in-review.md`).
+The steps that take an uploaded build to the closed test (Play's `alpha` track) and then to everyone, and the drill when one must stop, are in `docs/android/release-steps.md`.
+The move job sends the build alone: it captures no pictures and sends no listing, so neither can hold an app update.
 Play reviews the build before testers or people get it.
-Foldable pictures are staged separately in Play Console ("The listing").
+The store listing goes in a request of its own ("The listing").
 The closed test's testers are the members of a Google Group that anyone can join from its page, added to the closed track in Play Console.
 
 A view-breaking desktop release waits for the Android build as well as the iPhone's (`docs/alpha.md`, "The phone goes first").
@@ -1111,7 +1172,11 @@ The crew does the setup after merge; the captain gives only the sign-ins and the
 1. The captain signs in to Play Console and Google Cloud in the task's browser.
 2. In Play Console, the crew creates the app **Infinitary** with the package `com.getinfinitary.app`, and accepts Play App Signing on the captain's yes.
 3. The crew makes the upload key, a PKCS #12 keystore whose one key has the alias `upload` and the same password as the store, inside an `infinitary-secrets-axi bring` run, which keeps the keystore and its password in Infinitary's Secrets without any agent seeing them.
-4. In Google Cloud, the crew makes a service account and keeps its JSON key in Secrets the same way, then invites it in Play Console's Users and permissions for this app only, allowed to release to testing tracks and production and to manage the store presence, since a move publishes the listing.
+4. In Google Cloud,
+   the crew makes a service account and keeps its JSON key in Secrets the same way,
+   then invites it in Play Console's Users and permissions for this app only,
+   allowed to release to testing tracks and production and to manage the store presence,
+   since a listing request publishes the listing.
 5. On the repository, the crew creates the `android-release` environment through GitHub's API, allows deployments only from `main`, and sets `ANDROID_UPLOAD_KEYSTORE` (the keystore in base64), `ANDROID_UPLOAD_KEY_PASSWORD` and `PLAY_SERVICE_ACCOUNT_JSON` from Secrets with `infinitary-secrets-axi inject`.
 6. Play takes a new app's first bundle only from Play Console: the crew dispatches with `hand_upload`, which builds, checks and keeps the signed bundle without sending it, and uploads that bundle to the internal track in the task's browser.
    Every later upload goes through the workflow.
@@ -1120,17 +1185,21 @@ The crew does the setup after merge; the captain gives only the sign-ins and the
 
 ### The listing
 
-`packaging/play-store/` keeps the store listing in the layout Gradle Play Publisher reads: each catalog language's title, short description and full description, and the icon and feature graphic.
+`packaging/play-store/` keeps the store listing in the layout Gradle Play Publisher reads:
+each catalog language's title,
+short description and full description,
+and the icon and feature graphic,
+with the phone pictures' headlines beside them.
 `packaging/play-store/README.md` says where each part comes from.
-`android-play-pictures.yml` builds the app once and takes 15 pictures of its built-in sample in each of the 14 catalog languages: eight phone, three foldable and four 10-inch tablet.
+`android-play-pictures.yml` builds the app once and takes 15 pictures in each of the 14 languages: eight phone, three foldable and four 10-inch tablet (`docs/android/store-capture.md`, "The screens").
 The picture jobs use free hosted Ubuntu and Google's Play emulator profiles; they need no joined computer, Play sign-in or release signing key.
 Each job runs `scripts/android-play-capture.ts`, which reads through the hosted emulator's adb drops as the journeys do (`scripts/android-adb-link.ts`): it finishes the boot wait the Android CLI gives up at a closed link, runs each language's capture on the emulator detached from the link, and reads that language's pictures as one tar stream whose SHA-256 must match the one the emulator takes, reading it again only after a drop the watch saw.
-The release does not commit the pictures: the workflow keeps the complete listing as `play-store-listing`, with review captions from the catalog beside the PNGs.
-An Android workflow request with `parts: play-listing` previews those same assets without touching Play.
-The crew checks each PNG before requesting the move.
-A move refuses missing or over-limit text, incomplete picture sets and foldable sets without a 1:1 inner, 4:3 inner landscape and 10:16 outer portrait image in every language.
+The release does not commit the pictures: the workflow keeps the complete listing as `play-store-listing`.
+An Android workflow request (`android.yml`) with `parts: play-listing` captures them without touching Play, and the crew checks each PNG.
+
+A listing request then sends that reviewed listing and nothing else, on the captain's yes ([Sending the Play listing](android/play-listing-request.md)).
 The Android Publisher API does not have a foldable screenshot type.
-The crew stages the reviewed foldable pictures in Play Console and checks the slots before a production move; the job publishes the supported assets only.
+The crew stages the reviewed foldable pictures in Play Console and checks the slots before the listing request; the job publishes the supported assets only.
 `GOOGLE_PLAY_PAGE` in `src/shared/sitePages.ts` is the public listing's address,
 where the website's page for phones (`GET_APP_PAGE`),
 which the desktop's Get the app step and `infinitary link --phone` name,

@@ -46,10 +46,7 @@ export function checkPools(pools: Pools) {
     throw Error("Missing original training wording");
 }
 
-export function vocabularies(): Pools {
-  const fresh = readFileSync(`${fixtures}/e4b-fresh.json`, "utf8").replaceAll("\r\n", "\n");
-  if (sha(fresh) !== readFileSync(`${fixtures}/e4b-fresh.sha256`, "utf8").trim())
-    throw Error("Fresh wording changed after the freeze");
+export function learningPools(): Pick<Pools, "training" | "development"> {
   const additions = JSON.parse(readFileSync(`${fixtures}/e4b-training.json`, "utf8"));
   const training: Vocabulary = {
     tests: [...pool.tests[0], ...additions.tests],
@@ -60,11 +57,17 @@ export function vocabularies(): Pools {
     review: pool.review[0],
     other: other.map((row) => row[0]),
   };
-  const pools: Pools = {
+  return {
     training,
     development: JSON.parse(readFileSync(`${fixtures}/e4b-development.json`, "utf8")),
-    "held-out": JSON.parse(fresh),
   };
+}
+
+export function vocabularies(): Pools {
+  const fresh = readFileSync(`${fixtures}/e4b-fresh.json`, "utf8").replaceAll("\r\n", "\n");
+  if (sha(fresh) !== readFileSync(`${fixtures}/e4b-fresh.sha256`, "utf8").trim())
+    throw Error("Fresh wording changed after the freeze");
+  const pools: Pools = { ...learningPools(), "held-out": JSON.parse(fresh) };
   checkPools(pools);
   return pools;
 }

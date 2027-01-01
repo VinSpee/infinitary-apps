@@ -4,6 +4,7 @@ import type { PanelFailingRead, PersonalExtensionView } from "@shared/personal/m
 import type React from "react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { sendForAnswer } from "../app/predictedCards";
 import { Button, StatusDot, type StatusDotTone, useRestLabel } from "../design";
 import { focusWithRing } from "../design/focus";
 import { usePopoverPresence } from "../design/motion";
@@ -142,11 +143,18 @@ export function PanelStatusMark({
     if (giveBack) trigger.current?.focus();
   }, []);
 
-  // Placed again once it has a size, before paint.
+  // Placed once it has a size, before paint, and again as it grows, or a refusal's words near the
+  // window's foot would be drawn below it.
   const mountPopover = useCallback(
-    (node: HTMLDivElement | null) => {
+    (node: HTMLDivElement) => {
       popover.current = node;
-      if (node) place();
+      place();
+      const grown = new ResizeObserver(place);
+      grown.observe(node);
+      return () => {
+        grown.disconnect();
+        popover.current = null;
+      };
     },
     [place],
   );
@@ -452,7 +460,7 @@ function FailingSection({
   );
 }
 
-/** A section's button, off while its press is on its way. */
+/** A section's button: working while its press is on its way, then why it was not made until it is pressed again. */
 function PressButton({
   label,
   press,
@@ -463,17 +471,31 @@ function PressButton({
   disabled?: boolean;
 }) {
   const [pressing, setPressing] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      disabled={disabled || pressing}
-      onClick={() => {
-        setPressing(true);
-        void press().finally(() => setPressing(false));
-      }}
-    >
-      {label}
-    </Button>
+    <div style={{ display: "flex", flexDirection: "column", gap: 6, alignItems: "flex-start" }}>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={disabled}
+        pending={pressing}
+        onClick={() => {
+          setPressing(true);
+          setRefused(null);
+          void sendForAnswer(press)
+            .catch((error: unknown) =>
+              setRefused(error instanceof Error ? error.message : String(error)),
+            )
+            .finally(() => setPressing(false));
+        }}
+      >
+        {label}
+      </Button>
+      {refused !== null && !disabled && (
+        <p role="alert" style={{ ...lineStyle, color: "var(--danger)", overflowWrap: "anywhere" }}>
+          {refused}
+        </p>
+      )}
+    </div>
   );
 }

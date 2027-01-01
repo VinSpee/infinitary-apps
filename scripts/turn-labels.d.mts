@@ -14,6 +14,8 @@ export type TurnIndex = {
     head: string | null;
     /** When its author last did anything, or null. */
     actAt: string | null;
+    /** The issues a pull request says it closes; absent for an issue. */
+    closes?: number[];
   }[];
 };
 export function turnSummary(run: {

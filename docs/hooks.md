@@ -11,14 +11,49 @@ Settings, General has a Hooks row under Crew actions, off by default (`HooksRow.
 Turned on, it lists every hook found, each with:
 
 - when it runs, before or after a call, and which calls it covers on every model, read from its matcher;
-- its exact command;
-- each file the command names, with the first 16 hex characters of the SHA-256 of its bytes and a Read button that shows its text, as the source holds it at that fingerprint or as its kept copy (`inf:settings:hooks:file`);
+- its exact command, and each of its `args` in a box of its own;
+- its `if` rule, when it has one, with a line saying Infinitary does not read it;
+- a line naming the first program in it that may run files from the crewmate's working copy,
+  where Infinitary cannot tell which ("Programs that start another");
+- each file the command names,
+  with the first 16 hex characters of the SHA-256 of its bytes and a Read button that shows its text,
+  as the source holds it at that fingerprint or as its kept copy (`inf:settings:hooks:file`),
+  or says a program is not text;
 - its time limit, its own or 60 seconds, at most 10 minutes;
 - where it was found.
 
-Above the list, a line says hooks run on the computer that runs the crewmate, in its working copy, and that what the programs a command starts do is not kept.
+Above the list, a line says hooks run on the computer that runs the crewmate, in its working copy, that a program runs where it is installed, and that what programs do is not kept.
 No hook runs until the person presses its Turn on.
-A hook Infinitary does not run is listed as Not run, with the reason: another event than `PreToolUse` or `PostToolUse` (`Stop`, `SessionStart` and the rest), a hook type other than `command`, a command longer than 8,192 characters, a command naming a file over 1 MiB under the home or project folder, a command naming a file from the project's folder that has no kept copy, which would run what the crewmate's working copy holds (a user hook's `$CLAUDE_PROJECT_DIR/...`, `./...` or `../...` anywhere in the line, or a relative path where the line names its program or the script a shell or interpreter runs, such as `.claude/hooks/guard.sh` or `bash scripts/check.sh`; for a project hook, such a file missing from the project's folder), a matcher that is not a regular expression, a time limit that is not between 1 second and 10 minutes, or more than 64 hooks.
+A hook Infinitary does not run is listed as Not run,
+with the reason:
+another event than `PreToolUse` or `PostToolUse` (`Stop`,
+`SessionStart` and the rest),
+a hook type other than `command`,
+`args` that is not a list of text,
+a `shell` other than `bash` ("What a hook's fields do"),
+a command longer than 8,192 characters with its `args`,
+a command naming a file over 1 MiB under the home or project folder that is not a native program,
+a command naming a file from the project's folder that has no kept copy,
+which would run what the crewmate's working copy holds (a user hook's `$CLAUDE_PROJECT_DIR/...`,
+`./...` or `../...` anywhere in the line,
+or a relative path where the line names its program or the script a shell or interpreter runs,
+such as `.claude/hooks/guard.sh` or `bash scripts/check.sh`,
+or that script by its name alone,
+as "A script named with no folder" says;
+for a project hook,
+such a file missing from the project's folder;
+code given a shell inline whose first command runs such a file,
+as "Kept copies" says;
+with `args`,
+as "What a hook's fields do" says),
+a matcher that is not a regular expression,
+a time limit that is not between 1 second and 10 minutes,
+or more than 64 hooks.
+A hook turned on before its source changed to one Infinitary cannot run shows Changed or Removed,
+not Not run,
+since its approved copy still runs or stops its calls (`hookRowState`,
+`src/shared/hooks.ts`);
+its row has no Turn on again, and where its words name that, they say to correct the hook first where it was found.
 Turning the row off stops every hook at once and keeps what was turned on, so turning it on again restores them.
 An organization's hooks list above the person's under Set by your organization, whether the row is on or off, read-only, each with its sources ("An organization's hooks").
 
@@ -27,6 +62,7 @@ An organization's hooks list above the person's under Set by your organization, 
 `findHooks` (`src/core/hooks/hookSources.ts`) reads three sources, each time the list is read:
 
 - The `hooks` key of the person's Claude Code user settings, read through the client library's own settings reader, its user tier alone.
+  That reader refuses the whole file when one hook's `args` is not a list of text or its `shell` is neither `bash` nor `powershell`, so none of the file's hooks is listed.
 - Each project's `.claude/settings.json` and `.claude/settings.local.json`, read from the project's own folder, never a task's working copy; a project's hook covers only that project's tasks.
 - Hooks written in the row's Add a hook form, kept in Settings.
 
@@ -34,15 +70,361 @@ A crewmate cannot add, change or turn on a hook: it writes only in its working c
 The first mate reads the list through the `hooks` catalog line and says which hooks are on; its offer opens Settings, General, and it never turns one on.
 Plugin hooks never reach a crewmate.
 
+## What a hook's fields do
+
+Infinitary reads a person's or a project's hook in Claude Code's own shape ([hooks reference](https://code.claude.com/docs/en/hooks)),
+and `readHooksKey` (`src/core/hooks/hookSources.ts`) reads each field.
+
+### A hook with args
+
+`args` makes a hook Claude Code's exec form: `command` is one program, started with exactly those arguments and no shell, and `args: []` is that form too.
+Infinitary starts it the same way (`execForm`, `src/core/hooks/hookRunner.ts`), or lists it as Not run, or stops the call it covers; it never runs the command alone.
+
+- Each argument reaches the program as written and in its order, spaces, quotes, `~`, `$HOME` and an empty one included.
+  Two things take the place of what was written: `${CLAUDE_PROJECT_DIR}` becomes the working copy, as in Claude Code, and an argument that names a kept file becomes its kept copy's path.
+- A file counts for a kept copy when the program or one whole argument is its path,
+  or when it is the script a shell or interpreter runs,
+  by any name (`hookArgsFiles`,
+  `src/core/hooks/hookCommand.ts`).
+  A project hook's relative path is read from the project's folder, unless an option before it, such as `ruby -C`, has the program run in another.
+  After a program that starts another, as in `uv` with `--directory` and a full path, it is no project file.
+  A native program there runs where it is installed, as "Kept copies" says.
+- It is Not run when the crewmate's working copy would decide what runs:
+  a program at a relative path,
+  a script a shell or interpreter runs that is not named by a full path,
+  such as `python3` with `guard.py` or `~/guard.py`,
+  code given a shell inline whose first command runs a file from the project's folder,
+  or any other argument that starts with `${CLAUDE_PROJECT_DIR}`,
+  `$CLAUDE_PROJECT_DIR`,
+  `./` or `../`,
+  each only when it has no kept copy.
+  On Windows a path takes either slash,
+  so `.\` and `..\` count as `./` and `../` do,
+  in a command line too,
+  and a program named from a drive's own folder,
+  such as `C:guard.exe`,
+  is at a relative path.
+- The value of a shell's or interpreter's option,
+  in the next argument, as after `--env-file`,
+  or in the option's own, as in `ruby -rset`,
+  is neither the script nor inline code,
+  so the script after it is still checked,
+  in a command line too (`argumentReader`,
+  `src/core/hooks/hookPrograms.ts`).
+  An option missing from `OPTION_VALUE` there has the argument after it read as the script: a full path or a kept file there leaves the script after it unchecked.
+- A program that starts another is read as in a line, as "Programs that start another" says:
+  with `env`, `python3` and `guard.py`, `guard.py` is the script.
+- A program that is not installed is a hook that cannot start, so it stops the call.
+  So is a `.cmd` or `.bat` file on Windows, which only `cmd.exe` can start; Claude Code cannot start one with `args` either.
+- `args` that is not a list of text is Not run.
+
+A change to any argument shows Changed.
+A hook turned on while Infinitary did not read `args` or `shell` was shown and kept as its command alone,
+so it shows Changed and stops every call it covers,
+which the first mate reads as `stops-every-call`,
+with words that name the field,
+until the person turns it off,
+or on again once its source holds a hook Infinitary can run (`HomeHooks.readMissedFields`,
+[saved data](saved-data/hook-fields.md)).
+
+### Its shell
+
+Without `args`, `command` is a line for a shell.
+With no `shell`, or `bash`, the line runs in the system shell ("Where it runs"): `sh` on a Mac or Linux, as in Claude Code, and `cmd.exe` on Windows, where Claude Code uses Git Bash.
+Any other `shell`, such as `powershell`, is Not run.
+Beside `args`, `shell` does nothing, as in Claude Code.
+
+### Its if rule
+
+Infinitary does not read `if`, the permission rule that narrows a hook to some calls in Claude Code.
+Such a hook runs on every call its matcher covers, its row shows the rule and says so, and a change to the rule alone is not shown as Changed.
+
 ## Kept copies
 
-Turning a hook on keeps a copy of its command and of each file its command names (`HomeHooks`, `src/core/hooks/homeHooks.ts`, the one writer, under `userData/hooks/files/<sha256>/<name>`).
+Turning a hook on keeps a copy of its command and of each file its command names but a native program (`HomeHooks`,
+`src/core/hooks/homeHooks.ts`,
+the one writer,
+under `userData/hooks/files/<sha256>/<name>`).
 A file counts when a word of the command, quotes taken off, names a regular file under the home folder or the project's folder, directly or through `~`, `$HOME` or `$CLAUDE_PROJECT_DIR` (`hookCommandFiles`, `src/core/hooks/hookCommand.ts`).
+A path that spells either folder in another letter case counts where the disk opens the same folder by it,
+as a Windows PC and most Macs do for `c:\users\sam` and `/users/sam`;
+on a disk that tells letter case apart that is another folder,
+and its files do not count (`under`,
+`src/core/hooks/hookCommand.ts`).
+A hook with such a path that an earlier version turned on was kept with none of those files,
+so it shows Changed and runs them as they are until the person turns it on again.
 The command that runs names each kept copy in place of the file; what the named programs read when they run is not kept.
-Only kept copies run.
-A source that changed since, in its command, matcher, time limit or any file's bytes, shows Changed beside the approved copy, which keeps running until the person presses Turn on again; a hook no longer found shows Removed and keeps running until turned off.
+Code a shell or interpreter is given inline,
+such as `bash -c '...'` or `node -e '...'`,
+is kept as text and runs as written,
+with `args` or as a line,
+so a file it names has no kept copy and is read as it is when the hook runs.
+A shell's code whose first command runs a file from the project's folder,
+such as `bash -c '.claude/hooks/guard.sh'` or `bash -c 'python3 guard.py'`,
+is Not run,
+since the crewmate's working copy holds that file.
+A variable set before that command, such as `LOG=/tmp/guard.log`, is not the file it runs.
+
+A file that counts and is a native program,
+such as python.org's Python installed for one account or a version manager's Node,
+is not copied,
+whatever its size:
+it runs where it is installed,
+by the path the command names,
+since it loads the libraries beside it and a copy may not start.
+On Windows a native program is a file ending in `.exe` or `.com`;
+on a Mac it is a Mach-O file and on Linux an ELF one,
+read from its first bytes,
+so a script with a `#!` line,
+a `.cmd` or a `.bat` is copied (`needsItsFolder`,
+`src/core/programFile.ts`,
+which a secret's recipient reads too).
+Turning the hook on records the program's fingerprint, and the runner reads the program again right before each run (`otherProgram`, `src/core/hooks/hookRunner.ts`).
+When its bytes differ, or it is gone, the hook is one that cannot start: it stops the call before it and fails the result after it, and never runs the changed program.
+So an update to the program shows Changed and stops every call the hook covers until the person presses Turn on again.
+Only the program's own file is checked: the libraries beside it are not, nor is a program outside the two folders or one the command names without a path.
+A program counts only when the command names it by its full file name.
+On Windows a full path without the ending (`C:\Users\sam\Python313\python guard.py`) and,
+on every system,
+a path through a variable other than the ones above (`%LOCALAPPDATA%\Programs\Python\Python313\python.exe`) name no file the list finds,
+so such a program is not listed,
+runs where it is installed and is not checked.
+A hook an earlier version turned on,
+which ran its program from a copy,
+runs it in place from the first start of a version with this rule,
+with no new Turn on (`placePrograms`,
+`src/core/hooks/homeHooks.ts`).
+
+Of the files that count, only kept copies and unchanged programs run.
+
+### A script named with no folder
+
+A word with no folder in it, such as `guard.py`, counts as a file only where the line runs it as a script (`lineWords`, `src/core/hooks/hookCommand.ts`):
+
+- It is the first argument that is not an option after `sh`,
+  `bash`,
+  `zsh`,
+  `dash`,
+  `node`,
+  `bun`,
+  `tsx`,
+  `python`,
+  `python3`,
+  `ruby` or `perl`,
+  or after a shell's own `.` or `source`,
+  or the file that program reads with `<`,
+  as in `python3 guard.py`,
+  `bash -e "guard"` and `bash < guard.sh`,
+  also where code given inline starts that program, as in `bash -c 'python3 -u' < guard.py`.
+  The program may be named by its path, with a version (`python3.12`), in any case (`Node.exe`), or as `nodejs` or `py`.
+  It may stand behind a redirection (`2>/dev/null python3 guard.py`),
+  a variable (`LINT=1 python3 guard.py`),
+  a program that starts another ("Programs that start another"),
+  `!`,
+  `{` or a word such as `if`.
+  After `env`, a word that starts with `$`, as in `env $(cat .env) python3 guard.py`, is read as its settings, so the next word may be the program.
+  A line broken after a backslash is read as one line.
+- It is the script Windows' own programs start, as "Paths on Windows" says.
+- After `bun` the name needs an ending, as in `bun guard.ts`, since `bun lint` runs a package's script.
+
+Such a name is the project folder's file: a project hook keeps a copy of it, and a user hook, or a project hook whose folder holds no such file, is Not run, as for any project file with no kept copy.
+
+#### After the line changes folder
+
+A line may change folder with `cd`,
+`chdir` or `pushd`,
+or for one program with `env -C`,
+`sudo -D`,
+`uv --directory`,
+`ruby -C` or `bun --cwd`.
+Infinitary reads the change as made, and undoes it after `popd` or the closing parenthesis it was made in.
+A `cd` that another program starts, as in `sudo cd /opt/guards` or `cmd /c cd C:\tools`, moves that program alone, so the line stays where it was.
+So does a `cd` in a pipeline, as in `cd /opt/guards | true`, or, but on `cmd.exe`, among commands that `&` starts in the background.
+After a change Infinitary follows, a relative path or a name alone is never looked up in the project's top folder,
+where another file may have that name:
+
+- In a folder of the project,
+  or one Infinitary cannot tell (`cd "$DIR"`),
+  the script has no kept copy,
+  so `cd .claude/hooks && node index.js` is Not run.
+- In an absolute folder or one under the home folder,
+  as in `cd ~/.claude/hooks && python3 guard.py`,
+  a name alone is not a project file.
+  The hook runs it there with no kept copy, and the row lists no fingerprint for it.
+
+#### Programs that start another
+
+Infinitary reads through a program whose arguments name another one,
+past its own options,
+to the script at the end (`argumentReader`,
+`src/core/hooks/hookPrograms.ts`):
+
+- `env`,
+  `nohup`,
+  `nice`,
+  `time`,
+  `timeout` (or `gtimeout`),
+  `sudo`,
+  `xargs`,
+  `uv run`,
+  `exec` and `command`,
+  one behind another too,
+  as in `nice timeout 5 python3 guard.py`.
+- `eval` and `env -S`,
+  whose text is a line of its own.
+  All of `eval`'s arguments are that line, as in `eval "python3 -u" guard.py`.
+  A script from the project's folder there is Not run,
+  since its kept copy's path cannot stand inside such a text.
+- `cmd /c`, `call`, `start` and PowerShell, as "Paths on Windows" says.
+
+The script then follows the rules above: its kept copy runs, or the hook is Not run.
+
+`python3 -m` finds its module by name,
+in the folder it runs in before anywhere else.
+A module the project's folder holds,
+as `guard.py` or `guard/__main__.py` for `python3 -m guard`,
+is a project file with no kept copy,
+so the hook is Not run.
+One that the crewmate's working copy alone holds stops the call when the hook comes to run (`fileRunThere`,
+`src/core/hooks/hookCommand.ts`).
+`uv run guard` is read the same way for a `guard/__main__.py`.
+With Python's `-I` or `-P`,
+or from a folder outside the project,
+Python does not look in the working copy.
+
+Where Infinitary cannot tell whether a program runs a file from the crewmate's working copy,
+the hook can be turned on,
+and its row says that this program may run such files,
+that Infinitary cannot tell which and that it keeps no copy of them (`mayRun`,
+`src/shared/hooks.ts`):
+
+- a module the project's folder does not hold, as in `python3 -m pytest`, named as `python3 -m`;
+- every `uv run`, whose Python and packages come from the working copy's `.venv` when it has one;
+- PowerShell's `-EncodedCommand`;
+- code given a shell inline that runs such a file after its first command, as in `bash -c 'make && ./guard.sh'`,
+  or one that an argument after the code names, as in `sh -c 'python3 "$1"' _ guard.py`;
+- code that holds more code than a person writes, one piece inside another (`linesLeft`, `src/core/hooks/hookCommand.ts`);
+- `xargs` whose input names what runs, as in `ls hooks/*.sh | xargs -n1 bash`,
+  also in place of a sign, as in `git diff --name-only | xargs -I{} node --check {}`;
+- the program `awk`, `sed` or `jq` reads from a file with no full path and no kept copy, as in `awk -f hooks/guard.awk`;
+- a program Infinitary does not know, or one named by a variable or a substitution,
+  that is given a script's name with no full path and no kept copy,
+  or a shell or interpreter with one, or with code that runs one,
+  as in `npx tsx guard.ts`, `poetry run python guard.py`, `poetry run bash -c 'python3 guard.py'` and `$PYTHON guard.py`.
+
+Any other program that only reads files or prints them, such as `cat`, `grep` or `echo`, is not named (`ONLY_READS`).
+The row says nothing about a tool that runs the project's own code with no script named, such as `make lint` or `npm test`.
+
+#### Words left as they are
+
+Every other word with no folder is left as it is,
+such as an argument after the script,
+an option's value (`python3 -W ignore`),
+code after `-c`, also when joined to it, but for the first command of a shell's code,
+as above,
+a word in a comment or in text over several lines, in quotes or after `<<`,
+a path that starts with a substitution or a variable such as `%USERPROFILE%` (but not `%CLAUDE_PROJECT_DIR%` or `%CD%`),
+and any argument of a program Infinitary does not know (`npx eslint index.js`).
+Where such a program may run the word as a script,
+the row names the program,
+as "Programs that start another" says.
+The row lists a fingerprint only for each file it keeps a copy of and each program it checks,
+so a script with no such line has no kept copy.
+A command inside a double-quoted substitution, as in `out="$(python3 guard.py)"` is not read either,
+nor a script given with `<` before the program's name (`< guard.py python3`),
+nor one whose quotes open on the line that ends quoted text over several lines.
+An option Infinitary does not know is read as one that takes no value.
+After a program named above,
+its value is then read as the script:
+the row says Not run,
+that the command names a project file Infinitary cannot keep a copy of,
+or, when the project's folder holds a file by that name, lists that file's fingerprint and not the script's.
+After a program that starts another, its value is read as the program that one starts.
+
+A hook turned on by a version that did not read its script's name was kept with no copy of that script.
+It stops every call it covers,
+and fails every result after one,
+with words that name the script,
+until the person turns it on again or off (`unkeptScript`).
+Its row says so beside Changed or Removed,
+and names Turn on again only where it has that button:
+for a hook whose command still names a file with no kept copy,
+as every user hook of this kind does,
+it says to turn the hook off,
+or to write the script's full path in its command and turn it on again,
+and for another without the button, to turn it off.
+The first mate reads such a hook as `stops-every-call`.
+
+### When its source changes
+
+A source that changed since,
+in its command,
+`args`,
+matcher,
+time limit or any file's bytes,
+shows Changed beside the approved copy,
+which keeps running until the person presses Turn on again,
+but for one that stops its calls as above or as "A hook with args" says;
+one whose command can no longer be turned on shows Changed with the reason beside the approved copy,
+which keeps running until turned off;
+a hook no longer found shows Removed and keeps running until turned off.
+When a program the approved hook runs changed or is gone,
+the hook stops its calls instead,
+and the row says so (`stopsCalls`,
+read with the runner's own check),
+with what ends it:
+Turn on again where the row has that button,
+else Turn off.
 Turn on names the fingerprint of what the person saw, and the home refuses it when the source changed since.
 The kept copies cross with the record in a home move and stream to each computer that keeps a copy of it (`RECORD_ROOTS`, [devices](devices.md)).
+
+### Paths on Windows
+
+On Windows `cmd.exe` runs a hook's line, so Infinitary reads a path in it as `cmd.exe` does (`fromProjectOnWindows`, `src/core/hooks/hookCommand.ts`):
+
+- A relative path follows the rule above with either slash.
+  `scripts\guard.cmd`,
+  `.\guard.cmd` and `node scripts\guard.js` name the project folder's file as `scripts/guard.cmd` does,
+  and so does a path from a drive's current folder,
+  such as `C:scripts\guard.cmd`.
+  Its kept copy runs, or the hook is Not run.
+- `%CLAUDE_PROJECT_DIR%` and `%CD%` before a slash name the project's folder, and `~\` the home folder, for a kept copy.
+- `cmd.exe` expands neither `~` nor `$HOME`, nor a `%NAME%` the computer does not have, so a path under one of those that has no kept copy is Not run.
+- A path under a variable the computer has, such as `%USERPROFILE%\hooks\guard.cmd`, runs the file it leads to, with no kept copy and no fingerprint; one written with `/` is Not run.
+- What `call`,
+  `cmd /c` (or `/k`),
+  `powershell -File` and `pwsh -File` start is read as the line's own program or script is,
+  so `call scripts\guard.cmd` and `powershell -File guard.ps1` run the kept copy.
+- PowerShell's options count after a slash or two dashes too, as in `pwsh /File guard.ps1` (Windows PowerShell itself starts nothing after two dashes),
+  and it looks for that script in the folder the line is in, whatever `-WorkingDirectory` says.
+- After `cmd /c`, quotes around one path, as in `cmd /c "my hooks\guard.cmd"` and `cmd /c "python" guard.py`, are read as that path, spaces included.
+  The line that runs has `@` before them, since `cmd.exe` takes the first and the last quote off a line that starts with one and holds more than two.
+  `cmd.exe` reads a full path with a space as a line where no such file is,
+  so Infinitary looks the file up on the computer that lists or runs the hook (`cmdFindsPath`,
+  `src/core/hooks/windowsProgram.ts`);
+  one on a network share counts as not there.
+  Where that line starts a project file, as in `cmd /c "C:\Windows\System32\cmd /c hooks\guard.cmd"`, the hook is Not run, and one already on stops the call (`fileRunThere`).
+  Where it may run one, as in `cmd /c "C:\tools\npx tsx hooks\guard.ts"`, the row names `cmd`.
+- A hook with `args` has no place for that `@`, so a file from the project's folder is Not run right after its `/c`, or after a program there whose path holds a space.
+- A line after `cmd /c` whose first quotes hold more than a path, as in `cmd /c "python -u" guard.py`,
+  what PowerShell takes as a command (`-Command`),
+  and what `start` starts cannot hold a kept copy's path,
+  so one that names a file from the project's folder is Not run.
+- A command after `if` with its condition, or after the `do` of a `for`, is read as any other.
+- A program with no folder in its name, as in `call guard.cmd`, comes from the search path alone ("Where it runs").
+  `start` looks in the working copy first, so a script it names so is a project file.
+
+The computer that runs a line reads it once more (`windowsWorkingCopyWord`),
+since a line may have been kept on a Mac or Linux computer,
+where `\` parts no folders,
+or by a version that did not read its path.
+A hook with `args` is read again the same way.
+A hook that names a project file there with no kept copy stops every call it covers,
+and fails every result after one,
+with words that name the file,
+until the person turns it on again with a path that has a kept copy or a full path,
+or turns it off.
+An organization's hook is read by the same rule, so one that names such a file is refused as "An organization's hooks" says.
 
 ## An organization's hooks
 
@@ -52,7 +434,20 @@ Infinitary reads them from its own policy, never from Claude Code's settings fil
 
 Each `command` hook at `PreToolUse` or `PostToolUse` runs ahead of the person's hooks at every crewmate call it covers, whether or not Hooks is on (`organizationRuns`, `src/core/hooks/organizationHooks.ts`).
 It runs as written, with no kept copy, since the administrator installed what it runs: each program the line runs, and each script a shell or interpreter it names runs, is an absolute path, and no word names a file from the project's folder (`organizationCommandProblem`, `src/core/hooks/hookCommand.ts`).
-A hook written another way stops every call it covers, and fails every result after one, rather than being left out, so a policy written wrong fails closed: a command that is missing, not absolute or from the project's folder, a matcher that is not a regular expression (it then covers every call), a time limit not between 1 second and 10 minutes, or `args`.
+Infinitary reads there a program at the start of a command, by its own exact name, and what that program runs.
+A script that another program starts is the administrator's to name by its full path, as in `/usr/bin/timeout 5 /usr/bin/python3 /opt/guards/guard.py`.
+A hook written another way stops every call it covers,
+and fails every result after one,
+rather than being left out,
+so a policy written wrong fails closed:
+a command that is missing,
+not absolute or from the project's folder,
+a matcher that is not a regular expression (it then covers every call),
+a time limit not between 1 second and 10 minutes,
+`args`,
+or a `shell` other than `bash`,
+`shell` with a value that is not text included.
+With no `shell`, or `bash`, the line runs in the system shell ("Where it runs").
 Another event or hook type is listed as Not run and does nothing.
 Infinitary does not read Claude Code's `if` filter: such a hook runs on every call its matcher covers, and its Settings row shows the rule and says so.
 Its answers are read as the person's are ("Answers"), except on Claude for a hook left to the client (below); an organization's stop or ask is the answer without the person's hooks running, and after a call the organization's hooks run first and every hook still runs.
@@ -88,7 +483,7 @@ Before a call:
 - `ask` stops the call until the captain's yes on a consent card covers that exact call, once, as any gate stop's yes does.
 - `allow` never skips a later step of the gate.
 - Any other non-zero exit lets the call go on to the gate, as Claude Code does, and the crewmate reads the hook's words: with the call's result on Claude and Pi, or with the gate's stop, and leading the next prompt on Antigravity.
-- A hook that cannot start, whose kept copy is missing, or that runs past its time limit stops the call.
+- A hook that cannot start, whose kept copy is missing, whose program changed, or that runs past its time limit stops the call.
 
 When hooks disagree, a stop wins over an ask.
 After a call, exit 2, `decision: "block"`, `continue: false`, a hook that cannot start or one past its limit fails the result: the crewmate reads the call as failed with the hook's words.
@@ -98,12 +493,44 @@ A hook's stop, ask or failed result is a line on the task's timeline, with step 
 
 ## Where it runs
 
-Hooks run on the computer that runs the crewmate, under its task's process root, with the system shell (`runHook`, `src/core/hooks/hookRunner.ts`).
+Hooks run on the computer that runs the crewmate, under its task's process root, with the system shell, or with none for a hook with `args` (`runHook`, `src/core/hooks/hookRunner.ts`).
+On a Mac or Linux the shell starts with one fixed line,
+the same for every hook,
+which reads the hook's own line from the shell's environment (`shellForLine`,
+`src/core/hooks/hookLine.ts`);
+what the hook starts does not inherit that variable.
+The hook's line prints and ends as it does when `-c` names it whole:
+a line the shell cannot read stops the call,
+as does a program's signal where the shell ends on it too,
+and a program's own exit of 129 does not.
+Two rare endings differ under bash, which is also the Mac's `sh`.
+When the last command goes over several lines with a command substitution in it,
+or is broken after a backslash in a hook with a here-document or a comment,
+and its program ends on a signal,
+the shell exits 128 plus that signal,
+so the call goes on.
+When a quote is left open after a command that failed, and a comment before it ends in a backslash, the call stops, where bash 5 gives the failed command's exit for the whole line.
 On Windows that shell is `cmd.exe`, which answers a program it cannot find or start with exit 1, the code a hook's own failure gives, where `sh` answers 126 or 127.
-So before a line runs there, the runner looks for the program of its last command, the one whose exit is the line's, as `cmd.exe` finds it: at the path the line names, or in the working copy and then each folder of the search path, each with the endings `PATHEXT` names (`missingWindowsProgram`, `src/core/hooks/windowsProgram.ts`); a program it does not find is a hook that cannot start.
+So before a line runs there,
+the runner looks for the program of its last command,
+the one whose exit is the line's,
+as `cmd.exe` finds it:
+at the path the line names,
+or,
+for a name with no folder,
+in each folder of the search path,
+each with the endings `PATHEXT` names (`missingWindowsProgram`,
+`src/core/hooks/windowsProgram.ts`);
+a program it does not find is a hook that cannot start.
+A program named with no folder comes from the search path alone,
+never from the crewmate's working copy:
+the line runs with Windows' search of the folder it runs in turned off,
+and with only the search path's entries that are full paths (`searchPathOnly`).
+A hook with `args`, which no shell starts, has its program looked for in those entries too, by its name or with `.com` or `.exe` after it, and starts the file found there (`programOnSearchPath`).
+A program a line hands to `start` is Windows' to find, so such a line names it by its full path.
 `cmd.exe` runs only a line's first line, so only that line is read.
 The runner leaves the line to `cmd.exe` when its program is one of `cmd.exe`'s own commands, is named through a variable, an escape or a wildcard, or comes after another command without an absolute path, since an earlier `cd` or `set PATH` can move it.
-A program that is there but cannot start, such as a damaged one, answers exit 1 and lets the call go on.
+A program that is there but cannot start, such as a damaged one, answers exit 1 or a code of Windows' own and lets the call go on.
 
 - Claude: the crewmate's `PreToolUse` hook runs them before the gate, and an in-app `PostToolUse` hook runs the after-call ones, whose failure the model reads after the call (`claudeActionGate`).
   The client waits for both callbacks as long as a timer can, since a callback it gives up on lets its call run (`GATE_HOOK_TIMEOUT_SECONDS`).
@@ -117,7 +544,17 @@ A program that is there but cannot start, such as a damaged one, answers exit 1 
 The approved copies travel in the personal set under `.infinitary-hooks/<sha256>/<name>` ([personal resources](personal-resources.md), "One set, kept on each computer"), sent while Hooks is on, whether or not the personal instructions and skills are.
 Each prompt carries the task's turned-on hooks as they stand (`hooks`, `personal-hooks` contract change), and the computer runs them from the set it keeps.
 A copy the computer does not keep yet stops the call it covers, with words saying so.
-A computer without the change is sent no message while the task has a hook turned on, so the task waits there until it updates (`hooksRefusal`); one without the `organization-hooks` change waits the same way while the task has an organization's hook.
+No program travels: a hook that names one runs the program installed there at the same path, and stops the call when that computer has none or another version of it.
+Turning the hook on again records the program of the computer where the first mate lives,
+so it does not help there:
+the version the hook was turned on with has to be installed at that path,
+as the stopped call's words say.
+A computer without the change is sent no message while the task has a hook turned on,
+so the task waits there until it updates (`hooksRefusal`);
+one without the `organization-hooks` change waits the same way while the task has an organization's hook,
+or a hook that stops its calls until it is turned on again,
+one without `hook-args` while a hook has `args`,
+and one without `hook-programs-in-place` while a hook names a native program.
 An administrator's policy that keeps personal resources off a computer keeps the copies off too, so a covered call stops there.
 
 ## Cost

@@ -11,6 +11,7 @@ import {
   parsePairingLink,
   phoneRouteWords,
 } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import { formatDate, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { GET_APP_PAGE } from "@shared/sitePages";
@@ -103,7 +104,11 @@ export function WaysSection({
   onOpenExternal,
   tailnets,
   homePlace,
-}: DevicesTabViewProps) {
+  openToAnyone,
+}: DevicesTabViewProps & {
+  /** The web address any device can open now, or null while none can. */
+  openToAnyone: string | null;
+}) {
   const here = useHereAs();
   const firstMateName = useFirstMateName();
   if (!addresses) return null;
@@ -146,7 +151,7 @@ export function WaysSection({
           ? [
               ...local.map((entry) => entry.address),
               ...(addresses.name ? [addresses.name] : []),
-            ].join(" · ")
+            ].join(FACT_GAP)
           : undefined
       }
       line={local.length > 0 ? WAYS_WORDS.localLine : WAYS_WORDS.localOff}
@@ -162,7 +167,7 @@ export function WaysSection({
     <WayRow
       on={priv.length > 0}
       title={priv.length > 0 ? m.settingsDevicesPreferredAddress() : WAYS_WORDS.privateOffTitle}
-      detail={priv.map((entry) => entry.address).join(" · ") || undefined}
+      detail={priv.map((entry) => entry.address).join(FACT_GAP) || undefined}
       line={priv.length > 0 ? WAYS_WORDS.privateLine : WAYS_WORDS.privateOff}
       state={wayState(
         devices.filter((device) => device.reachedOn === "private").length,
@@ -181,7 +186,7 @@ export function WaysSection({
             title={m.settingsDevicesAddressTitle()}
             description={here(WAYS_WORDS.noNetwork)}
             control={
-              <span className="fm-devices-address">
+              <span className="fm-devices-address" style={{ fontFamily: "var(--font-ui)" }}>
                 {firstMateName
                   ? m.settingsDevicesAddressOnly({ place: firstMateName })
                   : m.settingsDevicesAddressOnlyHere()}
@@ -197,10 +202,11 @@ export function WaysSection({
           {priv.length === 0 && privateRow}
           {tailscaleRow}
           <WayRow
-            on={false}
+            on={openToAnyone !== null}
             title={WAYS_WORDS.internet}
-            line={here(WAYS_WORDS.internetLine)}
-            state={wayState(0, false)}
+            detail={openToAnyone ?? undefined}
+            line={here(openToAnyone ? WAYS_WORDS.internetOpen : WAYS_WORDS.internetLine)}
+            state={wayState(0, openToAnyone !== null)}
             way="internet"
           />
           <div className="fm-devices-ways-foot">
@@ -322,7 +328,7 @@ export function TailscaleWayRow({
       summary = unreachableSummary ?? m.settingsDevicesTailscaleSignInUnreachable();
     else if (signIn === "waiting")
       summary = waitingSummary ?? m.settingsDevicesTailscaleSignInWaiting();
-    else if (tailscale.state === "running") summary = metaParts.join(" · ");
+    else if (tailscale.state === "running") summary = metaParts.join(FACT_GAP);
     else if (tailscale.state === "error") {
       summary = tailscale.available ? m.settingsDevicesTailscaleError() : unavailableText;
     }
@@ -351,7 +357,7 @@ export function TailscaleWayRow({
       <span className="fm-devices-text">
         <span className="fm-devices-name">{title ?? m.settingsDevicesTailscaleTitle()}</span>
         {detailParts.length > 0 && (
-          <span className="fm-devices-detail">{detailParts.join(" · ")}</span>
+          <span className="fm-devices-detail">{detailParts.join(FACT_GAP)}</span>
         )}
         {summary && !(standing && !tailscale.enabled) && (
           <span className="fm-devices-summary">{summary}</span>

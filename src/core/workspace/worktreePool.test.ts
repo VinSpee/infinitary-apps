@@ -314,7 +314,10 @@ describe("a start interrupted before a working copy write", () => {
     expect(await git(target, ["symbolic-ref", "--short", "HEAD"])).toBe(branch);
     expect(await git(repo, ["config", "--get", `branch.${branch}.infinitaryTask`])).toBe(id);
     expect(await git(target, ["rev-parse", "HEAD"])).toBe(await git(repo, ["rev-parse", "main"]));
-    expect(await git(target, ["for-each-ref", "refs/worktree/"])).toBe("");
+    // The pool's ref is gone; the one left marks the copy as its task's (outside report #3591).
+    expect(await git(target, ["for-each-ref", "--format=%(refname)", "refs/worktree/"])).toBe(
+      `refs/worktree/infinitary/copy-of/${id}`,
+    );
     if (pooled) {
       if (point.step === "switch branch") expect(next.acquired?.source).toBe("pool");
       expect(await git(target, ["status", "--porcelain", "--ignored"])).toBe("!! node_modules/");

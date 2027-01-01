@@ -246,8 +246,8 @@ object PhoneCardLinks {
     /** A number as the Mac's `formatNumber` writes it, in the phone's locale. */
     fun number(value: Int): String = NumberFormat.getIntegerInstance(PhoneFormats.locale).format(value)
 
-    /** The count in a shared card's bar: `2 votes · 1 note`. */
-    fun countWords(votes: Int, notes: Int): String = "${PhoneMessages.`cardLinkVoteCount`(`count` = votes)} · ${PhoneMessages.`cardLinkNoteCount`(`count` = notes)}"
+    /** The count in a shared card's bar: `2 votes`, a gap, `1 note`. */
+    fun countWords(votes: Int, notes: Int): String = "${PhoneMessages.`cardLinkVoteCount`(`count` = votes)}${FACT_GAP}${PhoneMessages.`cardLinkNoteCount`(`count` = notes)}"
 
     private val CONTROLS = Regex("[\\p{Cc}\\p{Cf}\\u2028\\u2029]+")
     private val SPACES = Regex(" {2,}")

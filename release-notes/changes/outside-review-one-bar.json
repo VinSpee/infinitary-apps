@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-review-one-bar",
+      "reason": "Internal: GitHub's review of outside pull requests judges by the same written bar as the maintainer's own, reads the project's earlier replies and related pull requests, and can try main's own code. It still posts nothing. Nothing in the app changes."
+    }
+  ]
+}

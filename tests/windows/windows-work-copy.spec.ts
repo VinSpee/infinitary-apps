@@ -48,7 +48,7 @@ import {
 } from "./windowsMachine";
 
 /**
- * A Windows PC's own copy on a fresh Windows 11 PC (docs/helper.md, "A
+ * A Windows PC's own copy on a fresh Windows PC (docs/helper.md, "A
  * Windows PC's own copy"; docs/windows.md, "The update check"), after the
  * update journey left the newer test version installed. The PC joins a
  * stand-in home with the Devices line for another Windows user, so its work
@@ -227,6 +227,7 @@ test("a Windows PC's work keeps its own copy of the home's version, goes back fr
   let files: Awaited<ReturnType<typeof serveFiles>> | undefined;
   let home: Awaited<ReturnType<typeof standInHome>> | undefined;
   let launched: InstalledApp | undefined;
+  let openedAt = 0;
   let consolePid = 0;
   let deviceId = "";
   let firstCopy = "";
@@ -242,7 +243,7 @@ test("a Windows PC's work keeps its own copy of the home's version, goes back fr
   /** The window opened before the work's updates still runs and still holds its unsent words. */
   const windowGoesOn = async () => {
     const pid = launched?.process.pid ?? 0;
-    expect(stillRunning([pid])).toEqual([pid]);
+    expect(stillRunning([pid], openedAt)).toEqual([pid]);
     await expect(promptInput((launched as InstalledApp).page)).toHaveValue(unsent);
   };
 
@@ -289,6 +290,7 @@ test("a Windows PC's work keeps its own copy of the home's version, goes back fr
       for (const { pid } of topAppProcesses()) closeProcessTree(pid);
       await expect.poll(() => topAppProcesses().length, { timeout: 30_000 }).toBe(0);
       launched = await launchInstalled({ ownDataDir: dataDir });
+      openedAt = Date.now();
       const input = promptInput(launched.page);
       await input.click();
       await input.fill(unsent);
@@ -388,9 +390,10 @@ test("a Windows PC's work keeps its own copy of the home's version, goes back fr
     await test.step("the installed version's installer, as the window's follow runs it, leaves the work's copy running", async () => {
       const [run] = workRuns();
       if (!run) throw new Error("no work run");
+      const seen = Date.now();
       const setup = join(installers, installerName(version));
       expect(await runAside(setup, ["/S"], 10 * 60_000)).toBe(0);
-      expect(stillRunning([run.pid])).toEqual([run.pid]);
+      expect(stillRunning([run.pid], seen)).toEqual([run.pid]);
       expect(same(runTask(label)?.execute, firstCopy)).toBe(true);
       expect(installedVersion()).toBe(version);
       await expect.poll(() => home?.inReach.has(deviceId), { timeout: 120_000 }).toBe(true);

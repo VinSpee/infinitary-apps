@@ -1,6 +1,19 @@
 {
   "projectsAddressDiffers": "Ứng dụng tìm thấy trong thư mục của dự án này một địa chỉ khác với địa chỉ đã lưu.",
   "projectsAddressKept": "Cho đến khi bạn áp dụng thay đổi, dự án vẫn giữ địa chỉ đã lưu.",
+  "projectsAddressKeyCopies": "Trước phiên bản {version}, Infinitary lưu địa chỉ như vậy kèm theo khóa, và các mô hình của bạn có thể đọc được khóa đó. Infinitary không còn lưu khóa nữa, nhưng các bản sao cũ có thể vẫn còn trong các cuộc trò chuyện trước đây và bản sao lưu.",
+  "projectsAddressKeyFolder": "Git trong thư mục đăng nhập bằng chính khóa đó, nên hãy cập nhật cả địa chỉ ở đó.",
+  "projectsAddressKeyFolderMany": "Nếu thư mục vẫn chứa khóa, Git đăng nhập bằng khóa đó, nên hãy cập nhật cả địa chỉ ở đó.",
+  "projectsAddressKeyInFolder": "Địa chỉ trong thư mục {project} của bạn chứa mật khẩu hoặc mã thông báo truy cập.",
+  "projectsAddressKeyMany": "Địa chỉ của các dự án này từng chứa mật khẩu hoặc mã thông báo truy cập.",
+  "projectsAddressKeyReplace": "Thay khóa tại {place}, và các bản sao đó sẽ vô hại.",
+  "projectsAddressKeyReplaceEach": "Thay từng khóa tại nơi lưu trữ dự án của khóa đó, và các bản sao đó sẽ vô hại.",
+  "projectsAddressKeyTitle": "Thay khóa trong địa chỉ của {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "other": "Thay khóa trong địa chỉ của {count} dự án"
+  },
+  "projectsAddressKeyWasSaved": "Địa chỉ đã lưu của {project} từng chứa mật khẩu hoặc mã thông báo truy cập.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{count} tác vụ trong {project} hiện xây dựng cục bộ, không tạo pull request."
@@ -19,6 +32,7 @@
   "projectsFolderNotBundled": "Không thể đóng gói {path}: {reason}.",
   "projectsForgeAccountUpdate": "Cần cập nhật {name} trước khi máy này có thể làm việc trên một dự án dùng một trong nhiều tài khoản trên máy chủ mã nguồn của dự án.",
   "projectsHost": "máy chủ dự án",
+  "projectsLeftCopyStays": "Bản sao làm việc tác vụ này để lại tại {copy} thuộc về một kho lưu trữ khác và không lưu rồi gỡ trước được, nên tác vụ chưa bắt đầu: {error}",
   "projectsMoveAfterNew": "Dự án riêng ({key})",
   "projectsMoveAfterRevive": "Trở lại làm dự án riêng ({key})",
   "projectsMoveApply": "Áp dụng di chuyển",
@@ -110,7 +124,7 @@
   "projectsSetupWorkLead": "Bắt đầu sẽ thêm {name} vào các dự án của bạn và một thủy thủ sẽ bắt đầu công việc. Chưa có gì thay đổi cho đến khi bạn nhấp Bắt đầu.",
   "projectsSetupWorkLeadInto": "Bắt đầu sẽ thêm kho lưu trữ {name} vào {project} (mã {key}) và một thủy thủ sẽ bắt đầu công việc. Chưa có gì thay đổi cho đến khi bạn nhấp Bắt đầu.",
   "projectsSetupWorkStart": "Bắt đầu",
-  "projectsSetupWorkSuggested": "Cài đặt đề xuất · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Cài đặt đề xuất\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} trong một bản clone của {name}?",
   "projectsSetupWorkTitleFolder": "{work} trong {name}?",
   "projectsSetupWorkTitleNew": "{work} trong một dự án mới?",

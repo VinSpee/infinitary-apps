@@ -53,7 +53,7 @@ extension PhoneJourney {
         try await relaunchFolded([])
         _ = try await home("panel-folded-ended")
         reads("phone-runners", "CI Every check passed on main, 7m")
-        XCTAssertTrue(foldedTitle("phone-runners").label.contains("RUNNERS"), "The line's row is still named by its panel")
+        XCTAssertTrue(foldedTitle("phone-runners").label.contains("Runners"), "The line's row is still named by its panel")
         picture("panels-folded-line")
         keepsApart("with a line")
 

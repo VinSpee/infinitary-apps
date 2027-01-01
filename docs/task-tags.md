@@ -64,7 +64,12 @@ Until any task carries a tag, building a row's view reads only one row of `task_
 ## Where a task's tags are changed
 
 - **The record.**
-  The Info tab's Tags row follows Project once the project has tags or the task carries one: the tags it carries, then Edit tags, a menu of the project's tags with each ticked on or off (`RecordTags`, `src/renderer/src/cards/RecordTags.tsx`).
+  The Info tab's Tags row follows Project once the project has tags or the task carries one,
+  and stays while it says why a tick was not made:
+  the tags it carries,
+  then Edit tags,
+  a menu of the project's tags with each ticked on or off (`RecordTags`,
+  `src/renderer/src/cards/RecordTags.tsx`).
   A tick saves at once, by `inf:task:tags` with every tag the task should carry, and leaves the menu open.
   Edit tags in command search (`task.edit-tags`) opens the same menu from the shown card or any of a task's tabs, turning its record to the Info tab first.
 - **The first mate.** create_task and update_task take `tags`, the project's tag names the task carries, exactly; an empty list clears them.
@@ -83,10 +88,23 @@ With no project in focus, other projects' tasks count and list under No tag.
   The tag row is one Tab stop: ← and → move along it, and Enter or Space presses.
 - **Group tasks.**
   Tasks' third header button, drawn while the panel is open, opens a menu of By status (the default), By tag and By priority; the choice is kept in the panel's store across restarts.
-  By tag lists Pinned, one group per tag that has tasks, No tag, then Done · 7d (`gatheredNavGroupsOf`, `tagGroupsOf`); it has no Waiting on you group.
+  By tag lists Pinned, one group per tag that has tasks, No tag, then Done, 7d (`gatheredNavGroupsOf`, `tagGroupsOf`); it has no Waiting on you group.
   Tag groups start folded and keep each fold; inside one, rows rank by priority first, then waiting on you, working, queued and backlog, oldest first (INF-11097), read as in their own groups, and a task with two tags lists under both.
   A folded tag group draws a bar of one segment per task, waiting on you in blue and working in ember, that rests and presses as a folded parent task's bar does (`gatheredGroupBarOf`), and still lists its rows waiting on you under the bar (`foldedGatheredRowsOf`).
-  By priority shares that machinery (`gatheredRowsOf`, `priorityGroupsOf`): Pinned, urgent, high, normal, low, then Done · 7d, each level listing every unfinished task at it once, urgent and high open until a press, each press kept (`openPriorityGroupsOf`); it needs no tags, so it is never dim.
+  By priority shares that machinery (`gatheredRowsOf`,
+  `priorityGroupsOf`):
+  Pinned,
+  urgent,
+  high,
+  normal,
+  low,
+  then Done,
+  last 7 days,
+  each level listing every unfinished task at it once,
+  urgent and high open until a press,
+  each press kept (`openPriorityGroupsOf`);
+  it needs no tags,
+  so it is never dim.
   While a tag is pressed only its group shows, open; where no tags apply, By tag is dim with a line saying why and the list stays by status.
 - **The task board.**
   Its own tag row and By tag view (`docs/task-board.md`).

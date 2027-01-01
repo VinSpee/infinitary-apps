@@ -154,8 +154,10 @@ export async function stampOrigin(
   manifest.origin = { ...origin, taskId };
   // A whole new file renamed over the old one: `writeFile` alone truncates
   // before it writes, and a reader in that window - the compiler, or the
-  // turn's `git add` - takes an empty or partial manifest.
-  const temp = join(dir, `.manifest.json.${randomUUID()}.tmp`);
+  // turn's `git add` - takes an empty or partial manifest. It is written among
+  // git's own files, where no read of the panel takes it for a change of the
+  // person's, and on the same disk, which the rename needs to be one step.
+  const temp = join(workspaceDir, ".git", `manifest.json.${randomUUID()}.tmp`);
   try {
     await writeFile(temp, `${JSON.stringify(manifest, null, 2)}\n`, "utf8");
     await rename(temp, path);

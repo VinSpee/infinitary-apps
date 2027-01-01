@@ -17,7 +17,15 @@ import { cardBody } from "./frames";
 import { launchApp } from "./launch";
 import { encodePng } from "./pictureFixtures";
 import { heroShot } from "./pictures";
-import { clickInBody, closeOpenCards, pagerAt, showCard, shownCard, shownEntry } from "./stack";
+import {
+  clickInBody,
+  closeOpenCards,
+  expectNoCard,
+  pagerAt,
+  showCard,
+  shownCard,
+  shownEntry,
+} from "./stack";
 import { setThemeViaSettings } from "./theme";
 
 /**
@@ -219,6 +227,7 @@ test("an upgrade puts one release note on top of the stack, a restart keeps it, 
       await shownEntry(launched.page)
         .getByRole("button", { name: firstProject, exact: true })
         .click();
+      await expectNoCard(launched.page, projectQuestion);
       await closeOpenCards(launched.page);
       expect(await stack(launched.page)).toEqual([]);
     } finally {

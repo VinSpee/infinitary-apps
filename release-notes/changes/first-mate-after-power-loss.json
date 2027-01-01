@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "first-mate-after-power-loss",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "Your first mate starts again after a power loss",
+      "body": "After a power loss and a restart, opening Infinitary could say your first mate was running but not answering, and never start it. It now starts as usual. Stop in Settings also no longer risks ending another program that was given the old first mate's process number.",
+      "noPicture": "No screen changes: the first mate starts where a notice used to stay.",
+      "noDocsSite": "The help pages already say that opening Infinitary starts the first mate; this fix makes it hold after a power loss.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -19,31 +19,38 @@ import { ProjectSetups } from "./projectSetups";
  * The stand-in holds the one read macOS would hold - the listing or stat of
  * a protected folder - until the test lets it go; every other read is real,
  * on a scratch home.
+ *
+ * The limit runs on a clock only the test moves, so the time this computer's
+ * own disk takes never counts as a held folder.
  */
 
 const holds = {
   paths: new Map<string, Promise<void>>(),
   calls: [] as string[],
+  /** The real reads under way. */
+  reading: new Set<Promise<unknown>>(),
 };
+
+async function standIn<T>(path: string, read: () => Promise<T>): Promise<T> {
+  holds.calls.push(path);
+  await holds.paths.get(path);
+  const reading = read();
+  holds.reading.add(reading);
+  return reading.finally(() => holds.reading.delete(reading));
+}
 
 vi.mock("node:fs/promises", { spy: true });
 
 const real = await vi.importActual<typeof FsPromises>("node:fs/promises");
 
 beforeEach(() => {
-  vi.mocked(readdir).mockImplementation((async (path: string, ...rest: [never]) => {
-    holds.calls.push(String(path));
-    await holds.paths.get(String(path));
-    return real.readdir(path, ...rest);
-  }) as typeof readdir);
-  vi.mocked(stat).mockImplementation((async (path: string, ...rest: [never]) => {
-    holds.calls.push(String(path));
-    await holds.paths.get(String(path));
-    return real.stat(path, ...rest);
-  }) as typeof stat);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.mocked(readdir).mockImplementation(((path: string, ...rest: [never]) =>
+    standIn(String(path), () => real.readdir(path, ...rest))) as typeof readdir);
+  vi.mocked(stat).mockImplementation(((path: string, ...rest: [never]) =>
+    standIn(String(path), () => real.stat(path, ...rest))) as typeof stat);
 });
 
-// Long enough for the scratch home's real reads on a loaded computer; only the held read reaches it.
 const LIMIT_MS = 2_000;
 
 /** Holds every read of `path` until the returned release is called. */
@@ -61,27 +68,59 @@ function holdReadsOf(path: string): () => void {
   };
 }
 
-/** The longest gap between ticks of a 20 ms timer while `run` runs: the main thread's longest hold. */
+/** Waits for every real read under way, and for the ones the app starts once those are in. */
+async function realReadsIn(): Promise<void> {
+  do {
+    await Promise.allSettled(holds.reading);
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  } while (holds.reading.size > 0);
+}
+
+/** What `asked` answers as the limit passes, and not before, with only the read of `held` left. */
+async function answeredAtLimit<T>(held: string, asked: Promise<T>): Promise<T> {
+  let answered = false;
+  const settled = () => {
+    answered = true;
+  };
+  asked.then(settled, settled);
+  await realReadsIn();
+  expect(holds.calls).toContain(held);
+  vi.advanceTimersByTime(LIMIT_MS - 1);
+  await realReadsIn();
+  expect(answered).toBe(false);
+  vi.advanceTimersByTime(1);
+  return asked;
+}
+
+/**
+ * The longest gap between ticks of a 20 ms timer, and from the last to the end, while `run`
+ * runs: the main thread's longest hold, in real time, which a read off that thread never adds to.
+ */
 async function longestHold<T>(run: () => Promise<T>): Promise<{ value: T; gapMs: number }> {
   let last = Date.now();
   let gapMs = 0;
-  const beat = setInterval(() => {
+  const tick = () => {
     const now = Date.now();
     gapMs = Math.max(gapMs, now - last);
     last = now;
-  }, 20);
+  };
+  const beat = setInterval(tick, 20);
   try {
-    return { value: await run(), gapMs };
+    const value = await run();
+    tick();
+    return { value, gapMs };
   } finally {
     clearInterval(beat);
   }
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.mocked(readdir).mockRestore();
   vi.mocked(stat).mockRestore();
   holds.paths.clear();
   holds.calls.length = 0;
+  holds.reading.clear();
 });
 
 describe("locate_project while macOS holds ~/Documents", () => {
@@ -96,11 +135,12 @@ describe("locate_project while macOS holds ~/Documents", () => {
     const { home, documents } = homeWithDocuments();
     const release = holdReadsOf(documents);
     try {
-      const started = Date.now();
       const { value: located, gapMs } = await longestHold(() =>
-        locateProject("meter-scan", { home, managed: [], limitMs: LIMIT_MS }),
+        answeredAtLimit(
+          documents,
+          locateProject("meter-scan", { home, managed: [], limitMs: LIMIT_MS }),
+        ),
       );
-      expect(Date.now() - started).toBeLessThan(LIMIT_MS + 1_000);
       expect(gapMs).toBeLessThan(LIMIT_MS);
       expect(located).toEqual({
         found: [{ path: join(home, "projects", "meter-scan"), isGitRepo: false }],
@@ -117,12 +157,16 @@ describe("locate_project while macOS holds ~/Documents", () => {
   it("joins the read still held instead of starting another, and reads the folder once answered", async () => {
     const { home, documents } = homeWithDocuments();
     const release = holdReadsOf(documents);
-    await locateProject("meter-scan", { home, managed: [], limitMs: LIMIT_MS });
-    await locateProject("meter-scan", { home, managed: [], limitMs: LIMIT_MS });
+    const locate = () => locateProject("meter-scan", { home, managed: [], limitMs: LIMIT_MS });
+    for (let ask = 0; ask < 2; ask += 1) {
+      const asked = locate();
+      vi.advanceTimersByTime(LIMIT_MS);
+      expect((await asked).held).toContain(documents);
+    }
     expect(holds.calls.filter((path) => path === documents)).toHaveLength(1);
 
     release();
-    const answered = await locateProject("meter-scan", { home, managed: [], limitMs: LIMIT_MS });
+    const answered = await locate();
     expect(answered.held).toEqual([]);
     expect(answered.found.map((one) => one.path)).toEqual([
       join(home, "projects", "meter-scan"),
@@ -163,9 +207,12 @@ describe("project setup's folder check while macOS holds the folder", () => {
     const release = holdReadsOf(folder);
     try {
       const { value: refusal, gapMs } = await longestHold(() =>
-        setups.propose({ kind: "adopt", path: folder }).then(
-          () => "",
-          (error: Error) => error.message,
+        answeredAtLimit(
+          folder,
+          setups.propose({ kind: "adopt", path: folder }).then(
+            () => "",
+            (error: Error) => error.message,
+          ),
         ),
       );
       expect(gapMs).toBeLessThan(LIMIT_MS);

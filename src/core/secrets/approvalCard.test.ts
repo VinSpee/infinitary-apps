@@ -150,7 +150,7 @@ describe("the approval card that asks the person's question", () => {
     expect(deeper).toContain(SECRET_APPROVAL_CARD_WORDS.checked);
     for (const secret of request.secrets) {
       expect(deeper).toContain(`Website deployment (${secret.environment})`);
-      expect(deeper).toContain(`${secret.ref} · version ${secret.version}`);
+      expect(deeper).toContain(`${secret.ref}\u2003version ${secret.version}`);
     }
     for (const fact of request.facts) expect(deeper).toContain(fact.value);
     // The captain's answer 4: what was not checked stays in the folded list.

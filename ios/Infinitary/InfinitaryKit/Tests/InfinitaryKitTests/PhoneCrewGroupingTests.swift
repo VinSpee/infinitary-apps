@@ -44,4 +44,21 @@ import Testing
         #expect(PhoneCrewGrouping.drawn(saved: nil, heard: nil, homeGroupsCrew: true) == "computer")
         #expect(PhoneCrewGrouping.drawn(saved: "none", heard: nil, homeGroupsCrew: false) == "computer")
     }
+
+    /// The approved plan for the cloud sandbox providers' groups (INF-24136): "Group crew animation also shows in Settings
+    /// when cloud sandboxes are in use", for someone with one computer and one project. A provider this app does not know
+    /// draws no group, so it offers no choice.
+    @Test func offersTheChoiceOnceCrewWorkInACloudSandbox() throws {
+        func offered(_ sandbox: [String: Any]?) throws -> Bool {
+            var row: [String: Any] = ["id": "t-1", "key": "WEB-1", "projectId": "website", "kind": "work", "title": "Fix typos",
+                                      "status": "active", "createdAt": 1_793_000_000_000, "blockedBy": [String]()]
+            row["sandbox"] = sandbox
+            let task = try JSONDecoder().decode(PhoneTask.self, from: JSONSerialization.data(withJSONObject: row))
+            return PhoneCrewGrouping.offered(drawn: "computer", ownProjects: 1, otherComputers: false, tasks: [task])
+        }
+        #expect(try offered(["provider": "e2b"]))
+        #expect(try offered(["provider": "boat", "stopped": true]))
+        #expect(try !offered(["provider": "a-later-provider"]))
+        #expect(try !offered(nil))
+    }
 }

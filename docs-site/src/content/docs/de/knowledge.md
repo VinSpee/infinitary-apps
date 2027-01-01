@@ -10,14 +10,15 @@ Es umfasst drei Arten von Inhalten:
 - Persönlicher Kontext: was du deinem ersten Offizier über dich erzählst.
 - Gespeicherte Quellen: Artikel und Seiten, die deine Crew für dich aufbewahren soll, samt dem, was darin steht.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: vier Vorgaben in deinen eigenen Worten, eine für Überall, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Die Vorgabe „Harbor-Release“ ist ausgewählt." width="876" height="493" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: vier Vorgaben in deinen eigenen Worten, eine für Überall, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Die Vorgabe „Harbor-Release“ ist ausgewählt." width="876" height="493" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: vier Vorgaben in deinen eigenen Worten, eine für Überall, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Die Vorgabe „Harbor-Release“ ist ausgewählt." width="1047" height="589" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Die Karte „Wissen“ auf dem Tab „Vorgaben“: vier Vorgaben in deinen eigenen Worten, eine für Überall, eine nur für deinen ersten Offizier und je eine für die Projekte Harbor und Website. Die Vorgabe „Harbor-Release“ ist ausgewählt." width="1047" height="589" />
 
 ## Eine dauerhafte Vorgabe machen {#give-a-standing-direction}
 
 Sag deinem ersten Offizier in deinen eigenen Worten, wie etwas ab jetzt laufen soll.
 Zum Beispiel: „Frag mich ab jetzt, bevor du etwas in Website zusammenführst“ oder „Nimm für jede Aufgabe im Docs-Projekt Claude“.
 Dein erster Offizier entscheidet, wann deine Worte auf Dauer gemeint sind, und hält sie als Vorgabe fest.
+Danach zeigt dir eine Karte ihren genauen Wortlaut und fragt, ob die Regel dein Ja hat.
 Er kann auch aus einer Wahl, die du auf einer Karte triffst, eine Vorgabe machen, wenn diese Wahl für spätere Arbeit gelten soll.
 Wenn du deine Crew in einer Antwort korrigierst, kann dein erster Offizier auf einer Karte mit dem Titel **Für künftige Arbeit behalten?** anbieten, deine Korrektur dort zu behalten, wo sie passt: für ein Projekt, überall oder nur für deinen ersten Offizier.
 Die Karte fragt nach dem Ort, den dein erster Offizier vorschlägt, etwa **Für Harbor behalten**, und kann einen weiteren anbieten, etwa **Überall behalten**; die Regel gilt dort, wo es der Knopf sagt, den du drückst.
@@ -51,10 +52,10 @@ Dein erster Offizier lässt ein Crewmitglied sie in die eigenen Dokumente des Pr
 Eine Vorgabe in deinen eigenen Worten trägt die Markierung **Anweisung**, und deine Crew befolgt sie als deine Anweisung.
 Eine Vorgabe, die aus einer anderen Quelle festgehalten wurde, trägt die Markierung **Rat**, und deine Crew wägt sie ab.
 Keine Vorgabe erlaubt mehr, als ihre eigenen Worte sagen.
-Eine Vorgabe erlaubt etwas, etwa einen Schritt ohne Nachfrage, nur solange ihr aktueller Wortlaut von dir gehört wurde: in deinen Worten an deinen ersten Offizier, auf einer Karte oder im Tab **Crewmitglied** einer Aufgabe.
-Eine Vorgabe, die dein erster Offizier ohne deine Worte festgehalten oder umformuliert hat, leitet deine Crew, erlaubt aber für sich allein nichts.
-Dein erster Offizier kann eine Aufgabe auch ohne Nachfrage weiterlaufen lassen, so weit eine Vorgabe reicht, die du für ihr Projekt oder für **Überall** gesagt hast; sobald du diese Vorgabe änderst oder zurückziehst, fragt die Aufgabe dich wieder.
-Nach einem Update von einer Version, die das noch nicht festhielt, fragt dich dein erster Offizier einmal auf einer Karte, welche deiner Vorgaben du gesagt hast, und die du ankreuzt, gelten als gehört.
+Eine Vorgabe erlaubt etwas, etwa einen Schritt ohne Nachfrage, erst wenn du auf eine Karte geklickt hast, die ihren genauen Wortlaut zeigt und für wen sie gilt.
+Bis dahin leitet sie deine Crew, erlaubt aber für sich allein nichts.
+Dein erster Offizier kann eine Aufgabe auch ohne Nachfrage weiterlaufen lassen, so weit eine Vorgabe reicht, die du für ihr Projekt oder für **Überall** bestätigt hast; sobald du diese Vorgabe änderst, pausierst oder zurückziehst, fragt die Aufgabe dich wieder.
+Nach einem Update von einer Version, die diesen Klick noch nicht verlangte, listet eine Karte einmal die Vorgaben auf, die ihn noch brauchen, und die angekreuzten zählen.
 
 ## Eine Vorgabe ansehen, ändern oder zurückziehen {#see-change-or-retire-a-direction}
 
@@ -64,7 +65,12 @@ Neben jeder nennt es, für wen die Vorgabe gilt, etwa den Namen eines Projekts o
 Neben einer Vorgabe für **Überall** steht kein Name, da alle sie lesen.
 Klick auf eine Vorgabe, um sie zu lesen, oder auf den Link, der sie zählt, etwa **Alle 6 Vorgaben**, um alle zu sehen.
 
+Eine Karte, die eine Vorgabe nennt, zeigt deren Kennung, etwa `d:release-review`, als Link: Geh mit dem Mauszeiger oder der Tastatur darauf, um die Vorgabe zu lesen, oder klick darauf, um sie in **Wissen** zu öffnen.
+Auf iPhone, iPad oder Android-Gerät tippst du auf die Kennung, um die Vorgabe zu lesen, und dann auf **In Wissen öffnen**, um sie in der **Übersicht** zu öffnen.
+
 Um eine Vorgabe zu ändern oder zurückzuziehen, sag es deinem ersten Offizier, etwa „Frag mich nicht mehr vor dem Zusammenführen in Website“.
+Hast du diese Vorgabe bestätigt, zeigt eine Karte ihren alten und neuen Wortlaut, und der alte gilt weiter, bis du klickst.
+Du kannst deinen ersten Offizier auch bitten, sie zu pausieren: Ab dann erlaubt sie nichts mehr, und nur dein Klick setzt sie fort.
 Wissen hat keine Schaltfläche, die eine Vorgabe selbst ändert.
 Wenn dein erster Offizier erfährt, dass eine Vorgabe vielleicht nicht mehr gilt, kann er auf einer Karte anbieten, sie zurückzuziehen, und du entscheidest.
 Wenn du dieselbe Vorgabe für mehrere Projekte gegeben hast, bietet er einmal auf einer Karte an, sie stattdessen als eine Vorgabe für **Überall** festzuhalten.
@@ -133,7 +139,9 @@ Wissen öffnet sich auf einer eigenen Karte mit vier Tabs:
 **Suchen** durchsucht den Tab, auf dem du bist.
 Wähl etwas aus, um es neben der Liste zu lesen, unter **Überblick**, **Belege**, **Verlauf** und **Verwendet in**.
 Eine Vorgabe zeigt **Überblick** und **Verlauf**, der jeden früheren Wortlaut aufbewahrt.
+Unter **Dein Ja** steht bei einer Vorgabe, ob du ihren aktuellen Wortlaut bestätigt hast, und **Verlauf** sagt dasselbe für jeden früheren Wortlaut.
 Unter **Wo du es gesagt hast** steht bei einer Vorgabe, ob ihr aktueller Wortlaut von dir gehört wurde und wo, und **Verlauf** sagt dasselbe für jeden früheren Wortlaut.
+Wenn das die Karte ist, auf der du sie bestätigt hast, nennt nur **Dein Ja** sie.
 
 **Danach fragen**, unter jedem Abschnitt, beginnt deine nächste Nachricht an deinen ersten Offizier mit einer Frage zu dem, was du gerade liest.
 Nichts wird gesendet, bevor du es abschickst.

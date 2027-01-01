@@ -2,6 +2,7 @@ import type { TakeOverOffer } from "@shared/devices";
 import {
   type FirstMateRow,
   type FirstMatesView,
+  opensFirstMates,
   type ShowFirstMateRefusal,
   switches,
 } from "@shared/firstMates";
@@ -24,12 +25,13 @@ import { isView } from "./viewWords";
 import "./remoteControl.css";
 
 /**
- * The top line while this computer keeps more than one first mate (design
- * skill `components/devices/RemoteControl`, "Several first mates";
- * docs/view.md): it names the one the window shows and is their switcher. A
- * press or its key opens a menu in place with each first mate, how it
- * answers from here and the shown one marked, then Add another first mate
- * and Manage first mates. With one kept it is today's line.
+ * The top line (design skill `components/devices/RemoteControl`, "Several
+ * first mates"; docs/view.md, "The switcher"): it names the first mate the
+ * window shows, one kept or several, and is the button of their menu
+ * (`opensFirstMates`). A press or its key opens the menu in place with each
+ * first mate, how it answers from here and the shown one marked, then
+ * Connect to an existing first mate, unless this computer's organization
+ * lets no other be shown, and Manage first mates.
  */
 
 /** Space between the line and its menu. */
@@ -102,7 +104,7 @@ export function switcherItems(
   actions: {
     show: (id: string) => void;
     takeOver: (id: string) => void;
-    add: () => void;
+    connect: () => void;
     manage: () => void;
   },
 ): RowMenuItem[] {
@@ -133,30 +135,45 @@ export function switcherItems(
         : []),
     ]),
     { separator: true },
-    { id: "first-mate-add", label: m.devicesFirstMatesAdd(), onSelect: actions.add },
+    ...(view.organizationAllows
+      ? []
+      : [
+          {
+            id: "first-mate-connect",
+            label: m.devicesFirstMatesConnect(),
+            onSelect: actions.connect,
+          },
+        ]),
     { id: "first-mate-manage", label: m.devicesFirstMatesManage(), onSelect: actions.manage },
   ];
 }
 
 /**
- * Settings -> Devices, at its first mates, or at Add another first mate's
- * ways; `takeOver` opens that first mate's row with its Take over question asked.
+ * Settings -> Devices, at its first mates, or connecting to an existing one:
+ * Join by its address open with its field focused, or the ways to connect
+ * where no address can be asked from here. `takeOver` opens that first
+ * mate's row with its Take over question asked.
  */
-export function openFirstMatesSettings(at: "list" | "add", takeOver?: string): void {
+export function openFirstMatesSettings(at: "list" | "connect", takeOver?: string): void {
   useShellStore.setState({
     view: "settings",
     settingsSection: "devices",
     firstMatesOpen: false,
     firstMateTakeOver: takeOver ?? null,
+    firstMateConnect: at === "connect",
   });
-  const place = at === "add" ? "[data-first-mates-add] button" : "[data-first-mates]";
+  // The form's own field comes first in it, and an enabled chip where the chips stand alone.
+  const place =
+    at === "connect"
+      ? "[data-first-mates-add] :is(input, button:not([disabled]))"
+      : "[data-first-mates], [data-first-mates-add]";
   // Drawn a frame or two after the section opens.
   let tries = 0;
   const find = () => {
     const found = document.querySelector<HTMLElement>(place);
     if (found) {
       found.scrollIntoView({ block: "nearest" });
-      if (at === "add") found.focus();
+      if (at === "connect") found.focus();
       return;
     }
     if (++tries < 60) requestAnimationFrame(find);
@@ -164,12 +181,12 @@ export function openFirstMatesSettings(at: "list" | "add", takeOver?: string): v
   requestAnimationFrame(find);
 }
 
-/** The top bar's left line: the switcher while more than one first mate is kept, else today's line. */
+/** The top bar's left line: the first mates' button where it opens their menu, else a plain line or nothing. */
 export function FirstMateLine() {
   const view = useShellStore((s) => s.firstMates);
   const thisMac = useShellStore((s) => s.thisMac);
   const catchUp = useCatchUp(isView(thisMac) ? thisMac : null);
-  if (!switches(view) || !view) {
+  if (!opensFirstMates(view)) {
     if (!isView(thisMac)) return null;
     return <RemoteControlLineView mac={thisMac} catchUp={catchUp} />;
   }
@@ -212,6 +229,10 @@ function FirstMateSwitcher({
     [],
   );
   const keys = useCommandKeys("first-mates.open");
+  // With one kept there is nothing to switch to, so its words say what it opens.
+  const several = switches(view);
+  const name = view.rows.find((row) => row.id === view.shown)?.name ?? "";
+  const title = several ? m.devicesFirstMatesSwitch() : m.devicesFirstMatesMenu();
   const [anchor, setAnchor] = useState<{ top: number; left: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
@@ -282,7 +303,7 @@ function FirstMateSwitcher({
       void showFirstMate(id, { menu: true });
     },
     takeOver: (id) => openFirstMatesSettings("list", id),
-    add: () => openFirstMatesSettings("add"),
+    connect: () => openFirstMatesSettings("connect"),
     manage: () => openFirstMatesSettings("list"),
   });
   return (
@@ -294,13 +315,13 @@ function FirstMateSwitcher({
         data-first-mate-switcher=""
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={m.devicesFirstMatesSwitchNamed({
-          name: view.rows.find((row) => row.id === view.shown)?.name ?? "",
-        })}
-        aria-keyshortcuts={keys["aria-keyshortcuts"]}
-        title={
-          keys.keys ? `${m.devicesFirstMatesSwitch()} ${keys.keys}` : m.devicesFirstMatesSwitch()
+        aria-label={
+          several
+            ? m.devicesFirstMatesSwitchNamed({ name })
+            : m.devicesFirstMatesMenuNamed({ name })
         }
+        aria-keyshortcuts={keys["aria-keyshortcuts"]}
+        title={keys.keys ? `${title} ${keys.keys}` : title}
         onClick={() => setOpen(!open)}
       >
         {children}

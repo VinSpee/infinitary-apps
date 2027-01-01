@@ -504,9 +504,69 @@ public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
         /// The side it was opened from, which Back names.
         public let back: String
     }
+    /// How the person's own item stands beside the copy they shared, in words and never in what a file holds.
+    public struct Copy: Decodable, Sendable, Equatable {
+        public struct Change: Decodable, Sendable, Equatable {
+            /// The commit on GitHub, opened in the phone's browser.
+            public struct Link: Decodable, Sendable, Equatable {
+                public let label: String
+                public let name: String
+                public let url: String
+            }
+            /// The task that made it, opened on this phone.
+            public struct Task: Decodable, Sendable, Equatable {
+                public let id: String
+                public let key: String
+                public let name: String
+            }
+            public let words: String
+            public let day: String
+            public let by: String?
+            public let link: Link?
+            public let task: Task?
+        }
+        /// One copy that changed, titled where both did.
+        public struct Side: Decodable, Sendable, Equatable, Identifiable {
+            /// `yours` or `theirs`.
+            public let id: String
+            public let title: String?
+            public let changes: [Change]
+            /// Stands in for changes nothing kept describes.
+            public let none: String?
+            public let more: String?
+            public let files: String
+        }
+        /// What changed, opened in place under the row.
+        public struct Changed: Decodable, Sendable, Equatable {
+            public let label: String
+            public let name: String
+            public let sides: [Side]
+        }
+        public struct Proposed: Decodable, Sendable, Equatable {
+            public let label: String
+            public let url: String
+        }
+        /// What the row's line cannot vouch for, and when the shared copy last answered.
+        public let notes: [String]?
+        public let changed: Changed?
+        public let keep: Press?
+        public let proposed: Proposed?
+    }
+    /// Which of the person's items a listing is: each choice is a press of its own.
+    public struct Pick: Decodable, Sendable, Equatable {
+        public struct Choice: Decodable, Sendable, Equatable, Identifiable {
+            public let id: String
+            public let label: String
+            public let chosen: Bool
+            public let press: Press
+        }
+        public let name: String
+        public let shown: String
+        public let choices: [Choice]
+    }
     /// A row's button; `ask` is the question that comes first.
     public struct Press: Decodable, Sendable, Equatable {
-        public enum Kind: String, Decodable, Sendable { case add, update, turnOn = "turn-on", remove, share, takeBack = "take-back" }
+        public enum Kind: String, Decodable, Sendable { case add, update, turnOn = "turn-on", remove, share, bring, takeBack = "take-back", keep, match, unlink }
         public typealias Ask = PhoneRunbooksPage.Press.Ask
         public let kind: Kind
         public let id: String
@@ -516,6 +576,8 @@ public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
         /// What VoiceOver reads, naming the item.
         public let name: String
         public let ask: Ask?
+        /// What `keep`, `match` and `unlink` ask of the computer, sent as the page wrote it.
+        public let change: PhoneJSON?
     }
     public struct Row: Decodable, Sendable, Equatable, Identifiable {
         public let id: String
@@ -532,6 +594,9 @@ public struct PhoneCommunityPage: Decodable, Sendable, Equatable {
         public let pictures: Pictures?
         /// The page the row opens.
         public let open: Open?
+        public let copy: Copy?
+        /// A listing's no item is linked to, in the place of its presses.
+        public let pick: Pick?
     }
     /// The rows a section leaves out: `alone` shows its kind alone, else that kind's next page follows.
     public struct More: Decodable, Sendable, Equatable {

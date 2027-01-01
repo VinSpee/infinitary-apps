@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "stage-greeting-lifts-over-diagnostics",
+      "kind": "fix",
+      "area": "firstmate",
+      "title": "The first screen's greeting shows in full above the Diagnostics notice",
+      "body": "On a first launch, while the notice about anonymous usage events waits under the message box, your first mate and its greeting now sit higher, so every starter and the Move my projects over line show at once instead of hiding in a scrolling band. They come back down once you answer the notice.",
+      "picture": {
+        "dark": "stage-greeting-lifts-over-diagnostics-dark.webp",
+        "light": "stage-greeting-lifts-over-diagnostics-light.webp",
+        "alt": "The first screen with the greeting's four starters and the Move my projects over line all showing above the message box and the Diagnostics notice"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

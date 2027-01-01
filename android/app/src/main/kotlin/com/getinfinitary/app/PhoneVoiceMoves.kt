@@ -137,7 +137,7 @@ internal class PhoneVoiceMover(private val session: PhoneSession, private val sc
             "cards.minimize" -> {
                 val card = front() ?: return PhoneVoiceMoved.Refused(no.noCard)
                 home(false)
-                if (!CardAsideKeys.press()) return PhoneVoiceMoved.Refused(no.noCard)
+                if (!CardAsideKeys.press(spoken = true)) return PhoneVoiceMoved.Refused(no.noCard)
                 landed { front() != card }
             }
             "cards.minimize-all" -> {

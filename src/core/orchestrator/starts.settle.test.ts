@@ -9,6 +9,7 @@
  * and the first mate's wakes.
  */
 import { forgeSignInCardId } from "@shared/forges";
+import { placementPremiumModelWait, placementSourceHomeWait } from "@shared/placement";
 import { describe, expect, it, vi } from "vitest";
 import {
   fakeCrewmate,
@@ -17,8 +18,12 @@ import {
   setup,
   tick,
 } from "../../../tests/helpers/crewHarness";
+import { DeviceOutOfReachError } from "../connection/connection";
 import { TaskProtocol } from "../tasks/taskProtocol";
 import { ForgeAuthRequiredError } from "../workspace/forgeAuth";
+import { LevelsWait } from "./levelsHold";
+import { PremiumUnasked } from "./premiumHold";
+import { SourceNotHome } from "./sourceHomeHold";
 import { startFailureReason } from "./starts";
 import { renderWake } from "./wakes";
 
@@ -152,6 +157,76 @@ describe("a start that began no crewmate", () => {
       expect(cards().some((card) => card.id === forgeSignInCardId("github.com"))).toBe(true),
     );
     expect(supervisor.facts.crewCounts()).toMatchObject({ working: 0, idle: 0 });
+  });
+
+  // INF-25165: the failed start deleted the cards the first mate had put on the task before it.
+  describe("keeps every card its task had", () => {
+    const failures: [string, () => Error][] = [
+      ["could not start", () => new Error(BRANCH_TAKEN)],
+      ["waits for its sign-in", () => new ForgeAuthRequiredError("could not read Username")],
+      [
+        "goes back in line for a lost computer",
+        () => new DeviceOutOfReachError(undefined, { deviceId: "875ece86" }),
+      ],
+      ["waits for a model in the levels", () => new LevelsWait()],
+      ["waits for the premium ask", () => new PremiumUnasked(placementPremiumModelWait("Fable"))],
+      [
+        "waits for its source's work",
+        () => new SourceNotHome(placementSourceHomeWait("Sort", "Mac")),
+      ],
+    ];
+    const starters = ["the captain", "the first mate", "the queue"] as const;
+    for (const [outcome, failure] of failures)
+      for (const starter of starters)
+        it(`when a start by ${starter} ${outcome}`, async () => {
+          const ctx = setup(fakeCrewmate());
+          const { supervisor, tasks, workspace, cardStore, db } = ctx;
+          const { id: taskId } = supervisor.intake.plan({
+            title: "Tidy",
+            intent: intentOf("tidy the notes"),
+          });
+          const ask = (id: string) =>
+            supervisor.addFirstmateCard({
+              id,
+              taskId,
+              title: `Which notes, ${id}?`,
+              body: "<p>Pick the notes to tidy.</p>",
+              actions: [
+                { id: "all", label: "All", default: true },
+                { id: "later", label: "Not until I ask", until: { kind: "word" } },
+              ],
+            });
+          const open = ask("open");
+          const answered = ask("answered");
+          const putOff = ask("put-off");
+          supervisor.cards.addMessage(open, "captain", "Only the old ones");
+          supervisor.cardActions.act(answered, "all");
+          supervisor.cardActions.act(putOff, "later");
+          await tick();
+          const rows = () =>
+            ["cards", "card_messages", "card_revisions", "card_observations"].flatMap((table) =>
+              (db.prepare(`SELECT rowid AS n FROM ${table}`).all() as { n: number }[]).map(
+                ({ n }) => `${table} ${n}`,
+              ),
+            );
+          const before = rows();
+          for (const table of ["cards", "card_messages", "card_observations"])
+            expect(before.some((row) => row.startsWith(`${table} `))).toBe(true);
+          vi.mocked(workspace.createTaskWorktree).mockRejectedValueOnce(failure());
+          if (starter === "the queue") {
+            tasks.starts.queueForStart(taskId);
+            await supervisor.starts.dispatchQueuedTask(taskId);
+          } else
+            await supervisor.starts.startQueuedNow(
+              taskId,
+              starter === "the captain" ? { audience: "captain", direct: true } : {},
+            );
+          await vi.waitFor(() => expect(tasks.get(taskId)?.status).toBe("open"));
+          await tick();
+          expect(workspace.createTaskWorktree).toHaveBeenCalledTimes(1);
+          expect(rows()).toEqual(expect.arrayContaining(before));
+          expect(cardStore.listOpen().map((card) => card.id)).toContain(open);
+        });
   });
 
   // A spawn nobody waits on leaves nothing behind when it fails (`cleanupFailedSpawn`).

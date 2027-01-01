@@ -127,7 +127,7 @@ class PhoneHomeCardScreensTest : PhoneScreenFixture() {
         val note = PhoneJson.obj(
             "id" to JsonPrimitive("c-note"), "title" to JsonPrimitive("The tide note"), "author" to JsonPrimitive("firstmate"),
             "body" to JsonPrimitive("<p>The next tide is in the morning.</p>"), "actions" to JsonArray(emptyList()),
-            "noteDone" to PhoneJson.obj("label" to JsonPrimitive("Got it"), "restWords" to JsonPrimitive("Got it · the note stays saved"),
+            "noteDone" to PhoneJson.obj("label" to JsonPrimitive("Got it"), "restWords" to JsonPrimitive("Got it\u2003the note stays saved"),
                 "closesTask" to JsonPrimitive(false)),
             "lifecycleId" to JsonPrimitive("life-note-1"), "offerId" to JsonPrimitive("offer-note-1"),
         )
@@ -136,6 +136,7 @@ class PhoneHomeCardScreensTest : PhoneScreenFixture() {
         val before = computer.invokes.size
         compose.onNodeWithTag("note-done").assertIsDisplayed()
         compose.onNodeWithText("Got it").performClick()
+        undoRunsOut()
         until { computer.invokes.size > before }
 
         val done = computer.invokes.last()
@@ -167,21 +168,22 @@ class PhoneHomeCardScreensTest : PhoneScreenFixture() {
         assertTrue("The long choice's label takes more than one line", layouts.single().lineCount > 1)
     }
 
-    @Test fun aChoiceLeavesAtTheTapAndARefusalBringsItBackWithTheComputersWords() {
+    @Test fun aSentChoiceLeavesTheStackAndARefusalBringsItsCardBackWithTheComputersWords() {
         val computer = StandInComputer()
         val session = inReach(computer)
         val before = computer.invokes.size
         compose.onNodeWithTag("card-action-publish").performClick()
+        undoRunsOut()
         until { computer.invokes.size > before }
 
         val act = computer.invokes.last()
         assertEquals(PhoneCardRequest.`act`.raw, act["channel"].text)
         assertEquals(listOf("c-chart", "publish", "chrome"), act["args"].list.take(3).map { it.text })
-        // Shown at the tap: the stage moves to the next card before the computer answers.
+        // Shown before the answer: the stage moves to the next card before the computer answers.
         until { session.cards.value.none { it.id == "c-chart" } }
         compose.onNodeWithText("The buoy count is in").assertIsDisplayed()
 
-        // The desktop refuses a choice inside its answer (`inf:cards:act` in src/core/dispatcher.ts), in these words.
+        // The desktop refuses a choice inside its answer (`inf:cards:act` in src/core/dispatcher/cardPressHandlers.ts), in these words.
         val words = "This action changed or still waits for other work. Read its current card before confirming."
         computer.frame("t" to "result", "id" to act["id"].whole, "ok" to true, "value" to mapOf("refusal" to words))
         until { session.cards.value.any { it.id == "c-chart" } }
@@ -200,7 +202,7 @@ class PhoneHomeCardScreensTest : PhoneScreenFixture() {
         val note = PhoneJson.obj(
             "id" to JsonPrimitive("c-tide"), "title" to JsonPrimitive("The tide note"), "author" to JsonPrimitive("firstmate"),
             "body" to JsonPrimitive("<p>The next tide is in the morning.</p>"), "actions" to JsonArray(emptyList()),
-            "noteDone" to PhoneJson.obj("label" to JsonPrimitive("Got it"), "restWords" to JsonPrimitive("Got it · the note stays saved"),
+            "noteDone" to PhoneJson.obj("label" to JsonPrimitive("Got it"), "restWords" to JsonPrimitive("Got it\u2003the note stays saved"),
                 "closesTask" to JsonPrimitive(false)),
             "lifecycleId" to JsonPrimitive("life-tide-1"), "offerId" to JsonPrimitive("offer-tide-1"),
         )

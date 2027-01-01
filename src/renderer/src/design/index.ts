@@ -31,6 +31,8 @@ export {
   type ListTask,
   listEdges,
 } from "@shared/dependencyVisual";
+// The space between two facts in one line of text, in place of a dot.
+export { FACT_GAP } from "@shared/factGap";
 export { fewNames, type NamedLine, namedLine, namedLinesText } from "@shared/namedList";
 export {
   countsAsWorking,
@@ -50,7 +52,7 @@ export {
   workingRestOf,
 } from "@shared/nowPanel";
 // What Start now asks on a task that waits for a computer with room.
-export { startAnywayAsk } from "@shared/recordBar";
+export { REOPEN_PLAN_WORDS, startAnywayAsk } from "@shared/recordBar";
 export {
   DROP_TASK_LABEL,
   DROP_WORDS,

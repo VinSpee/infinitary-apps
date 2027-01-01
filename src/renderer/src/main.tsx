@@ -1,9 +1,11 @@
+import { tellOpening } from "@shared/browserOpening";
 import { followScrollBars } from "@shared/scrollBars";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { followAmbientMusic } from "./ambient/ambient";
 import { followCaretBlink } from "./app/caretBlink";
 import { followColorTheme } from "./app/colorTheme";
+import { firstReads } from "./app/firstReads";
 import { followFonts } from "./app/fonts";
 import { LanguageRoot } from "./app/LanguageRoot";
 import { documentLanguage, followLanguage } from "./app/language";
@@ -12,8 +14,11 @@ import { countPresses } from "./app/presses";
 import { startPrivateOnScreen } from "./app/privateOnScreen";
 import { useShellStore } from "./app/store";
 import { followUnsentWords } from "./app/unsentWords";
+import { followWaitingPress } from "./app/waitingPress";
+import { followWebOpening } from "./app/webOpening";
 import { CallChipPage, isCallChipPage } from "./call/CallChipPage";
 import { followWindowParked } from "./character/parkedWindow";
+import { thisDesktop } from "./design/core/desktop";
 import { registerDesignFixtures } from "./design/fixtures";
 import { OverlayRoot } from "./overlay/OverlayRoot";
 import { isCardOverlayPage } from "./overlay/overlayPage";
@@ -30,6 +35,8 @@ if (!container) throw new Error("Renderer root element missing");
 // The captain's presses are counted before anything else listens, so a
 // card pointed at knows whether a press began since (app/presses.ts).
 countPresses();
+// Before every other listener for a key: the undo key takes a waiting press back (app/waitingPress.ts).
+if (!isCallChipPage()) followWaitingPress();
 // The text cursor blinks only for a while after the last key or press (app/caretBlink.ts).
 followCaretBlink();
 // The shared scroll bar draws only where the system's bars take room (@shared/scrollBars).
@@ -55,6 +62,8 @@ const chip = isCallChipPage();
 if (!overlay && !chip) startWindow();
 
 function startWindow(): void {
+  // Before the panels start below, whose reads include the board.
+  if (thisDesktop().inBrowser) firstReads.start();
   // The figures stop while the window is parked past a display's edge (character/motion.ts).
   followWindowParked();
   // The core's snapshot mounts the captain's own panels and the ones he
@@ -80,7 +89,7 @@ function startWindow(): void {
 // its preload marked on the document, read before anything is worded and
 // followed after (docs/i18n.md, "The language choice"); only that language's
 // words load (docs/i18n.md, "The catalog").
-void Promise.all([hydratePreferences(), documentLanguage()]).then(async ([, computer]) => {
+const drawn = Promise.all([hydratePreferences(), documentLanguage()]).then(async ([, computer]) => {
   // A language other than English loads its words before the first render.
   await followLanguage(
     computer,
@@ -141,4 +150,11 @@ void Promise.all([hydratePreferences(), documentLanguage()]).then(async ([, comp
       <LanguageRoot />
     </React.StrictMode>,
   );
+  if (thisDesktop().inBrowser) followWebOpening();
 });
+if (thisDesktop().inBrowser)
+  drawn.catch((error: unknown) => {
+    // A part loaded on the way, such as a language's words, has no element whose error says it failed.
+    tellOpening({ t: "failed" });
+    throw error;
+  });

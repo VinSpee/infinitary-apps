@@ -1,11 +1,13 @@
+import { SMALLEST_WINDOW } from "@shared/smallestWindow";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { CARD_SIZES } from "../../src/renderer/src/cards/cardGeometry";
 import { MAXIMIZE_LABEL, RESTORE_LABEL } from "../../src/renderer/src/design/cards/cardSizeWords";
 import { fakeBridge } from "./bridge";
 import { seededHome } from "./freshHome";
+import { type Rect, within } from "./layout";
 import { bodyDrawn, inCardBody, showCard, stageAtRest } from "./stack";
-import { openWindow } from "./window";
+import { APP_WINDOW, openWindow } from "./window";
 
 // INF-10197's approved plan, question 4 (Widen): a maximized card in a wide
 // window no longer reads in its top left corner. Prose keeps its 66ch measure
@@ -132,6 +134,7 @@ test("a maximized card in a wide window centres its text and drawing and widens 
       cards: [
         { title: READING, body: READING_BODY, revised: REVISED_BODY },
         { title: PREVIEW, body: PREVIEW_BODY },
+        { title: PANEL, body: PANEL_BODY },
       ],
     }),
   );
@@ -243,4 +246,161 @@ test("a maximized card in a wide window centres its text and drawing and widens 
   await expect.poll(async () => (await read(PREVIEW)).marked).toBe("preview");
   await expect.poll(async () => (await box(PREVIEW, "body")).width).toBe(1_040);
   expect((await box(PREVIEW, "body")).offCentre).toBeLessThanOrEqual(1);
+
+  await restore();
+  await expect.poll(async () => (await read(PREVIEW)).marked).toBe(null);
+  await showCard(PANEL);
+  await bodyDrawn(PANEL);
+  await expect.poll(() => inCardBody(PANEL, picturesLoaded)).toBe(true);
+  const sizes = [SMALLEST_WINDOW, APP_WINDOW, { width: 1600, height: 1000 }] as const;
+  for (const size of sizes) {
+    await page.viewport(size.width, size.height);
+    const facts = await inCardBody(PANEL, readPanel);
+    expect.soft(facts.loaded, `panel picture loaded at ${size.width}px`).toBe(true);
+    expect.soft(facts.decoratedLoaded, `standalone picture loaded at ${size.width}px`).toBe(true);
+    expect
+      .soft(within(across(facts.panel), across(facts.column)), `panel in column at ${size.width}px`)
+      .toEqual([]);
+    expect
+      .soft(within(across(facts.column), across(facts.panel)), `column in panel at ${size.width}px`)
+      .toEqual([]);
+    expect
+      .soft(within(facts.drawing, facts.panel), `drawing in its panel at ${size.width}px`)
+      .toEqual([]);
+    expect
+      .soft(within(facts.picture, facts.panel), `picture in its panel at ${size.width}px`)
+      .toEqual([]);
+  }
+  await page.viewport(APP_WINDOW.width, APP_WINDOW.height);
+  await maximize();
+  for (const size of sizes) {
+    await page.viewport(size.width, size.height);
+    const facts = await inCardBody(PANEL, readPanel);
+    expect.soft(facts.loaded, `maximized at ${size.width}px: picture loaded`).toBe(true);
+    expect
+      .soft(
+        within(facts.drawing, facts.panel),
+        `maximized at ${size.width}px: drawing lies inside its panel`,
+      )
+      .toEqual([]);
+    expect
+      .soft(
+        within(facts.picture, facts.panel),
+        `maximized at ${size.width}px: picture lies inside its panel`,
+      )
+      .toEqual([]);
+    expect
+      .soft(
+        within(across(facts.panel), across(facts.column)),
+        `maximized at ${size.width}px: panel in column`,
+      )
+      .toEqual([]);
+    expect
+      .soft(
+        within(across(facts.column), across(facts.panel)),
+        `maximized at ${size.width}px: column in panel`,
+      )
+      .toEqual([]);
+    expect
+      .soft(
+        facts.decoratedDrawing.width,
+        `maximized at ${size.width}px: decorated drawing still breaks out`,
+      )
+      .toBe(DRAWING);
+    expect
+      .soft(
+        Math.abs(
+          facts.decoratedDrawing.x + facts.decoratedDrawing.width / 2 - facts.frameWidth / 2,
+        ),
+        `maximized at ${size.width}px: decorated drawing centred`,
+      )
+      .toBeLessThanOrEqual(1);
+    expect
+      .soft(
+        facts.decoratedPicture.width,
+        `maximized at ${size.width}px: decorated picture still breaks out`,
+      )
+      .toBeGreaterThan(facts.panel.width);
+    expect
+      .soft(
+        Math.abs(
+          facts.decoratedPicture.x + facts.decoratedPicture.width / 2 - facts.frameWidth / 2,
+        ),
+        `maximized at ${size.width}px: decorated picture centred`,
+      )
+      .toBeLessThanOrEqual(1);
+  }
+  await restore();
 });
+
+const PANEL = "A panel keeps its drawing";
+const PANEL_BODY =
+  `<p>A bordered panel holds an invented drawing and picture below this line.</p>` +
+  `<figure class="inf-panel" aria-label="Two sample figures in one panel">` +
+  `<svg data-paneled-drawing viewBox="0 0 750 120" width="100%" role="img" aria-label="Three steps: plan, test and ship">` +
+  `<rect x="1" y="1" width="748" height="118" fill="none" stroke="currentColor"/>` +
+  `</svg>` +
+  `<img data-paneled-picture src="${PICTURE_SRC}" alt="The release calendar in the panel" width="${PICTURE}" height="400">` +
+  `</figure>` +
+  `<figure class="inf-muted" aria-label="A faded standalone drawing">` +
+  `<svg data-decorated-drawing viewBox="0 0 750 120" width="100%" role="img" aria-label="A faded timeline">` +
+  `<rect x="1" y="1" width="748" height="118" fill="none" stroke="currentColor"/>` +
+  `</svg>` +
+  `</figure>` +
+  `<figure style="margin: 0" aria-label="A standalone picture without a margin">` +
+  `<img data-decorated-picture src="${PICTURE_SRC}" alt="An invented wide picture" width="${PICTURE}" height="400">` +
+  `</figure>`;
+
+type Box = { x: number; y: number; width: number; height: number };
+type PanelFacts = {
+  column: Box;
+  panel: Box;
+  drawing: Box;
+  picture: Box;
+  decoratedDrawing: Box;
+  decoratedPicture: Box;
+  loaded: boolean;
+  decoratedLoaded: boolean;
+  frameWidth: number;
+};
+
+/** Reads the panel, its figures and the reading column; it runs in the frame, so it calls nothing outside itself. */
+function readPanel(): PanelFacts {
+  const box = (element: Element): Box => {
+    const at = element.getBoundingClientRect();
+    return { x: at.x, y: at.y, width: at.width, height: at.height };
+  };
+  const body = document.body;
+  const style = getComputedStyle(body);
+  const bodyBox = body.getBoundingClientRect();
+  const left = (parseFloat(style.borderLeftWidth) || 0) + (parseFloat(style.paddingLeft) || 0);
+  const right = (parseFloat(style.borderRightWidth) || 0) + (parseFloat(style.paddingRight) || 0);
+  const column: Box = {
+    x: bodyBox.x + left,
+    y: bodyBox.y,
+    width: bodyBox.width - left - right,
+    height: bodyBox.height,
+  };
+  const panel = document.querySelector("figure.inf-panel") as Element;
+  const drawing = panel.querySelector("[data-paneled-drawing]") as Element;
+  const picture = panel.querySelector("[data-paneled-picture]") as HTMLImageElement;
+  const decoratedDrawing = document.querySelector("[data-decorated-drawing]") as Element;
+  const decoratedPicture = document.querySelector("[data-decorated-picture]") as HTMLImageElement;
+  return {
+    column,
+    panel: box(panel),
+    drawing: box(drawing),
+    picture: box(picture),
+    decoratedDrawing: box(decoratedDrawing),
+    decoratedPicture: box(decoratedPicture),
+    loaded: picture.complete && picture.naturalWidth > 0,
+    decoratedLoaded: decoratedPicture.complete && decoratedPicture.naturalWidth > 0,
+    frameWidth: document.documentElement.clientWidth,
+  };
+}
+
+const across = (box: Box): Rect => ({ x: box.x, y: 0, width: box.width, height: 1 });
+const picturesLoaded = () => {
+  const images = [...document.querySelectorAll("img")];
+  return images.length > 0 && images.every((img) => img.complete && img.naturalWidth > 0);
+};

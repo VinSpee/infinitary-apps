@@ -27,7 +27,6 @@ import * as m from "@shared/i18n/messages.generated";
 import type { StartEntry } from "./besideRun";
 import {
   lockHolder,
-  processAlive,
   RUN_REFUSED_EXIT,
   RUN_SETTINGS_EXIT,
   RUN_UPDATED_EXIT,
@@ -55,6 +54,14 @@ import { commandWords } from "./workCommand";
  * run` prints the other ways to start the command.
  */
 
+/** A start at login whose user does not linger: what that means, and the one line an administrator runs. */
+export const lingerLeft = (user: string): string[] => [
+  m.bootStopsAfterLogout({ user }),
+  m.bootKeepRunning(),
+  // i18n-exempt: the command itself
+  `sudo loginctl enable-linger ${user}`,
+];
+
 export const BOOT_WORDS = {
   usage: [
     "Usage: infinitary start-at-boot [--settings <file>] | --off",
@@ -64,11 +71,7 @@ export const BOOT_WORDS = {
   set: (user: string, lingers: boolean) =>
     lingers
       ? [`Infinitary now starts whenever ${HERE.this} starts, as ${user}, before anyone logs in.`]
-      : [
-          `Infinitary now starts whenever ${user} logs in.`,
-          `To start it whenever ${HERE.this} starts, before anyone logs in, an administrator runs this once:`,
-          `sudo loginctl enable-linger ${user}`,
-        ],
+      : [`Infinitary now starts whenever ${user} logs in.`, ...lingerLeft(user)],
   startedNow: "It is starting now.",
   openNow: [
     "Infinitary is open here now, so it starts the next time instead.",
@@ -239,6 +242,24 @@ export function startEntryInPlace(
   return null;
 }
 
+/**
+ * What is left before Infinitary runs here with nobody at a terminal, for
+ * `link --phone`: no start at this user's login that this app can see, or, on
+ * Linux, one whose administrator's line has not run. An unread login manager
+ * says nothing.
+ */
+export function startLeft(
+  start: { platform: string; user: string; set: boolean; linger: string | undefined },
+  command: string,
+): string[] {
+  if (!start.set)
+    return [
+      start.platform === "linux" ? m.bootMissing() : m.bootMissingAtLogin({ user: start.user }),
+      `  ${command}`,
+    ];
+  return start.platform === "linux" && start.linger === "no" ? lingerLeft(start.user) : [];
+}
+
 const said = (lines: readonly string[]) => (lines.length > 0 ? `${lines.join("\n")}\n` : "");
 
 export async function runStartAtBoot(asked: BootAsked, context: BootContext): Promise<BootResult> {
@@ -311,8 +332,8 @@ export async function runStartAtBoot(asked: BootAsked, context: BootContext): Pr
   // with the new file; any other Infinitary open here keeps the folder, so
   // the service waits for the next start rather than failing beside it.
   if (await systemd.reload()) {
-    const holder = lockHolder(context.dataDir);
-    const open = typeof holder === "number" && (context.alive ?? processAlive)(holder);
+    const holder = lockHolder(context.dataDir, context.platform, context.alive);
+    const open = typeof holder === "number";
     const main = open
       ? Number(
           (await user(["show", "--property=MainPID", "--value", `${context.label}.service`]))
@@ -443,8 +464,8 @@ async function macStartNow(context: BootContext, agent: string, domain: string):
   const later = [BOOT_WORDS.macNextLogIn(context.user)];
   if (!launchctl || !(await launchctl(["print", domain])).ok) return later;
   const job = `${domain}/${context.label}`;
-  const holder = lockHolder(context.dataDir);
-  const open = typeof holder === "number" && (context.alive ?? processAlive)(holder);
+  const holder = lockHolder(context.dataDir, context.platform, context.alive);
+  const open = typeof holder === "number";
   if (open && !(await launchctl(["print", job])).ok) return [...BOOT_WORDS.openNow];
   // As the window loads its own agent, this same one.
   askAgentRunStop(context.dataDir);
@@ -516,8 +537,7 @@ async function windowsStartAtBoot(asked: BootAsked, context: BootContext): Promi
     };
   }
   const lines: string[] = [...BOOT_WORDS.windowsSet(context.user)];
-  const holder = lockHolder(context.dataDir, context.platform);
-  const open = holder === undefined || (holder !== null && (context.alive ?? processAlive)(holder));
+  const open = lockHolder(context.dataDir, context.platform, context.alive) !== null;
   if (open) lines.push(...BOOT_WORDS.openNow);
   else if (await startRunTask(schtasks, context.label))
     lines.push(
@@ -532,6 +552,18 @@ async function windowsStartAtBoot(asked: BootAsked, context: BootContext): Promi
 /** One word as a shell reads it: quoted where it has a space or a character the shell reads. */
 function shellWord(word: string): string {
   return /^[\w@%+=:,./-]+$/.test(word) ? word : `'${word.replace(/'/g, "'\\''")}'`;
+}
+
+/**
+ * How this app's commands start in this computer's own terminal, before the
+ * command's word. On Windows the line is for PowerShell, which reads a quoted
+ * first word as a string, not a program, so the line calls it with `&`.
+ */
+export function ownCommand(launcher: Launcher, platform: string): string {
+  const own = [launcher.executable, ...launcher.args];
+  return platform === "win32"
+    ? `& ${own.map(powerShellWord).join(" ")}`
+    : own.map(shellWord).join(" ");
 }
 
 /** Whether systemd keeps this user's services running with nobody logged in (linger). */
@@ -574,11 +606,7 @@ export function helpWords(
    */
   passwordFreeLine?: string,
 ): { code: number; lines: string[] } {
-  const own = [launcher.executable, ...launcher.args];
-  // On Windows the lines are for PowerShell, which reads a quoted first word
-  // as a string, not a program, so the line calls it with `&`.
-  const app =
-    platform === "win32" ? `& ${own.map(powerShellWord).join(" ")}` : own.map(shellWord).join(" ");
+  const app = ownCommand(launcher, platform);
   if (words.length === 1 && words[0] === "run")
     return {
       code: 0,
@@ -604,6 +632,8 @@ export function helpWords(
     "  run              Starts Infinitary here with no window, until it is stopped.",
     "  status           Says whether it runs, and why it last stopped.",
     "  link             Prints a link for another computer, or a code for a phone.",
+    // i18n-exempt: the command's own word; its line is in the catalog
+    `  tailscale        ${m.tailscaleCommandHelp()}`,
     // i18n-exempt: the terminal command stays the same in every language
     `  allow [name]     ${m.localYesAllowHelp()}`,
     "  start-at-boot    Starts it with no window whenever this computer starts.",

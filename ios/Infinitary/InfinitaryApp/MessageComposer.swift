@@ -62,9 +62,10 @@ struct MessageComposer: View {
         besideRest && !loading && photos.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    /// The turn the box offers to interrupt; a phone that may change nothing offers none.
+    /// The turn the box offers to interrupt; a phone that may change nothing offers none, and neither does the small box
+    /// beside the pill, where a finger meant for the words would press it.
     private var interruptible: PhoneFirstmateTurn? {
-        session.canChange ? session.firstmateTurn.flatMap { $0.offered ? $0 : nil } : nil
+        session.canChange && !besideRest ? session.firstmateTurn.flatMap { $0.offered ? $0 : nil } : nil
     }
 
     /// The empty box's hint; beside Interrupt, which takes the field's end, shorter words where those would not fit whole.
@@ -246,6 +247,12 @@ struct MessageComposer: View {
                 messageContext.draft = nil
                 text = text.isEmpty ? draft : "\(draft) \(text)"
                 focused = true
+            }
+            .onChange(of: messageContext.returned?.id, initial: true) {
+                guard let back = messageContext.returned else { return }
+                messageContext.returned = nil
+                text = PhoneMessageContext.ahead(back.words, of: text)
+                photos = PhonePictureBudget.kept(back.photos + photos, sets: session.homeTakesPictureSets) { $0.data.count }
             }
             // Use in my reply on a past card: the viewer's quoted note goes after what is typed, unsent.
             .onChange(of: messageContext.quote, initial: true) { _, quote in

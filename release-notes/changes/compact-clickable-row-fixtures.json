@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "compact-clickable-row-fixtures",
+      "reason": "Internal: only the layout of browser test recordings changes; the app and recorded data are unchanged."
+    }
+  ]
+}

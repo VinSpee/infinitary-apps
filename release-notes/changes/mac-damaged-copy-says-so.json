@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "mac-damaged-copy-says-so",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Secrets says when a damaged copy of Infinitary keeps it locked",
+      "body": "On a Mac, some changes to the files of an installed copy of Infinitary stop it from ever opening Secrets, because macOS refuses that copy without showing a dialog. Unlock used to tell you to try again. Settings and the card asking for a secret now say that the copy is damaged and that your saved secrets are not lost, and Download Infinitary gets you a fresh copy.",
+      "picture": {
+        "dark": "mac-damaged-copy-says-so-dark.webp",
+        "light": "mac-damaged-copy-says-so-light.webp",
+        "alt": "Secrets in Settings, still locked, with a note that the copy of Infinitary on Studio Mac is damaged, that the saved secrets are not lost, and a Download Infinitary button."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

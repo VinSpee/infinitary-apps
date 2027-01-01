@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "account-vault-owners-split",
+      "reason": "Internal: the account vault's cut-offs, the models its accounts serve and the settings a person makes on an account move into files of their own, with every call and answer unchanged; nothing a person sees changes."
+    }
+  ]
+}

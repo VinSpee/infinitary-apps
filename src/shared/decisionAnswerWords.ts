@@ -70,6 +70,7 @@ function readingWords(value: string): string | null {
 const wordsWords = options({
   permits: m.mergeWordsPermits,
   "permits-bans-some": m.mergeWordsPermitsBansSome,
+  "permits-elsewhere": m.mergeWordsPermitsElsewhere,
   asks: m.mergeWordsAsks,
   "bans-some": m.mergeWordsBansSome,
   "bans-all": m.mergeWordsBansAll,

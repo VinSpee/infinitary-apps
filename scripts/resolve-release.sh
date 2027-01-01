@@ -109,23 +109,23 @@ archived_core() {
   printf '%s\n%s\n' "${ARCHIVED_STABLE%%-*}" "${ARCHIVED_ALPHA%%-*}" | grep . | sort -V | tail -n 1
 }
 
-# The commits in (since, until] that an outside pull request's merge brought
-# in: a merge with the trailer the app writes when an outside contributor's
-# pull request joins a merge batch, and the commits reachable only through its
-# second parent. Those are the contributor's own, unchanged, whose subjects
-# follow no rule of ours; the merge commit's subject is the crew's verified
-# one, so it alone speaks for the change.
+# The commits in (since, until] that a carried pull request's merge brought
+# in: a merge with the trailer the app writes when a pull request joins a merge
+# batch whole, an outside contributor's or one on a branch of the project, and
+# the commits reachable only through its second parent. Those are its author's
+# own, unchanged, whose subjects follow no rule of ours; the merge commit's
+# subject is the crew's verified one, so it alone speaks for the change.
 brought_in() {
   local merge message
   for merge in $(git rev-list --min-parents=2 "${1:+$1..}$2"); do
     message="$(git log -1 --format=%B "$merge")"
-    grep -Eq '^Infinitary-Outside-Pull-Request: [^[:space:]/]+/[^[:space:]#]+#[1-9][0-9]*$' <<<"$message" || continue
+    grep -Eq '^Infinitary-(Outside-)?Pull-Request: [^[:space:]/]+/[^[:space:]#]+#[1-9][0-9]*$' <<<"$message" || continue
     git rev-list "$merge^2" "^$merge^1" ${1:+"^$1"}
   done
 }
 
 # Commit messages in (since, until] as format $3 renders them, but for the
-# commits an outside pull request brought in. With no since, every commit up
+# commits a carried pull request brought in. With no since, every commit up
 # to until: a fresh history's own.
 release_words() {
   local skip

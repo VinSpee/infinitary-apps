@@ -1,6 +1,7 @@
 import type { CrewSpeed } from "@shared/crewSpeed";
 import type { DecisionModelId, DecisionsSettings, DecisionsView } from "@shared/decisions";
 import type { DecisionUseRequest } from "@shared/decisionUses";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { levelWordInSentence } from "@shared/levelWords";
 import type { ModelSlotsView, ReasoningPick, Slot } from "@shared/modelSlots";
@@ -188,7 +189,7 @@ export function ModelsSection({
         newCount ? m.settingsModelsSummaryNew({ count: String(newCount) }) : "",
       ]
         .filter(Boolean)
-        .join(" · ");
+        .join(FACT_GAP);
 
   const board = (
     <section aria-label={m.settingsModelsHeading()} className="fm-subs-disclose">
@@ -204,8 +205,8 @@ export function ModelsSection({
         </span>
         <span
           style={{
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-3)",
             minWidth: 0,
             overflowWrap: "anywhere",
@@ -227,8 +228,8 @@ export function ModelsSection({
           data-models-saving=""
           style={{
             margin: 0,
-            fontFamily: "var(--font-mono)",
-            fontSize: "var(--text-xs)",
+            fontFamily: "var(--font-ui)",
+            fontSize: "var(--text-sm)",
             color: "var(--fg-2)",
           }}
         >

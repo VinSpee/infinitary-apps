@@ -3,6 +3,7 @@ import type { AbilityChoice } from "@shared/deviceAbilities";
 import { COMPUTER } from "@shared/deviceNames";
 import { type DeviceChip, type DeviceView, deviceLabel, KEY_TEXT_PATTERN } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
+import { FACT_GAP } from "@shared/factGap";
 import type { HomeAtAnswer, HomeAtOptions } from "@shared/homeAt";
 import * as m from "@shared/i18n/messages.generated";
 import type { JoinAtOptions, LinkAtAnswer } from "@shared/joinByAddress";
@@ -1482,7 +1483,7 @@ export class RemoteLogin {
     const policyWarning = (name?: string) => {
       unneeded();
       const said = [
-        `${m.settingsPolicyHeading()} · ${m.settingsPolicyRemote()}`,
+        `${m.settingsPolicyHeading()}${FACT_GAP}${m.settingsPolicyRemote()}`,
         m.settingsPolicyRemoteOff(),
       ] as const;
       for (const line of said) emit("refused", line, "warn", name ? { name } : {});

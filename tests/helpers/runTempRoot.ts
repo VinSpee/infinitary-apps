@@ -2,6 +2,7 @@ import { chmodSync, type Dirent, readdirSync, renameSync, rmdirSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { makeRunScratch, RUNS_DIR_NAME } from "../../scripts/command-scratch.ts";
+import type { FolderHolder } from "../../src/core/placed/folderHolders";
 import type { ProgramOutcome } from "../../src/shared/leftoverPrograms";
 import { removeFolder } from "./removeFolder.ts";
 import { RUN_ROOT_ENV, readScratchFolders, SCRATCH_FOLDERS_FILE } from "./runScratchFolders.ts";
@@ -49,14 +50,36 @@ export type RunTempRoot = {
   abandoned: RunLeaks;
 };
 
+/** A leftover program, and for one not seen to end, why its last reading failed, if it did. */
+export type LeftProgram = ProgramOutcome & { unread?: string };
+
 export type RunLeaks = {
   entries: string[];
-  programs: ProgramOutcome[];
+  programs: LeftProgram[];
   /** Each root whose holders could not be read, and which reading failed and why. */
   unreadable: { root: string; why: string }[];
 };
 
 const emptyLeaks = (): RunLeaks => ({ entries: [], programs: [], unreadable: [] });
+
+/**
+ * Ends one holder. `endHolder` answers `survived` both for a program still
+ * running and for one whose process table it could not read, so the cause of
+ * a failed last reading goes with that answer: the program may have ended.
+ */
+async function endProgram(holder: FolderHolder): Promise<LeftProgram> {
+  const { endHolder } = await import("../../src/core/placed/folderHolders.ts");
+  const { readProcessPass } = await import("../../src/core/placed/processResources.ts");
+  let unread: string | undefined;
+  const program = await endHolder(holder, {
+    processes: async () => {
+      const { rows, failed } = await readProcessPass();
+      unread = rows ? undefined : (failed ?? "the process table could not be read");
+      return rows;
+    },
+  });
+  return program.outcome === "survived" && unread ? { ...program, unread } : program;
+}
 
 /** Reuses the task-close reader and birth-checked stop, but a finished run owns its children too. */
 async function endPrograms(root: string, excludeFolders: string[] = []): Promise<RunLeaks> {
@@ -64,7 +87,7 @@ async function endPrograms(root: string, excludeFolders: string[] = []): Promise
   // runner, whose resolver knows the core's shared-module aliases. An e2e
   // run's teardown compiles all this reaches, so none of it reaches the
   // message catalog (src/shared/resourceReadTimeout.ts).
-  const { findFolderHolders, endHolder } = await import("../../src/core/placed/folderHolders.ts");
+  const { findFolderHolders } = await import("../../src/core/placed/folderHolders.ts");
   const leaked = emptyLeaks();
   const reading = await findFolderHolders([root, ...readScratchFolders(root)], {
     protectDescendants: false,
@@ -72,7 +95,7 @@ async function endPrograms(root: string, excludeFolders: string[] = []): Promise
   });
   if (reading.status === "unreadable") leaked.unreadable.push({ root, why: reading.why });
   if (reading.status === "checked")
-    leaked.programs = await Promise.all(reading.holders.map((holder) => endHolder(holder)));
+    leaked.programs = await Promise.all(reading.holders.map(endProgram));
   return leaked;
 }
 
@@ -303,7 +326,10 @@ export function leakReport(kind: string, leaks: RunLeaks): string {
     ...(programs.length
       ? [
           `The ${kind} run left ${programs.length} program(s) behind. Stop and await each child before its test finishes:`,
-          ...programs.map((p) => `  ${p.name} (pid ${p.pid}): ${p.outcome}`),
+          ...programs.map(
+            (p) =>
+              `  ${p.name} (pid ${p.pid}): ${p.outcome}${p.unread ? ` (could not check: ${p.unread})` : ""}`,
+          ),
         ]
       : []),
   ].join("\n");

@@ -33,7 +33,7 @@ Point at the project part, or move to it with Tab, to see the project's name, ho
 Point at the number to see the task's summary.
 Clicking either part, or pressing Enter on it, opens the task.
 A task key in a card's words, in its thread, in the conversation's words or in the Activity panel splits the same way, and its parts work the same.
-A card your first mate writes names no task in its top line. It names the projects of the tasks it acts on or mentions instead, such as `APP · WEB · first mate`, and a count such as `+1` for any projects past the first two.
+A card your first mate writes names no task in its top line. It names the projects of the tasks it acts on or mentions instead, such as `APP WEB first mate`, and a count such as `+1` for any projects past the first two.
 Point at a project, or move to it with Tab, to see its summary; clicking it opens the task from that project.
 
 ## The list
@@ -78,6 +78,7 @@ Most decisions also have a quiet **Decline** button, to end the card with none o
 
 Press a button to choose.
 ⌘1 (Ctrl+1 on Linux and Windows) presses the main button, and ⌘2 to ⌘4 the others.
+Rest the pointer on a button, or move to it with Tab, to read what it starts and what waits.
 
 Some cards ask more than one question in their body, beside the part each question is about.
 Pick an answer for each, then press a button to send them all together.
@@ -94,6 +95,20 @@ To send your answers without choosing, press ⌘Enter (Ctrl+Enter on Linux and W
   When the buttons would not fit on one row, the count and **Decline** sit beside the reply field.
 - Each question with options ends with **Something else**.
   Pick it and write your own answer in the field that opens.
+
+## Taking back a choice
+
+A choice that closes its card waits 4 seconds before it is sent.
+The card leaves at once, and **Undo** stands where the card numbers were, with the name of your choice and a ring that empties as the time passes.
+
+- Press **Undo**, or ⌘Z (Ctrl+Z on Linux and Windows), and the same card is back with your picks, your words and your files, and nothing was sent.
+  In a field you have typed in since, ⌘Z undoes your typing instead.
+- While the pointer is on **Undo**, the time stands still.
+- Your next choice, on another card, sends the waiting one at once, and so does closing the window or quitting the app.
+
+Merges, permissions, **Got it** and **Decline** wait too.
+These go at once: **Put aside**, a choice that opens something, one that first asks you to confirm, and every choice on a Secrets card.
+If the card changes, or your first mate's computer goes out of reach, while a choice waits, the choice is not sent; the card comes back and says why.
 
 ## Old and new wording
 
@@ -160,7 +175,7 @@ With other keys, search commands for **Move a cursor in the card** (or **Select 
 On a decision card, use `{` and `}` with Vim or Tmux (or **Next question** and **Previous question** with other keys) to step between questions and onto the footer buttons past the last one; Space picks an option, Enter picks a radio choice and moves to the next question, `1` to `9` pick an option by number, and `i` or Enter opens a text field to type with Escape returning to the cursor.
 From the cursor, press Shift with an arrow (or `v` with Vim or Tmux) to select words, grow the selection with the move keys (`o` swaps its ends under Vim or Tmux), and press Enter to write a note, `y` to copy, or `V` (Shift+V) under Vim or Tmux to point at the whole part.
 Escape leaves selection back to the cursor and a second Escape hides the cursor; after you queue a note, the cursor returns to the end of those words.
-A strip at the bottom of the window lists the active keys for each mode.
+A strip at the bottom of the window lists the active keys for each mode; on a laptop-sized window it stands just above the message box instead, so it never covers what you type.
 
 Each note waits in the thread, marked **Not sent**, with **Edit** and **Remove**.
 **Point at** turns off after each note, so press it again for the next part.
@@ -168,6 +183,7 @@ With two notes waiting, **Chat** reads **Send 2 notes**, and sends them together
 The card's author reads each note with the part it points at, and with where it sits in words: the option or line holding the words you picked, the question or heading above them, and on an automation's card the task whose row they sit in.
 So a note on a word the card says many times still reaches the one question you meant.
 Your first mate passes a note only to the task or item that place names; when the place could mean several, it asks you in the card's thread which one you meant before it passes the note on.
+It can look a note up again later, with where you wrote it, including one you sent with a card's button.
 
 ### Pointing at a picture
 
@@ -199,6 +215,14 @@ To bring a card back, click its task in Tasks.
 Your first mate puts a card aside only when you ask it to, and can bring one card or every card back.
 You can name the card in your own words, even a closed one, which comes back read-only; when your words fit more than one card, it asks which you mean.
 A card shown inside an automation's card moves with that card.
+
+## Reading a long card
+
+A card grows to the room your window has, and a laptop-sized window gives it nearly everything between the top bar and the message box.
+Scroll a longer card to read on: its title goes up with its words, so more of them fit.
+Once the title is out of sight, its name stands in the card's top line; press the name to go back to the top.
+The buttons and the field for your words stay in place.
+On a merge card too long for the window, the facts by the buttons take one line, with the change's name cut short; point at the name, or move to it with Tab, to read it whole.
 
 ## Maximizing a card
 
@@ -329,6 +353,8 @@ Your work stays saved.
 If Infinitary then merges the change itself, the card's buttons go away.
 When the project's host still needs a person's review, the button reads **Merge once approved**: your click is kept, the task waits on the reviewers it names, and the change merges once they approve. If GitHub lets your sign-in merge without the review, the button keeps **Merge the pull request**, the Approval line says your sign-in may merge without it, and your click merges at once.
 When a project's merges need a review, its pull request opens as a draft, and the button reads **Send for review**: your click marks it ready for the reviewers the card names, or says who may approve where the host asks no one, and the change merges once approved.
+It waits for that approval even where the project's host requires none; **Merge without an approval**, beside it, merges at once, for someone working alone.
+On GitHub, where marking the draft ready starts more checks, the merge also waits until those pass.
 See [Your first task](/your-first-task/) for what each button does while the checks run or after they fail.
 
 If the task’s pull request already exists as a draft, **Send for review only** marks it ready without approving a merge, even when checks skip drafts.
@@ -343,6 +369,24 @@ Your choice changes the button's words and the line above the buttons, and runs 
 It holds on that card only, and your other windows show it too.
 Press Delete on the arrow to go back to the choice the card came with.
 In the iPhone, iPad and Android apps, each choice is its own button.
+
+## Choose settings as you approve a plan
+
+When a plan lists the tasks its approval will start, its main button has a small arrow beside its words that opens a menu of settings for those tasks.
+It begins on **Usual settings**: press the button without opening the menu and the tasks start as they always have.
+
+- **Computer** chooses where they run, when you have more than one computer for the project. Under each computer's name you see how many heavy runs wait there now, or **Wait unknown**.
+- **Start** holds them until a time you set, the next time your clock reads it. A task that also needs other work done first starts at the later of the two.
+- **Model** chooses the model they run on.
+- **Priority** puts them ahead of or behind your other tasks.
+- **Merging** is **Merges on its own**, once a task's checks pass, or **Asks first**, even where a rule of yours would let it merge.
+
+What you pick shows in one line above the buttons and starts nothing until you press the button.
+When the tasks would run on another computer than the plan did, a line above the buttons names both computers and how many heavy runs wait on each.
+It holds on that card only, and your other windows show it too.
+What you type for one task wins for that task.
+Choose **Usual settings**, or press Delete on the arrow, to clear every pick.
+In the iPhone, iPad and Android apps, tap the arrow, or hold the button, for the same menu.
 
 ## Critique a plan
 
@@ -406,12 +450,16 @@ When you put a step off until something happens, such as a release, your first m
 A step that needs an administrator, such as rebuilding a Mac's system, shows its exact command whole, with **Copy**.
 In Infinitary's window on a computer the step names, **Run in Terminal** opens the command in your own terminal there.
 Your terminal shows the command again and runs it only when you press Return; closing the window runs nothing.
+**Run here** opens a terminal in the card itself instead, in any Infinitary window on a computer that controls your first mate.
+It shows the same command and runs it on the computer the step names only when you press Return.
+Answer what the command asks, such as a password, right there; closing the window ends nothing.
 How it ended comes back to the card's thread with the end of its output, and a step that is done when its command succeeds completes on its own.
 When the step names your first mate’s Mac or Linux computer, you can also choose **Run over SSH** in a window on another computer.
 Check the computer, account and command, enter the administrator password if needed, then choose **Run command**.
-Only sudo receives that password, not the command or your first mate.
+Only that computer’s sign-in and sudo receive that password, not the command or your first mate.
 The card learns whether the command succeeded, not its output.
-You need an SSH key that signs you in from this computer, and Remote Login on the Mac or an SSH server on Linux.
+That computer needs Remote Login on a Mac, or an SSH server on Linux.
+Infinitary signs in with an SSH key that computer already accepts, and with the password you typed when it accepts none; from a Windows PC you need the key.
 On a Windows target, on your phone or without SSH, use **Copy** and run the command yourself.
 If you ran the command yourself, choose **I ran it myself** on the card, in any window or on your phone, and the step completes on your word.
 When a crewmate needs such a step before anything is approved, such as a disk report only an administrator can run, the step's own card comes up at once, and the crewmate's card says it is up now.
@@ -420,6 +468,7 @@ When a crewmate needs such a step before anything is approved, such as a disk re
 
 A card you answered is kept.
 Open its task and choose the **Cards** tab to read it again, with what you chose.
+A task that builds on a plan you answered opens that plan's card from **Builds on**, on its **Info** tab, and hiding the card brings you back to the task.
 If the card carried files, they appear under it again with **Save** (or **Open** once saved) and **Save all** when they fold, from the card's latest version; nothing is copied until you press them.
 A PDF, a recording, a picture or a sound there has **View** as well.
 [The whole conversation](/the-first-mate/#the-whole-conversation) lists the cards you answered too, in its **Cards** view.

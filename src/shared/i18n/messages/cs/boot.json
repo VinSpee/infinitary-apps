@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "Aby běžel dál a spouštěl se s tímto počítačem, správce jednou spustí:",
+  "bootMissing": "Nic tu nespouští Infinitary při startu tohoto počítače. Pokud ho nespouštíte jinak, spusťte:",
+  "bootMissingAtLogin": "Nic tu nespouští Infinitary, když se přihlásí {user}. Pokud ho nespouštíte jinak, spusťte:",
   "bootOffRunAgain": "Dalším spuštěním tohoto příkazu ho zastavíte.",
   "bootOffStopRefusedLinux": "Aplikace Infinitary se už nespouští při startu počítače jako {user}, ale systemd nezastavil právě probíhající běh: {reason}",
-  "bootOffStopRefusedMac": "launchd nezastavil běh aplikace Infinitary, takže se stále spouští při startu počítače jako {user}: {reason}"
+  "bootOffStopRefusedMac": "launchd nezastavil běh aplikace Infinitary, takže se stále spouští při startu počítače jako {user}: {reason}",
+  "bootStopsAfterLogout": "Infinitary se zastaví asi deset sekund po odhlášení uživatele {user} a při startu tohoto počítače ho nic nespustí."
 }

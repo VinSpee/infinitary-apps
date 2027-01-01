@@ -3,7 +3,7 @@ title: 安装
 description: 下载适用于 Mac、Linux 或 Windows 的 Infinitary 稳定版，或在 App Store 获取 iPhone 和 iPad 版。
 ---
 
-下载适用于 [Mac](https://getinfinitary.com/downloads/#macos)、[Linux](https://getinfinitary.com/downloads/#linux) 或 [Windows](https://getinfinitary.com/downloads/#windows) 的 Infinitary 稳定版。
+下载适用于 [Mac](https://getinfinitary.com/zh-hans/downloads/#macos)、[Linux](https://getinfinitary.com/zh-hans/downloads/#linux) 或 [Windows](https://getinfinitary.com/zh-hans/downloads/#windows) 的 Infinitary 稳定版。
 如果你想验证下载的文件，请把它的 SHA-256 校验和与下载页面上该文件旁显示的校验和进行比对。
 
 ## 在 Mac 上 {#on-a-mac}

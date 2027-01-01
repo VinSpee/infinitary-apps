@@ -16,7 +16,7 @@ describe("card thread working state", () => {
     expect(active).toContain('data-thread-working="" aria-busy="true"');
     expect(active).toContain("color:var(--fg-3)");
     expect(active).toMatch(
-      /<div data-thread-working=""[^>]*><span style="font-family:var\(--font-mono\)[^"]*">working<\/span><\/div>/,
+      /<div data-thread-working=""[^>]*><span style="font-family:var\(--font-ui\)[^"]*">working<\/span><\/div>/,
     );
     expect(active).not.toContain("<canvas");
     expect(idle).not.toContain("data-thread-working");
@@ -230,7 +230,7 @@ describe("card thread reply settings", () => {
     expect(markup).toMatch(
       /<button type="button" data-thread-settings-toggle="" aria-expanded="false" aria-controls="[^"]+">/,
     );
-    expect(markup).toContain("settings · 2 values");
+    expect(markup).toContain("Settings\u20032 values");
     // Collapsed by default: the panel is not drawn until he opens it.
     expect(markup).not.toContain("data-thread-settings=");
   });
@@ -377,7 +377,7 @@ describe("a thread collapsed into its card (FI3-1130)", () => {
     expect(markup).toMatch(/^<button type="button" data-thread-cue="c"/);
     expect(markup).toContain('aria-label="Show thread, 3 messages"');
     expect(markup).toContain('aria-keyshortcuts="Meta+\\"');
-    expect(markup).toMatch(/data-thread-cue-who="" style="color:var\(--accent\)">crew</);
+    expect(markup).toMatch(/data-thread-cue-who="" style="color:var\(--accent\)">Crew</);
     expect(markup).toContain(">Done in the preview. The headings read Fixes, Features, Other.<");
     expect(markup).toContain('data-thread-cue-state="">3 messages<');
     // Its chevron points right, toward where the thread opens.
@@ -401,12 +401,12 @@ describe("a thread collapsed into its card (FI3-1130)", () => {
     expect(host).toContain(
       'data-thread-cue-said="" data-quiet="">revised: fixes now lead the page<',
     );
-    expect(host).toMatch(/style="color:var\(--fg-3\)">app</);
+    expect(host).toMatch(/style="color:var\(--fg-3\)">App</);
     const one = renderToStaticMarkup(
       <LatestLine cardId="c" messages={thread.slice(0, 1)} onOpen={() => {}} />,
     );
     expect(one).toContain('aria-label="Show thread, 1 message"');
-    expect(one).toMatch(/style="color:var\(--captain\)">you</);
+    expect(one).toMatch(/style="color:var\(--captain\)">You</);
     expect(renderToStaticMarkup(<LatestLine cardId="c" messages={[]} onOpen={() => {}} />)).toBe(
       "",
     );

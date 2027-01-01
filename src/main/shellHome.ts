@@ -1,10 +1,12 @@
+import { join } from "node:path";
 import type { FirstMates } from "@core/devices/firstMates";
 import { JoinedHome } from "@core/devices/joinedHome";
 import { endEveryContainer } from "@core/environments/computerEnvironments";
 import { workFromWindow } from "@core/helper/fromWindow";
+import { putRecordAside } from "@core/homeMove/leaveRecord";
 import { takeStopsLeftHere } from "@core/homeMove/leavingStops";
 import type { HomeHandOver } from "@core/homeMove/outgoing";
-import { HOME_MOVING, setAsideRecord, WAY_BACK_KEY } from "@core/homeMove/record";
+import { MOVED_AWAY_DIR } from "@core/homeMove/record";
 import { HERE } from "@shared/deviceNames";
 import { replayedPointing } from "@shared/events";
 import type { PushChannel } from "@shared/ipc";
@@ -178,16 +180,20 @@ export class ShellHome {
 
   /**
    * The first mate moved to another computer (docs/devices.md, "Moving the
-   * first mate"): it stops here, its record goes aside where nothing opens
-   * it again, and this computer opens as a window of the new home with the
-   * grant handed over. A move that failed after it stopped starts it again.
+   * first mate"): it stops here, keeps the grant handed over, its record
+   * goes aside where nothing opens it again, and this computer opens as a
+   * window of the new home. A record another program holds is left marked for a
+   * later try (`putRecordAside`), and the person is told which file it is: by
+   * the window of the new home (`RecordLeft`), and by a run with no window as
+   * it ends. A move that failed after it stopped starts it again.
    */
   private async homeMoved(handOver: HomeHandOver | null): Promise<void> {
     // Heard as the first mate here starts: it goes once this app holds it.
     await this.homing;
+    let held: string | null = null;
     const end = (how: "moved" | "restart") => {
       this.host.mode = null;
-      if (this.options.endRun) this.options.endRun(how);
+      if (this.options.endRun) this.options.endRun(how, held);
       else this.options.relaunch();
     };
     if (!handOver) {
@@ -195,29 +201,43 @@ export class ShellHome {
       end("restart");
       return;
     }
-    const userData = this.host.mode?.kind === "home" ? this.host.mode.core.paths.userData : null;
+    const core = this.host.mode?.kind === "home" ? this.host.mode.core : null;
+    const userData = core?.paths.userData ?? null;
     await this.stopHome().catch((error: unknown) =>
       console.warn(`[shell] the first mate did not stop cleanly: ${String(error)}`),
     );
+    // Kept before the record's tries, which can last a while: a quit during them opens as a
+    // window of the new home, where nothing else here still names it.
+    const joinedAt = this.host.now();
+    this.host.firstMates.joinAsTop(handOver.grant, joinedAt, handOver.name);
+    this.options.joined.keepHomeNumber(handOver.homeNumber);
+    if (handOver.steppedDown) this.options.joined.keepSteppedDown(handOver.steppedDown);
     const work = this.options.work;
-    let aside: string | null = null;
-    try {
-      if (userData) aside = setAsideRecord(userData, handOver.move, [HOME_MOVING, WAY_BACK_KEY]);
-    } catch (error) {
-      console.warn(`[shell] could not set the moved record aside: ${String(error)}`);
+    if (core && userData) {
+      held = await putRecordAside(userData, handOver.move, {
+        close: () => core.closeRecord(),
+        log: (line) => console.warn(`[shell] ${line}`),
+        ...(this.options.recordTries ? { tries: this.options.recordTries } : {}),
+      });
+      // A move leaves each task's stops here for this computer's work to run,
+      // and what its closes could not stop for the work to list
+      // (docs/leftover-programs.md, "A first mate's move"), and so does a
+      // step-down: the home that took over set them aside, since their
+      // commands were written for this computer ("A takeover"). They are
+      // taken before the work starts, from a record still in place too.
+      for (const left of [
+        join(userData, MOVED_AWAY_DIR, handOver.move),
+        ...(held ? [userData] : []),
+      ])
+        if (work)
+          await takeStopsLeftHere(left, work.dataDir, (line) =>
+            console.warn(`[shell] ${line}`),
+          ).catch((error: unknown) =>
+            console.warn(
+              `[shell] the stops registered here stay with the moved record: ${String(error)}`,
+            ),
+          );
     }
-    // A move leaves each task's stops here for this computer's work to run,
-    // and what its closes could not stop for the work to list
-    // (docs/leftover-programs.md, "A first mate's move"), and so does a
-    // step-down: the home that took over set them aside, since their
-    // commands were written for this computer ("A takeover").
-    if (aside && work)
-      await takeStopsLeftHere(aside, work.dataDir, (line) => console.warn(`[shell] ${line}`)).catch(
-        (error: unknown) =>
-          console.warn(
-            `[shell] the stops registered here stay with the moved record: ${String(error)}`,
-          ),
-      );
     // Its tasks run on under the first mate that took over, in containers of their own, so nothing
     // closes these. In a move each task left first, and its container with it.
     if (userData && handOver.steppedDown)
@@ -225,10 +245,6 @@ export class ShellHome {
         dataDir: userData,
         log: (line) => console.warn(`[shell] ${line}`),
       });
-    const joinedAt = this.host.now();
-    this.host.firstMates.joinAsTop(handOver.grant, joinedAt, handOver.name);
-    this.options.joined.keepHomeNumber(handOver.homeNumber);
-    if (handOver.steppedDown) this.options.joined.keepSteppedDown(handOver.steppedDown);
     // It stays a computer that runs work: its work keeps the same grant and
     // starts in the background, as a Mac that joined does.
     if (work) {

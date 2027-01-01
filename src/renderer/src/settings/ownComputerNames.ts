@@ -1,5 +1,6 @@
 import type { AwakeLine } from "@shared/awake";
 import type { OwnComputerNames } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 
 /**
@@ -12,7 +13,7 @@ export function thisFacts(fromAView: boolean, names: OwnComputerNames | null): s
   const lives = fromAView ? m.settingsDevicesLivesThere() : m.settingsDevicesLivesHere();
   if (!names?.chosen) return lives;
   const shownAs = fromAView ? [] : [m.settingsDevicesShownAsPart({ name: names.chosen })];
-  return [lives, ...shownAs, m.settingsDevicesOwnNamePart({ name: names.name })].join(" · ");
+  return [lives, ...shownAs, m.settingsDevicesOwnNamePart({ name: names.name })].join(FACT_GAP);
 }
 
 /** How long a quoted direction runs in a row before it is cut; the whole direction stays in the row's title. */

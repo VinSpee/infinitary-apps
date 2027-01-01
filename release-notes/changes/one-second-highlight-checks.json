@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "one-second-highlight-checks",
+      "reason": "Checks only: three end-to-end tests keep the highlight a card shows for one second, so a slow runner no longer misses it; nothing in the app changes."
+    }
+  ]
+}

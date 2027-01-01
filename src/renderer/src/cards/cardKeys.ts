@@ -14,9 +14,10 @@ const PAGE_KEPT = 0.875;
 export function readingScrollTop(
   key: string,
   shift: boolean,
-  box: { top: number; height: number; scrollHeight: number },
+  /** `covered` is how much of `height` its own top line and footer cover. */
+  box: { top: number; height: number; scrollHeight: number; covered?: number },
 ): number | null {
-  const page = Math.max(READING_LINE_PX, Math.round(box.height * PAGE_KEPT));
+  const page = Math.max(READING_LINE_PX, Math.round((box.height - (box.covered ?? 0)) * PAGE_KEPT));
   const end = Math.max(0, box.scrollHeight - box.height);
   const to = (next: number) => Math.min(end, Math.max(0, next));
   switch (key) {

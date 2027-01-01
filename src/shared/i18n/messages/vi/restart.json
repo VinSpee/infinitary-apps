@@ -5,6 +5,7 @@
   "restartWaiting": "Chưa tiếp tục sau khi ứng dụng mở lại: {reason}.",
   "restartWhyComputerReopened": "máy tính của nó đã mở lại và chưa xác nhận yêu cầu mới",
   "restartWhyComputerUpdate": "cần cập nhật máy tính của nó trước",
+  "restartWhyFolderGone": "thư mục của nó không có trên máy tính nơi thuyền phó của bạn hoạt động",
   "restartWhyMustUpdateOn": "cần cập nhật Infinitary trên {computer} trước",
   "restartWhyNewGuidance": "chỉ dẫn mới đến trước khi khôi phục tự động được xác nhận",
   "restartWhyNoConversation": "cuộc trò chuyện đã lưu của nó không dùng được",

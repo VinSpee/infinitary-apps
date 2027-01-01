@@ -1,13 +1,16 @@
 import { EventEmitter } from "node:events";
-import type { BrowserWindow } from "electron";
+import type { BrowserWindow, WebContents } from "electron";
 import { describe, expect, it, vi } from "vitest";
 import {
   appWindows,
   confirmationWindow,
   markMainWindow,
+  markOverlayWindow,
   openMainWindows,
   pushWindows,
+  refusePressStartingOver,
   startWindowsOver,
+  windowsHolding,
 } from "./windows";
 
 const all = vi.hoisted(() => ({ windows: [] as unknown[] }));
@@ -63,15 +66,40 @@ describe("the window a Windows confirmation belongs to", () => {
 });
 
 /** A stand-in for a window and its page, as far as starting over reads them. */
-const pageWindow = () => {
+const pageWindow = (id = 0) => {
   const webContents = Object.assign(new EventEmitter(), {
+    id,
     reload: vi.fn(),
     isDestroyed: () => false,
   });
   return { isDestroyed: () => false, webContents } as unknown as BrowserWindow & {
-    webContents: EventEmitter & { reload: ReturnType<typeof vi.fn> };
+    webContents: EventEmitter & WebContents & { reload: ReturnType<typeof vi.fn> };
   };
 };
+
+// Outside issue #2904's approved plan: closing the window or quitting sends the waiting choice at once.
+describe("the windows asked for what they hold", () => {
+  it("are each one that holds words and the card overlay, which never says", () => {
+    const [holding, empty, overlay] = [pageWindow(1), pageWindow(2), pageWindow(3)];
+    all.windows = [holding, empty, overlay];
+    markOverlayWindow(overlay);
+    expect(windowsHolding((id) => id === 1)).toEqual([holding.webContents, overlay.webContents]);
+  });
+
+  it("leave out one starting over, whose late press is refused until its new page commits", () => {
+    const leaving = pageWindow(1);
+    const press = () => refusePressStartingOver(leaving.webContents, "inf:cards:act");
+    all.windows = [leaving];
+    expect(press).not.toThrow();
+    startWindowsOver();
+    expect(windowsHolding(() => true)).toEqual([]);
+    expect(press).toThrow("This window now shows another first mate");
+    // What it only reads still answers.
+    expect(() => refusePressStartingOver(leaving.webContents, "inf:cards:list")).not.toThrow();
+    leaving.webContents.emit("did-navigate");
+    expect(press).not.toThrow();
+  });
+});
 
 describe("a window starting over", () => {
   // INF-6938: a paired view's page was read just after it said "in reach" and was gone, since the

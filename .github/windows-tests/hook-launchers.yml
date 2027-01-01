@@ -1,0 +1,7 @@
+# A hook whose script another program starts (docs/hooks.md, "Paths on
+# Windows"), run under the real cmd.exe and PowerShell: only Windows has
+# `call`, `cmd /c`, `start` and Windows PowerShell, and takes a program's name
+# in any case. It writes only throwaway folders under the runner account's
+# temporary folder.
+name: Run a hook's script behind a Windows program
+test: src/core/hooks/hookLaunchersWindows.bounded.test.ts

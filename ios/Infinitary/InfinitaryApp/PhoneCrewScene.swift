@@ -133,7 +133,7 @@ struct PhoneCrewScene: View {
                                          preview = nil; previewComputer = nil
                                          messageContext.pointTask = .init(id: task.id, record: true)
                                      } else {
-                                         record = task; preview = nil; messageContext.taskID = task.id
+                                         record = task; preview = nil; messageContext.openedRecord(of: task.id)
                                      }
                                  },
                                  close: { preview = nil; previewComputer = nil })

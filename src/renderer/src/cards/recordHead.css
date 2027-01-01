@@ -44,10 +44,8 @@
 .fm-record-head .label,
 .fm-record-fold .label {
   margin: 0;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 500;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   color: var(--fg-3);
 }
 .fm-record-head .goal {
@@ -103,8 +101,8 @@
 .fm-task-facts .delivered .basis {
   flex: none;
   margin-inline-start: auto;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 .fm-task-facts .delivered [data-record-delivery-fact="unread"] .basis {
@@ -113,6 +111,30 @@
 .fm-task-facts .keys {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+/* The task it builds on: its title as a link, whole over as many lines as it takes. */
+.fm-task-facts .builds-on {
+  justify-self: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: none;
+  font: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+  cursor: pointer;
+}
+.fm-task-facts .builds-on:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.fm-task-facts .builds-on:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 /* The fold under the goal: a quiet caret line, closed until opened. */

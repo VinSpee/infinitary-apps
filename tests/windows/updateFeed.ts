@@ -13,7 +13,7 @@ import {
   UPDATE_FEED_PORT,
   UPDATE_VERSIONS,
 } from "./updateVersions";
-import { powershellPath, pressDialogButton, ps } from "./windowsMachine";
+import { powershellPath, pressDialogButton, ps, TASK_FOLDER } from "./windowsMachine";
 
 /**
  * The Windows update check's own release feed (docs/windows.md, "The update
@@ -328,6 +328,11 @@ fetch(url)
     await wait(() => existsSync(out));
     return JSON.parse(readFileSync(out, "utf8")) as ScheduledReading;
   } finally {
-    ps(`Unregister-ScheduledTask -TaskName $env:NAME -Confirm:$false; $true`, env);
+    ps(
+      `${TASK_FOLDER}
+      $tasks.DeleteTask($env:NAME, 0)
+      $true`,
+      env,
+    );
   }
 }

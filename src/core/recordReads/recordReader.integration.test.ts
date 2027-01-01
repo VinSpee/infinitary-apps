@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { AT, FINISHED, GROK, row, snapshot } from "../../../tests/helpers/placedWorkRecord";
 import { bundleRecordProcess } from "../../../tests/helpers/recordProcessBundle";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { outsideCensus } from "../../../tests/helpers/statementCheck";
+import { outsideCensus, seedOutsideCensus } from "../../../tests/helpers/statementCheck";
 import { watchStatements } from "../../../tests/helpers/statementRuns";
 import { PlacedWorkScores } from "../routing/placedWork";
 import { forkChildProcess } from "../sql/forkChildProcess";
@@ -50,7 +50,8 @@ describe("finding A: the actual background record reader", () => {
       const usage = new UsageStore(db);
       // Real writer transitions and the existing recorded task-cost distribution;
       // historical titles are ordinary session-audit work, not copied personal records.
-      outsideCensus(() =>
+      // Compiles each statement once: a compile for every row held gigabytes until the test ended.
+      seedOutsideCensus(db, () =>
         db.transaction(() => {
           for (let index = 0; index < AUDIT_RECORD_TASKS; index++) {
             const id = `history-${index}`;

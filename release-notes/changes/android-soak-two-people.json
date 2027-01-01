@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-soak-two-people",
+      "reason": "Repository release tooling: the hourly Android build check halts a public build for Google's rate only once two people are known to be affected, and again when a build put back gets worse; nothing in the apps changes."
+    }
+  ]
+}

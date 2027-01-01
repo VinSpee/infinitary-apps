@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "refresh-test-times-weights-23",
+      "reason": "Refreshes measured test-file times and file-read data for repository CI grouping and test selection; app behavior is unchanged."
+    }
+  ]
+}

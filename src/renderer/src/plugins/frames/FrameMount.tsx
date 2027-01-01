@@ -19,6 +19,7 @@ import { framePrivacy, useFramePrivacy } from "../../app/privateFrames";
 import { hideShownPrivate, pageShowsPrivate } from "../../app/privateOnScreen";
 import { railsFolded } from "../../app/shellLayout";
 import { reportFrameTyping } from "../../app/typingMarkState";
+import { undoKeyTakesBack } from "../../app/waitingPress";
 import { Button } from "../../design";
 import { hasShellPainted } from "../../design/reveals";
 import { expectSwipes, hearSwipes } from "../../phone/swipes";
@@ -211,7 +212,7 @@ export function useFrameController(
       {
         ...specRef.current,
         onKey: (press) => {
-          if (holdsAdmittedFocus(frameRef.current))
+          if (holdsAdmittedFocus(frameRef.current) && !undoKeyTakesBack(press))
             offerNotTypingKey(press, frameRef.current?.name);
         },
         // Wired for every frame, since the controller outlives the spec it
@@ -291,7 +292,7 @@ export function useFrameController(
           : {}),
         holdSends: (needs, href) => specRef.current.holdSends?.(needs, href) ?? null,
         onTask: (point) => specRef.current.onTask?.(point, frameRef.current),
-        onEntry: (id) => specRef.current.onEntry?.(id),
+        onEntry: (point) => specRef.current.onEntry?.(point),
         ...(specRef.current.onEscape ? { onEscape: () => specRef.current.onEscape?.() } : {}),
         ...(specRef.current.onQuestioned
           ? { onQuestioned: (where) => specRef.current.onQuestioned?.(where) }
@@ -430,6 +431,10 @@ export function useFrameController(
   }, [insetWidth, insetHeight]);
 
   useEffect(() => {
+    controllerRef.current?.setFactsCut(spec.factsCut);
+  }, [spec.factsCut]);
+
+  useEffect(() => {
     controllerRef.current?.setMarkup(spec.markup);
   }, [spec.markup]);
 
@@ -470,6 +475,12 @@ export function useFrameController(
     if (documentKey !== undefined) controllerRef.current?.expectDocument();
     else specRef.current.form?.onDocumentChange?.();
   }, [documentKey, frameRef]);
+
+  // After the birth is expected above: one commit both swaps the document and ends its being superseded.
+  const superseded = spec.superseded ?? false;
+  useLayoutEffect(() => {
+    controllerRef.current?.setSuperseded(superseded);
+  }, [superseded]);
 
   return controllerRef;
 }

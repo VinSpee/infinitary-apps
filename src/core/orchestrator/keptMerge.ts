@@ -3,10 +3,12 @@ import { mergeEffectOf } from "@shared/cards";
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import { forgePlace } from "@shared/forge";
 import { englishOf, type Said, type SaidPart, said, saidPart } from "@shared/i18n/said";
+import { isForkReview } from "@shared/mergeReview";
 import type { ForgePull } from "../forge";
 import { answerAsks } from "../storage/decisionStore";
 import type { MergeAuthorization, MergeWait } from "../storage/taskRecords";
 import { TaskService } from "../tasks/taskService";
+import { approvalReview } from "./batchMembership";
 import { adoptCarefulHistory, detachedRepairAssessment } from "./carefulRepair";
 import { mergedReceipt, otherMergedFacts } from "./changeMerge";
 import type { KeptApproval } from "./keptApproval";
@@ -105,7 +107,7 @@ export class KeptMerge {
         const outcome = kept
           ? {
               ...result,
-              text: `${result.text}\n\n${keptNote(kept.issuer, kept.wait, kept.head, placeOf(this.host.repos, record), currentCheckStatus(this.host.tasks.get(taskId)?.delivery), this.approvals.batchWarning(taskId, kept.wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(this.host.tasks.get(taskId)?.delivery)), Boolean(approved?.questionHead))}`,
+              text: `${result.text}\n\n${keptNote(kept.issuer, kept.wait, kept.head, placeOf(this.host.repos, record), currentCheckStatus(this.host.tasks.get(taskId)?.delivery), this.approvals.batchWarning(taskId, kept.wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(this.host.tasks.get(taskId)?.delivery)), Boolean(approved?.questionHead), this.host.tasks.get(taskId)?.delivery?.pullReview)}`,
             }
           : result;
         if (kept?.changed && unattended)
@@ -245,11 +247,30 @@ export class KeptMerge {
       return true;
     }
     if (authorization.issuer !== "captain") {
-      const held = this.settle.mergeRefusal(record, "merge-pr", "app", undefined, {
-        review: authorization.review?.id,
-        head: authorization.approvedHead,
-        decision: authorization.direction?.row,
-      });
+      const { repoId, branch } = authorization.target;
+      const held = this.settle.mergeRefusal(
+        record,
+        "merge-pr",
+        "app",
+        undefined,
+        {
+          review: authorization.review?.id,
+          head: authorization.approvedHead,
+          decision: authorization.direction?.row,
+        },
+        { repoId, branch, head: candidateHead(authorization) },
+      );
+      if (held?.unproved) {
+        // The task still merges on its own, so its other approvals stand.
+        this.approvals.endAuthorization(
+          taskId,
+          "invalidated",
+          saidPart("recordNoteMergeWhyNoLiveProof"),
+          { givesBack: true },
+        );
+        this.reportEnded(taskId, title);
+        return true;
+      }
       if (held) {
         // An update that changed the question holds a setting's merge on what its answer never
         // weighed, so it is asked again at this version before anything ends.
@@ -269,13 +290,15 @@ export class KeptMerge {
         );
         const asks = now && now !== "checking" && answerAsks(now) ? now : undefined;
         const { start } = asks ?? {};
-        const id = asks?.direction?.id ?? (start?.hold === "unpermitted" ? start.id : undefined);
+        const permitsNone = start?.hold === "unpermitted" || start?.hold === "elsewhere";
+        const named = asks?.direction ?? (permitsNone ? start : undefined);
         this.approvals.endAuthorization(
           taskId,
           "revoked",
-          id
-            ? saidPart("mergeDirectionHolds", { id: `d:${id}` })
+          named
+            ? saidPart("mergeDirectionHolds", { id: `d:${named.id}` })
             : saidPart("recordNoteMergeWhyNotOwnMerge"),
+          { directionRevision: named?.revision },
         );
         this.reportEnded(taskId, title);
         return true;
@@ -388,7 +411,9 @@ export class KeptMerge {
     const place = placeOf(this.host.repos, record);
     // Only a new version clears these stops: the task itself hears it, once per stop and version,
     // and the first mate hears that it did (INF-10951 part 2).
-    const exactOffer = Boolean(offerHead(standingAuthorization(record?.delivery)));
+    const standing = standingAuthorization(record?.delivery);
+    const exactOffer = Boolean(offerHead(standing));
+    const review = record && standing && approvalReview(this.host.tasks, record, standing);
     const sent = isRepairStop(wait) && this.host.keptStopped !== undefined;
     if (sent)
       this.host.keptStopped?.(taskId, {
@@ -396,6 +421,7 @@ export class KeptMerge {
           kind: "kept-merge-stopped",
           issuer,
           ...(exactOffer ? { exactOffer: true as const } : {}),
+          ...(review?.batch && !isForkReview(review) ? { projectBranch: true as const } : {}),
           wait,
           head,
           place,
@@ -421,7 +447,7 @@ export class KeptMerge {
       {
         ...result,
         issuer,
-        text: `${result.text}\n\n${sent ? keptStopSentNote(head, issuer) : keptNote(issuer, wait, head, place, currentCheckStatus(record?.delivery), this.approvals.batchWarning(taskId, wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(record?.delivery)), exactOffer)}`,
+        text: `${result.text}\n\n${sent ? keptStopSentNote(head, issuer) : keptNote(issuer, wait, head, place, currentCheckStatus(record?.delivery), this.approvals.batchWarning(taskId, wait), result.skip, this.approvals.guidanceHoldOf(taskId, standingAuthorization(record?.delivery)), exactOffer, record?.delivery?.pullReview)}`,
       },
       [],
       issuer === "captain",
@@ -439,8 +465,19 @@ export class KeptMerge {
     const whose = approvalOwner(ended?.issuer, true);
     const back =
       ended && this.host.cards.get(ended.card.id)?.actions.some((action) => mergeEffectOf(action));
+    // A repair carried the approval past the version its card offers.
+    const repaired =
+      ended && candidateHead(ended) !== ended.approvedHead ? candidateHead(ended) : undefined;
+    const next = !back
+      ? // i18n-exempt: served to the first mate, never shown to a person
+        "A new merge card is the way to merge it."
+      : repaired
+        ? // i18n-exempt: served to the first mate, never shown to a person
+          `Its merge card has its buttons back and says why, but it offers ${ended?.approvedHead}, the version before the repair: a new merge card at ${repaired} is the way to merge it.`
+        : // i18n-exempt: served to the first mate, never shown to a person
+          "Its merge card has its buttons back and says why, so the captain can merge or discard it from there; no new card is needed for this version.";
     // i18n-exempt: served to the first mate, never shown to a person
-    const text = `${whose} kept merge approval for "${title}" ended: ${reason ?? "it no longer stands"}. ${back ? "Its merge card has its buttons back and says why, so the captain can merge or discard it from there; no new card is needed for this version." : "A new merge card is the way to merge it."}`;
+    const text = `${whose} kept merge approval for "${title}" ended: ${reason ?? "it no longer stands"}. ${next}`;
     this.settle.wakeOnSettle(
       taskId,
       title,

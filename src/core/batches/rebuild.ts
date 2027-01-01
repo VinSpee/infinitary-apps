@@ -14,7 +14,6 @@ import {
   batchVersionIn,
   clashesWithBatch,
   combine,
-  fetchDefault,
   LEFT_OUT_WORDS,
   readBatchBranches,
   readRebuildBatch,
@@ -33,6 +32,7 @@ import {
   toldPractice,
   toldRebuild,
 } from "./line";
+import { fetchDefault } from "./stackReplay";
 import { turnGitRead } from "./turns";
 import { BATCH_WORDS } from "./words";
 
@@ -141,7 +141,7 @@ function stacked(change: Pick<BatchChange, "after" | "base">): boolean {
  * with its stacked branch's work already held, so its rebuilt version is read as built on the
  * version it was told, as an ordinary change's is.
  */
-export function untoldStack(
+function untoldStack(
   record: BatchRecord,
   change: Pick<BatchChange, "taskId" | "after" | "base">,
 ): boolean {
@@ -166,6 +166,19 @@ export class BatchRebuilds {
   }
 
   constructor(private readonly host: RebuildOwner) {}
+
+  /** Whether `markRebuilt` has an ordinary change and a batch version to read, so none waits on git. */
+  asks(record: BatchRecord): boolean {
+    return (
+      Boolean((record.open?.members.length && !record.open.hold) || record.rebuilds?.length) &&
+      record.line.some(
+        (entry) =>
+          !entry.onBatch &&
+          declarationsOf(record, entry).length === 0 &&
+          !untoldStack(record, entry),
+      )
+    );
+  }
 
   /**
    * Each ordinary change in line whose branch builds on an open batch
@@ -265,6 +278,9 @@ export class BatchRebuilds {
           own: {
             taskId: change.taskId,
             members: change.onBatch.members,
+            landed: recordedVersions(record).some(
+              ({ head, landed }) => landed && head === change.onBatch?.head,
+            ),
             stands: (head) => practiceStands(record, [{ taskId: change.taskId, head }], []),
           },
           ...(record.regenerated !== undefined ? { regenerates: true } : {}),

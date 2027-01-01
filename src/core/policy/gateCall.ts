@@ -1,6 +1,7 @@
 import type { GateAction, GateVerdict } from "@shared/actionGate";
 import { gateVerdictSchema } from "@shared/actionGate";
 import type { CrewApproval } from "@shared/approvalMode";
+import type { HeldAction } from "./actionKinds";
 import { actionKey, runsUnder, verdictOf } from "./actionOrder";
 
 /**
@@ -13,6 +14,9 @@ export type ActionGateAsk = (
   approval?: CrewApproval,
 ) => Promise<GateVerdict>;
 
+/** A verdict at an entry point: the gate's own, or a refusal made here that no home hears of. */
+export type LocalVerdict = GateVerdict | { run: false; step: "text"; key: string; text: string };
+
 /**
  * One call at a runtime's entry point (docs/action-gate.md, "Where each
  * runtime asks"). A call with its first-step pass, and every call under
@@ -23,18 +27,23 @@ export type ActionGateAsk = (
  * captain's yeses. Every other call asks the home, and a call nobody
  * answers - no home gate, a failed or cut-off ask, an answer that does not
  * parse - does not run.
+ *
+ * A line whose shell would change the text it gives an app command is refused here in every mode,
+ * its own pass and a hook's ask included, since running it on a yes would still lose the text: the
+ * crewmate writes it another way. Only a hook's stop comes first, so the home records it.
  */
 export async function gateCall(
   approval: CrewApproval | undefined,
   ask: ActionGateAsk | undefined,
-  action: GateAction,
+  { changes, ...action }: HeldAction,
   signal?: AbortSignal,
-): Promise<GateVerdict> {
+): Promise<LocalVerdict> {
   const key = actionKey(action);
   const hook =
     action.hook && action.hook.answer !== "fail-result"
       ? { answer: action.hook.answer, words: action.hook.words }
       : undefined;
+  if (changes && hook?.answer !== "deny") return { run: false, step: "text", key, text: changes };
   if (!hook && action.pass && !action.held) return { run: true, step: "pass", key };
   const mode = approval?.mode ?? "full";
   if (!hook && mode === "full" && !action.held) return { run: true, step: "full", key };

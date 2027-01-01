@@ -27,6 +27,16 @@
       "launches": 1
     }
   },
+  "cards-directions": {
+    "iphone": {
+      "reads": 450,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 450,
+      "launches": 1
+    }
+  },
   "cards-reads": {
     "iphone": {
       "reads": 450,
@@ -35,7 +45,13 @@
   },
   "cards-end": {
     "iphone": {
-      "reads": 700,
+      "reads": 1313,
+      "launches": 2
+    }
+  },
+  "cards-new-version": {
+    "iphone": {
+      "reads": 110,
       "launches": 1
     }
   },
@@ -169,7 +185,13 @@
   },
   "google": {
     "iphone": {
-      "reads": 235,
+      "reads": 397,
+      "launches": 1
+    }
+  },
+  "google-rows": {
+    "iphone": {
+      "reads": 312,
       "launches": 1
     }
   },
@@ -497,14 +519,34 @@
       "launches": 2
     }
   },
-  "cards-swipe": {
+  "cards-undo": {
     "iphone": {
-      "reads": 968,
-      "launches": 2
+      "reads": 969,
+      "launches": 1
     },
     "ipad": {
-      "reads": 988,
-      "launches": 2
+      "reads": 661,
+      "launches": 1
+    }
+  },
+  "cards-swipe": {
+    "iphone": {
+      "reads": 1682,
+      "launches": 4
+    },
+    "ipad": {
+      "reads": 1505,
+      "launches": 3
+    }
+  },
+  "cards-build": {
+    "iphone": {
+      "reads": 675,
+      "launches": 1
+    },
+    "ipad": {
+      "reads": 600,
+      "launches": 1
     }
   },
   "call": {

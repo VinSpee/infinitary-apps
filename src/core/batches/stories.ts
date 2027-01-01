@@ -282,24 +282,30 @@ export class BatchStories {
         open.members.map((member) => this.host.options.story(member, forge).catch(() => undefined)),
       ),
     );
-    // Named by number, so the host links the batch from each outside pull request it carries.
-    const outside = open.members.flatMap((member) =>
-      member.fork !== undefined && member.number !== undefined
-        ? [
-            forge.label({
-              number: member.number,
-              branch: member.branch,
-              headSha: member.head,
-              url: null,
-            }),
-          ]
-        : [],
-    );
+    // Named by number, so the host links the batch from each pull request it carries whole.
+    const carried = (projectBranch: boolean) =>
+      open.members.flatMap((member) =>
+        member.fork !== undefined &&
+        member.number !== undefined &&
+        (member.projectBranch === true) === projectBranch
+          ? [
+              forge.label({
+                number: member.number,
+                branch: member.branch,
+                headSha: member.head,
+                url: null,
+              }),
+            ]
+          : [],
+      );
+    const outside = carried(false);
+    const own = carried(true);
     const kept = open.members.flatMap((member) =>
       member.generatedKept?.length ? [{ title: member.title, files: member.generatedKept }] : [],
     );
     const notes = [
       ...(outside.length ? [BATCH_DESCRIPTION_WORDS.outside(outside)] : []),
+      ...(own.length ? [BATCH_DESCRIPTION_WORDS.projectBranch(own)] : []),
       ...(kept.length ? [BATCH_DESCRIPTION_WORDS.generatedKept(kept)] : []),
     ];
     if (open.members.length === 1) {

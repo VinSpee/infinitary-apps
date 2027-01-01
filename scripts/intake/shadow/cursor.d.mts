@@ -5,6 +5,7 @@ export type Cursor = {
   failed?: Record<string, string>;
 };
 export function sinceFrom(cursor: Cursor | null, now: number, sends?: boolean): string | null;
+export function readToday(cursor: Cursor | null, now: number): Record<string, string>;
 export function dropAlreadyRead<T extends { batches: number[][]; acts?: Record<string, string | null> }>(
   listing: T,
   cursor: Cursor | null,
@@ -19,6 +20,7 @@ export function nextCursor(
     started: number[];
     acts?: Record<string, string | null>;
     finished: number[];
+    fresh?: number[] | null;
     settled?: boolean;
   },
 ): Cursor;

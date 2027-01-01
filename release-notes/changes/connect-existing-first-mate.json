@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "connect-existing-first-mate",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Connect to an existing first mate from any window",
+      "body": "The computer’s name at the top left now opens Your first mates even when you keep only one, with ⌘I or Ctrl+I too. Connect to an existing first mate opens Join by its address ready to type in, and it now says when that computer’s organization does not allow it or that account works for another first mate. Command search finds it as well.",
+      "picture": {
+        "dark": "connect-existing-first-mate-dark.webp",
+        "light": "connect-existing-first-mate-light.webp",
+        "alt": "The menu at the top left of the window, listing Mac mini as shown now, then Connect to an existing first mate and Manage first mates."
+      },
+      "docsSite": [
+        "your-other-computers"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "要讓它持續執行，並隨這台電腦啟動，請由管理員執行一次以下指令：",
+  "bootMissing": "這裡沒有設定在電腦啟動時啟動 Infinitary。除非你用其他方式啟動它，否則請執行：",
+  "bootMissingAtLogin": "這裡沒有設定在 {user} 登入時啟動 Infinitary。除非你用其他方式啟動它，否則請執行：",
   "bootOffRunAgain": "再執行一次即可停止它。",
   "bootOffStopRefusedLinux": "Infinitary 不再以 {user} 身分在開機時啟動，但 systemd 沒有停止正在進行的執行：{reason}",
-  "bootOffStopRefusedMac": "launchd 沒有停止 Infinitary 的執行，因此它仍會以 {user} 身分在開機時啟動：{reason}"
+  "bootOffStopRefusedMac": "launchd 沒有停止 Infinitary 的執行，因此它仍會以 {user} 身分在開機時啟動：{reason}",
+  "bootStopsAfterLogout": "{user} 登出約十秒後，Infinitary 就會停止，電腦啟動時也不會啟動它。"
 }

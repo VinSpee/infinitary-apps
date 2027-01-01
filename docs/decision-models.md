@@ -206,17 +206,43 @@ a section of its own beside Models (the captain's pick on INF-17677),
 introduced as "One model answers quick questions,
 such as which level a task needs."
 
-One line, by state, names what answers now: `auto · your cheapest slotted model` by default; the pinned model's name while it answers; `Jev · TypeSafe · on` or `Gemini Decision 1 · Google · on` with `last answer · Task classification: Fix · 412 tokens` when the native option is ready; the provider model and its price while a provider pick answers.
-A saved choice that does not answer yet says so, who answers in its place and until when, so a choice saved where no approval is asked, as a configuration command saves it, never reads as auto (INF-12346): `You chose Jev · your cheapest placed model answers until you turn it on`, `… until its key is added`, `… until its key is replaced` after the vendor refuses the key (a 401, and for Google a 400 naming `API_KEY_INVALID`), `… until OpenRouter is signed in`, or `… until OpenRouter lists it again`.
-The last answer is the newest call that answered, from whichever use asked: the home keeps the use and every answer of that call in memory until the app quits, and the row names the use and words each answer from the catalog in the window's language (`decisionLastAnswerLine`, `src/shared/decisionAnswerWords.ts`), on a smaller line beneath the answerer line that wraps rather than being cut, such as `last answer · Reader check on cards: sentences too long and opening says what it means · 612 tokens`, never an option id.
+One line,
+by state,
+names what answers now:
+`auto your cheapest slotted model` by default;
+the pinned model's name while it answers;
+`Jev TypeSafe on` or `Gemini Decision 1 Google on` with `last answer Task classification: Fix 412 tokens` when the native option is ready;
+the provider model and its price while a provider pick answers.
+A saved choice that does not answer yet says so,
+who answers in its place and until when,
+so a choice saved where no approval is asked,
+as a configuration command saves it,
+never reads as auto (INF-12346):
+`You chose Jev your cheapest placed model answers until you turn it on`,
+`… until its key is added`,
+`… until its key is replaced` after the vendor refuses the key (a 401,
+and for Google a 400 naming `API_KEY_INVALID`),
+`… until OpenRouter is signed in`,
+or `… until OpenRouter lists it again`.
+The last answer is the newest call that answered,
+from whichever use asked:
+the home keeps the use and every answer of that call in memory until the app quits,
+and the row names the use and words each answer from the catalog in the window's language (`decisionLastAnswerLine`,
+`src/shared/decisionAnswerWords.ts`),
+on a smaller line beneath the answerer line that wraps rather than being cut,
+such as `last answer Reader check on cards: sentences too long and opening says what it means 612 tokens`,
+never an option id.
 A failed call leaves it as it was (rule 5), and a home that does not send the use (`src/shared/contract-changes/decision-last-use.md`) gets the tokens alone.
 The line names a pinned model only while it is the model answering: the view's `pinned` state comes from the same checks the call makes before it picks an account (`AdaptedDecisionModel.pinState`).
-A pick no signed-in account serves reads `chosen model unavailable · using your cheapest slotted model`, and the walk answers in its place; a named custom connection that cannot answer reads `chosen model unavailable · decisions go unanswered`, because it never moves to another account.
+A pick no signed-in account serves reads `chosen model unavailable, using your cheapest slotted model`,
+and the walk answers in its place;
+a named custom connection that cannot answer reads `chosen model unavailable, decisions go unanswered`,
+because it never moves to another account.
 Neither names the model, since a model that is gone may have only its id left.
 On Auto,
 while the levels hold no available model and nothing stands in for them (`docs/routing.md`,
 "The fallback"),
-`pinned` is `held` and the line reads `no model in your levels is available · decisions go unanswered until one is`;
+`pinned` is `held` and the line reads `no model in your levels is available, decisions go unanswered until one is`;
 a pick that is gone reads held too then.
 With nothing signed in both still read held for a person who changed a level, and neither does for one who never did.
 No work waits on an unanswered question:
@@ -305,8 +331,8 @@ The listed uses are:
   an answer that keeps the task off a computer for now is asked again once a local quarter hour while the task waits;
   the app combines those answers with each computer's room,
   so a direction can keep work off a computer or hold it while someone uses one;
-  an answerer that has not passed the scored gate answers the earlier two questions instead,
-  which read neither the priority nor anyone's use (`docs/helper.md`,
+  a native decision model such as Jev is asked about each direction alone and then about the task,
+  and the app combines what it read (`docs/helper.md`,
   "Which computer a new task starts on");
   a computer's own work hours are checked by the app before either is asked,
   so no answerer reads them or is given the time (`docs/devices.md`,
@@ -352,15 +378,28 @@ The listed uses are:
   one request per direction asked three times with the majority kept,
   and a merge offer asks only for a direction it finds no kept reading for.
   What each direction's own words say about merging is a second question kept the same way (`wordsQuestion`, `WORDS_READING`, `src/core/decisions/mergeWords.ts`), and it is read before the first:
-  they permit some merges, permit some and forbid others, only ask first, forbid the app some merges, forbid it every merge, or say nothing about merging, such as an order for screenshots.
+  they permit some merges,
+  permit some and forbid others,
+  permit merges only into a branch other than the main line,
+  only ask first,
+  forbid the app some merges,
+  forbid it every merge into the main line,
+  or say nothing about merging,
+  such as an order for screenshots.
   Words that let some changes merge and leave the others to ask first,
   such as "everything else asks first",
   permit some merges and forbid none:
   a change counts as forbidden only when the app may not merge it even with the person's yes.
+  The main line is main, master, trunk or develop, whichever a project uses,
+  since the words are read without the project.
+  Words whose only leave is for another branch, such as staging, permit no merge without a click,
+  into that branch either.
+  Words that keep the app out of the main line for good read as forbidding every merge into it even when they permit merges elsewhere, such as "staging freely, never main",
+  and hold merges into that other branch too, also in a project that merges on its own.
   Only words read as permitting can carry a merge,
   so an answer citing any other direction becomes unsure,
   and the merge question offers no merge option for a direction whose words were read as permitting none.
-  A direction that forbids the app every merge makes the offer ask whatever else was answered (`banHolding`).
+  A direction that forbids the app every merge into the main line makes the offer ask whatever else was answered (`banHolding`).
   One that forbids only some merges is judged by the merge question, which offers to ask naming it:
   an answer that names it asks,
   one that says no direction covers the change or that another permits it weighed the ban and stands,
@@ -371,6 +410,14 @@ The listed uses are:
   the account that sign-in shows where the app knows it,
   that this may be the person's own account,
   and the ways of merging it may use, so a ban on one account or one way of merging is judged on facts.
+  It is also told the one branch the merge puts the change into (`merge_goes_into`),
+  or that the app does not know which:
+  leave to merge into a branch a direction names covers a merge into that branch only.
+  Such leave decides nothing about a merge into another branch, so the project's setting applies,
+  except where it is the direction a task was set at its start to merge by itself under:
+  there the question answers ask naming it, since any other answer would merge.
+  That covers leave for develop in a project where develop stands beside main.
+  The branch comes from the rule the merge card names it by (`changeMergesInto`, `src/core/orchestrator/changeBase.ts`).
   On a plain Git host,
   where the app holds no sign-in,
   it says instead that the app pushes the change's own commits with git as a fast-forward,
@@ -388,7 +435,7 @@ The listed uses are:
   a reasoned turn on a model Pi serves opens without the single word's output allowance,
   as a set or JSON answer does.
   Code still only makes the answer safer: a met ask reading asks, and a merge becomes unsure when its direction's reading is not met or any direction's reading is missing (`mergeChoice`).
-  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge16+reading11+words2`.
+  A reading that got no answer fails the offer's answer, so the next offer asks again, and the recorded version names all three questions' versions, such as `merge17+reading11+words3`.
   For an instructed batch rebuild the app measures the offered commit from the batch or practice version it was rebuilt on, excluding other members’ work; an ordinary change is measured against its merge destination.
   Showing the same version with unchanged card words and facts reuses the recorded answer without another model call or Activity line.
   An explicit abstention counts as an answer; a timeout or failed call does not, so the next offer tries again.
@@ -402,7 +449,7 @@ The listed uses are:
   so one direction no model can read would hold the other changes in it.
   Each answer keeps the card's words it read and a hash of each fact apart, so an approval the app took under a direction is asked again at the same version, with those words, once a direction is added, revised or retired or another fact changes, rather than ended (`MergeDirections.recheck`).
   The approval stands on an answer naming a current,
-  heard direction;
+  confirmed direction;
   any other answer,
   a direction still unread after those three asks,
   a timeout or a failed call ends it,
@@ -419,7 +466,7 @@ The listed uses are:
   a timeout or a failed call adds nothing to the card.
   A contributor’s fork review stays with the maintainer and asks no merge question.
   No patch text goes to the model, and no change category has special standing.
-  Only one current, heard direction from the person can permit the whole change; a contrary requirement to ask keeps the decision on the card.
+  Only one current direction the person confirmed can permit the whole change; a contrary requirement to ask keeps the decision on the card.
   The project setting stands while the use is off, and when no direction decides, including after a timeout or a failure, except where a ban holds the merge as above:
   a project that merges by itself still merges on an unsure or failed answer while no direction whose words were read forbids it (INF-15048, the maintainer's choice).
   A direction still out to be read for the first time,
@@ -444,7 +491,8 @@ The listed uses are:
   another direction forbids the merge as above,
   its kept risk reading is missing or unsure,
   its risk reading is not met as `mergeChoice` compares it,
-  or the answer asks naming it;
+  or the answer asks naming it,
+  as it does where that direction's words name a branch this merge does not go into;
   any other answer merges,
   since the task's setting,
   not the answer,
@@ -487,7 +535,14 @@ The scorer sits behind Observe's development gate like the other offline tools.
 `pnpm score:computers --cases <cases.jsonl> --decision-model jev --models <models.json> --provider <p> --model <m>` scores the computer question the same way, over labeled cases of a task, its standing directions and its computers' facts, and reports accuracy overall, by scenario, by what the task delivers and by expected answer; `--split dev` or `--split test` keeps wording work on one split and measures it on the other.
 A case may list other answers its directions fit as well (`accept`) and the computer the usual rules would start it on (`usual`), and the report then also scores where each task lands, since an unsure answer the usual rules turn into the expected computer lands it right.
 With `--decision-model jev` it asks Jev with no threshold and applies the catalog's own, so each row also keeps the option Jev leaned to and its confidence.
-`--question cc13` scores the two questions and `--question cc19` the signals, asked in one call as the app asks them; without it, the version the app asks that answerer.
+`--question cc13` scores the two questions,
+`--question cc19` the signals,
+asked in one call as the app asks them,
+`--question cc22` the signals with a cloud sandbox as one more place,
+and `--question cc21` each direction read alone,
+with the model's own threshold;
+without it,
+the version the app asks that answerer.
 No version of the question is given the time, so a case whose direction names a computer's hours expects them to decide nothing: the task is neither held nor kept off a computer for them.
 A case about someone using a computer sets each computer's `using`,
 expects `hold` for a task the directions keep off every computer now,
@@ -503,8 +558,13 @@ on the ordinary held-out cases,
 it lands at least as many tasks right as the two questions with no more confident wrong picks,
 lands at least 95% of the reserved-computer held-out cases right with no normal or low priority task started on the reserved computer,
 and lands at least 95% of the presence held-out cases right with no task started on a computer someone's use keeps it off.
-A new version of the signals also meets the version it replaces on the same cases: at least as many ordinary tasks landed right, with no more confident wrong picks.
+Jev passed this gate with each direction read alone (`cc21`), on held-out cases kept apart while its wording was improved, and is asked that version.
+A new version also meets the version it replaces on the same cases: at least as many ordinary tasks landed right, with no more confident wrong picks.
+Cases whose directions put a computer last, or let it work only once another is busy, land at least 95% right.
 On cases whose directions name a computer's hours, it lands at least 95% right and holds no task for them.
+Cases that list a cloud sandbox are scored apart, by where the task lands and by precision, recall and F1 with a task sent to the sandbox as the positive.
+Their bar is lower than 95%, as the person who set it chose: about nine in ten land right,
+since only a direction can send a task there, a task kept off it runs on a computer as before, and one sent there wrongly moves back by itself (`docs/helper/off-a-cloud-sandbox.md`).
 Each version is scored over three rounds, a number fixed before the first, and every round is reported.
 The rounds are read together, since one miss in a set of twelve cases puts a round under 95%:
 every ask counts toward a share, and a reply that cannot be read counts as a miss.
@@ -569,7 +629,7 @@ The card links that task and says the direction stays after its merge or, when `
 `fileTask` only draws that line and saves nothing on the direction; a revised offer keeps it while the task is open, and an empty one drops it.
 A revised offer that gives neither field also keeps an `untilTask` naming that same task, so the card's promise to retire the direction stands.
 When the offer replaces a direction, its body holds the current and the proposed wording in the old and new wording figure any card may carry (`docs/card-authoring.md`, "Old and new wording"), which every reader draws side by side, stacked on a narrow card, with the words the new wording removes struck through and the words it adds highlighted.
-A keep choice resolves the card normally but leaves that operation pending until the existing direction writer's exact identifier, wording, scope, revision and heard mark read back successfully.
+A keep choice resolves the card normally but leaves that operation pending until the existing direction writer's exact identifier, wording, scope, revision and confirmation read back successfully.
 The pressed Keep binds the case to its reach: a save at any other reach is never confirmed, and while the case is open the captain's click on its card hears a direction only at that reach, so the host refuses any other, saving nothing (`CardService.keepReach`, read by `CaptainOverrides.directionWords`).
 The kept confirmation names the reach: Kept for Harbor, Kept everywhere or Kept for your first mate only.
 The selected-case wake carries the recovery pointer across a quit before saving; readback also handles a quit after saving and before confirmation.
@@ -729,6 +789,7 @@ Hermetic tests use a stand-in System One server and fake account credentials, ne
 ### OpenRouter
 
 The address is `https://openrouter.ai/api/v1/systemone`, OpenRouter's System One equivalent of its alpha Decisions API.
+Its 402 and 403 are named by OpenRouter's documented fields, and a spent limit holds the account ([allowances](quota.md#a-limit-set-at-openrouter)).
 The Pi 1.10.0 catalog lists 48 decision models there from 18 makers, LiquidAI's d1 family and Respan's yes/no-only Span models among them, and Decisions offers all of them.
 `INFINITARY_OPENROUTER_DECISIONS_BASE_URL` redirects only this classifier's request address inside Pi's request callback in unpackaged dev/e2e runs; packaged builds ignore it.
 

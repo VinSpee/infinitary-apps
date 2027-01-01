@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { ForgeSignInState } from "@shared/forges";
 import * as m from "@shared/i18n/messages.generated";
 import {
+  GOOGLE_CHAT_APP_PAGE,
   GOOGLE_CLIENTS_PAGE,
   GOOGLE_FOLLOW_UP_WAITS_MS,
   GOOGLE_MCP_SERVICES,
@@ -20,6 +21,7 @@ import {
   type IntegrationLook,
   PlaceError,
 } from "../../binding";
+import type { EndingKeys } from "../../endingKeys";
 import { serverBlockedWords, toolDeniedWords } from "../../heldWords";
 import { REDACTED } from "../../secrets";
 import {
@@ -28,6 +30,14 @@ import {
   lookForCalendar,
   runCalendarAction,
 } from "./calendar";
+import {
+  askedTool,
+  CHAT_ACTIONS,
+  CHAT_PROBE_SCOPE,
+  CHAT_SCOPES,
+  chatUnavailable,
+  runChatAction,
+} from "./chat";
 import { DRIVE_SCOPE, GMAIL_SCOPE, GOOGLE_REQUIRED_SCOPES, GOOGLE_SCOPES } from "./client";
 import { DOCS_ACTIONS, runDocsAction } from "./docs";
 import { DRIVE_ACTIONS, runDriveAction } from "./drive";
@@ -63,6 +73,7 @@ import {
   type GoogleAccountFolder,
   type GoogleClientRecord,
   GoogleClientStore,
+  type GoogleEnding,
   type GoogleSignInRecord,
   GoogleSignInStore,
 } from "./store";
@@ -131,6 +142,8 @@ export type RenewingClient = { own?: GoogleClientRecord };
 export type GoogleOtherSignIn = {
   account: string;
   key: string;
+  /** Ends `key` when the sign-in is let go, or the app closes before the answer. */
+  trying: GoogleEnding;
   issued: GoogleIssued;
   own?: GoogleClientRecord;
 };
@@ -142,17 +155,16 @@ export type GoogleShared = {
   runClient?: { client_id: string; client_secret?: string };
   /** Registers the one renewal broker with Secrets, once. */
   register: () => void;
-  /** Keys of sign-ins just removed, renewed once more only to revoke them, with the client they were made with. */
-  forgetting: Map<string, RenewingClient>;
+  /** Every key of theirs that is to leave Secrets, until it did. */
+  endings: EndingKeys<GoogleEnding>;
   /** The code exchange for an account's own client, run inside Secrets so its secret is added there. */
   exchangeAs: (own: GoogleClientRecord) => GoogleTokenExchange;
-  /** Tell Google to forget a grant, as far as it can be reached. */
-  revoke: (token: string | undefined) => Promise<void>;
   /**
    * Whether an account other than `except` keeps a sign-in Google issued
    * to `account` with `client`: Google's revoke ends that whole grant, so
    * a sign-in it stands on is never revoked for another account's sake.
-   * With `account` unknown, any account's sign-in with `client` counts.
+   * With `account` unknown, any account's sign-in with `client` counts, and
+   * so does one whose file cannot be read, since it might be that one.
    */
   grantKept: (
     account: string | undefined,
@@ -468,15 +480,33 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
   const docs = mcpOf("docs", options.endpoints.docsMcp, "Google Docs");
   // i18n-exempt: a product name
   const sheets = mcpOf("sheets", options.endpoints.sheetsMcp, "Google Sheets");
+  // i18n-exempt: a product name
+  const chat = mcpOf("chat", options.endpoints.chatMcp, "Google Chat");
   /** Whether the sign-in granted Drive's permission (the captain's answer 2a on INF-6447). */
   const hasDrive = (record: { scopes: readonly string[] } | undefined) =>
     record?.scopes.includes(DRIVE_SCOPE) === true;
+  /** Whether the sign-in granted any of Chat's permissions, each of which may be left out. */
+  const hasChat = (record: { scopes: readonly string[] } | undefined) =>
+    record?.scopes.some((scope) => CHAT_SCOPES.includes(scope)) === true;
+  /** The MCP servers a sign-in's permissions reach; every one before a sign-in is made. */
+  const reachedBy = (record?: { scopes: readonly string[] }) =>
+    GOOGLE_MCP_SERVICES.filter(
+      (service) =>
+        !record ||
+        service === "gmail" ||
+        service === "calendar" ||
+        (service === "chat" ? hasChat(record) : hasDrive(record)),
+    );
   const actionsOf = (record: { scopes: readonly string[] }): IntegrationActionSpec[] => [
     ...GMAIL_ACTIONS,
     ...CALENDAR_ACTIONS,
     ...(hasDrive(record)
       ? DRIVE_WIDE_ACTIONS
       : DRIVE_WIDE_ACTIONS.map((spec) => ({ ...spec, unavailable: WITHOUT_DRIVE }))),
+    ...CHAT_ACTIONS.map((spec) => {
+      const unavailable = chatUnavailable(spec.name, record.scopes);
+      return unavailable ? { ...spec, unavailable } : spec;
+    }),
   ];
   /**
    * A watch on its reads looks inside the five minutes Google's other events
@@ -488,20 +518,17 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
   };
   /**
    * Whether the home's policy allows none of the services a sign-in reaches
-   * (all five before one is made, Gmail and Calendar for one without Drive):
-   * then Google is not signed in to and its row reads blocked, as an MCP
+   * (every one before it is made, fewer for one without Drive or Chat): then
+   * Google is not signed in to and its row reads blocked, as an MCP
    * server the policy leaves out does. A policy allowing some of them leaves
    * the row as it is and refuses the rest at each request (`policed`).
    */
   const everyServiceBlocked = (record?: { scopes: readonly string[] }): boolean => {
     const lists = options.mcpPolicy?.().allowedMcpServers ?? null;
     if (lists === null) return false;
-    const { gmailMcp, calendarMcp, driveMcp, docsMcp, sheetsMcp } = options.endpoints;
-    const reached =
-      record && !hasDrive(record)
-        ? [gmailMcp, calendarMcp]
-        : [gmailMcp, calendarMcp, driveMcp, docsMcp, sheetsMcp];
-    return reached.every((url) => !serverAllowed(lists, { url }));
+    return reachedBy(record).every(
+      (service) => !serverAllowed(lists, { url: options.endpoints[`${service}Mcp`] }),
+    );
   };
 
   /**
@@ -558,7 +585,9 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     stopFollowUps();
     refusals.clear();
     agentRefused = undefined;
-    await Promise.all([gmail, calendar, drive, docs, sheets].map((service) => service.close()));
+    await Promise.all(
+      [gmail, calendar, drive, docs, sheets, chat].map((service) => service.close()),
+    );
   };
 
   /**
@@ -575,11 +604,15 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     docs: () => docs.tools()("read_doc", { documentId: PROBE_FILE }),
     sheets: () =>
       sheets.tools()("get_spreadsheet", { spreadsheetId: PROBE_FILE, fields: ["spreadsheetId"] }),
+    chat: () => chat.tools()("search_conversations", { pageSize: 1 }),
   };
   const probe = async (only?: readonly GoogleService[]) => {
-    const reached = hasDrive(store.read()) ? GOOGLE_MCP_SERVICES : (["gmail", "calendar"] as const);
+    const record = store.read();
+    if (!record) return;
     await Promise.allSettled(
-      reached
+      reachedBy(record)
+        // Chat's read takes a permission of its own, which the sign-in may lack beside Chat's others.
+        .filter((service) => service !== "chat" || record.scopes.includes(CHAT_PROBE_SCOPE))
         .filter((service) => !only || only.includes(service))
         .map((service) => probes[service]()),
     );
@@ -613,22 +646,30 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     };
   };
 
+  /** A client id starts with its project's number. */
+  const projectOf = (client: string) => /^(\d+)-/.exec(client)?.[1];
+  /** A Google Cloud page in the project of this account's own client, opened as `account`. */
+  const inOwnProject = (page: string, account: string | undefined) => {
+    const project = projectOf(clients.read()?.id ?? "");
+    const query = new URLSearchParams({
+      ...(project ? { project } : {}),
+      ...(account ? { authuser: account } : {}),
+    }).toString();
+    return query ? `${page}?${query}` : page;
+  };
+
   /** What the row says of Google's MCP refusals: the client's mark first, since it stops both services. */
   const mcpFact = (): IntegrationClientView["mcp"] => {
     const record = store.read();
     // Google's pages open as the sign-in's account, so a browser signed in to several opens its project.
     const account = record?.account;
     if ([...refusals.values()].some((refusal) => refusal.kind === "agent")) {
-      // A client id starts with its project's number, which opens the client in its own project.
       const own = clients.read()?.id;
-      const project = own ? /^(\d+)-/.exec(own)?.[1] : undefined;
       const page =
-        own && project ? `${GOOGLE_CLIENTS_PAGE}/${encodeURIComponent(own)}` : GOOGLE_CLIENTS_PAGE;
-      const query = new URLSearchParams({
-        ...(own && project ? { project } : {}),
-        ...(account ? { authuser: account } : {}),
-      }).toString();
-      return { refused: "agent", link: query ? `${page}?${query}` : page };
+        own && projectOf(own)
+          ? `${GOOGLE_CLIENTS_PAGE}/${encodeURIComponent(own)}`
+          : GOOGLE_CLIENTS_PAGE;
+      return { refused: "agent", link: inOwnProject(page, account) };
     }
     const off = GOOGLE_MCP_SERVICES.flatMap((service) => {
       const refusal = refusals.get(service);
@@ -645,13 +686,13 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       ...(older.length > 0 ? { services: older } : {}),
       off: services,
     };
-    // One page turns every refused service on, in the project Google named, with Drive, Docs and
-    // Sheets too while the sign-in lacks Drive's permission, since nothing has asked those yet:
-    // an older setup then makes one trip to Google rather than two.
+    // One page turns every refused service on, in the project Google named, with those the
+    // sign-in lacks the permission for too, since nothing has asked them yet: an older setup
+    // then makes one trip to Google rather than two.
     const project = new URL(first.link).searchParams.get("project") ?? undefined;
-    const unasked = hasDrive(record) ? [] : (["drive", "docs", "sheets"] as const);
+    const asked = reachedBy(record);
     const turnOn = GOOGLE_MCP_SERVICES.filter(
-      (service) => services.includes(service) || (unasked as readonly string[]).includes(service),
+      (service) => services.includes(service) || !asked.includes(service),
     );
     return { refused: "service", ...named, link: googleMcpEnablePage(turnOn, project, account) };
   };
@@ -670,13 +711,20 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     } catch (error) {
       if (error instanceof GoogleAsksToConfirm) {
         const { call, ...confirm } = error.confirm;
-        const effect = [...GMAIL_ACTIONS, ...CALENDAR_ACTIONS, ...DRIVE_WIDE_ACTIONS].find(
-          (spec) => spec.name === action,
-        )?.effect;
+        const effect = [
+          ...GMAIL_ACTIONS,
+          ...CALENDAR_ACTIONS,
+          ...DRIVE_WIDE_ACTIONS,
+          ...CHAT_ACTIONS,
+        ].find((spec) => spec.name === action)?.effect;
         const step = effect !== undefined && effect !== "reads" && !call.change;
         return {
           text: "",
-          confirm: { ...confirm, tool: call.tool, ...(step ? { step: call.tool } : {}) },
+          confirm: {
+            ...confirm,
+            tool: askedTool(action, call.tool),
+            ...(step ? { step: call.tool } : {}),
+          },
         };
       }
       if (error instanceof GoogleToolRefused)
@@ -691,10 +739,9 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
 
   /**
    * Forget this account's sign-in: here at once, then at Google and in
-   * Secrets. With no access key in memory, a renewal makes one to revoke
-   * with, under the same sign-in consent as every renewal. Google is told
-   * only when no other account keeps a sign-in on the same grant, which its
-   * revoke would end too.
+   * Secrets, which the next start finishes when it could not be done now
+   * (`EndingKeys`). Google is told only when no other account keeps a sign-in
+   * on the same grant, which its revoke would end too.
    */
   const forgetSignIn = (
     record: { key?: string; client?: string; account?: string } | undefined,
@@ -703,8 +750,13 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     /** Removing the connection: this account's own client goes too, after the revoke. */
     withClient = false,
   ) => {
-    const renewingAs = record ? renewingClient(record) : undefined;
     const own = withClient ? clients.read() : undefined;
+    const ending = shared.endings.begin({
+      ...(record?.key ? { key: record.key } : {}),
+      ...(renewToRevoke && record?.account ? { account: record.account } : {}),
+      ...(record?.client ? { client: record.client } : {}),
+      ...(own ? { own: { id: own.id, secret: own.secret } } : {}),
+    });
     store.remove();
     if (withClient) clients.remove();
     access = undefined;
@@ -713,31 +765,11 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     const earlier = moved?.present() ? moved.lastingKey() : undefined;
     const shares =
       record?.account !== undefined && shared.grantKept(record.account, record.client, self);
+    // Either may still put this sign-in's key in Secrets, which would outlive the forget.
+    const keeping = Promise.allSettled([renewing, moving]);
     return (async () => {
-      if (!shares) {
-        let bearer = token ?? earlier;
-        if (!bearer && record?.key && renewToRevoke && renewingAs) {
-          shared.register();
-          shared.forgetting.set(record.key, renewingAs);
-          const used = await options.keys
-            .use({
-              id: randomUUID(),
-              reason: "Infinitary tells Google to forget the Google sign-in you removed.",
-              broker: GOOGLE_BROKER,
-              input: { ref: record.key },
-            })
-            .catch(() => undefined);
-          const response = used?.result instanceof Response ? used.result : undefined;
-          const body = response?.ok
-            ? ((await response.json().catch(() => ({}))) as Record<string, unknown>)
-            : {};
-          bearer = issuedFrom(body, options.now())?.accessToken;
-          shared.forgetting.delete(record.key);
-        }
-        await shared.revoke(bearer);
-      }
-      if (record?.key) await options.keys.forgetHidden(record.key);
-      if (own && !shared.secretKept(own.secret, self)) await options.keys.forgetHidden(own.secret);
+      await keeping;
+      await shared.endings.end(ending, shares ? undefined : (token ?? earlier));
       try {
         moved?.remove();
       } catch {
@@ -770,9 +802,15 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
           value: secret,
         });
     if (!ref) throw new Error(SECRETS_LOCKED);
-    clients.write({ id, secret: ref });
-    if (earlier && earlier.secret !== ref && !shared.secretKept(earlier.secret, self))
-      await options.keys.forgetHidden(earlier.secret);
+    const begun = [...new Set([ref, earlier?.secret])].flatMap((kept) =>
+      kept ? [shared.endings.begin({ own: { id, secret: kept } })] : [],
+    );
+    try {
+      clients.write({ id, secret: ref });
+    } finally {
+      // Whichever of the two no account's client names now.
+      for (const one of begun) await shared.endings.end(one);
+    }
     // A sign-in made with the client just replaced can no longer renew: say so
     // now, as its next renewal would, so the row offers Sign in again.
     const signedIn = store.read();
@@ -780,12 +818,24 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     options.changed();
   };
 
+  const forgetClient = async () => {
+    const own = clients.read();
+    // The file goes last: it alone names the secret.
+    if (
+      own &&
+      !shared.secretKept(own.secret, self) &&
+      !(await options.keys.forgetHidden(own.secret))
+    )
+      throw new Error(SECRETS_LOCKED);
+    clients.remove();
+  };
+
   /**
    * Write `other`, a sign-in Google issued as another account, as this
    * account's own, with the client it was made with: the person's Add on
    * the offer that held it, into a new account's folder.
    */
-  const adopt = (other: GoogleOtherSignIn) => {
+  const adopt = async (other: GoogleOtherSignIn) => {
     if (other.own) clients.write({ id: other.own.id, secret: other.own.secret });
     access = { token: other.issued.accessToken, expiresAt: other.issued.expiresAt };
     store.write({
@@ -798,6 +848,7 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       ...(other.own ? { client: other.own.id } : {}),
       ...endOf(other.own, other.issued.endsAt),
     });
+    await shared.endings.end(other.trying);
   };
 
   /**
@@ -834,6 +885,8 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       label: KEY_LABEL,
       value: Buffer.from(issued.refreshToken, "utf8"),
     });
+    // Until the sign-in is this account's own, its key goes again however the app ends.
+    const trying = shared.endings.begin(key ? { key } : {});
     /**
      * Whether a revoke of this grant would end a sign-in an account keeps;
      * before Gmail says whose it is, any account's on the same client.
@@ -844,8 +897,10 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     // to forget the grant only when no earlier sign-in stands on it, since
     // forgetting it can end the earlier one's key too.
     const ended = async (account?: string): Promise<never> => {
-      if (!earlier && !grantStands(account)) await shared.revoke(issued.accessToken);
-      if (key) await options.keys.forgetHidden(key);
+      await shared.endings.end(
+        trying,
+        !earlier && !grantStands(account) ? issued.accessToken : undefined,
+      );
       throw new Error(m.integrationsSignInCancelled());
     };
     // A failure is final only once it takes the wait: then nothing ends the
@@ -855,8 +910,10 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     // on the same client, so Google is told to forget it only when none is.
     const forget = async (words: string): Promise<never> => {
       if (!settle()) return ended();
-      if (!shared.grantKept(undefined, own?.id, self)) await shared.revoke(issued.accessToken);
-      if (key) await options.keys.forgetHidden(key);
+      await shared.endings.end(
+        trying,
+        shared.grantKept(undefined, own?.id, self) ? undefined : issued.accessToken,
+      );
       // A failed sign-in leaves none, as a replaced key always did; nothing is renewed to revoke it.
       await forgetSignIn(earlier, undefined, false);
       options.changed();
@@ -898,19 +955,20 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
     if ("refuse" in decision) {
       // Another account keeps this account's sign-in: it stays, and so does the grant it stands on.
       if (!settle()) return ended(account);
-      if (!grantStands(account)) await shared.revoke(issued.accessToken);
-      await options.keys.forgetHidden(key);
+      await shared.endings.end(trying, grantStands(account) ? undefined : issued.accessToken);
       throw new Error(decision.refuse);
     }
     if ("other" in decision) {
       // Held for the person's answer; this account's own sign-in stays as it was.
       if (!settle()) return ended(account);
-      return { other: { account, key, issued, ...(own ? { own } : {}) } };
+      return { other: { account, key, trying, issued, ...(own ? { own } : {}) } };
     }
     waits.clear();
     await letGo();
     if (!settle()) return ended();
     access = { token: issued.accessToken, expiresAt: issued.expiresAt };
+    const replaced = shared.endings.begin(earlier?.key ? { key: earlier.key } : {});
+    const running = Promise.allSettled([renewing, moving]);
     store.write({
       account,
       scopes: issued.scopes,
@@ -928,7 +986,9 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       clients.write(keptClient);
     }
     // The sign-in this one replaces: its key goes, and an earlier version's file with it.
-    if (earlier?.key && earlier.key !== key) await options.keys.forgetHidden(earlier.key);
+    await shared.endings.end(trying);
+    await running;
+    await shared.endings.end(replaced);
     try {
       moved?.remove();
     } catch {
@@ -970,6 +1030,7 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
         ...(options.client ? { runClient: true as const } : {}),
         ...(record && mcp ? { mcp } : {}),
         ...(record && !hasDrive(record) ? { withoutDrive: true as const } : {}),
+        ...(record && !hasChat(record) ? { withoutChat: true as const } : {}),
       };
     },
     /** This account's row, when it is signed in. */
@@ -996,6 +1057,7 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       return record?.key === ref ? renewingClient(record) : undefined;
     },
     keepClient,
+    forgetClient,
     signIn,
     adopt,
     /** Everything the policy refuses, before a sign-in opens the browser. */
@@ -1045,6 +1107,8 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
       // A kept ask the captain clicks can outlive the sign-in it was asked under.
       if (DRIVE_WIDE_ACTIONS.some((spec) => spec.name === action) && !hasDrive(record))
         return { text: WITHOUT_DRIVE, refused: "refused" };
+      const withoutChat = chatUnavailable(action, record.scopes, input);
+      if (withoutChat) return { text: withoutChat, refused: "refused" };
       return answered(action, () => {
         // One run across every service the action calls, so a retry after Google's
         // question takes the answers of the calls that finished before it, wherever they went.
@@ -1060,6 +1124,13 @@ export function googleAccount(shared: GoogleShared, place: GoogleAccountFolder) 
           );
         if (DRIVE_ACTIONS.some((spec) => spec.name === action))
           return runDriveAction(drive.tools(run, caller), action, input);
+        if (CHAT_ACTIONS.some((spec) => spec.name === action))
+          return runChatAction(
+            chat.tools(run, caller),
+            action,
+            input,
+            inOwnProject(GOOGLE_CHAT_APP_PAGE, record.account),
+          );
         return CALENDAR_ACTIONS.some((spec) => spec.name === action)
           ? runCalendarAction(calendar.tools(run, caller), record.account, action, input)
           : runGmailAction(gmail.tools(run, caller), action, input, gmailFiles);

@@ -104,6 +104,14 @@ export function filedFacts(
   };
 }
 
+/**
+ * The consent cards a turn closed before the captain answered: the first
+ * mate hears of each as the turn ends, whatever still runs (outside #2906).
+ */
+export function consentsClosed(withdrawn: TurnActs["withdrawn"]): TurnActs["withdrawn"] {
+  return withdrawn.filter((card) => card.consent);
+}
+
 /** A turn's filings as its report's wake names them. */
 export function filedOnWake(filed: TurnActs["filed"]): WakeFiled[] {
   return filed.map(({ key, title, blocks, priority, program }) => ({
@@ -117,13 +125,14 @@ export function filedOnWake(filed: TurnActs["filed"]): WakeFiled[] {
 
 /**
  * Whether the program reads this report, which closes its part. Follow-ups it
- * filed wake the first mate and the program still reads its answer, unless
- * what they outranked holds the part open.
+ * filed and a consent card it closed wake the first mate and the program still
+ * reads its answer, unless what they outranked holds the part open.
  */
 function programReads(facts: ReportSortFacts, sort: ReportSortResult): boolean {
   return (
     facts.programPart === true &&
-    (sort.rule === "program-part" || (sort.rule === "filed-followups" && !sort.outranked))
+    ((sort.outranked ?? sort.rule) === "program-part" ||
+      (sort.rule === "filed-followups" && !sort.outranked))
   );
 }
 
@@ -229,20 +238,23 @@ export class ReportSorting {
   }
 
   /**
-   * Wakes the first mate for the filings they read from a report the app
-   * takes itself, which never reaches the sort. The wake names the task the
-   * report was for: its own closes with the report, and a wake naming a
-   * closed task goes with it.
+   * Wakes the first mate for what they read of a turn the sort never does:
+   * the filings beside a report the app takes itself, and a consent card
+   * closed in such a turn or in one that sorts no report (`report`
+   * undefined). Beside a report the wake names the task it was for: its own
+   * closes with the report, and a wake naming a closed task goes with it.
    */
-  wakeForFilings(
+  wakeUnsorted(
     task: Pick<TaskRuntime, "id" | "title" | "crewmate">,
-    report: string,
-    filed: TurnActs["filed"],
+    report: string | undefined,
+    { filed, withdrawn }: Pick<TurnActs, "filed" | "withdrawn">,
   ): void {
-    if (!filedFacts(filed).filedToRead) return;
+    const closed = consentsClosed(withdrawn);
+    if (!filedFacts(filed).filedToRead && closed.length === 0) return;
     const { tasks } = this.core.options;
     const own = tasks.get(task.id);
-    const about = own?.parentId ? tasks.get(own.parentId) : undefined;
+    if (report === undefined && (!own || TaskService.isClosed(own))) return;
+    const about = report !== undefined && own?.parentId ? tasks.get(own.parentId) : undefined;
     const { id, title } = about ?? task;
     this.core.hooks().notifyOp(
       {
@@ -250,9 +262,10 @@ export class ReportSorting {
           kind: "report",
           task: { id, title },
           crewmate: task.crewmate,
-          excerpt: capWithOverflow(report, "task-report"),
+          excerpt: report === undefined ? "" : capWithOverflow(report, "task-report"),
           filed: filedOnWake(filed),
-          filedOnly: true,
+          ...(report === undefined ? {} : { filedOnly: true }),
+          ...(closed.length > 0 ? { withdrawn: closed } : {}),
           cards: [],
         },
       },
@@ -589,7 +602,9 @@ export class ReportSorting {
         : parts.wake;
     this.recordSort(task.id, task.title, wake, sort.verdict, sort.reason, sort.rule, () => {
       if (sort.rule === "answer-up") this.core.options.inbox.recordOnce(task.id, ANSWER_UP_ONCE);
-      if (sort.wake) this.core.hooks().notifyOp(wake, "crewmate-report", task.id);
+      // A part the program reads closes next, and a wake that refs a closed task goes with it.
+      if (sort.wake)
+        this.core.hooks().notifyOp(wake, "crewmate-report", reads ? undefined : task.id);
     });
     if (reads) void this.core.crewPrograms.closeProgramPart(task.id);
   }
@@ -667,6 +682,7 @@ export class ReportSorting {
     return {
       ...witnesses,
       ...filedFacts(turn.filed),
+      consentClosed: consentsClosed(turn.withdrawn).length > 0,
       internalStep: record?.shape?.internal_step === true,
       finished: declared?.finished === true,
       answerHeard: this.core.options.inbox.woken(task.id, ANSWER_UP_ONCE),

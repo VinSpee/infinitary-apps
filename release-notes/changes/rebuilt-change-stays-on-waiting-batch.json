@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "rebuilt-change-stays-on-waiting-batch",
+      "kind": "fix",
+      "area": "projects",
+      "title": "The next batch no longer waits up to an hour on one change checked again and again",
+      "body": "After a batch merged, a waiting change that its crewmate had rebuilt could be checked against the next batch over and over, though it fit each time. The changes behind it were never checked, and the next batch could start up to an hour late without them. A change that fits now keeps its place, and the batch starts once every waiting change was checked.",
+      "noPicture": "The Batches panel looks the same; the next batch starts sooner and holds the changes that fit.",
+      "noDocsSite": "No docs site page described the delay, and what the pages say about the next batch stays true.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

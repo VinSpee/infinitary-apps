@@ -6,10 +6,19 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { asItStood, openAt, owedThen, readVersions } from "../scripts/intake/review/trial";
+import type { Objects } from "../scripts/intake/basics";
+import { MOST_RELATED, relatedText, relatedTo } from "../scripts/intake/review/related";
+import {
+  asItStood,
+  beforeReplaced,
+  openAt,
+  othersAt,
+  owedThen,
+  readVersions,
+} from "../scripts/intake/review/trial";
 import type { GitHubReader } from "../scripts/intake/shadow/github.mjs";
 import { HEAD } from "./helpers/outsideReview";
-import { AUTHOR, MAINTAINER } from "./helpers/turnWorld";
+import { AUTHOR, CREWMATE_LINE, MAINTAINER } from "./helpers/turnWorld";
 
 const MOMENT = Date.parse("2026-12-20T15:00:00Z");
 /** GitHub's time `minutes` after the moment, before it when negative. */
@@ -92,6 +101,7 @@ function world() {
     "/{repo}/issues/40": state.issues[40],
     "/{repo}/issues/70": state.issues[70],
     "/{repo}/pulls?state=all&per_page=100": [state.pull],
+    [`/{repo}/commits/${HEAD}`]: { author: AUTHOR },
   });
   const read = async (path: string) => {
     const found = paths()[path];
@@ -236,10 +246,241 @@ describe("a trial over past versions", () => {
       const happened = acts.filter((_, index) => chosen & (1 << index));
       for (const [, act] of happened) act(now.state);
       const got = await seen(now);
-      // The other pull requests' titles are GitHub's newest, the one word a trial cannot date cheaply.
-      got.open = got.open.map((each) => ({ ...each, title: untouched.open[0]!.title }));
+      // The other pull requests' titles are GitHub's newest, the one word a trial cannot date cheaply,
+      // and `othersAt` takes each one's version then from its version now, as the next test shows.
+      const { title, head } = untouched.open[0]!;
+      got.open = got.open.map((each) => ({ ...each, title, head }));
       if (JSON.stringify(got) !== JSON.stringify(untouched))
         expect(got, happened.map(([name]) => name).join(", ")).toEqual(untouched);
+    }
+  }, 60_000);
+
+  // Another pull request for the same issue, whose words, answers and code a reader may open.
+  it("shows another pull request as it stood, whatever happened to it since, in every combination", async () => {
+    const [BASE, THEN, OF_MAIN] = ["a", "d", "9"].map((letter) => letter.repeat(40)) as [
+      string,
+      string,
+      string,
+    ];
+    /** Git's commits by when each was made: one of `main`'s was made before the moment and merged since. */
+    const history = () => {
+      const commits = new Map([
+        [BASE, { minutes: -100, parents: [] as string[] }],
+        [THEN, { minutes: -50, parents: [BASE] }],
+        [OF_MAIN, { minutes: -5, parents: [BASE] }],
+      ]);
+      const commit = (minutes: number, ...parents: string[]) => {
+        const sha = String(commits.size).padStart(40, "e");
+        commits.set(sha, { minutes, parents });
+        return sha;
+      };
+      /** What a commit holds: itself and all before it, or its own line alone. */
+      const held = (sha: string, along = Number.POSITIVE_INFINITY): string[] => [
+        sha,
+        ...commits
+          .get(sha)!
+          .parents.slice(0, along)
+          .flatMap((each) => held(each, along)),
+      ];
+      return { commits, commit, held, main: OF_MAIN };
+    };
+    /** Git's answers over those commits. */
+    const objectsOf = (git: ReturnType<typeof history>) =>
+      ({
+        read: async (command: string, ...args: string[]) => {
+          if (command === "rev-list" && args[0] === "-1") {
+            const before = Date.parse(args[1]!.replace("--before=", ""));
+            const along = args.includes("--first-parent") ? 1 : undefined;
+            const without = new Set(args.includes("^HEAD") ? git.held(git.main) : []);
+            const made = (sha: string) => MOMENT + git.commits.get(sha)!.minutes * 60_000;
+            return (
+              git
+                .held(args.find((arg) => git.commits.has(arg))!, along)
+                .filter((sha) => !without.has(sha) && made(sha) <= before)
+                .toSorted((one, two) => made(two) - made(one))[0] ?? ""
+            );
+          }
+          if (command === "rev-list") return "3";
+          if (command === "merge-base") return BASE;
+          if (args.includes("diff"))
+            return `@@ -1 +1 @@\n-export const WAIT = 60;\n+export const WAIT = ${args.find((arg) => arg !== BASE && git.commits.has(arg))};\n`;
+          return "";
+        },
+        // A commit on main's own line changes nothing beside main.
+        changes: async (_: string, head: string) =>
+          git.held(git.main, 1).includes(head)
+            ? []
+            : [
+                {
+                  path: "src/core/reader.ts",
+                  mode: "100644",
+                  oid: `1${head.slice(1)}`,
+                  status: "M",
+                },
+              ],
+        files: async () => [{ path: "src/core/reader.ts", mode: "100644", oid: "2".repeat(40) }],
+        fetch: async () => undefined,
+        blobs: async (oids: string[]) => new Map(oids.map((oid) => [oid, Buffer.from("text\n")])),
+      }) as unknown as Objects;
+    /** GitHub's event on an issue that a pull request names. */
+    const naming = (number: number, minutes: number) => {
+      const repository = { full_name: "infinitary-labs/infinitary-apps" };
+      const source = { issue: { number, pull_request: {}, repository } };
+      return { event: "cross-referenced", created_at: at(minutes), source } as Event;
+    };
+    /** One closed before the moment, which shares no code: the first to go when newer ones crowd in. */
+    const closed = { state: "closed", created_at: at(-80), closed_at: at(-70) };
+    const start = () => {
+      const { state } = world();
+      const other = {
+        pull: {
+          number: 60,
+          node_id: "P60",
+          user: AUTHOR,
+          title: "fix: end an idle reader",
+          body: "Closes #40 too",
+          state: "open",
+          merged_at: null as string | null,
+          created_at: at(-60),
+          closed_at: null as string | null,
+          head: { sha: THEN },
+        },
+        comments: [
+          state.comment(
+            601,
+            -30,
+            MAINTAINER,
+            `${CREWMATE_LINE}\n\nThe order of lines stays as it is.`,
+          ),
+        ],
+        events: [] as Event[],
+        /** What names issue 40. */
+        named: [naming(60, -60), naming(55, -80)],
+        listed: [60],
+        git: history(),
+        /** The pushes that replaced its commits. */
+        replaced: [] as { at: number; before: string }[],
+      };
+      return { state, other };
+    };
+    type Other = ReturnType<typeof start>;
+    const MAIN_FIRST = "main merged into it, as the first of the two";
+    const SINCE_THEN: Record<string, (now: Other) => void> = {
+      "a push": ({ other: { git, pull } }) => {
+        pull.head.sha = git.commit(2, pull.head.sha);
+      },
+      "a rebase": ({ other: { git, pull, replaced } }) => {
+        replaced.push({ at: MOMENT + 9 * 60_000, before: pull.head.sha });
+        pull.head.sha = git.commit(9, git.main);
+      },
+      "main merged into it": ({ other: { git, pull } }) => {
+        pull.head.sha = git.commit(10, pull.head.sha, git.main);
+      },
+      [MAIN_FIRST]: ({ other: { git, pull } }) => {
+        pull.head.sha = git.commit(11, git.main, pull.head.sha);
+      },
+      "a later rebase": ({ other: { git, pull, replaced } }) => {
+        replaced.push({ at: MOMENT + 12 * 60_000, before: pull.head.sha });
+        pull.head.sha = git.commit(12, git.main);
+      },
+      "the crew's answer": ({ state, other }) =>
+        void other.comments.push(
+          state.comment(602, 3, MAINTAINER, `${CREWMATE_LINE}\n\nMerged, thank you.`),
+        ),
+      "an answer's edit": ({ state, other }) =>
+        edit(state, other.comments[0]!, `${CREWMATE_LINE}\n\nTake the new order.`),
+      "its description's edit": ({ state, other }) => edit(state, other.pull, "Replaced by #50"),
+      "a new title": ({ other }) => {
+        other.events.push({
+          event: "renamed",
+          created_at: at(6),
+          rename: { from: other.pull.title, to: "fix: done in #50" },
+        });
+        other.pull.title = "fix: done in #50";
+      },
+      "its merge": ({ other }) => {
+        other.git.main = other.git.commit(20, other.git.main, other.pull.head.sha);
+        Object.assign(other.pull, { state: "closed", merged_at: at(20), closed_at: at(20) });
+        other.events.push({ event: "closed", created_at: at(20) });
+      },
+      // As many as a reading gets, so that one alone would push the older one out.
+      "new pull requests for the same issue": ({ other }) => {
+        for (let number = 70; number < 70 + MOST_RELATED; number++) {
+          other.listed.push(number);
+          other.named.push(naming(number, 4));
+        }
+      },
+    };
+    const files = async ({ state, other }: Other) => {
+      const paths: Record<string, unknown> = {
+        "/{repo}/pulls/60": other.pull,
+        "/{repo}/issues/60/comments?per_page=100": other.comments,
+        "/{repo}/issues/60/timeline?per_page=100": other.events,
+        "/{repo}/issues/40/timeline?per_page=100": other.named,
+        [`/{repo}/collaborators/${MAINTAINER.login}/permission`]: { permission: "admin" },
+      };
+      const since = { state: "open", created_at: at(4), closed_at: null, head: { sha: THEN } };
+      for (const number of [55, ...other.listed.filter((each) => each !== 60)]) {
+        const dates = number === 55 ? { ...closed, head: { sha: THEN } } : since;
+        const text = { number, node_id: `P${number}`, title: `fix: ${number}`, body: "" };
+        paths[`/{repo}/pulls/${number}`] = { ...other.pull, merged_at: null, ...text, ...dates };
+        paths[`/{repo}/issues/${number}/comments?per_page=100`] = [];
+        paths[`/{repo}/issues/${number}/timeline?per_page=100`] =
+          number === 55 ? [{ event: "closed", created_at: closed.closed_at }] : [];
+      }
+      const read = async (path: string) => {
+        if (paths[path]) return structuredClone(paths[path]) as never;
+        throw Object.assign(new Error(path), { status: 404 });
+      };
+      const gh = { calls: 0, read, readAll: read } as GitHubReader;
+      const edits = async (id: string) => state.edits[id] ?? [];
+      const replaced = async () => new Map([[60, other.replaced]]);
+      const listed = other.listed.map((number) =>
+        number === 60 ? other.pull : { ...other.pull, number, created_at: at(4) },
+      );
+      const open = await beforeReplaced(replaced, openAt(listed, MOMENT), MOMENT);
+      const related = await relatedTo({
+        gh: asItStood(gh, edits, version),
+        objects: objectsOf(other.git),
+        main: BASE,
+        project: "infinitary-labs/infinitary-apps",
+        number: 50,
+        // A reply can hold a number that no pull request had yet.
+        named: [70],
+        issues: [40],
+        paths: ["src/core/reader.ts"],
+        others: othersAt({ gh, edits, replaced, objects: objectsOf(other.git), open, at: MOMENT }),
+        crewmateLine: CREWMATE_LINE,
+      });
+      return related.map((each) => relatedText(each, "f00d")).join("\n");
+    };
+    const untouched = await files(start());
+    for (const held of [
+      "Pull request #60, open.",
+      "Pull request #55, closed.",
+      "it names #40 too",
+      "it changes 1 of the same code files",
+      "fix: end an idle reader",
+      "Closes #40 too",
+      "The order of lines stays as it is.",
+      `+1| export const WAIT = ${THEN};`,
+    ])
+      expect(untouched).toContain(held);
+    /** The same words and answers, with none of its code: what a reader gets when git lost its line. */
+    const codeless = untouched
+      .replace(", and it changes 1 of the same code files", "")
+      .replace(/--- f00d files both change\n.*?--- f00d end\n\n/s, "")
+      .replace(/--- f00d change\n.*?--- f00d end/s, "Not shown: it changes nothing.");
+    const acts = Object.entries(SINCE_THEN);
+    for (let chosen = 1; chosen < 2 ** acts.length; chosen++) {
+      const now = start();
+      const happened = acts.filter((_, index) => chosen & (1 << index));
+      for (const [, act] of happened) act(now);
+      // Once main holds such a branch whole, git no longer tells its line from main's.
+      const names = happened.map(([name]) => name);
+      const lost =
+        names.includes(MAIN_FIRST) && names.includes("its merge") && !now.other.replaced.length;
+      expect(await files(now), names.join(", ")).toBe(lost ? codeless : untouched);
     }
   }, 60_000);
 
@@ -247,6 +488,8 @@ describe("a trial over past versions", () => {
     const { gh, state } = world();
     edit(state, state.pull, "Later words");
     const then = asItStood(gh, async () => [{ at: MOMENT - 1, text: null as never }], version);
+    // GitHub never dates which account a commit is linked to; a branch's name would read today's main.
+    expect(await then.read(`/{repo}/commits/${HEAD}`)).toEqual({ author: AUTHOR });
     await expect(then.read("/{repo}/commits/main")).rejects.toThrow("does not read");
     await expect(then.readAll("/{repo}/issues/50/events?per_page=100")).rejects.toThrow(
       "does not read",

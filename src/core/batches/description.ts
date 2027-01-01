@@ -42,6 +42,9 @@ export const BATCH_DESCRIPTION_WORDS = {
   outside: (changes: readonly string[]) =>
     `${changes.length === 1 ? `${changes[0]} comes` : `${changes.join(", ")} come`} from outside this project and ${changes.length === 1 ? "goes" : "go"} in with ${changes.length === 1 ? "its author's" : "their authors'"} own commits unchanged, under a merge commit, so ${changes.length === 1 ? "it reads" : "they read"} merged once this pull request merges.`,
   // i18n-exempt: written where the project lives, in the project's own language like the stories beside it
+  projectBranch: (changes: readonly string[]) =>
+    `${changes.length === 1 ? `${changes[0]} is a pull request` : `${changes.join(", ")} are pull requests`} on ${changes.length === 1 ? "a branch" : "branches"} of this project and ${changes.length === 1 ? "goes in with its" : "go in with their"} commits unchanged, under a merge commit${changes.length === 1 ? "" : " each"}, so ${changes.length === 1 ? "it reads" : "they read"} merged once this pull request merges.`,
+  // i18n-exempt: written where the project lives, in the project's own language like the stories beside it
   generatedKept: (changes: readonly { title: string; files: readonly string[] }[]) =>
     `${changes
       .map(
@@ -79,8 +82,8 @@ export function batchDescription(
   /** The title of a held batch's fix its early run carries last, not approved yet (`repairSet.fixes[].trial`). */
   fix?: string,
   /**
-   * The sentences after the list: the outside pull requests the batch carries
-   * (`BATCH_DESCRIPTION_WORDS.outside`) and the generated files it kept (`generatedKept`).
+   * The sentences after the list: the reviewed pull requests the batch carries
+   * (`BATCH_DESCRIPTION_WORDS.outside` and `.projectBranch`) and the generated files it kept (`generatedKept`).
    */
   notes: readonly string[] = [],
 ): BatchDescription {

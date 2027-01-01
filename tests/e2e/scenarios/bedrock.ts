@@ -159,11 +159,13 @@ child.on('exit', code => process.exit(code ?? 1));
       AWS_BEARER_TOKEN_BEDROCK: "disposable-ambient",
     },
     setManaged,
+    witness,
+    /** Each launch whose line is whole: a poll can read while the stand-in writes one. */
     launches: () =>
       existsSync(witness)
         ? readFileSync(witness, "utf8")
-            .trim()
             .split("\n")
+            .slice(0, -1)
             .map((line) => JSON.parse(line) as string[])
         : [],
   };

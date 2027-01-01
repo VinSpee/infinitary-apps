@@ -54,13 +54,14 @@ import kotlinx.coroutines.launch
  * Settings → Community on the phone, the iPhone's `PhoneCommunityView` (docs/android/community.md): a switch between Find,
  * what people share, Added, what this person took, and Mine, what they made, each kind its own section with its rows'
  * presses, and the project's pages under Find. A shared item opens on its own page ([CommunityItemPage]). `press` sends a row's press, whose card its owner shows on Home, and `open` opens an
- * item, which takes this page away before the item's files are read. `changes`
+ * item, which takes this page away before the item's files are read. `openTask` leaves for the record of the task a
+ * change in Mine names. `changes`
  * is off while this phone may only read or its computer is out of reach.
  */
 @Composable
 internal fun CommunityPage(
     page: PhoneCommunityPage, community: PhoneCommunity, changes: Boolean, open: (PhoneCommunityPage.Open) -> Unit,
-    press: (PhoneCommunityPage.Press, String) -> Unit,
+    openTask: (String) -> Unit, press: (PhoneCommunityPage.Press, String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val palette = LocalPalette.current
@@ -98,7 +99,7 @@ internal fun CommunityPage(
         }
         page.none?.let { NoteLine(it, tag = "community-none") }
         for (section in page.sections) CommunitySection(
-            section, community, enabled = { changes && it !in pressing }, open = open,
+            section, community, enabled = { changes && it !in pressing }, open = open, openTask = openTask,
             press = { one, row -> if (one.ask != null) asking = row to one else press(one, row) },
         ) { scope.launch { community.more(section) } }
         page.links?.let { CommunityLinks(it) }
@@ -150,7 +151,7 @@ private fun OrderMenu(order: PhoneCommunityPage.Choices, choose: (String) -> Uni
 @Composable
 private fun CommunitySection(
     section: PhoneCommunityPage.Section, community: PhoneCommunity, enabled: (String) -> Boolean, open: (PhoneCommunityPage.Open) -> Unit,
-    press: (PhoneCommunityPage.Press, String) -> Unit, more: () -> Unit,
+    openTask: (String) -> Unit, press: (PhoneCommunityPage.Press, String) -> Unit, more: () -> Unit,
 ) {
     val palette = LocalPalette.current
     Column(Modifier.testTag("community-section-${section.id}"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
@@ -167,8 +168,8 @@ private fun CommunitySection(
                 ) { press(one, row.id) }
             }
             // One short button stands beside the row's words. Two, or Mine's long Share new version, would squeeze them, so
-            // they go under, and Mine's Share with them to keep its rows alike.
-            val beside = row.presses.size == 1 && row.presses[0].kind != "share"
+            // they go under, and Mine's others with them to keep its rows alike.
+            val beside = row.presses.size == 1 && row.copy == null && row.presses[0].kind !in setOf("share", "bring")
             CommunityRow(
                 row.name, row.lines, "community-item-${row.id}", open = row.open?.let { { open(it) } },
                 below = {
@@ -178,7 +179,9 @@ private fun CommunitySection(
                             horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3),
                         ) { for (fact in facts) Text(fact, style = PhoneFonts.caption, color = palette.secondary) }
                     }
+                    row.copy?.let { CommunityCopy(row, it, enabled(row.id), openTask) { one -> press(one, row.id) } }
                     ErrorLine(row)
+                    row.pick?.let { CommunityPicker(row, it, enabled(row.id)) { one -> press(one, row.id) } }
                     if (!beside && row.presses.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) { Presses() }
                 },
             ) {

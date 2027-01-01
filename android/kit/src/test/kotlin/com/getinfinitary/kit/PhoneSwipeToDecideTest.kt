@@ -343,23 +343,28 @@ class PhoneSwipeToDecideTest {
 
     /**
      * Formal verification, bounded check of INF-9611's second rule: "a held choice is sent at most once, and never after
-     * Undo, after its card changed or closed, or after the phone lost its computer". Every sequence of five events from
-     * nine - a new hold, Undo, the hold's own timer, an older hold's timer, a flush (leaving the app, the next throw or a
-     * button), only the checks line rewritten, the card changing, the card closing, reach lost: 9^5 = 59,049 sequences.
+     * Undo, after its card changed or closed, or after the phone lost its computer", and a
+     * choice leaves the hold only by one of those endings, which names it. Every sequence of five events from ten - a new
+     * hold, a second press on the card held, Undo, the hold's own timer, an older hold's timer, a flush (leaving the app, the next throw or a
+     * button), only the checks line rewritten, the card changing, the card closing, reach lost: 10^5 = 100,000 sequences.
      */
     @Test fun aHeldChoiceGoesAtMostOnceAndNeverAfterItWasTakenBack() {
         class Tracker { var sent = 0; var undone = false; var changed = false; var lost = false }
-        val events = listOf("hold", "undo", "timer", "stale-timer", "flush", "strip", "changed", "closed", "lost")
-        val total = 59_049
+        val events = listOf("hold", "same", "undo", "timer", "stale-timer", "flush", "strip", "changed", "closed", "lost")
+        val total = 100_000
         for (code in 0 until total) {
-            val path = generateSequence(code) { it / 9 }.take(5).map { events[it % 9] }.toList()
+            val path = generateSequence(code) { it / 10 }.take(5).map { events[it % 10] }.toList()
             val hold = PhoneSwipeHold<String>()
             val trackers = mutableMapOf<Long, Tracker>()
             var current: Long? = null
             var stale: Long? = null
             var made = 0
             for ((at, event) in path.withIndex()) {
+                val held = hold.current
                 val effect = when (event) {
+                    // A second press on the card whose choice waits: nothing goes, and the first keeps its place and its time.
+                    "same" -> if (held == null) PhoneSwipeHold.Effect.None else hold.hold(held.version, "Hold", "second").second
+                        .also { assertEquals("a second press on the waiting card changes nothing", held to PhoneSwipeHold.Effect.None, hold.current to it) }
                     "hold" -> {
                         made++
                         val (token, effect) = hold.hold(PhoneSwipeCardVersion("c-$made", "o-1", face = "o-1"), "Merge", "c-$made")
@@ -367,15 +372,13 @@ class PhoneSwipeToDecideTest {
                     }
                     "undo" -> { hold.current?.let { trackers.getValue(it.token).undone = true }; hold.undo() }
                     "timer" -> current?.let { hold.timerFired(it) } ?: PhoneSwipeHold.Effect.None
-                    "stale-timer" -> stale?.let { hold.timerFired(it) } ?: PhoneSwipeHold.Effect.None
+                    "stale-timer" -> (stale?.let { hold.timerFired(it) } ?: PhoneSwipeHold.Effect.None)
+                        .also { assertEquals("an older choice's timer changes nothing", held to PhoneSwipeHold.Effect.None, hold.current to it) }
                     "flush" -> hold.flush()
                     // The same card read again, as after the computer rewrote only its fact strip.
-                    "strip" -> {
-                        val held = hold.current
+                    "strip" ->
                         hold.stackChanged(listOfNotNull(held?.version)).also { assertEquals("a strip rewrite leaves the choice held", held, hold.current) }
-                    }
                     "changed" -> {
-                        val held = hold.current
                         if (held == null) hold.stackChanged(emptyList()) else {
                             trackers.getValue(held.token).changed = true
                             hold.stackChanged(listOf(held.version.copy(offerId = "o-2", face = "o-2")))
@@ -384,6 +387,13 @@ class PhoneSwipeToDecideTest {
                     "closed" -> { hold.current?.let { trackers.getValue(it.token).changed = true }; hold.stackChanged(emptyList()) }
                     else -> { hold.current?.let { trackers.getValue(it.token).lost = true }; hold.reachChanged(canChange = false) }
                 }
+                val ended = when (effect) {
+                    PhoneSwipeHold.Effect.None -> null
+                    is PhoneSwipeHold.Effect.Send -> effect.entry.token
+                    is PhoneSwipeHold.Effect.Undone -> effect.entry.token
+                    is PhoneSwipeHold.Effect.Dropped -> effect.entry.token
+                }
+                assertEquals("$event ends the choice it takes from the hold, and no other", held?.token?.takeIf { it != hold.current?.token }, ended)
                 if (effect is PhoneSwipeHold.Effect.Send) {
                     val record = trackers.getValue(effect.entry.token)
                     record.sent++

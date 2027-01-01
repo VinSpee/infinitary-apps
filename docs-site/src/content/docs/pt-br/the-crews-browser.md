@@ -138,6 +138,7 @@ O cartão some, o tripulante continua, e as palavras que ficaram no campo do car
 
 Quando um tripulante pede que você faça login ou crie uma conta, aquilo em que você fez login fica no perfil de navegador desse computador.
 O login vale para o site inteiro, então um login feito na página de login separada de example.com também serve para as outras páginas dele, como developer.example.com.
+Em uma página local, como localhost:5173, um login mantido só funciona na porta exata para a qual você o manteve, então um app local que muda de porta precisa de um novo login.
 Quando você aperta **Devolver o controle**, uma pergunta acima da página pede o que as próximas tarefas podem fazer, como “Seu login em example.com é mantido por este computador. Próximas tarefas:”:
 
 - **Usar sem perguntar** vem primeiro e já vem escolhido para um site novo.
@@ -150,7 +151,7 @@ Uma regra vale para as tarefas de todos os projetos nesse computador.
 Um navegador que usa um site com login feito abre com login só esse site e as páginas de login pelas quais ele passou; qualquer outro site abre sem login.
 Uma tarefa mantém os sites com login que pode usar quando o navegador dela para sozinho ou o app reinicia, até você apertar **Parar o navegador** ou a tarefa ser encerrada.
 Quando você faz login por qualquer outro motivo, como depois de apertar **Assumir o controle** por conta própria, o login normalmente dura só até esse navegador parar.
-A linha abaixo da página diz qual é o caso, como “temporário · guarda o que você fez login até parar”.
+A linha abaixo da página diz qual é o caso, como “temporário guarda o que você fez login até parar”.
 
 Cada computador guarda os próprios logins, e nenhum é copiado para outro computador ou para um arquivo.
 Eles ficam no perfil de navegador desse computador, não no armazenamento protegido, então são tão seguros quanto o login e o disco desse computador.

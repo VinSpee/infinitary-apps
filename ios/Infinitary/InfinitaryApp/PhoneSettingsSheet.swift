@@ -18,6 +18,8 @@ struct PhoneSettingsSheet: View {
     let leave: (ReadOnlySession) -> Void
     let forget: (String) -> Void
     let add: (PhoneAddWay) -> Void
+    /// Opens a task's record once this sheet is away.
+    let openTask: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(PhoneSecrets.self) private var secrets: PhoneSecrets?
     @Environment(PhoneAppearance.self) private var appearance: PhoneAppearance?
@@ -167,7 +169,8 @@ struct PhoneSettingsSheet: View {
         if let section {
             if section == .community {
                 if let community = settings?.community, let page = community.page {
-                    PhoneCommunityView(page: page, community: community, raised: { card in session.raisedCardID = card; dismiss() }, back: back)
+                    PhoneCommunityView(page: page, community: community, raised: { card in session.raisedCardID = card; dismiss() },
+                                       openTask: { id in openTask(id); dismiss() }, back: back)
                 }
             } else if section.live == nil {
                 page { own(section) }
@@ -201,7 +204,7 @@ struct PhoneSettingsSheet: View {
         case .about:
             VStack(alignment: .leading, spacing: PhoneTheme.space2) {
                 Text("Infinitary").font(PhoneFont.headline)
-                Text(PhoneMessages.phoneSettingsVersion(version: Self.version)).font(PhoneFont.data).foregroundStyle(PhoneTheme.muted)
+                Text(PhoneMessages.phoneSettingsVersion(version: Self.version)).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                     .accessibilityIdentifier("app-version")
                 if let privacy = URL(string: PhoneContract.privacyPolicyPage),
                    let store = URL(string: PhoneContract.appStorePage) {
@@ -592,13 +595,14 @@ struct PhoneSettingsSheet: View {
     }
 
     /// Group crew animation is this device's own choice (docs/ios.md, "Grouping the crew"), shown as the computer
-    /// shows its own: once the computer answers its grouping and two projects of the person's own are on its board, or
-    /// a second computer runs work, or the choice is other than By computer. Tab reaches it; the arrows move the choice.
+    /// shows its own: once the computer answers its grouping, when `PhoneCrewGrouping.offered`. Tab reaches it; the
+    /// arrows move the choice.
     private var groupingShown: Bool {
         guard session.homeGroupsCrew, let appearance else { return false }
         let drawn = PhoneCrewGrouping.drawn(saved: appearance.crewGrouping, heard: session.crewGrouping, homeGroupsCrew: true)
-        return drawn != "computer" || !session.computers.isEmpty
-            || (session.board?.projects.filter { $0.archived != true && !PhoneCrewGroups.builtIn($0) }.count ?? 0) >= 2
+        let own = session.board?.projects.filter { $0.archived != true && !PhoneCrewGroups.builtIn($0) } ?? []
+        return PhoneCrewGrouping.offered(drawn: drawn, ownProjects: own.count, otherComputers: !session.computers.isEmpty,
+                                         tasks: session.board?.tasks ?? [])
     }
 
     private static var groupingChoices: [PhoneChoice] {

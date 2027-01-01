@@ -1,6 +1,9 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
+import { sandboxWords } from "@shared/sandboxWords";
 import { PINNED_MARK_LABEL } from "@shared/taskPin";
 import { taskStatusLabel } from "@shared/taskPresentation";
+import type { TaskView } from "@shared/tasks";
 import { PinGlyph } from "../../design/core/PinGlyph";
 import { TaskFactRows } from "../../design/core/TaskFacts";
 import { TaskStatusMark } from "../../design/core/TaskStatusMark";
@@ -42,10 +45,9 @@ export function CrewSummary({ taskId, facts }: { taskId: string; facts: CrewFact
   const blocked = dependencies
     ? dependencies.flatMap((wait) => wait.taskKeys ?? [])
     : facts.task.blockedBy;
-  // Where another computer runs it, after the project, as its Tasks row says it.
-  const project = [useProjectName(facts.task.projectId), facts.task.place?.where]
+  const project = [useProjectName(facts.task.projectId), whereWords(facts.task)]
     .filter(Boolean)
-    .join(" · ");
+    .join(FACT_GAP);
   return (
     <div className="fm-crew-summary" data-crew-summary={taskId} role="status">
       <div className="head">
@@ -90,6 +92,10 @@ export function CrewSummary({ taskId, facts }: { taskId: string; facts: CrewFact
     </div>
   );
 }
+
+/** Where a task runs when not on the first mate's computer itself, as said after its project. */
+const whereWords = (task: TaskView): string | undefined =>
+  task.place?.where ?? sandboxWords(task.sandbox);
 
 /** The tags a task carries, under its project (docs/task-tags.md); none, no line. */
 function SummaryTags({ names }: { names: readonly string[] }) {
@@ -165,7 +171,7 @@ function PartOf({ parentId }: { parentId: string }) {
  * How far a program has got, on its ring's summary (INF-1037): the stage
  * draws only its running parts, so the ring counts every part by state,
  * shows the share of each on one bar, and names each running part by its
- * key with the computer it runs on, as a Tasks row says it.
+ * key with the computer or cloud sandbox it runs in.
  */
 function ProgramParts({ programId }: { programId: string }) {
   const { finished, running, waiting } = programProgress(useBoardTasks(), programId);
@@ -196,7 +202,7 @@ function ProgramParts({ programId }: { programId: string }) {
                 <TaskKey look="quiet" onRest={() => {}} onOpen={() => void openTaskFromKey(part)}>
                   {part.key}
                 </TaskKey>
-                {part.place?.where && <span className="where"> {part.place.where}</span>}
+                {whereWords(part) && <span className="where"> {whereWords(part)}</span>}
               </span>
             ))}
           </div>

@@ -938,6 +938,23 @@ describe("the slot's head moves with the change it names (INF-1884 R2)", () => {
   });
 });
 
+// Outside issue #3169: the host's page shows the outside pass, so the crew is told why it counts
+// for nothing (docs/forge.md, "An outside service's pass on GitLab").
+it("names an outside service's pass the reading left out, and only then", async () => {
+  const { tasks, repos, service, forge } = setup();
+  await insertDirectPrTask(tasks, repos);
+  const name = "pipeline #402 (branch, from an outside service)";
+  forge.states = [];
+  const read = forge.checks.bind(forge);
+  let outsideOnly: string[] | undefined = [name];
+  forge.checks = async (...args) => ({ ...(await read(...args)), outsideOnly });
+  const answer = await service.checkTool.checkForCrew("ab12cd34");
+  expect(answer).toContain("no checks reported on the head SHA");
+  expect(answer).toContain(`Not counted: ${name} passed`);
+  outsideOnly = undefined;
+  expect(await service.checkTool.checkForCrew("ab12cd34")).not.toContain("Not counted");
+});
+
 // INF-2114, the captain's checked improvement: "A project with no checks is a
 // recorded fact: its card offers Merge now, nothing watches for two hours".
 // The crewmate records it once with its evidence; a later change in the
@@ -1160,7 +1177,7 @@ describe("a neutral check by each host's own rule (INF-4552)", () => {
     const delivery = tasks.get("ab12cd34")?.delivery;
     expect(checkSnapshotSummary(delivery!.checks!)).toMatchObject({
       overall: "green",
-      words: "8 passed · 1 neutral",
+      words: "8 passed\u20031 neutral",
     });
     expect((await service.merges.merge("ab12cd34")).ok).toBe(true);
     expect(fake.calls.filter((call) => call.startsWith("putIn"))).toHaveLength(1);
@@ -1184,7 +1201,7 @@ describe("a neutral check by each host's own rule (INF-4552)", () => {
     expect(delivery?.ciWatch).toBeUndefined();
     expect(checkSnapshotSummary(delivery!.checks!)).toMatchObject({
       overall: "pending",
-      words: "1 passed · 1 waiting to be started",
+      words: "1 passed\u20031 waiting to be started",
     });
     expect(service.checks.reading("ab12cd34")?.overall).toBe("pending");
 

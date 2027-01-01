@@ -49,10 +49,10 @@ const DESCRIPTION =
   "This task's stops: how to stop each machine, simulator, container or server you started that outlives the command that started it. The app runs them, newest first, when the task closes. And its keeps: each job the captain asked to keep running after the task closes.";
 
 const HELP = [
-  `Run \`${STOPS_COMMAND} add --label "<what it stops>" '<command that stops it>'\` in the same command that starts it; quote the command so the shell keeps it whole`,
+  `Run \`${STOPS_COMMAND} add --label '<what it stops>' '<command that stops it>'\` in the same command that starts it; quote the command so the shell keeps it whole`,
   "A stop deletes what this task created and only stops what it borrowed",
   `Before waiting on the captain, stop what rework will not need: run its stop yourself, then \`${STOPS_COMMAND} drop <id>\``,
-  `For a job the captain asked to keep running, run \`${STOPS_COMMAND} keep --label "<the job>" --check '<command that checks it runs>' '<command that removes it>'\` before you set it up, and keep its files in the kept folder it answers`,
+  `For a job the captain asked to keep running, run \`${STOPS_COMMAND} keep --label '<the job>' --check '<command that checks it runs>' '<command that removes it>'\` before you set it up, and keep its files in the kept folder it answers`,
 ];
 
 const KEEP_HELP = [
@@ -154,7 +154,7 @@ export function stopsAxi(
         },
       },
       add: {
-        usage: `add --label "<what it stops>" '<command that stops it>'`,
+        usage: `add --label '<what it stops>' '<command that stops it>'`,
         description: `Register a stop. It runs once, in the folder you ran this in, after your session ends and before your working copy and temporary folder go. On task close, the app runs stops newest first, then ends programs still holding your working copy or temp folder. Keep disks, PID files and logs in your temp folder where allowed. Before waiting on the captain, stop what rework will not need, run its stop yourself and drop it with \`${STOPS_COMMAND} drop <id>\` (the bare command lists ids). A browser server saved with \`${BROWSER_COMMAND} open <url> --start\` needs no registered stop.`,
         flags: { "--label": "value" },
         run: async (args, connection) => {
@@ -166,8 +166,8 @@ export function stopsAxi(
         },
       },
       keep: {
-        usage: `keep --label "<the job>" --check '<command that checks it runs>' '<command that removes it>'`,
-        description: `Record a job the captain asked to keep running after the task closes, and get a kept folder for its files outside your task's folders. A merge or an answer leaves it running; a discard, cancel or failure runs its remove once, after the stops. A job the captain's words ask to keep running after the task, such as a scheduled backup, is theirs, not scaffolding: register no stop for it. Set it up with the system's own scheduler as the account your shell runs as - a systemd user unit or timer on Linux, a launchd agent on a Mac, where cron cannot read protected folders such as Documents - never as a plain background program. Before you set it up, record a keep with \`${STOPS_COMMAND} keep --label "<the job>" --check '<command that checks it runs>' '<command that removes it>'\`; it answers a kept folder outside your working copy and temporary folder, which no close removes, so keep the job's script and files there and point the job at them. A merge or an answer leaves the job running; a discard, cancel or failure runs its remove once. Keep a job only when the captain's words asked for it to keep running; otherwise ask on a card first. Your outcome card names the job, the computer it runs on, when it runs, how to check it and how to remove it. A step that needs an administrator, such as a system-wide unit or letting a job run while the captain is logged out, is one required action naming its one command, never a password asked for.`,
+        usage: `keep --label '<the job>' --check '<command that checks it runs>' '<command that removes it>'`,
+        description: `Record a job the captain asked to keep running after the task closes, and get a kept folder for its files outside your task's folders. A merge or an answer leaves it running; a discard, cancel or failure runs its remove once, after the stops. A job the captain's words ask to keep running after the task, such as a scheduled backup, is theirs, not scaffolding: register no stop for it. Set it up with the system's own scheduler as the account your shell runs as - a systemd user unit or timer on Linux, a launchd agent on a Mac, where cron cannot read protected folders such as Documents - never as a plain background program. Before you set it up, record a keep with \`${STOPS_COMMAND} keep --label '<the job>' --check '<command that checks it runs>' '<command that removes it>'\`; it answers a kept folder outside your working copy and temporary folder, which no close removes, so keep the job's script and files there and point the job at them. A merge or an answer leaves the job running; a discard, cancel or failure runs its remove once. Keep a job only when the captain's words asked for it to keep running; otherwise ask on a card first. Your outcome card names the job, the computer it runs on, when it runs, how to check it and how to remove it. A step that needs an administrator, such as a system-wide unit or letting a job run while the captain is logged out, is one required action naming its one command, never a password asked for.`,
         flags: { "--label": "value", "--check": "value" },
         run: async (args, connection) => {
           const label = args.flags["--label"];

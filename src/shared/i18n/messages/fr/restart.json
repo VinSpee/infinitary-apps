@@ -5,6 +5,7 @@
   "restartWaiting": "N’a pas repris après la réouverture de l’app : {reason}.",
   "restartWhyComputerReopened": "son ordinateur a rouvert et n’a pas encore confirmé de nouvelle requête",
   "restartWhyComputerUpdate": "son ordinateur doit d’abord être mis à jour",
+  "restartWhyFolderGone": "son dossier manque sur l’ordinateur où vit votre second",
   "restartWhyMustUpdateOn": "Infinitary doit d’abord être mis à jour sur {computer}",
   "restartWhyNewGuidance": "de nouvelles consignes sont arrivées avant que la reprise automatique soit confirmée",
   "restartWhyNoConversation": "sa conversation enregistrée n’est pas disponible",

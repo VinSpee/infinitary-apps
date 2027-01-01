@@ -20,6 +20,7 @@ import {
   validResourceMemory,
 } from "@shared/resources";
 import { contractChange, listsChange } from "../connection/contractChanges";
+import { heldMs, limitOnFreeTime } from "../heldTime";
 import { memoryUsedBytes } from "./memoryUsed";
 import type { ResourceSampler } from "./resourceSampler";
 import { TASK_SPACE_LIMIT_MS } from "./taskSpace";
@@ -37,7 +38,9 @@ const TASK_SPACE_ANSWER_MS = TASK_SPACE_LIMIT_MS + 15_000;
 
 type UnknownReading = Extract<ComputerResourceReading, { status: "unknown" }>;
 
-type Held = { observation: ResourceObservation; started: number };
+/** When an ask began, and the thread's held time then (`heldMs`): its age leaves out the held time since. */
+type Began = { started: number; held: number };
+type Held = Began & { observation: ResourceObservation };
 type Pending = { result: Promise<ComputerResourceReading>; invalidate: () => void };
 
 /**
@@ -46,10 +49,7 @@ type Pending = { result: Promise<ComputerResourceReading>; invalidate: () => voi
  */
 export class ComputerResources {
   private readonly held = new Map<string | null, Held>();
-  private readonly failures = new Map<
-    string | null,
-    { reading: UnknownReading; started: number }
-  >();
+  private readonly failures = new Map<string | null, Began & { reading: UnknownReading }>();
   private readonly last = new Map<string | null, { epoch: string; sequence: number }>();
   private readonly pauseReceipts = new Map<string | null, DiskReceipt>();
   private readonly diskReceipts = new Map<string | null, DiskReceipt>();
@@ -92,13 +92,15 @@ export class ComputerResources {
     if (!held) {
       const failed = this.failures.get(deviceId);
       if (!failed) return { status: "unknown", reason: "missing" };
-      const ageMs = this.now() - failed.started;
+      const ageMs = this.age(failed);
       return ageMs < 0 || ageMs > RESOURCE_MAX_AGE_MS
         ? { status: "unknown", reason: "stale" }
         : failed.reading;
     }
-    const ageMs = this.now() - held.started;
-    // Age starts before the ask, conservatively including network travel and sampling.
+    // Age starts before the ask, conservatively including network travel and sampling,
+    // and leaves out time this thread was held: on a busy home every answer would
+    // otherwise be too old as it arrived.
+    const ageMs = this.age(held);
     if (ageMs < 0 || ageMs > RESOURCE_MAX_AGE_MS) return { status: "unknown", reason: "stale" };
     if (held.observation.status === "unknown") return { status: "unknown", reason: "unavailable" };
     const used = memoryUsedBytes(held.observation.memory);
@@ -132,29 +134,28 @@ export class ComputerResources {
     if (unavailable) return Promise.resolve(unavailable);
     const existing = this.pending.get(deviceId);
     if (existing) return existing.result;
-    const started = this.now();
+    const began = this.began();
     let resolve!: (reading: ComputerResourceReading) => void;
     const result = new Promise<ComputerResourceReading>((done) => {
       resolve = done;
     });
     let expired = false;
     let watched = true;
-    const deadline = setTimeout(() => {
+    const lift = limitOnFreeTime(RESOURCE_READ_TIMEOUT_MS, () => {
       expired = true;
-      resolve(this.failed(deviceId, "timeout", started));
-    }, RESOURCE_READ_TIMEOUT_MS);
-    deadline.unref();
+      resolve(this.failed(deviceId, "timeout", began));
+    });
     const pending: Pending = {
       result,
       invalidate: () => {
         expired = true;
-        clearTimeout(deadline);
+        lift();
         resolve({ status: "unknown", reason: "out-of-reach" });
       },
     };
     this.pending.set(deviceId, pending);
     const finish = (reading: ComputerResourceReading) => {
-      clearTimeout(deadline);
+      lift();
       if (this.pending.get(deviceId) === pending) this.pending.delete(deviceId);
       resolve(reading);
     };
@@ -179,10 +180,10 @@ export class ComputerResources {
       })
       .then((raw) => {
         if (expired || this.pending.get(deviceId) !== pending) return;
-        const elapsed = this.now() - started;
+        const elapsed = this.age(began);
         // The event loop may deliver an answer before an overdue timer callback.
         if (elapsed < 0 || elapsed > RESOURCE_READ_TIMEOUT_MS) {
-          finish(this.failed(deviceId, "timeout", started));
+          finish(this.failed(deviceId, "timeout", began));
           return;
         }
         const parsed = resourceObservationSchema.safeParse(raw);
@@ -193,22 +194,22 @@ export class ComputerResources {
           (previous &&
             (previous.epoch !== parsed.data.epoch || previous.sequence >= parsed.data.sequence))
         ) {
-          finish(this.failed(deviceId, "invalid", started));
+          finish(this.failed(deviceId, "invalid", began));
           return;
         }
         this.last.set(deviceId, { epoch: parsed.data.epoch, sequence: parsed.data.sequence });
         this.failures.delete(deviceId);
         // A computer built before the skip still reads it; the home drops it.
         const observation = watched ? parsed.data : withoutFseventsd(parsed.data);
-        this.held.set(deviceId, { observation, started });
+        this.held.set(deviceId, { ...began, observation });
         finish(this.read(deviceId));
       })
       .catch(() => {
         if (expired || this.pending.get(deviceId) !== pending) return;
-        finish(this.failed(deviceId, "unavailable", started));
+        finish(this.failed(deviceId, "unavailable", began));
       })
       .finally(() => {
-        clearTimeout(deadline);
+        lift();
         if (this.pending.get(deviceId) === pending) this.pending.delete(deviceId);
       });
     return result;
@@ -226,13 +227,12 @@ export class ComputerResources {
     const request = {};
     this.idle.set(deviceId, request);
     const receipt = this.diskReceipt(deviceId);
-    const started = this.now();
+    const began = this.began();
     let expired = false;
-    const deadline = setTimeout(() => {
+    const lift = limitOnFreeTime(RESOURCE_READ_TIMEOUT_MS, () => {
       expired = true;
       if (this.idle.get(deviceId) === request) accept();
-    }, RESOURCE_READ_TIMEOUT_MS);
-    deadline.unref();
+    });
     void Promise.resolve()
       .then(() =>
         deviceId === null
@@ -242,7 +242,7 @@ export class ComputerResources {
       .then(
         (raw) => {
           if (expired || this.idle.get(deviceId) !== request) return;
-          const elapsed = this.now() - started;
+          const elapsed = this.age(began);
           const parsed = diskObservationSchema.safeParse(raw);
           accept(
             elapsed >= 0 && elapsed <= RESOURCE_READ_TIMEOUT_MS && parsed.success
@@ -255,7 +255,7 @@ export class ComputerResources {
         },
       )
       .finally(() => {
-        clearTimeout(deadline);
+        lift();
         if (this.idle.get(deviceId) === request) this.idle.delete(deviceId);
       });
   }
@@ -329,12 +329,22 @@ export class ComputerResources {
   private failed(
     deviceId: string | null,
     reason: UnknownReading["reason"],
-    started: number,
+    began: Began,
   ): UnknownReading {
     const reading: UnknownReading = { status: "unknown", reason };
     this.held.delete(deviceId);
-    this.failures.set(deviceId, { reading, started });
+    this.failures.set(deviceId, { ...began, reading });
     return reading;
+  }
+
+  private began(): Began {
+    return { started: this.now(), held: heldMs() };
+  }
+
+  private age({ started, held }: Began): number {
+    const passed = this.now() - started;
+    // The held time's own clock can run a moment past an injected one; only a clock that went back is negative.
+    return passed < 0 ? passed : Math.max(0, passed - (heldMs() - held));
   }
 
   private now(): number {

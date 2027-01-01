@@ -3,7 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { useMemo } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { endCall, toggleMute, useCallStore, useSharedCall } from "../call/callController";
-import { endOtherCall, useCallElsewhere } from "../call/callElsewhere";
+import { endOtherCall, useCallElsewhere, useOtherCallEnd } from "../call/callElsewhere";
 import { thisDesktop } from "../design/core/desktop";
 import type { CallFace, OtherCallFace } from "../design/voice/CallControls";
 import type { VoiceInputProps } from "../design/voice/VoiceInput";
@@ -58,13 +58,16 @@ export function useCallFace(): CallFace | null {
 /** A call on another device as its controls draw it, or null while none is or one is on here. */
 export function useOtherCallFace(): OtherCallFace | null {
   const call = useCallElsewhere();
+  const end = useOtherCallEnd(call);
   const endKeys = useCommandKeys("call.toggle");
   const endOff = useShellStore(otherCallEndRefusal);
   if (!call) return null;
   return {
-    words: call.device
+    device: call.device
       ? m.uiCallOtherDevice({ device: call.device })
       : m.uiCallOtherDeviceUnnamed(),
+    ending: end !== null && end.refused === null,
+    refused: end?.refused ?? null,
     onEnd: endOtherCall,
     endOff,
     endKeys,

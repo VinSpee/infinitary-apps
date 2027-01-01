@@ -45,6 +45,7 @@ describe("a batch join measured from the working branch", () => {
       repos,
       batches: () => ({
         standing: () => undefined,
+        placeOf: () => undefined,
         enqueue: (_repoId: string, change: { base?: string }) => {
           enqueued.push(change);
         },

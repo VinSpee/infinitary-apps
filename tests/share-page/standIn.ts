@@ -77,6 +77,8 @@ export class ShareStandIn {
   previews = false;
   /** Answers every preview put or taken away with this status instead, as a failing service would. */
   previewFails: number | undefined;
+  /** Answers the owner's every Remove of a note with this status instead, as a failing service would. */
+  removeFails: number | undefined;
   /** Every report the page sent, for the tests to read. */
   readonly reports: { id: string; key: string; reason: string }[] = [];
 
@@ -224,6 +226,7 @@ export class ShareStandIn {
       });
     }
     if (method === "DELETE" && rest[0] === "notes" && rest[1]) {
+      if (this.removeFails) return send(response, this.removeFails, { error: "unavailable" });
       const note = link.notes.get(rest[1]);
       if (!note) return send(response, 404, { error: "not-found" });
       const gone = [

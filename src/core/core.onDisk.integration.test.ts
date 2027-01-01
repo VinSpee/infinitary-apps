@@ -16,6 +16,7 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { APP_COMMAND_TOOL_NAME } from "./axi/names";
 import { type Core, startCore } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
+import { seedTask } from "./tasks/seedTask";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -197,3 +198,33 @@ it("says a project a card's press added, or changed, only once the record's log 
   );
   off();
 }, 90_000);
+
+// INF-19823: a merge, a push or a secret use began before its record was on the disk, so a power
+// cut right after left a home that did not know the act had begun.
+it("begins an act that cannot be undone only once the record's log is on the disk, and goes on when the disk refuses", async () => {
+  const { settledBeforeAct, tasks } = core.services;
+  const warned = vi.spyOn(console, "warn");
+  for (const refusal of [undefined, new Error("EIO: i/o error, fsync")]) {
+    disk.slow = true;
+    const title = refusal ? "Push the refused batch" : "Merge the footer";
+    seedTask(tasks, { id: refusal ? "refused-push" : "footer-merge", title, status: "idle" });
+    let began = false;
+    const acting = settledBeforeAct.settled().then(() => {
+      began = true;
+    });
+    await vi.waitFor(() => expect(disk.held.length).toBe(1), { timeout: 30_000 });
+    for (let read = 0; read < 100; read += 1) {
+      await core.dispatch("inf:settings:crew-grouping:get", []);
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    expect(began).toBe(false);
+    disk.slow = false;
+    for (const end of disk.held.splice(0)) end(refusal);
+    await acting;
+    expect(began).toBe(true);
+  }
+  expect(warned).toHaveBeenCalledWith(
+    expect.stringContaining("the disk did not confirm the record before an act"),
+  );
+  warned.mockRestore();
+}, 60_000);

@@ -215,6 +215,19 @@ const BOOT_READING = BOOT_TEXT.split("\n");
 const BOOTED =
   /^Monitoring boot status for .* \(([0-9A-F-]+)\)\.$/m.exec(BOOT_TEXT)?.[1] ?? "unread";
 
+describe("the gate's answer to macOS's microphone question", () => {
+  // Once macOS has asked and nobody answered, every later sound in a simulator hangs, even with the permission there.
+  it("comes before the gate starts its first simulator, so no part's sound makes macOS ask", () => {
+    const launcher = readFileSync("scripts/test-phone.ts", "utf8");
+    const gate = launcher.slice(launcher.indexOf("const everyPart = async"));
+    const steps = [...gate.matchAll(/allowSimulatorMicrophone\(\)|startSimulator\(/g)];
+    expect(steps.map(([step]) => step).slice(0, 2)).toEqual([
+      "allowSimulatorMicrophone()",
+      "startSimulator(",
+    ]);
+  });
+});
+
 describe("the gate's wait for a simulator to boot", () => {
   afterEach(() => {
     vi.useRealTimers();

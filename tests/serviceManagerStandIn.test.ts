@@ -156,6 +156,24 @@ describe.skipIf(process.platform === "win32")("the stand-in service manager", ()
     }
   });
 
+  it("ends its cleanup only once what a run started has ended too", async () => {
+    const home = scratchDir("stand-in-home-");
+    const standIn = serviceManagerStandIn(home);
+    const left = join(home, "left");
+    // As the dns-sd stand-in does: a program the run started ends by itself, a little after it.
+    const { start } = jobRunning(standIn, home, [
+      "/bin/sh",
+      "-c",
+      `(while kill -0 $$ 2>/dev/null; do sleep 1; done) & echo $! > "${left}"; wait`,
+    ]);
+    expect(start().status).toBe(0);
+    await expect.poll(() => spawnSync("cat", [left], { encoding: "utf8" }).stdout).not.toBe("");
+    const run = standIn.runs(LABEL)[0] ?? 0;
+    standIn.stopAll();
+    expect(processAlive(Number(readFileSync(left, "utf8")))).toBe(false);
+    expect(processAlive(run)).toBe(false);
+  });
+
   // A journey's cleanup reports the first teardown failure first, a failure to keep the records
   // after it, and fails on that alone too.
   it("reports a teardown failure before a failure to keep the records, and either alone", () => {

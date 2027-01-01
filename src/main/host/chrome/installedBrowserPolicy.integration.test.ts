@@ -3,17 +3,16 @@ import { createHash, createPublicKey } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect as netConnect } from "node:net";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { type ConnectionGuardHandle, startConnectionGuard } from "@core/browser/connectionGuard";
 import type { HostBrowserOpen, HostBrowserPage, HostDownloadOutcome } from "@core/host";
 import { systemPolicyIo } from "@core/policy/readPolicy";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { installedBrowser } from "../../../../scripts/installed-browser";
 import { NO_CLIPBOARD } from "../../../../tests/helpers/chromeEngineSite";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { type ChromeEngine, createChromeEngine } from "./chromeEngine";
 import { readInstalledBrowserPolicy } from "./chromePolicy";
-import { findChrome } from "./findChrome";
 
 /**
  * Google Chrome's own managed policy in the crew's browser under
@@ -35,8 +34,7 @@ const asked =
   process.env.GITHUB_ACTIONS === "true" &&
   process.env.RUNNER_ENVIRONMENT === "github-hosted" &&
   process.env.INFINITARY_INSTALLED_BROWSER_POLICY === "1";
-const chrome =
-  asked && process.env.DISPLAY ? findChrome("linux", process.env, homedir()) : undefined;
+const chrome = asked && process.env.DISPLAY ? installedBrowser("chrome") : undefined;
 
 // Each case starts its own Chrome; the forced extension's install comes first.
 vi.setConfig({ testTimeout: 90_000 });

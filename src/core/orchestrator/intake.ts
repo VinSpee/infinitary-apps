@@ -19,12 +19,13 @@ import type { MessageFile } from "../overflow";
 import { NOTHING_SPAWNED, type ReviewAssigned } from "../pi/crewTools";
 import { programShape } from "../program/programRunner";
 import { START_DIRECTION_UNSET } from "../prompts/startDirection";
+import { formatServedLocalTime } from "../prompts/timeZone";
 import { tierFor } from "../routing/policy";
 import type { RouteResult } from "../routing/router";
 import { FIRSTMATE_RECIPIENT } from "../storage/inboxStore";
 import type { TaskLinkType } from "../storage/taskLinkStore";
 import type { TaskGate, TaskRecord, TaskStartPolicy } from "../storage/taskRecords";
-import { eventStartWait } from "../tasks/queueWait";
+import { eventStartWait, startTimeOf } from "../tasks/queueWait";
 import {
   addedWaitRefusal,
   isSideEffectWait,
@@ -129,8 +130,8 @@ export type TaskIntakeHost = {
   ): Promise<void>;
   /**
    * Whether a standing direction could set new work's merging as it starts
-   * in this project: the merge decision use is on and a direction heard from
-   * the captain is served to its crew (`CaptainOverrides.startDirectionServed`).
+   * in this project: the merge decision use is on and a direction the
+   * captain confirmed is served to its crew (`CaptainOverrides.startDirectionServed`).
    */
   directionCanSetMerging(repoId: string): boolean;
   /** A started task the first mate's answer did not wait for; a failure wakes it. */
@@ -294,7 +295,7 @@ export class TaskIntake {
      * What the first mate's spawn said of its merging beside autonomy_ask:
      * `project` when it left merging to the project on purpose, `unsaid`
      * when it said nothing, which a project change started now is refused
-     * for while a heard direction could set it (`directionCanSetMerging`).
+     * for while a confirmed direction could set it (`directionCanSetMerging`).
      * The app's own starts pass none.
      */
     merging?: "project" | "unsaid";
@@ -537,7 +538,7 @@ export class TaskIntake {
 
     // A standing direction sets merging only as work starts (docs/delivery-
     // rigor.md, "Merging set at start from a direction"), and this work starts
-    // in this call: while one heard from the captain could set it, a change
+    // in this call: while one the captain confirmed could set it, a change
     // in a project that asks first, whose spawn said nothing of its merging,
     // is refused before a row exists. A project that merges on its own needs
     // no direction to merge, so its spawn passes.
@@ -646,6 +647,8 @@ export class TaskIntake {
       blockedBy?: string[];
       /** A start wait of its own, as start_plan files a part that waits for an outside event. */
       gate?: TaskGate;
+      /** The start time of a part whose gate holds its outside event (`WorkShape.start_after`). */
+      startAfter?: number;
       startPolicy?: TaskStartPolicy;
       priority?: number;
       shape?: WorkShapeAsk;
@@ -739,6 +742,7 @@ export class TaskIntake {
       ...(moment ? { side_effect_moment: moment } : {}),
       ...(momentTag ? { side_effect_tag: momentTag } : {}),
       ...(program ? { program } : {}),
+      ...(input.startAfter === undefined ? {} : { start_after: input.startAfter }),
     };
     let shape: WorkShape;
     try {
@@ -811,7 +815,8 @@ export class TaskIntake {
 
   /**
    * How a row plan() filed waits, phrased for the feed and the first mate's
-   * reply: it carries no gate, only its blockers. Work on request waits in
+   * reply: its blockers, its outside event and its start time, whichever it
+   * has, since it starts at the last of them. Work on request waits in
    * the backlog for a Start whatever it is blocked by, and only queued work
    * starts with its moment (INF-2715: file means the backlog).
    */
@@ -822,9 +827,14 @@ export class TaskIntake {
     if (record.startPolicy === "on-request") return "waits in the backlog";
     const waiting = this.options.tasks.graph.waitingOn(record.id);
     const event = eventStartWait(record);
+    const time = startTimeOf(record);
+    const held = [
+      ...(event ? [event] : []),
+      ...(time === undefined ? [] : [formatServedLocalTime(time)]),
+    ];
     // i18n-exempt: a tool answer served to the first mate, as the other waiting words are
-    if (event)
-      return `${waiting.length > 0 ? `${blockedText(waiting)} and ` : ""}waits for ${event}`;
+    if (held.length > 0)
+      return `${waiting.length > 0 ? `${blockedText(waiting)} and ` : ""}waits for ${held.join(" and ")}`;
     return waiting.length > 0 ? blockedText(waiting) : "starts now";
   }
 

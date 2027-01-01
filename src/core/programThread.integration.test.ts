@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { closeSync, openSync, writeSync } from "node:fs";
 import { join } from "node:path";
 import type { Worker } from "node:worker_threads";
-import { afterAll, describe, expect, it, onTestFinished } from "vitest";
+import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { hostEnv } from "./hostEnv";
 import { execFailure } from "./placed/execFailure";
@@ -132,6 +132,32 @@ describe("a program's own time limit", () => {
     hold(limitMs + 500);
     expect(await run.ended).toMatchObject({ code: 0, stopped: false });
   });
+
+  // The review of #2875's fix: an install whose script left a program running waited for that program.
+  it.each(["its limit", "a stop"])(
+    "keeps the answer of a program that ended, at %s, though one it started still holds its output",
+    async (by) => {
+      const run = startProgramInline({
+        file: "/bin/sh",
+        args: ["-c", "sleep 30 & echo $!"],
+        env: hostEnv(),
+        maxBuffer: 1024,
+        ...(by === "its limit" ? { limitMs } : {}),
+      });
+      if (by === "a stop") {
+        await vi.waitFor(() => expect(() => process.kill(run.pid ?? 0, 0)).toThrow());
+        run.stop();
+      }
+      const end = await run.ended;
+      expect(end).toMatchObject({
+        code: 0,
+        stopped: false,
+        stdout: expect.stringMatching(/^\d+\n$/),
+      });
+      // Throws when the program that held the output has ended by itself.
+      process.kill(Number(end.stdout));
+    },
+  );
 
   it("stops a git that does not answer within it, and says so", async () => {
     await expect(

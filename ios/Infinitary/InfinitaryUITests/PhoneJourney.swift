@@ -167,7 +167,7 @@ import XCTest
         chromeBackOnPhone(in: app)
         let settings = app.buttons["phone-settings"]
         XCTAssertTrue(settings.waitForPresence(timeout: 10), app.debugDescription)
-        let shown = (settings.value as? String)?.components(separatedBy: " · ").first ?? ""
+        let shown = (settings.value as? String)?.components(separatedBy: "\u{2003}").first ?? ""
         XCTAssertFalse(shown.isEmpty, "The Settings button names the computer shown: \(settings.value ?? "")")
         tapOnPhone(settings, repeatDiscarded: repeatDiscarded)
         let row = app.buttons["phone-settings-computer"]
@@ -208,7 +208,7 @@ import XCTest
                        .completed, message())
     }
 
-    /// INF-2820 piece 2: Settings at the bar's left says the computer shown and its reach, "<computer> · <reach>", since
+    /// INF-2820 piece 2: Settings at the bar's left says the computer shown and its reach, "<computer>  <reach>", since
     /// Filter took the computer button's place.
     var settingsButton: XCUIElement { app.buttons["phone-settings"] }
 
@@ -227,7 +227,7 @@ import XCTest
             XCTAssertTrue(line.waitForAbsence(timeout: timeout), "Live, the line under the bar goes: \(app.debugDescription)")
             return
         }
-        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value ENDSWITH %@", " · " + words), object: button, timeout: timeout), .completed, app.debugDescription)
+        XCTAssertEqual(waitForPhonePredicate(NSPredicate(format: "value ENDSWITH %@", "\u{2003}" + words), object: button, timeout: timeout), .completed, app.debugDescription)
         if words == "Live" { XCTAssertFalse(line.exists, "Live, no line under the bar repeats it") }
     }
 
@@ -405,6 +405,13 @@ import XCTest
 
     func finishKeyboardChecks(_ failures: [String]) {
         if !failures.isEmpty { XCTFail("\(failures.count) keyboard situations failed:\n" + failures.joined(separator: "\n")) }
+    }
+
+    /// Waits out Undo after a tapped choice, Got it or Done has taken its card away: the press is sent only as Undo
+    /// leaves, 4 seconds on. A test that then reads the computer names the card, and this waits until it closed there too.
+    func undoRunsOut(closing title: String? = nil) async throws {
+        XCTAssertTrue(app.buttons["swipe-undo"].firstMatch.waitForAbsence(timeout: 10), "Undo never ran out: \(app.debugDescription)")
+        if let title { _ = try await home("closed-wait", body: title) }
     }
 
     /// The field reads as a text field or, once it holds lines, a text view.

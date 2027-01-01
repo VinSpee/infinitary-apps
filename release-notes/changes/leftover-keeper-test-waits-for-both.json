@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "leftover-keeper-test-waits-for-both",
+      "reason": "Test-only fix: the Linux keeper's test waits for both leftovers it ends, which go one after another, instead of expecting the second gone the moment the first is. No app behavior change."
+    }
+  ]
+}

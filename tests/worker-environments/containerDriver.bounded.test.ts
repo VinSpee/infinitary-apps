@@ -126,8 +126,7 @@ describe("the container driver, in every order", () => {
         const answers = [first, second].filter((end) => end?.value !== undefined);
         // The one that finds setup running says to ask again, and never runs it too.
         expect(answers.length).toBeGreaterThan(0);
-        // One command makes the workspace for each create, and one is the setup.
-        expect(did(computer, "run").length).toBeLessThanOrEqual(3);
+        expect(did(computer, "run").filter(({ args }) => args?.includes("make"))).toHaveLength(1);
       },
     );
   });

@@ -19,7 +19,7 @@ export const METHOD_PATH = resolve(HERE, "../../../docs/outside-intake.md");
 export const INPUT_DIR = ".intake-shadow";
 
 /**
- * Each role's model, tools and the method's sections its prompt carries. The models are pinned here
+ * Each role's model, tools and the method's sections its prompt carries, and how hard it thinks when that is not the model's own default. The models are pinned here
  * and do not follow the local steps, which run on whatever model the app picks for each task.
  */
 export const ROLES = {
@@ -46,19 +46,28 @@ export const ROLES = {
     sections: ["Which bugs the crew takes", "The send task", "What is odd"],
   },
   reviewer: {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     tools: ["Read", "Glob", "Grep"],
     answer: "review",
     // A change of 2,100 lines is read whole beside the files of main it touches.
     timeoutMs: 40 * 60_000,
+    effort: "high",
     sections: ["Which pull requests reach the review", "The review", "What is odd"],
   },
+  // Each looks for one kind of fault in a change the reviewer did not leave to a person.
+  ...Object.fromEntries(
+    ["states", "callers", "rules"].map((role) => [
+      role,
+      { model: "claude-opus-5-6", tools: ["Read", "Glob", "Grep"], answer: "look", timeoutMs: 40 * 60_000, effort: "high", prompts: ["look", role], sections: ["What earns a yes and what goes back"] },
+    ]),
+  ),
   confirmer: {
-    model: "claude-opus-5-5",
+    model: "claude-opus-5-6",
     tools: ["Read", "Glob", "Grep"],
     answer: "second",
+    effort: "high",
     timeoutMs: 40 * 60_000,
-    sections: ["Which pull requests reach the review", "What is odd"],
+    sections: ["Which pull requests reach the review", "What earns a yes and what goes back", "What is odd"],
   },
   // Its run is streamed, the one form in which Claude Code says how much of the plan is left.
   closer: {
@@ -104,10 +113,12 @@ export function methodSections(markdown, titles) {
   return out.join("\n\n");
 }
 
-/** The role's system prompt: its own instructions, then the method's sections it works by. */
+/** The role's system prompt: its own instructions, in the files `prompts` names, then the method's sections it works by. */
 export function systemPrompt(role, { method = readFileSync(METHOD_PATH, "utf8") } = {}) {
-  const own = readFileSync(join(HERE, "prompts", `${role}.md`), "utf8").trim();
-  return `${own}\n\n# The method's sections, from docs/outside-intake.md\n\n${methodSections(method, ROLES[role].sections)}\n`;
+  const { prompts = [role], sections } = ROLES[role];
+  const own = prompts.map((name) => readFileSync(join(HERE, "prompts", `${name}.md`), "utf8").trim()).join("\n\n");
+  if (sections.length === 0) return `${own}\n`;
+  return `${own}\n\n# The method's sections, from docs/outside-intake.md\n\n${methodSections(method, sections)}\n`;
 }
 
 /**
@@ -161,6 +172,7 @@ export function claudeArgs(role, { settingsFile, promptFile, stream = false }) {
     "-p",
     "--model",
     specOf(role).model,
+    ...(specOf(role).effort ? ["--effort", specOf(role).effort] : []),
     "--tools",
     specOf(role).tools.join(","),
     "--disallowed-tools",
@@ -249,7 +261,9 @@ export function readResult(stdout, stderr = "", key = null) {
   const facts = { tokens, turns: result.num_turns ?? null, costUsd: result.total_cost_usd ?? null, denials };
   if (result.is_error) {
     const said = String(result.result ?? result.subtype ?? "");
-    return { ...facts, flagged: result.stop_reason === "refusal", limited: LIMITED.test(said), error: LIMITED.test(said) ? "a plan limit stopped the run" : "Claude Code ended with an error" };
+    const flagged = result.stop_reason === "refusal";
+    const limited = LIMITED.test(said);
+    return { ...facts, flagged, limited, error: flagged ? "the model's safeguards ended the run" : limited ? "a plan limit stopped the run" : "Claude Code ended with an error" };
   }
   const answer = readAnswer(String(result.result ?? ""), key);
   return answer === undefined ? { ...facts, error: UNREADABLE } : { ...facts, answer };
@@ -455,6 +469,7 @@ function writeUsage(file, { role, batch, startedAt, attempts, code, stderr, read
     stderrBytes: Buffer.byteLength(stderr),
     ...spent,
     limited: Boolean(read.limited),
+    flagged: Boolean(read.flagged),
     ...(read.plan ? { plan: read.plan } : {}),
     refused: read.refused ?? null,
     error: read.error ?? null,

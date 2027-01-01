@@ -16,6 +16,7 @@ import {
   offerWindowKey,
   recordWindowKeys,
   shellCommands,
+  typesInTerminal,
   type WindowCommandHandlers,
 } from "./keyboard";
 
@@ -815,5 +816,47 @@ describe('movement commands (docs/keyboard.md, "Moving by a key of your own")', 
       ["inf:keyboard:move", { key: "ArrowDown", frame: "6d4f9a52-8c1e-4e7b-9a43-2f1d0c5b7e18" }],
       ["inf:keyboard:move", { key: "ArrowDown", frame: "0b7c2e94-3a5d-4f61-8e2a-9c4d1b6f3a70" }],
     ]);
+  });
+});
+
+// docs/keyboard.md, "In a terminal": Control reaches the shell, and the window keeps its other keys.
+describe("keys while the person types in a terminal", () => {
+  function inATerminal(system: "mac" | "ctrl") {
+    const window = windowWithKeys();
+    const { ran, handlers } = recordingHandlers();
+    const keymap = new InstalledKeymap(
+      {
+        keymap: () => ({ saved: DEFAULT_SAVED_KEYMAP, unreadable: false }),
+        setKeymap: () => {},
+        subscribe: () => () => {},
+      },
+      system,
+    );
+    followWindowCommands(window.win, handlers, keymap, undefined, {
+      system,
+      run: (action) => ran.push(action),
+    });
+    typesInTerminal(window.contents, true);
+    return { ...window, ran };
+  }
+
+  it("leaves Ctrl and a letter to the shell on a Ctrl system, with Shift for the window's own", () => {
+    const { type, ran, contents } = inATerminal("ctrl");
+    for (const key of ["c", "k", "l", "w", "q"]) expect(type({ key, control: true })).toBe(false);
+    for (const key of ["C", "V"]) expect(type({ key, control: true, shift: true })).toBe(false);
+    expect(ran).toEqual([]);
+    expect(type({ key: "K", control: true, shift: true })).toBe(true);
+    expect(type({ key: "F6" })).toBe(true);
+    expect(ran).toEqual(["commands.search", "regions.next"]);
+    typesInTerminal(contents, false);
+    expect(type({ key: "w", control: true })).toBe(true);
+    expect(ran.at(-1)).toBe("close-window");
+  });
+
+  it("leaves Control to the shell on a Mac, with the window's ⌘ keys its own", () => {
+    const { type, ran } = inATerminal("mac");
+    for (const key of ["c", "-"]) expect(type({ key, control: true })).toBe(false);
+    expect(type({ key: "k", meta: true })).toBe(true);
+    expect(ran).toEqual(["commands.search"]);
   });
 });

@@ -1,10 +1,10 @@
 import { type BatchChange, type BatchRecord, EMPTY_BATCH_RECORD } from "@shared/batches";
 import type { RepoView } from "@shared/repos";
 import { describe, expect, it, vi } from "vitest";
-import { AT, change, host, run, write } from "../../../tests/helpers/combineHost";
+import { AT, change, type Host, host, run, write } from "../../../tests/helpers/combineHost";
 import type { Forge } from "../forge/forge";
 import { combine } from "./combine";
-import { combined, enqueue } from "./line";
+import { combined, enqueue, toldRebuild } from "./line";
 import { BatchPractice } from "./practice";
 import type { WaitingTip } from "./tip";
 
@@ -52,8 +52,8 @@ vi.mock("./combine", async (importOriginal) => {
       const input = { ...given, at: AT };
       return steps.wait(["combine", steps.context, input], () => actual.combine(input));
     },
-    fetchDefault: () => steps.wait(["fetchDefault", steps.main], async () => steps.main),
     contains: waited("contains", actual.contains),
+    markLanded: waited("markLanded", actual.markLanded),
     readable: waited("readable", actual.readable),
     versionsClash: waited("versionsClash", actual.versionsClash),
     // Each run publishes under a name of its own, so neither question names it.
@@ -63,6 +63,11 @@ vi.mock("./combine", async (importOriginal) => {
       steps.wait(["pushRef", input.repoDir, input.head], () => actual.pushRef(input)),
   };
 });
+
+vi.mock("./stackReplay", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./stackReplay")>()),
+  fetchDefault: () => steps.wait(["fetchDefault", steps.main], async () => steps.main),
+}));
 
 vi.mock("./recommitted", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./recommitted")>();
@@ -86,6 +91,7 @@ vi.mock("./recommitted", async (importOriginal) => {
 vi.mock("./tip", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./tip")>()),
   keptTip: async () => undefined,
+  shownTip: async () => undefined,
   keepTip: async (_repoDir: string, tip: WaitingTip) => {
     steps.kept = tip;
   },
@@ -124,6 +130,15 @@ vi.setConfig({ testTimeout: 90_000 });
 // ones waited: a batch that forms by itself leaves behind no approved change that was in line when
 // it came due and fits, holds only changes whose approval stands, and forms once nothing moves,
 // whatever moved while it waited, a Start now included.
+// And INF-24764's reproduction of a line that never settled: a change that fits stays on the tip
+// while nothing it rests on moves, so every run ends, also where its kept mark names a version the
+// default branch already holds and its branch stands on a later one (docs/forge.md, "The waiting
+// batch's tip").
+// And the captain's question of Dec 31, 2026, about changes that "stayed 'not checked' for a long
+// time", answered by "Start the faster first checks": while the tip is built again, a change in line
+// that was never tried is tried before any is tried again, unless it was built on one that still
+// waits for its try; the one asked to rebuild is still the one that came later; and a clashing
+// change's crewmate is asked before any other change is tried.
 // Bounded check: every move below alone, and every two of `PAIRED`, at every step a run waits on.
 
 const REPORT = "src/report.ts";
@@ -132,14 +147,37 @@ const ELSEWHERE = "src/elsewhere.ts";
 const BRANCH = "infinitary-batch/1";
 const fileText = (text: string) => `export const text = "${text}";`;
 
+/** A batch of one change that merged under a merge commit: the default branch holds its version. */
+async function mergedBatch(at: Host) {
+  const before = change(at, {
+    taskId: "task-before",
+    title: "feat(page): task-before",
+    files: { "src/before.ts": `${fileText("before")}\n` },
+    approvedAt: 100,
+  });
+  const batch = await combine({
+    ...{ repoDir: at.home, defaultBranch: "main", at: AT },
+    changes: [before],
+  });
+  run(at.home, "push", "--quiet", "origin", `${batch.head}:refs/heads/merged-batch`);
+  run(at.work, "fetch", "--quiet", "origin");
+  run(at.work, "checkout", "--quiet", "-B", "main", "origin/main");
+  run(at.work, "merge", "--quiet", "--no-ff", "-m", "merge 1 approved change", batch.head);
+  run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+  return { before, head: batch.head };
+}
+
 /**
  * An open batch of `task-member`, and changes waiting for the next one: `task-legend` clashes
  * with the member, `task-heading`, rebuilt on a version carrying the member and `task-rows`,
  * clashes with `task-title`, and `task-checking` is not approved yet. The heading's version
  * carries the member's lines, so it also clashes with the legend's, over lines it never edited.
+ * With `marked`, a batch merged before all of it, and `task-marked` waits too: its mark still names
+ * that batch's version, while its branch stands on a later one that only a neighbour was told.
  */
-async function project() {
+async function project(marked = false) {
   const at = host();
+  const landedBatch = marked ? await mergedBatch(at) : undefined;
   const main = run(at.bare, "rev-parse", "main");
   /** What each version writes, by its head. */
   const writes = new Map<string, { path: string; text: string }>();
@@ -175,7 +213,34 @@ async function project() {
     heading("heading"),
     edit("task-checking", "src/checking.ts", "checking", 4_500),
   ];
+  const rebuilds: BatchRecord["rebuilds"] = [];
+  if (landedBatch) {
+    const { before, head } = landedBatch;
+    const later = await combine({ ...onto, changes: [rows], onto: head });
+    run(at.home, "push", "--quiet", "origin", `${later.head}:refs/heads/later`);
+    const named = (...all: BatchChange[]) => all.map(({ taskId, head }) => ({ taskId, head }));
+    line.push({
+      ...edit("task-marked", "src/marked.ts", "marked", 4_700, later.head),
+      onBatch: { head, members: named(before) },
+    });
+    rebuilds.push({
+      taskId: "task-neighbour",
+      head: "a".repeat(40),
+      on: later.head,
+      branch: "refs/infinitary/practice/later",
+      members: named(before, rows),
+      at: AT,
+      practice: true,
+    });
+  }
   const joins = edit("task-joins", "src/joins.ts", "joins", 5_000);
+  // Approved last: it clashes with `task-rows`, which waited before it.
+  const newer = edit("task-newer", "src/rows.ts", "newer rows", 5_500);
+  // Built on the version that carries `task-rows`, whose lines it edits: it fits on that one alone.
+  const atop: BatchChange = {
+    ...edit("task-atop", "src/rows.ts", "rows atop", 5_600, carrying.head),
+    onBatch: { head: carrying.head, members },
+  };
   // Two approved changes whose own checks still run: one fits, and one clashes with `task-title`.
   const early = {
     "task-early": edit("task-early", "src/early.ts", "early", 6_000),
@@ -209,7 +274,13 @@ async function project() {
   run(at.work, "commit", "-qm", "feat(page): elsewhere");
   run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/newer");
   const elsewhere = run(at.work, "rev-parse", "HEAD");
+  // What clashes with the first change on the tip, so everything behind it is tried again: work that
+  // lands on the default branch, or a new version of the open batch.
+  const over = edit("task-over", TITLE, "over", 600);
   run(at.home, "fetch", "--quiet", "origin");
+  const bigger = await combine({ ...onto, changes: [member, over] });
+  run(at.home, "push", "--quiet", "origin", `+${bigger.head}:refs/heads/${BRANCH}`);
+  const startAgain = combined(EMPTY_BATCH_RECORD, bigger, { branch: BRANCH, at: AT });
 
   const known = new Map<string, string>();
   const once = (...args: string[]) => {
@@ -226,7 +297,24 @@ async function project() {
     );
   const textAt = (version: string, path: string) =>
     once("ls-tree", version, path) && once("show", `${version}:${path}`);
-  return { at, main, line, start, joins, early, again, writes, elsewhere, landed, textAt };
+  return {
+    at,
+    main,
+    line,
+    rebuilds,
+    start,
+    joins,
+    newer,
+    atop,
+    over,
+    startAgain,
+    early,
+    again,
+    writes,
+    elsewhere,
+    landed,
+    textAt,
+  };
 }
 
 type Project = Awaited<ReturnType<typeof project>>;
@@ -282,6 +370,19 @@ const PAIRED = new Set(
   ].map((move) => JSON.stringify(move)),
 );
 
+/**
+ * The same for a tip built again: a new version of what the newest change clashes with, and what
+ * moves the tip once more.
+ */
+const PAIRED_AGAIN = new Set(
+  [
+    { kind: "replaced", taskId: "task-rows" },
+    { kind: "default branch moves" },
+    { kind: "batch forms" },
+    { kind: "batch merges" },
+  ].map((move) => JSON.stringify(move)),
+);
+
 /** What ends the wait of a change whose checks run. */
 const EARLY_ENDS: Move[] = [
   ...EARLY.flatMap((taskId): Move[] => [
@@ -309,11 +410,40 @@ const ordersOf = (moves: readonly Move[]): Move[][] =>
         ordersOf(moves.filter((other) => other !== move)).map((rest) => [move, ...rest]),
       );
 
-/** Each clashing change beside the open batch, and what its new version is told to carry. */
+/** Each clashing change beside the open batch, and what its new version is told to carry at once. */
 const CARRIES: { taskId: Waiting; members: TaskId[] }[] = [
-  { taskId: "task-legend", members: ["task-member", "task-title", "task-rows"] },
+  { taskId: "task-legend", members: ["task-member", "task-title"] },
   { taskId: "task-heading", members: ["task-member", "task-title", "task-rows"] },
 ];
+
+/**
+ * The tries and tells of a line whose tip is built again under two changes just approved: each of
+ * those is tried first, then the rest in the order they joined, and those two again at their turn.
+ */
+const BUILT_AGAIN = {
+  beside: [
+    ...["try task-joins", "try task-newer", "try task-title", "tell task-title"],
+    ...["try task-rows", "try task-heading", "tell task-heading"],
+    ...["try task-joins", "try task-newer", "tell task-newer"],
+  ],
+  before: [
+    ...["try task-joins", "try task-newer", "try task-title", "tell task-title", "try task-legend"],
+    ...["try task-rows", "try task-heading", "tell task-heading"],
+    ...["try task-joins", "try task-newer", "tell task-newer"],
+  ],
+};
+
+/** The same with one just approved that is built on `task-rows`: it waits for that one's try. */
+const BUILT_ON_ONE_STILL_TO_TRY = {
+  beside: [
+    ...["try task-title", "tell task-title", "try task-rows"],
+    ...["try task-atop", "try task-heading", "tell task-heading", "try task-atop"],
+  ],
+  before: [
+    ...["try task-title", "tell task-title", "try task-legend", "try task-rows"],
+    ...["try task-atop", "try task-heading", "tell task-heading", "try task-atop"],
+  ],
+};
 
 /** The clashing changes no move touches, which the same run therefore still tells. */
 const untouched = (moves: readonly Move[]): TaskId[] =>
@@ -332,8 +462,18 @@ async function practiced(
   moves: readonly { move: Move; step: number }[] = [],
   /** Whether the two changes whose checks still run are tried too. */
   withEarly = false,
+  /**
+   * Changes just approved behind a line tried before: the run is then the one that builds the tip
+   * again, and tries these.
+   */
+  justApproved: readonly BatchChange[] = [],
 ) {
-  let record: BatchRecord = { ...(open ? world.start : EMPTY_BATCH_RECORD), line: world.line };
+  const builtAgain = justApproved.length > 0;
+  let record: BatchRecord = {
+    ...(open ? world.start : EMPTY_BATCH_RECORD),
+    line: world.line,
+    ...(world.rebuilds.length ? { rebuilds: world.rebuilds } : {}),
+  };
   steps.main = world.main;
   steps.kept = undefined;
   const ended = new Set<string>();
@@ -346,10 +486,14 @@ async function practiced(
   const runs = ({ taskId, head }: { taskId: string; head: string }) =>
     running.get(taskId)?.head === head && approved(taskId, head);
   const told: Told[] = [];
+  /** Those told by the runs before the one looked at. */
+  const before: Told[] = [];
+  /** Each change a try read, in order. */
+  const tried: string[] = [];
   const wrong: string[] = [];
   /** The changes seen on the tip, and whether what lies beneath it moves in this case. */
   const fitted: { taskId: string; head: string }[] = [];
-  const rebased = moves.some(({ move }) => /batch|branch/.test(move.kind));
+  const rebased = builtAgain || moves.some(({ move }) => /batch|branch/.test(move.kind));
   const stands = ({ taskId, head }: { taskId: string; head: string }) =>
     approved(taskId, head) &&
     [...(record.open?.members ?? []), ...record.line].some(
@@ -367,31 +511,116 @@ async function practiced(
   // A batch that forms by itself ends its own first tries at the first that fits (`FIRST_TRIES_MS`).
   const slow = moves.some(({ move }) => move === FALLS_DUE);
   let clock = AT;
+  let step = 0;
+  let movedAt = -1;
+  const keyOf = ({ taskId, head }: { taskId: string; head: string }) => `${taskId} ${head}`;
+  /** Every version a try answered, and each whose answer a move made meanwhile may have voided. */
+  const answered = new Set<string>();
+  const unread = new Set<string>();
+  /** The step the run last read the record at, or an earlier one, and the try made on that. */
+  let planned = 0;
+  let trying: { keys: string[]; planned: number } | undefined;
+  const read = () => {
+    for (const key of trying?.keys ?? [])
+      (movedAt < (trying?.planned ?? 0) ? answered : unread).add(key);
+    trying = undefined;
+  };
+  /** Each try and each tell, in order. */
+  const log: string[] = [];
+  /** When each version came to the line, by its key. */
+  const cameTo = new Map<string, number>();
+  const came = () => {
+    for (const change of record.line)
+      if (!cameTo.has(keyOf(change))) cameTo.set(keyOf(change), cameTo.size);
+  };
+  came();
+  /**
+   * The approved changes in line never tried, that no change awaiting its own try, or its approval,
+   * holds up.
+   */
+  const neverTried = () => {
+    const owed = record.line.filter(
+      (change) =>
+        approved(change.taskId, change.head) && !told.some((one) => keyOf(one) === keyOf(change)),
+    );
+    const awaited = (change: BatchChange) =>
+      change.onBatch?.members.some(
+        (on) =>
+          !onTip.has(keyOf(on)) &&
+          record.line.some(
+            (one) =>
+              keyOf(one) === keyOf(on) && (owed.includes(one) || !approved(one.taskId, one.head)),
+          ),
+      );
+    return new Set(
+      owed
+        .filter((change) => !awaited(change))
+        .map(keyOf)
+        .filter((key) => !answered.has(key) && !unread.has(key)),
+    );
+  };
+  /** The versions on the tip as the last try began, none once something moved since. */
+  let onTip = new Set<string>();
+  /** Those never tried as the last try began: the run read the record since. */
+  let stillUntried = new Set<string>();
+  /** The last try's clash nobody is told of yet. */
+  let clashing: { change: { taskId: string; head: string }; planned: number } | undefined;
+  /** What must hold as a try of a change in line begins. */
+  const tries = (change: BatchChange) => {
+    if (running.has(change.taskId)) return;
+    read();
+    came();
+    const untried = neverTried();
+    const first = [...untried].find((key) => stillUntried.has(key));
+    if (answered.has(keyOf(change)) && first)
+      wrong.push(`${change.taskId} tried again before ${first.split(" ")[0]} was tried`);
+    stillUntried = untried;
+    if (clashing && movedAt < clashing.planned && change.taskId !== clashing.change.taskId)
+      wrong.push(`${clashing.change.taskId} clashes, and ${change.taskId} is tried first`);
+    clashing = undefined;
+    log.push(`try ${change.taskId}`);
+  };
   const practice = new BatchPractice({
     options: {
-      combine: (input) => {
+      combine: async (input) => {
         if (slow) clock += 31_000;
         steps.context = context();
+        // A batch that forms before anything fits tries the whole line itself, in line order.
+        if (input.scratch) for (const change of input.changes) tries(change);
+        else for (const change of input.changes) unread.add(keyOf(change));
         for (const { taskId, head } of input.changes) {
+          tried.push(taskId);
+          if (tried.length > MOST_TRIES) throw new Error(`still trying ${tried.join(", ")}`);
           const same = (one: { taskId: string; head: string }) =>
             one.taskId === taskId && one.head === head;
           if (fitted.some(same) && !rebased) wrong.push(`${taskId} tried again though it fits`);
         }
         // A rebuilt change is carried over nothing that left, so only its own try reads it again.
         fitted.push(...(input.tip ?? []).filter(({ onBatch }) => !onBatch));
-        return combine(input);
+        const made = await combine(input);
+        if (!input.scratch || input.changes.some(({ taskId }) => running.has(taskId))) return made;
+        onTip = new Set((input.tip ?? []).map(keyOf));
+        trying = { keys: input.changes.map(keyOf), planned };
+        // A batch whose own approval ended is combined again before anyone builds on it.
+        const left = made.leftOut.find(({ clash }) => clash);
+        const asked = [...before, ...told].some((one) => left && keyOf(one) === keyOf(left.change));
+        if (left && !asked && !record.open?.stale && record.open?.members.every(stands) !== false)
+          clashing = { change: left.change, planned };
+        planned = step;
+        return made;
       },
       forgeFor: () => ({ defaultBranch: async () => "main" }) as unknown as Forge,
       checksRunning: (taskId, head) => running.get(taskId)?.head === head,
       live: (taskId) => !merged.has(taskId),
       merged: (taskId) => merged.get(taskId),
       now: () => clock,
-      rebuild: ({ change: { taskId, head }, told: { members, branch, on } }) => {
-        const before = told.filter((one) => one.taskId === taskId && one.head === head).at(-1);
+      rebuild: ({ change: { taskId, head }, told: { members, branch, on, settles } }) => {
+        const last = told.filter((one) => one.taskId === taskId && one.head === head).at(-1);
         // Told again only once what it was told to carry, or to build on, no longer stands.
-        if (before?.members.every(stands) && moves.every(({ move }) => "taskId" in move))
+        if (last?.members.every(stands) && moves.every(({ move }) => "taskId" in move))
           wrong.push(`${taskId} told twice`);
         told.push({ taskId, head, members: members.map((m) => ({ ...m })) });
+        tells({ taskId, head }, settles);
         if (!stands({ taskId, head }) && !runs({ taskId, head }))
           wrong.push(`${taskId} told once it no longer stands`);
         for (const each of members)
@@ -411,16 +640,35 @@ async function practiced(
     },
     stillAt: () => true,
     tellOpen: (_id, { taskId, head }) => {
+      const kept = toldRebuild(record, { taskId, head }, clock);
+      record = kept.record;
+      if (!kept.told || !kept.fresh) return;
       const free = record.line.filter(
         (one) => one.taskId !== taskId && approved(one.taskId, one.head),
       );
-      if (free.some(({ taskId: id }) => id === "task-rows"))
+      if (free.some((one) => one.taskId === "task-rows" && onTip.has(keyOf(one))))
         wrong.push(`${taskId} told to rebuild without the line`);
-      told.push({ taskId, head, members: [] });
+      told.push({ taskId, head, members: kept.told.members });
+      tells({ taskId, head });
     },
     turn,
     tried: () => forming.push(formBatch(true)),
   });
+  /**
+   * What must hold as a change is told: the one its clash is with waits before it in line, or came
+   * before it did, as where a new version of a change on the tip is the one tried.
+   */
+  const tells = (change: { taskId: string; head: string }, settles: readonly string[] = []) => {
+    if (clashing && keyOf(clashing.change) === keyOf(change)) clashing = undefined;
+    log.push(`tell ${change.taskId}`);
+    came();
+    const place = record.line.findIndex((one) => keyOf(one) === keyOf(change));
+    record.line.forEach((other, at) => {
+      const later = (cameTo.get(keyOf(other)) ?? 0) > (cameTo.get(keyOf(change)) ?? 0);
+      if (settles.includes(other.taskId) && place >= 0 && at > place && later)
+        wrong.push(`${change.taskId} told to rebuild over ${other.taskId}, which came later`);
+    });
+  };
   const forming: Promise<void>[] = [];
   /** The file each of `entries` leaves, the later over the earlier. */
   const texts = (entries: readonly { head: string }[]) =>
@@ -493,6 +741,7 @@ async function practiced(
       };
     });
   const make = (move: Move) => {
+    onTip = new Set();
     if (move.kind === "joins")
       record = { ...record, line: [...record.line, { ...world.joins, admitted: clock }] };
     else if (move.kind === "approved") checkingApproved = true;
@@ -536,15 +785,36 @@ async function practiced(
       ])
         if (taskId === move.taskId) ended.add(`${taskId} ${head}`);
   };
-  let step = 0;
+  if (builtAgain) {
+    await practice.run(repo);
+    await last;
+    read();
+    // What was tried before, and who was told then, is no part of the run looked at.
+    before.push(...told);
+    for (const list of [told, log, tried, wrong]) list.length = 0;
+    if (open) record = { ...record, open: world.startAgain.open };
+    else steps.main = world.landed(steps.main, world.over.head);
+    onTip = new Set();
+    record = { ...record, line: [...record.line, ...justApproved] };
+    came();
+    stillUntried = neverTried();
+    step = 0;
+    planned = 0;
+  }
   steps.waited = () => {
     const now = step++;
-    for (const one of moves) if (one.step === now) make(one.move);
+    for (const one of moves)
+      if (one.step === now) {
+        movedAt = now;
+        make(one.move);
+      }
   };
   for (const change of running.values()) void practice.tryEarly(repo, change);
   await practice.run(repo);
   const first = {
     steps: step,
+    tried: [...tried],
+    log: [...log],
     told: told.map(({ taskId, members }) => ({ taskId, members: members.map((m) => m.taskId) })),
     kept: record.checked?.entries.map(({ taskId, state }) => `${taskId} ${state}`) ?? [],
   };
@@ -585,7 +855,7 @@ async function practiced(
       const base = record.line.find((entry) => entry.taskId === reading?.ahead);
       if (reading?.state === "waiting-base" && base && !approved(base.taskId, base.head)) continue;
       const isTold =
-        told.some((one) => one.taskId === taskId && one.head === at) ||
+        [...before, ...told].some((one) => one.taskId === taskId && one.head === at) ||
         // A batch whose own approval ended is combined again before anyone builds on it.
         !asked;
       if (!isTold) wrong.push(`${taskId} is lost: neither on the tip nor told`);
@@ -607,11 +877,13 @@ async function practiced(
   return { ...first, wrong, stale };
 }
 
+/** Past what any case takes, so a run that would never end fails instead. */
+const MOST_TRIES = 200;
 const ORDER_GAPS = [0, 1, 3];
 
-/** Each two of `moves` that `PAIRED` names. */
-function pairsOf(moves: readonly Move[]): [Move, Move][] {
-  const paired = moves.filter((move) => PAIRED.has(JSON.stringify(move)));
+/** Each two of `moves` that `named` holds. */
+function pairsOf(moves: readonly Move[], named: ReadonlySet<string> = PAIRED): [Move, Move][] {
+  const paired = moves.filter((move) => named.has(JSON.stringify(move)));
   return paired.flatMap((move, i) =>
     paired.slice(i + 1).map((other): [Move, Move] => [move, other]),
   );
@@ -705,6 +977,91 @@ describe("the waiting batch's tip, whatever moves at any step of a run", () => {
     expect(wrong.slice(0, 5)).toEqual([]);
     expect({ steps: still.steps, cases }).toEqual({ steps: 16, cases: 3_344 });
   });
+
+  for (const open of [true, false])
+    it(`${open ? "beside an open batch" : "before a batch forms and as one forms"}, keeps a change whose mark names a version the default branch holds, and every run ends`, async () => {
+      const moves = open ? BESIDE_A_BATCH : BEFORE_A_BATCH;
+      // Reading the mark adds a step after the heading is told. The title losing its approval there
+      // stays in line, so the heading waits for its rebuild (practice.waits.test.ts, "tells a change
+      // once while the approval of one its new version carries is checked again"), which the check of
+      // a batch that forms by itself does not tell from one left behind.
+      const besideDue = moves.filter(
+        (move) => !(move.kind === "unapproved" && move.taskId === "task-title"),
+      );
+      const world = await project(true);
+      const still = await practiced(world, open);
+      expect(still).toMatchObject({ wrong: [] });
+      expect(still.kept).toContain("task-marked fits");
+      expect(still.tried.filter((taskId) => taskId === "task-marked")).toHaveLength(1);
+      const { cases, wrong } = await everyOrder(
+        moves,
+        still.steps,
+        async (made) => {
+          const one = await practiced(world, open, made);
+          return one.wrong.length || one.stale.length
+            ? JSON.stringify({ made, ...one })
+            : undefined;
+        },
+        open ? [] : besideDue.map((move): [Move, Move] => [FALLS_DUE, move]),
+      );
+      expect(wrong.slice(0, 5)).toEqual([]);
+      expect({ steps: still.steps, cases }).toEqual(
+        open ? { steps: 18, cases: 252 } : { steps: 15, cases: 2_895 },
+      );
+    });
+
+  for (const open of [true, false])
+    it(`built again ${open ? "on the open batch's new version" : "once the default branch moved"}, tries what was never tried first, asks the one that came later and asks at once, whatever moves`, async () => {
+      const world = await project();
+      const just = [world.joins, world.newer];
+      const still = await practiced(world, open, [], false, just);
+      expect(still).toMatchObject({ wrong: [], log: BUILT_AGAIN[open ? "beside" : "before"] });
+      const moves = open ? BESIDE_A_BATCH : BEFORE_A_BATCH;
+      const { cases, wrong } = await everyOrder(
+        moves,
+        still.steps,
+        async (made) => {
+          const one = await practiced(world, open, made, false, just);
+          return one.wrong.length || one.stale.length
+            ? JSON.stringify({ made, ...one })
+            : undefined;
+        },
+        // No batch is open to merge until one forms.
+        pairsOf(
+          moves.filter(({ kind }) => open || kind !== "batch merges"),
+          PAIRED_AGAIN,
+        ),
+      );
+      expect(wrong.slice(0, 5)).toEqual([]);
+      expect({ steps: still.steps, cases }).toEqual(
+        open ? { steps: 21, cases: 1_617 } : { steps: 27, cases: 2_538 },
+      );
+    });
+
+  for (const open of [true, false])
+    it(`built again ${open ? "on the open batch's new version" : "once the default branch moved"}, tries one built on a change still to be tried only once that one was, whatever moves`, async () => {
+      const world = await project();
+      const still = await practiced(world, open, [], false, [world.atop]);
+      expect(still).toMatchObject({
+        wrong: [],
+        log: BUILT_ON_ONE_STILL_TO_TRY[open ? "beside" : "before"],
+      });
+      const { cases, wrong } = await everyOrder(
+        open ? BESIDE_A_BATCH : BEFORE_A_BATCH,
+        still.steps,
+        async (made) => {
+          const one = await practiced(world, open, made, false, [world.atop]);
+          return one.wrong.length || one.stale.length
+            ? JSON.stringify({ made, ...one })
+            : undefined;
+        },
+        [],
+      );
+      expect(wrong.slice(0, 5)).toEqual([]);
+      expect({ steps: still.steps, cases }).toEqual(
+        open ? { steps: 18, cases: 252 } : { steps: 23, cases: 299 },
+      );
+    });
 
   for (const [open, taskId] of [true, false].flatMap((o) => EARLY.map((id) => [o, id] as const)))
     it(`${open ? "beside an open batch" : "before a batch forms and as one forms"}, carries a change whose checks run nowhere before they pass and tells its clash at once, whatever moves ${taskId}`, async () => {

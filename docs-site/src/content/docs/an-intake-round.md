@@ -26,7 +26,7 @@ See [A crewmate that reads words anyone can write](/integrations/#a-crewmate-tha
 
 ## Let plain replies go without your click
 
-A reply can go out with no card when you said it may, in your own words.
+A reply can go out with no card once a direction says it may and you confirmed that direction with your click.
 
 1. Tell your first mate a direction for the project that says which replies may go without asking.
    For example: "Intake send tasks may post replies that plainly follow our intake method, and nothing else; anything odd or ambiguous waits for my click."
@@ -34,7 +34,7 @@ A reply can go out with no card when you said it may, in your own words.
 3. When a reply is plainly one your direction covers, that task's crewmate posts it once, with no card, naming your direction.
    A reply it finds odd, or one your direction does not cover, waits on Infinitary's approval card for your click.
 
-Infinitary checks only that your direction still stands: its current wording was heard from you, and it is not retired.
+Infinitary checks only that your direction still stands: you confirmed its current wording with a click, and it is neither paused nor retired.
 Whether a reply is one your words allow is your crewmate's judgment.
 A yes you already gave on a card for the same work lets a reply go the same way.
 When you approved the same kind of reply before, its approval card can also offer **Yes, and make it standing**.

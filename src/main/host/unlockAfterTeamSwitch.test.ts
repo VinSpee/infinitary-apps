@@ -1,4 +1,6 @@
 import type { Card } from "@shared/cards";
+import * as m from "@shared/i18n/messages.generated";
+import { KEYCHAIN_READ_INCOMPLETE_CODE } from "@shared/quota";
 import { SECRET_ASK_CARD_WORDS, secretKeepFields } from "@shared/secrets";
 import { describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -27,6 +29,9 @@ const OK = 0;
 const NOT_FOUND = -25300;
 const AUTH_FAILED = -25293;
 const USER_CANCELED = -128;
+const NO_INTERACTION = -25308;
+// What the Keychain process answers behind a locked screen (darwinKeychain.scratch.test.ts).
+const SCREEN_LOCKED = -60008;
 
 /**
  * The login keychain, unlocked, holding generic passwords that trust the team
@@ -36,13 +41,23 @@ const USER_CANCELED = -128;
  */
 function standInKeychain() {
   const items = new Map<string, { bytes: Buffer; trusts: Set<Caller> }>();
-  const state = { caller: "old-team" as Caller, interaction: false, dialogs: [] as Dialog[] };
+  const state = {
+    caller: "old-team" as Caller,
+    interaction: false,
+    dialogs: [] as Dialog[],
+    /** Set, macOS refuses an item with this code and shows nothing. */
+    undialogued: undefined as number | undefined,
+    /** Set, macOS refuses every read of an item with this code, a silent one too. */
+    refused: undefined as number | undefined,
+  };
   const shown: string[] = [];
   const lookup = (service: string, account: string) => {
     const item = items.get(`${service}/${account}`);
     if (!item) return { status: NOT_FOUND };
     if (item.trusts.has(state.caller)) return { status: OK, bytes: Buffer.from(item.bytes) };
+    if (state.refused !== undefined) return { status: state.refused };
     if (!state.interaction) return { status: AUTH_FAILED };
+    if (state.undialogued !== undefined) return { status: state.undialogued };
     shown.push(account);
     const answer = state.dialogs.shift() ?? "deny";
     if (answer === "deny") return { status: USER_CANCELED };
@@ -76,17 +91,36 @@ type Raised = Omit<Card, "author" | "priority" | "status" | "createdAt">;
 const SERVICE = "Infinitary Secrets";
 const KEYCHAIN = "/Users/someone/Library/Keychains/login.keychain-db";
 const MAC = process.platform === "darwin";
-const LOCKED = SECRET_ASK_CARD_WORDS.lock(false, MAC);
-const STILL_LOCKED = SECRET_ASK_CARD_WORDS.lock(true, MAC);
+const LOCKED = SECRET_ASK_CARD_WORDS.lock(undefined, MAC);
+const STILL_LOCKED = {
+  title: m.secretsAskStillLockedTitle(),
+  how: m.secretsAskStillLockedMac(),
+};
+const DAMAGED = m.secretsAskStillLockedDamaged({
+  computer: "the computer where your first mate lives",
+});
+/** Where the app says a whole copy of its own version is. */
+const WHOLE_APP = "https://example.com/whole.dmg";
+const DOWNLOAD = `<a href="${WHOLE_APP}">${m.secretsAskDownload()}</a>`;
 const UNLOCK_ONLY = [SECRET_ASK_CARD_WORDS.dontSave, SECRET_ASK_CARD_WORDS.unlock];
 
-function app(keychain: ReturnType<typeof standInKeychain>, dir: string) {
+/** macOS's check of the app's own copy: it passes, or finds Info.plist changed since signing. */
+const WHOLE_COPY = 0;
+const CHANGED_COPY = -67030;
+
+/** The log in unlocked the login keychain itself, so Unlock shows no unlock dialog. */
+const OPEN_FILE: KeychainFile = {
+  status: async () => "unlocked",
+  unlock: async () => ({ kind: "unlocked" }),
+};
+
+function app(
+  keychain: ReturnType<typeof standInKeychain>,
+  dir: string,
+  file: KeychainFile = OPEN_FILE,
+  copy = WHOLE_COPY,
+) {
   const cards: Raised[] = [];
-  // The log in unlocked the login keychain itself, so Unlock shows no unlock dialog.
-  const file: KeychainFile = {
-    status: async () => "unlocked",
-    unlock: async () => ({ kind: "unlocked" }),
-  };
   const custody = createDarwinSecretCustody(keychain.api, { service: SERVICE });
   const unlock = darwinUnlock(
     KEYCHAIN,
@@ -95,6 +129,8 @@ function app(keychain: ReturnType<typeof standInKeychain>, dir: string) {
       createDarwinSecretCustody(keychain.api, { service: SERVICE, interactive: true }),
       custody,
     ),
+    async () => copy,
+    () => {},
   );
   const settings = new SecretsSettings({
     open: (initialize) =>
@@ -107,6 +143,7 @@ function app(keychain: ReturnType<typeof standInKeychain>, dir: string) {
         authentication: { available: async () => true, confirm: async () => true },
       }),
     unlock,
+    appDownload: WHOLE_APP,
     raise: (card) => {
       cards.push(card);
     },
@@ -131,12 +168,14 @@ function app(keychain: ReturnType<typeof standInKeychain>, dir: string) {
     await settings.decide(effect.arg);
   };
   const labels = () => cards.at(-1)?.actions.map((action) => action.label);
+  const unlockAction = () =>
+    cards.at(-1)?.actions.find((action) => action.label === SECRET_ASK_CARD_WORDS.unlock);
   const body = () => cards.at(-1)?.body ?? "";
-  return { settings, save, press, labels, body };
+  return { settings, save, press, labels, unlockAction, body };
 }
 
 /** A secret an earlier release kept, signed by the old team; then the update to the new team's release. */
-async function keptBeforeTheTeamSwitch() {
+async function keptBeforeTheTeamSwitch(file?: KeychainFile, copy?: number) {
   const keychain = standInKeychain();
   const dir = scratchDir("unlock-team-switch-");
   await app(keychain, dir).settings.put({
@@ -148,7 +187,7 @@ async function keptBeforeTheTeamSwitch() {
     environment: "",
   });
   keychain.state.caller = "new-team";
-  return { keychain, after: app(keychain, dir) };
+  return { keychain, after: app(keychain, dir, file, copy) };
 }
 
 const ASK = {
@@ -210,5 +249,64 @@ describe("Unlock after the Keychain stopped trusting the app", () => {
       availability: "available",
       message: null,
     });
+  });
+
+  // Intent: outside request #3145 - every failed Unlock said the same sentence,
+  // so nobody could tell what had happened. The card and Settings say it alike.
+  it("says each way an Unlock fails in its own words, on the card and in Settings", async () => {
+    const lockedFile = (failed: { code?: number; timedOut?: true }): KeychainFile => ({
+      status: async () => "locked",
+      unlock: async () => ({ kind: "failed", message: "not unlocked", ...failed }),
+    });
+    // Each expected sentence is its own catalog message, never read through the
+    // map from an answer to its words, so two swapped entries there fail here.
+    const ways: {
+      says: string;
+      file?: KeychainFile;
+      undialogued?: number;
+      refused?: number;
+      copy?: number;
+    }[] = [
+      {
+        says: m.secretsAskStillLockedCancelled(),
+        file: lockedFile({ code: USER_CANCELED }),
+      },
+      { says: m.secretsAskStillLockedTimedOut(), file: lockedFile({ timedOut: true }) },
+      {
+        says: m.secretsAskStillLockedHelper(),
+        file: lockedFile({ code: KEYCHAIN_READ_INCOMPLETE_CODE }),
+      },
+      { says: m.secretsAskStillLockedNoDialog(), undialogued: NO_INTERACTION },
+      { says: m.secretsAskStillLockedNoDialog(), file: lockedFile({ code: SCREEN_LOCKED }) },
+      { says: m.secretsAskStillLockedMac() },
+      { says: m.secretsAskStillLockedRefused(), undialogued: AUTH_FAILED },
+      { says: DAMAGED, undialogued: AUTH_FAILED, copy: CHANGED_COPY },
+      // What a real Mac answered for items open to every program.
+      { says: DAMAGED, refused: CHANGED_COPY, copy: CHANGED_COPY },
+      // The person answered a dialog, so the answer is the reason.
+      { says: m.secretsAskStillLockedMac(), copy: CHANGED_COPY },
+    ];
+    const said = new Set<string | null>();
+    for (const { says, file, undialogued, refused, copy } of ways) {
+      const { keychain, after } = await keptBeforeTheTeamSwitch(file, copy);
+      keychain.state.undialogued = undialogued;
+      keychain.state.refused = refused;
+      const { message, appDownload } = await after.settings.action({ kind: "unlock" });
+      expect(message).toBe(says);
+      // The download is offered with these words alone, in Settings and on the card.
+      expect(appDownload).toBe(says === DAMAGED ? WHOLE_APP : undefined);
+      await after.settings.askToKeep("task-a", ASK);
+      await after.press(SECRET_ASK_CARD_WORDS.unlock);
+      expect(after.labels()).toEqual(UNLOCK_ONLY);
+      expect(after.body()).toContain(says);
+      expect(after.body().includes(DOWNLOAD)).toBe(says === DAMAGED);
+      // Unlock stays, but leads nowhere in a damaged copy, so nothing fills it.
+      expect(after.unlockAction()).toMatchObject(
+        says === DAMAGED ? { variant: "secondary" } : { variant: "primary", default: true },
+      );
+      expect(after.unlockAction()?.default).toBe(says === DAMAGED ? undefined : true);
+      said.add(message);
+    }
+    expect(said.size).toBe(7);
   });
 });

@@ -70,13 +70,13 @@ import PhoneTestIdentity
         let (three, health) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","off":["drive","docs","sheets"],"link":"\#(link)"}}"#)
         let state = try #require(PhoneGoogleClientState.of(three, health: health, computer: "Studio Mac"))
         #expect(state.words == "Turn on Drive, Docs and Sheets")
-        #expect(state.detail == "Gmail and Calendar work. Drive, Docs and Sheets are switched off in your Google Cloud project. Press Turn on in Google Cloud, then Next and Enable on Google's page. Infinitary checks again when you come back.")
+        #expect(state.detail == "Gmail, Calendar and Google Chat work. Drive, Docs and Sheets are switched off in your Google Cloud project. Press Turn on in Google Cloud, then Next and Enable on Google's page. Infinitary checks again when you come back.")
         #expect(state.next == .turnOn(try #require(URL(string: link))))
         #expect(state.nextWords == "Turn on in Google Cloud")
         let (older, _) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","services":["gmail","calendar"],"link":"\#(link)"}}"#)
         let two = try #require(PhoneGoogleClientState.of(older, health: health, computer: "Studio Mac"))
         #expect(two.words == "Turn on Gmail and Calendar")
-        #expect(two.detail.hasPrefix("Drive, Docs and Sheets work. Gmail and Calendar are switched off"))
+        #expect(two.detail.hasPrefix("Drive, Docs, Sheets and Google Chat work. Gmail and Calendar are switched off"))
         let (four, _) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","off":["gmail","drive","docs","sheets"],"link":"\#(link)"}}"#)
         #expect(PhoneGoogleClientState.of(four, health: health, computer: "Studio Mac")?.words == "Turn on Google's services")
     }
@@ -100,12 +100,25 @@ import PhoneTestIdentity
         #expect(PhoneGoogleClientState.of(ending, health: health, computer: "Studio Mac")?.tone == .warning)
     }
 
+    /// Issue #1071: "one Google sign-in covers Chat too". One without Chat keeps the rest, and the row says so quietly.
+    @Test func aSignInWithoutGoogleChatSaysSoQuietlyWithSignInAgain() throws {
+        let (client, health) = try row(health: "ok", client: #"{"kept":true,"withoutChat":true}"#)
+        let state = try #require(PhoneGoogleClientState.of(client, health: health, computer: "Studio Mac"))
+        #expect(state.words == "Google Chat not added")
+        #expect(state.detail.hasPrefix("Your Google sign-in on Studio Mac leaves out Google Chat."))
+        #expect(state.tone == .quiet)
+        #expect(state.next == .signInAgain)
+        let link = "https://console.cloud.google.com/flows/enableapi"
+        let (off, _) = try row(health: "ok", client: #"{"kept":true,"withoutChat":true,"mcp":{"refused":"service","off":["sheets"],"link":"\#(link)"}}"#)
+        #expect(PhoneGoogleClientState.of(off, health: health, computer: "Studio Mac")?.detail.hasPrefix("Gmail, Calendar, Drive and Docs work. Sheets is") == true)
+    }
+
     @Test func driveOffIsNamedFromTheOffList() throws {
         let link = "https://console.cloud.google.com/flows/enableapi?apiid=drivemcp.googleapis.com&project=582093176224"
         let (client, health) = try row(health: "ok", client: #"{"kept":true,"mcp":{"refused":"service","off":["drive"],"link":"\#(link)"}}"#)
         let state = try #require(PhoneGoogleClientState.of(client, health: health, computer: "Studio Mac"))
         #expect(state.words == "Turn on Drive")
-        #expect(state.detail.hasPrefix("Gmail, Calendar, Docs and Sheets work. Drive is switched off in your Google Cloud project."))
+        #expect(state.detail.hasPrefix("Gmail, Calendar, Docs, Sheets and Google Chat work. Drive is switched off in your Google Cloud project."))
     }
 
     /// INF-7536's plan, A4 on the phone, and its careful review: a phone that only reads cannot ask its computer to

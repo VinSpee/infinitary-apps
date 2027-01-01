@@ -676,6 +676,24 @@ describe("explicit manual verification scope (INF-2374)", () => {
           lane === "mac" ? "dev-signing" : lane === "mac-unit" ? "unit" : "e2e",
         );
       }
+
+    // INF-24307: a file that starts an installed browser runs no round on a person's Mac, so a request names it here.
+    const files = "src/main/host/chrome/chromeReach.integration.test.ts";
+    const chosen = dispatched({ ...macOnly, mac_unit_files: files });
+    const taken = runRequest(request!, { github, inputs: chosen });
+    expect(taken.status, taken.stderr).toBe(0);
+    expect(taken.summary).toContain(`Only these Mac unit files, three rounds each: ${files}`);
+    expect(Object.keys(verify.jobs).filter((id) => runs(id, chosen))).toEqual(["request", "lane"]);
+    for (const vars of [ownMac, {}]) expect(lanes(chosen, vars)).toEqual(["mac-unit"]);
+    expect(ran("mac-unit", chosen)).toEqual(
+      ran("mac-unit", mac).map((step) => (step === "unit" ? "requested-unit" : step)),
+    );
+    const wide = runRequest(request!, {
+      github,
+      inputs: dispatched({ ...valid, mac_unit_files: files }),
+    });
+    expect(wide.status).not.toBe(0);
+    expect(wide.stderr).toContain("mac_unit_files narrows a Mac-only request");
   });
   // INF-5097's plan, piece 2, the captain's pick: "Every Linux test and journey the batch
   // runs". A change sent back from its batch passes the batch's Linux jobs before it goes

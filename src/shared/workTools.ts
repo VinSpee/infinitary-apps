@@ -54,6 +54,33 @@ export const handoverFileSchema = z.object({
 });
 export type HandoverFile = z.infer<typeof handoverFileSchema>;
 
+/**
+ * A `tasks` read as its caller typed it, which the home reads and shortens
+ * itself (`read-tasks.md`). `card` stays out: `inf:work:read-card` reads one.
+ */
+export const tasksReadSchema = z.object({
+  project: z.string().optional(),
+  status: z.enum(["open", "active", "done", "dropped", "live", "closed"]).optional(),
+  key: z.string().optional(),
+  field: z.string().optional(),
+  offset: z.number().int().min(1).optional(),
+  text: z.string().optional(),
+  tag: z.string().optional(),
+  parent: z.string().optional(),
+  side_effect: z.boolean().optional(),
+  marker: z.string().optional(),
+  marker_prefix: z.string().optional(),
+  limit: z.number().int().min(1).max(100).optional(),
+  // Moments, not days back or a bare date: those are the asking computer's clock and time zone.
+  since: z.string().optional(),
+  until: z.string().optional(),
+  projects: z.boolean().optional(),
+  batches: z.boolean().optional(),
+  skip: z.number().int().nonnegative().optional(),
+  next: z.string().optional(),
+});
+export type TasksRead = z.infer<typeof tasksReadSchema>;
+
 /** One tool's request, as `WORK_TOOL_REQUESTS` declares it. */
 export type WorkToolRequest = {
   tool: string;
@@ -184,6 +211,8 @@ export const WORK_TOOL_REQUESTS = {
               owner: z.enum(CREW_STOP_OWNERS).optional(),
             })
             .optional(),
+          /** What its cloud sandbox is missing (`leave-sandbox.md`); the home refuses it for a task in none. */
+          sandboxLacks: z.string().optional(),
         })
         .optional(),
     }),
@@ -230,6 +259,16 @@ export const WORK_TOOL_REQUESTS = {
     request: asked({ cardId: z.string().min(1) }),
     response: toolTextSchema,
   },
+  /** A `tasks` read answered in the words it shows (`read-tasks.md`); an older home lacks it. */
+  "inf:work:read-tasks": {
+    tool: "tasks",
+    slot: "onReadTasks",
+    carries: ["read"],
+    effect: "read",
+    request: asked({ read: tasksReadSchema }),
+    response: toolTextSchema,
+  },
+  /** The whole rows behind a read, for a side without `read-tasks.md`. */
   "inf:work:tasks": {
     tool: "tasks",
     slot: "onQueryTasks",

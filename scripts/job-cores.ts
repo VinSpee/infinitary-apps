@@ -34,9 +34,9 @@ export function jobMemory(): number {
  * hosted 4-core, 16 GB Ubuntu runner grew to 3.4 to 6.7 GB each, and two of
  * the three groups filled it and swapped (INF-15027); held, the groups peaked
  * at 10 to 11.5 GB. A worker still ends a file past its share by what that
- * file holds, up to 2.9 GB there. Vitest's own process peaked at 1.4 GiB. An
- * integration worker's share holds the programs its file starts as well
- * (`integrationWorkers`).
+ * file adds, at most one more share (`tests/helpers/fileMemory.ts`). Vitest's
+ * own process peaked at 1.4 GiB. An integration worker is counted at this
+ * share too, though its files hold more (`integrationWorkers`).
  */
 export const TEST_PROCESS_MEMORY_BYTES = 2 * 1024 ** 3;
 
@@ -57,11 +57,14 @@ export function inMemoryWorkers({ cores, memoryBytes }: { cores: number; memoryB
  * How many workers the integration cohort, and the probes beside it, start:
  * one per core up to eight on a Mac, four elsewhere, as long as the computer's
  * memory holds each and Vitest's own process at `TEST_PROCESS_MEMORY_BYTES`;
- * always one. An integration worker's share holds the programs its file
- * starts as well as the worker: the file that runs the quick check held 2.3 GB
- * with its programs. INF-5632: four on a Linux place with 2 cores and 8 GB
- * with no swap left as little as 278 MiB free beside Vitest's own 1.4 GiB, and
- * a SIGKILL ended Vitest's process alone in a branch check's reach run there,
+ * always one. The share is a count of workers and no bound on a file: with the
+ * programs it starts, an integration file held up to 3,400 MiB on GitHub's
+ * hosted 4-core, 16 GB Ubuntu runner, where four of those still fit. A file
+ * that holds more there runs alone (vitest.config.ts's `integrationAlone`),
+ * but for the one docs/test-cohorts/integration-files-alone.md names with its
+ * measured room. INF-5632: four on a Linux place with 2 cores and 8 GB with no
+ * swap left as little as 278 MiB free beside Vitest's own 1.4 GiB, and a
+ * SIGKILL ended Vitest's process alone in a branch check's reach run there,
  * most likely the kernel's out-of-memory killer.
  */
 export function integrationWorkers({

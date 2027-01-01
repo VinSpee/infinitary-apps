@@ -4,6 +4,7 @@ import { vi } from "vitest";
 import type { CoreDispatcherOptions } from "../../src/core/dispatcher";
 import { TICK_PERIOD_MS, Ticker } from "../../src/core/orchestrator/ticker";
 import { OwnWindow } from "../../src/core/ownWindow";
+import type { TaskRecord } from "../../src/core/storage/taskRecords";
 import { startHomeUpdateChecker } from "../../src/core/update/homeUpdateChecker";
 import { dispatcherHomeUpdates } from "../../src/core/update/homeUpdateWiring";
 import { UnsentWords } from "../../src/core/update/unsentWords";
@@ -19,7 +20,7 @@ export type WindowAsk = Parameters<OwnWindow["ask"]>[0];
  * the app's own; stood in are the release feed the home would read, and the
  * window's program, which records each request and answers with `shown`.
  */
-export function wiredHomeUpdates() {
+export function wiredHomeUpdates(openTasks: readonly TaskRecord[] = []) {
   const shown: UpdateStatus = {
     currentVersion: "0.8.13-alpha.4",
     channel: "alpha",
@@ -56,7 +57,7 @@ export function wiredHomeUpdates() {
       },
       openExternal: async () => {},
     } as unknown as Parameters<typeof startHomeUpdateChecker>[0]["host"],
-    supervisor: { updates: {} } as unknown as Parameters<
+    supervisor: { updates: { resumingAfterUpdate: () => [] } } as unknown as Parameters<
       typeof startHomeUpdateChecker
     >[0]["supervisor"],
     policy: {
@@ -72,6 +73,7 @@ export function wiredHomeUpdates() {
       supervisor: { updates: { wouldStopHere: () => ["Fix the footer"] } },
       jobs: { runningCount: () => 0, runningByOwner: () => new Map() },
       computers: { list: () => [] },
+      tasks: { get: () => undefined, listOpen: () => openTasks },
     },
     host: { macUpdates: {} },
     emit: () => {},

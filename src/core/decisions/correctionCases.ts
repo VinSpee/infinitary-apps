@@ -8,13 +8,18 @@ import {
   keptDirectionSaid,
 } from "@shared/correctionWords";
 import { type Said, said } from "@shared/i18n/said";
-import type { KnowledgeDirectionHeard, KnowledgeDirectionRow } from "@shared/knowledge";
+import type {
+  KnowledgeDirectionConfirmed,
+  KnowledgeDirectionRow,
+  KnowledgeDirectionWaiting,
+} from "@shared/knowledge";
 import { z } from "zod";
 import { seatTool } from "../axi/appToolWords";
 import { EVERYWHERE_SCOPE, PRIVATE_SCOPE } from "../knowledge/access";
 import { FIRSTMATE_CARD_PREFIX } from "../orchestrator/cardEmit";
 import { escapeCardText } from "../orchestrator/cardText";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
+import type { KeptWords } from "../orchestrator/directionClicks";
 import { shipsNothing } from "../orchestrator/directionsUntilTask";
 import { STABLE_CARD_ID_MAX } from "../pi/cardTool";
 import type { EmittedCardInput } from "../session/tools";
@@ -42,7 +47,6 @@ export const correctionCaseRequestSchema = z.object({
   fileTask: z.string().optional(),
   expectedRevision: z.number().int().optional(),
   affectedTaskIds: z.array(z.string()).optional(),
-  explicitSourceId: z.string().optional(),
   reply: z.string().optional(),
   answersMessage: z.number().int().optional(),
 });
@@ -69,7 +73,8 @@ export class CorrectionCases {
             scopeName: string;
             revision: number;
             retired?: boolean;
-            heard?: KnowledgeDirectionHeard;
+            confirmed?: KnowledgeDirectionConfirmed;
+            waiting?: KnowledgeDirectionWaiting;
             until?: { taskId: string; key: string };
           }
         | undefined;
@@ -159,10 +164,8 @@ export class CorrectionCases {
       const chosen = shown ? pressed(shown, action) : undefined;
       if (!chosen || !offerId) {
         // A Keep on wording no offer recorded, such as a card revised outside
-        // `offer`, can never be read back against it. Unless a written keep
-        // request already holds the operation, the card resolves like any
+        // `offer`, can never be read back against it: the card resolves like any
         // first-mate card, whose choice reaches the first mate, and the case ends.
-        if (found.input.explicitSourceId) return true;
         this.finish(found.id);
         return false;
       }
@@ -228,8 +231,7 @@ export class CorrectionCases {
       const chosen =
         input.offer &&
         !input.offer.savedRevision &&
-        (pressed(input.offer, this.options.cards.chosenAction(input.offer.cardId)) ||
-          input.explicitSourceId);
+        pressed(input.offer, this.options.cards.chosenAction(input.offer.cardId));
       const why = request.reply?.trim();
       if (chosen && !why)
         throw new Error(
@@ -259,23 +261,6 @@ export class CorrectionCases {
       return { status: "ignored" };
     }
     if (request.op === "recover") {
-      if (request.explicitSourceId) {
-        const written = this.options.cards.captainInput(request.explicitSourceId);
-        if (!written?.text || written.cardId !== input.offer?.cardId)
-          throw new Error("Name the actual captain-written request on this offer.");
-        input.explicitSourceId = request.explicitSourceId;
-        this.save(request.inputId, input);
-        this.queueSelected(request.inputId, input, request.explicitSourceId);
-        const own = input.offer
-          ? this.options.tasks.capture.openCardTaskFor(input.offer.cardId)
-          : undefined;
-        if (own)
-          this.options.tasks.placement.setGate(
-            own.id,
-            null,
-            "an explicit keep request awaits verified saving",
-          );
-      }
       return this.recover(request.inputId, input);
     }
     if (request.op === "guide") return this.guide(request, input);
@@ -407,7 +392,6 @@ export class CorrectionCases {
         offer: { ...offer, cardOfferId: published?.offerId },
         previousOffers: input.offer ? [...(input.previousOffers ?? []), input.offer] : [],
         choiceOfferId: undefined,
-        explicitSourceId: undefined,
       });
       const own = this.options.tasks.capture.openCardTaskFor(cardId);
       if (!own)
@@ -482,6 +466,8 @@ export class CorrectionCases {
   private unwritten(offer: CorrectionOffer): boolean {
     if (!this.reaches(offer.projectId)) return false;
     const actual = this.options.direction(offer.directionId);
+    // The app's card asks the captain for it, so asking the first mate again adds nothing.
+    if (actual?.waiting) return false;
     return offer.expectedRevision === undefined
       ? actual === undefined
       : actual?.retired !== true && actual?.revision === offer.expectedRevision;
@@ -496,6 +482,20 @@ export class CorrectionCases {
     if (!found?.input.offer) return undefined;
     // A Keep click binds the case's offer to the one shown and pressed (`retains`).
     return pressed(found.input.offer, actionId)?.projectId ?? null;
+  }
+  /** The words a Keep pressed on an open offer card showed, and the direction as it stood then. */
+  keptWords(cardId: string, actionId: string): KeptWords | undefined {
+    const found = this.pending().find(({ input }) => input.offer?.cardId === cardId);
+    const offer = found?.input.offer && pressed(found.input.offer, actionId);
+    return (
+      offer && {
+        directionId: offer.directionId.replace(/^d:/, ""),
+        text: offer.text,
+        scope: offer.projectId,
+        ...(offer.expectedRevision === undefined ? {} : { revision: offer.expectedRevision }),
+        ...(offer.until ? { until: offer.until.taskId } : {}),
+      }
+    );
   }
   /** An open case's offer card, whose own thread answers that offer's wording. */
   offering(cardId: string): boolean {
@@ -583,31 +583,35 @@ export class CorrectionCases {
             this.options.cards.chosenAction(offer.cardId),
         ) ?? shown)
       : undefined;
-    const explicit = input.explicitSourceId
-      ? this.options.cards.captainInput(input.explicitSourceId)
-      : undefined;
-    const explicitlyRequested = Boolean(explicit?.text && explicit.cardId === offer.cardId);
-    if ((!choice || !chosen) && !explicitlyRequested)
+    if (!choice || !chosen)
       return {
         status: "choice-pending",
-        reason: "The exact displayed offer is not yet confirmed.",
+        reason:
+          "The exact displayed offer is not yet confirmed: only the captain's click on the offer card keeps it, never words they write.",
       };
-    offer = explicitlyRequested ? offer : (chosen ?? offer);
+    offer = chosen;
     const changedBinding =
       input.choiceOfferId !== choice || input.offer?.cardOfferId !== offer.cardOfferId;
-    input = { ...input, offer, ...(choice ? { choiceOfferId: choice } : {}) };
+    input = { ...input, offer, choiceOfferId: choice };
     if (changedBinding) this.save(id, input);
-    if (
-      !explicitlyRequested &&
-      this.options.cards.chosenAction(offer.cardId) !== offer.keepActionId
-    )
+    if (this.options.cards.chosenAction(offer.cardId) !== offer.keepActionId)
       return { status: "choice-pending" };
     if (!this.reaches(offer.projectId))
       return { status: "not-kept", reason: "The project was removed." };
     const actual = this.options.direction(offer.directionId);
     const expectedNext = offer.expectedRevision === undefined ? 1 : offer.expectedRevision + 1;
+    // The save already asks on the app's own card, whose click confirms it with
+    // no other revise; `saved` reads the case again then.
+    if (!offer.savedRevision && actual?.waiting && !actual.retired)
+      return {
+        status: "not-kept",
+        directionId: offer.directionId,
+        cardId: actual.waiting.card,
+        // i18n-exempt: tool answer served to the first mate, never shown to a person
+        message: `It waits for the captain's click on the app's card ${actual.waiting.card}. Revise nothing: that click finishes the save.`,
+      };
     // A save of the offer's own wording whose task differs from the card's -
-    // dropped, kept from an older revision or another - is, like an unheard
+    // dropped, kept from an older revision or another - is, like an unconfirmed
     // one, repaired by one more revise, never a stuck Keep.
     const untilDiffers = actual !== undefined && !sameUntil(actual, offer);
     const untilAnswer = offer.until ? { task: offer.until.key } : null;
@@ -617,11 +621,11 @@ export class CorrectionCases {
       actual.retired !== true &&
       actual.text === offer.text &&
       actual.scope === offer.projectId &&
-      (untilDiffers || !actual.heard) &&
+      (untilDiffers || !actual.confirmed) &&
       (actual.revision === expectedNext || actual.revision === offer.expectedRevision)
     ) {
       // Advance expectedRevision once so the repairing revise lands as the next
-      // revision and sweep's unwritten() knows the heard save is still pending.
+      // revision and sweep's unwritten() knows the confirmed save is still pending.
       if (offer.expectedRevision !== actual.revision)
         this.save(id, { ...input, offer: { ...offer, expectedRevision: actual.revision } });
       return {
@@ -635,7 +639,7 @@ export class CorrectionCases {
           ? offer.until
             ? `Revision ${actual.revision} was saved without the offer's until, so the direction would never retire. Revise it with ${seatTool("app_change")} direction using expectedRevision ${actual.revision}, until {task: "${offer.until.key}"} and from "${offer.cardId}".`
             : `Revision ${actual.revision} was saved with an until the offer does not keep. Revise it with ${seatTool("app_change")} direction using expectedRevision ${actual.revision}, until null and from "${offer.cardId}".`
-          : `Revision ${actual.revision} was saved without citing the offer card, so it is not heard from the captain and passes no hold. Revise it with ${seatTool("app_change")} direction using expectedRevision ${actual.revision} and from "${offer.cardId}".`,
+          : `Revision ${actual.revision} was saved without citing the offer card, so it is guidance and passes no hold. Revise it with ${seatTool("app_change")} direction using expectedRevision ${actual.revision} and from "${offer.cardId}".`,
       };
     }
     if (
@@ -658,17 +662,6 @@ export class CorrectionCases {
     if (!offer.savedRevision) {
       this.options.inbox.transaction(() => {
         this.save(id, { ...input, offer: { ...offer, savedRevision: actual.revision } });
-        if (explicitlyRequested) {
-          const open = this.options.cards.get(offer.cardId);
-          if (open && this.options.supervisor.cards.has(offer.cardId))
-            this.options.supervisor.cards.resolve(
-              open,
-              offer.keepActionId,
-              offer.keepActionId,
-              undefined,
-              "firstmate",
-            );
-        }
         const row = this.options.tasks.capture.openCardTaskFor(offer.cardId);
         if (row)
           this.options.tasks.close(row.id, {
@@ -751,9 +744,15 @@ export class CorrectionCases {
     for (const { id, input } of this.pending()) {
       const offer = input.offer;
       if (!offer) continue;
+      if (input.explicitSourceId && !offer.savedRevision) {
+        this.save(id, { ...input, explicitSourceId: undefined });
+        const own = this.options.tasks.capture.openCardTaskFor(offer.cardId);
+        if (own && this.options.supervisor.cards.has(offer.cardId))
+          this.options.tasks.placement.setGate(own.id, { kind: "captain", ref: offer.cardId });
+      }
       const choice = this.options.cards.chosenAction(offer.cardId);
       const kept = pressed(offer, choice) !== undefined;
-      if (!this.reaches(offer.projectId) && !kept && !input.explicitSourceId) {
+      if (!this.reaches(offer.projectId) && !kept) {
         this.withdrawOffer(
           input,
           CORRECTION_OFFER_WORDS.endedNoProject,
@@ -766,10 +765,10 @@ export class CorrectionCases {
         this.finish(id);
         continue;
       }
-      if (kept || input.explicitSourceId) {
+      if (kept) {
         const result = this.recover(id, input) as { status: string };
         const current = this.options.consumer.input(id);
-        const selected = current?.choiceOfferId ?? input.explicitSourceId;
+        const selected = current?.choiceOfferId;
         if (
           result.status === "not-kept" &&
           selected &&

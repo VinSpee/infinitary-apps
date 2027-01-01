@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "review-start-damaged-batch-version",
+      "reason": "Internal: reading which recorded batch version a change builds on stays one read for all of them, and one version whose history a clone lost no longer fails that read. What a review, a merge card and a batch read stays the same."
+    }
+  ]
+}

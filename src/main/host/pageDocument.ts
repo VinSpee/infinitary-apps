@@ -34,8 +34,9 @@ export async function prepareDocument(
 /**
  * The guard, and the hold on frames from other sites until theirs is in. The
  * commands leave together, before this function first waits: a window the
- * built-in engine is making takes them before anything runs in it, while one
- * sent after an answer waits until that window's first address has loaded.
+ * built-in engine is making takes them before its own load begins, and that
+ * load waits for their answers (`./firstDocument.ts`), while a command sent
+ * once it has begun is answered only after its document is in.
  */
 export async function guardDocument(
   page: ProtocolPage,
@@ -57,7 +58,7 @@ export async function guardDocument(
       {
         source: pickerGuard(
           state.pickerBinding,
-          state.answerName,
+          page.grants.answerName,
           state.holding.key,
           page.windowsReady !== undefined,
         ),

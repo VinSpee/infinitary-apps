@@ -57,7 +57,7 @@ const ENTRY = /^#(\d+)(?: held by #(\d+)| (waits for review))?$/;
  * The list's start counts this much earlier, since the record's times are this computer's and an
  * item's are GitHub's: a clock ahead of GitHub's by less hides no change.
  */
-const CLOCK_MARGIN = 60_000;
+export const CLOCK_MARGIN = 60_000;
 /** An item's number in a goal, never the digits of a task key, a file name or a hash. */
 const ITEM_NUMBER = /(?<!\w|[A-Za-z]-)\d+\b/g;
 /** Where the rounds' rows go: an answer in the shell shows 8,000 characters, a file all of them. */
@@ -77,9 +77,9 @@ const ROUNDS_READ = (() => {
     `WITH t AS MATERIALIZED (SELECT task_id, key, title, status, created_at, closed_at, closed_reason, goal FROM v_tasks_v1 WHERE title IN ${lists} OR title LIKE 'Review outside pull request #%' OR goal LIKE '${NEWS_TEXT}%'),`,
     "said AS (SELECT t.task_id, max(e.at) AS at, char(10) || e.text || char(10) AS words FROM t CROSS JOIN v_task_events_v1 e ON e.task_id = t.task_id WHERE t.title = 'Outside intake round' AND t.status = 'done' AND e.kind = 'report' GROUP BY t.task_id),",
     `line AS (SELECT task_id, at, substr(${from}, 1, instr(${from}, char(10)) - 1) AS line FROM said WHERE instr(words, char(10) || '${NOTHING_OWED}'))`,
-    `SELECT substr(t.title, 16) AS step, t.created_at AS at, t.key, CASE WHEN t.title <> 'Outside intake list' THEN t.goal END AS goal, line.at AS said_at, line.line, NULL AS number FROM t LEFT JOIN line USING (task_id) WHERE t.title IN ${lists}`,
-    "UNION ALL SELECT 'review', closed_at, key, NULL, NULL, NULL, CAST(substr(title, 30) AS INTEGER) FROM t WHERE title LIKE 'Review outside pull request #%'",
-    `UNION ALL SELECT 'finished', closed_at, key, NULL, NULL, NULL, CAST(substr(goal, ${NEWS_TEXT.length + 1}) AS INTEGER) FROM t WHERE goal LIKE '${NEWS_TEXT}%' AND status = 'done' AND coalesce(closed_reason, '') NOT IN ('merged','superseded')`,
+    `SELECT substr(t.title, 16) AS step, t.created_at AS at, t.key, t.status, CASE WHEN t.title <> 'Outside intake list' THEN t.goal END AS goal, line.at AS said_at, line.line, NULL AS number FROM t LEFT JOIN line USING (task_id) WHERE t.title IN ${lists}`,
+    "UNION ALL SELECT 'review', closed_at, key, NULL, NULL, NULL, NULL, CAST(substr(title, 30) AS INTEGER) FROM t WHERE title LIKE 'Review outside pull request #%'",
+    `UNION ALL SELECT CASE WHEN status = 'done' AND coalesce(closed_reason, '') NOT IN ('merged','superseded') THEN 'finished' ELSE 'ended' END, closed_at, key, NULL, NULL, NULL, NULL, CAST(substr(goal, ${NEWS_TEXT.length + 1}) AS INTEGER) FROM t WHERE goal LIKE '${NEWS_TEXT}%' AND status IN ('done','dropped')`,
     "ORDER BY 2 DESC NULLS FIRST",
   ].join(" ");
 })();
@@ -157,7 +157,8 @@ function goalOf(answer, file) {
  * `since` is the start of the list that led to the round, so what happened while it was read and
  * judged counts as a change. A line ends once a later read or round names the item, whatever that
  * one said, since it may have found an answer owed that never reached GitHub, and once a step on
- * the item finished.
+ * the item finished. An entry with no words beside its number also ends with a step that merged or
+ * was dropped, which may have kept a comment that nothing answers now.
  */
 export function roundsFrom(rows) {
   const lists = rows.filter((row) => row.step === "list").map((row) => row.at);
@@ -168,9 +169,11 @@ export function roundsFrom(rows) {
     for (const [digits] of String(row.goal ?? "").matchAll(ITEM_NUMBER)) named.set(Number(digits), Math.max(named.get(Number(digits)) ?? 0, row.at));
   }
   const finished = new Map();
+  const ended = new Map();
   const reviews = { live: [], ended: {} };
   for (const { step, number, at } of rows) {
     if (step === "finished") finished.set(number, Math.max(finished.get(number) ?? 0, at));
+    else if (step === "ended") ended.set(number, Math.max(ended.get(number) ?? 0, at));
     else if (step === "review" && at === null) reviews.live.push(number);
     else if (step === "review") reviews.ended[number] = Math.max(reviews.ended[number] ?? 0, at);
   }
@@ -186,7 +189,8 @@ export function roundsFrom(rows) {
       if (number) quiet.set(Number(number), { number: Number(number), holder: holder ? Number(holder) : null, review: review !== undefined, since, saidAt: row.said_at });
     }
   }
-  const lasting = [...quiet.values()].filter(({ number, since, saidAt }) => (named.get(number) ?? 0) <= saidAt && (finished.get(number) ?? 0) < since);
+  const stepEnd = ({ number, holder, review }) => Math.max(finished.get(number) ?? 0, holder === null && !review ? (ended.get(number) ?? 0) : 0);
+  const lasting = [...quiet.values()].filter((entry) => (named.get(entry.number) ?? 0) <= entry.saidAt && stepEnd(entry) < entry.since);
   return { quiet: lasting.map(({ saidAt, ...item }) => item), reviews };
 }
 
@@ -304,7 +308,7 @@ function markingsFrom(answers, tasks, reads) {
 }
 
 /** A read's rows saved as JSON lines, or none when the record refused the read or its file cannot be read. */
-function rowsAnswer(dir, file) {
+export function rowsAnswer(dir, file) {
   try {
     const text = readFileSync(join(dir, file), "utf8");
     return { rows: text.split("\n").filter(Boolean).map((line) => JSON.parse(line)) };
@@ -312,6 +316,9 @@ function rowsAnswer(dir, file) {
     return { rows: null };
   }
 }
+
+/** The saved rows of the rounds' read ("Nothing owed"), or null when there are none to read. */
+export const savedRounds = (dir) => rowsAnswer(dir, ROUNDS_ROWS).rows;
 
 /** Every saved task record answer in `dir`, decoded, by file name. */
 export function readTaskAnswers(dir) {

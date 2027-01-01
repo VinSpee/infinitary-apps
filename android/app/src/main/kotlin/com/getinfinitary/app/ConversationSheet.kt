@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneConversation
 import com.getinfinitary.kit.PhoneConversationPage
 import com.getinfinitary.kit.PhoneConversationRound
@@ -340,7 +341,7 @@ private fun CardsView(
                 Tile(done.card.id, done.card.title, done.card.presentation, done.card.taskKey, openCard)
                 val act = if (done.round.kind == PhoneConversationRound.Kind.choice) PhoneMessages.`shellConversationYouChose`(`label` = done.round.you)
                 else PhoneMessages.`shellConversationYouReplied`(`words` = done.round.cue)
-                Text("$act · ${ConversationTime.whenAt(done.at)}", style = PhoneFonts.caption, color = palette.muted, maxLines = 2,
+                Text("$act${FACT_GAP}${ConversationTime.whenAt(done.at)}", style = PhoneFonts.caption, color = palette.muted, maxLines = 2,
                     overflow = TextOverflow.Ellipsis)
             }
         }
@@ -351,7 +352,7 @@ private fun CardsView(
 private fun Section(title: String, id: String, rows: @Composable () -> Unit) {
     val palette = LocalPalette.current
     Column(Modifier.fillMaxWidth().testTag("conversation-section-$id"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        Text(title.uppercase(), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.semantics { heading() })
+        Text(title, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.semantics { heading() })
         rows()
     }
 }
@@ -446,7 +447,7 @@ private fun You(session: PhoneSession, words: AnnotatedString?, round: PhoneConv
     var showsReplaced by remember(round?.id) { mutableStateOf(false) }
     val struck = round?.takenBack == true
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (round?.through == true) Text(PhoneMessages.`shellLastTurnFromCommand`(`command` = "infinitary-axi"), style = PhoneFonts.micro, color = palette.muted)
+        if (round?.through == true) Text(PhoneMessages.`shellLastTurnFromCommand`(`command` = "infinitary-axi"), style = PhoneFonts.caption, color = palette.muted)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (struck) Text(PhoneMessages.`shellLastTurnReverted`(), style = PhoneFonts.caption, color = palette.muted,
                 modifier = Modifier.testTag("conversation-reverted"))
@@ -465,7 +466,7 @@ private fun You(session: PhoneSession, words: AnnotatedString?, round: PhoneConv
             SentRows(session, round.sent, round.files)
             round.replaces?.let { replaced ->
                 Text(
-                    PhoneMessages.`shellConversationEdited`() + if (showsReplaced) " ▴" else " ▾", style = PhoneFonts.micro, color = palette.muted,
+                    PhoneMessages.`shellConversationEdited`() + if (showsReplaced) " ▴" else " ▾", style = PhoneFonts.caption, color = palette.muted,
                     modifier = Modifier.clickable(role = Role.Button) { showsReplaced = !showsReplaced }.testTag("conversation-edited"),
                 )
                 if (showsReplaced) Text(replaced.ifBlank { PhoneMessages.`phoneComposerPictureOnly`() }, style = PhoneFonts.caption.ownDirectionFromLeading(),
@@ -485,7 +486,7 @@ private fun Mate(
     val stopping = session?.firstmateTurn?.collectAsState()?.value?.stopping == true
     val palette = LocalPalette.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
-        if (crewmate) Text(PhoneMessages.`shellConversationCrewmate`(), style = PhoneFonts.mono, color = palette.muted)
+        if (crewmate) Text(PhoneMessages.`shellConversationCrewmate`(), style = PhoneFonts.caption, color = palette.muted)
         else Box(Modifier.padding(top = 5.dp).size(10.dp).background(if (working) palette.hot else palette.accent, CircleShape))
         SelectionContainer(Modifier.weight(1f, fill = tryAgain == null)) {
             Text(
@@ -523,7 +524,7 @@ private fun Tile(id: String, title: String, presentation: String, taskKey: Strin
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Box(Modifier.size(6.dp).background(tone, CircleShape))
-            Text(kind, style = PhoneFonts.micro, color = tone)
+            Text(kind, style = PhoneFonts.caption, color = tone)
         }
         Text(title, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         taskKey?.let { Text(it, style = PhoneFonts.mono, color = palette.muted) }

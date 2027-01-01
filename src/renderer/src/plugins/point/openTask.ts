@@ -3,9 +3,8 @@ import type { TaskView } from "@shared/tasks";
 import { minimizedRowId, presentTask } from "@shared/taskWaiting";
 import { z } from "zod";
 import { bringForwardHeld } from "../../app/bringForwardHeld";
-import { readCardsAgain } from "../../app/cardsReadAgain";
 import { pressesSoFar } from "../../app/presses";
-import { isHeldEntry, shownEntry, sideBySide } from "../../app/stack";
+import { heldEntryId, isHeldEntry, shownEntry, sideBySide } from "../../app/stack";
 import { focusedColumn } from "../../app/stage/columnFocus";
 import { useShellStore } from "../../app/store";
 import { boardOnScreen, searchedTask } from "../reads/appExecutor";
@@ -58,7 +57,8 @@ function showableRequiredAction(detail: Pick<TaskView, "status" | "requiredActio
  * decision, a deferred required action, a card away for its critique or advice,
  * the newest showable card, or the record.
  * Use the task already presented to the row; bringing a held card forward
- * does not wait for a task lookup. Task links have their own record-only rule.
+ * does not wait for a task lookup, and one put aside comes back at the press
+ * (primitives/predicted-changes.md), or the window says why it did not. Task links have their own record-only rule.
  */
 export async function openTask(value: OpenTaskValue, since = pressesSoFar()): Promise<void> {
   const shell = useShellStore.getState();
@@ -66,6 +66,7 @@ export async function openTask(value: OpenTaskValue, since = pressesSoFar()): Pr
     (card) => card.minimized && minimizedRowId(card.id) === value.taskId,
   );
   if (standalone) {
+    if (!(await shell.bringBackCards([standalone.id]))) return;
     shell.focusCard(standalone.id, since);
     return;
   }
@@ -77,10 +78,7 @@ export async function openTask(value: OpenTaskValue, since = pressesSoFar()): Pr
   const minimized = cards.filter(
     (card) => card.minimized && (card.taskId === detail.id || card.id === detail.waitingCardId),
   );
-  if (minimized.length) {
-    await Promise.all(minimized.map((card) => window.infinitary.cards.minimize(card.id, false)));
-    await readCardsAgain(useShellStore.getState);
-  }
+  if (minimized.length && !(await shell.bringBackCards(minimized.map((card) => card.id)))) return;
   let { waitingCardId } = presentTask(detail, useShellStore.getState().cards);
   if (!waitingCardId && showableRequiredAction(detail)) {
     const shown = await window.infinitary.task.run(value.taskId, "show-card");
@@ -133,4 +131,16 @@ export async function openTaskFromKey(task: Pick<TaskView, "id">): Promise<void>
   const inConversation = sideBySide(shell) && focusedColumn() === "conversation";
   shell.openRecord(task.id, from && !isHeldEntry(from) ? { cardId: from.id } : undefined);
   if (inConversation) useShellStore.getState().focusColumn("stack");
+}
+
+/**
+ * A record's Builds on row: the past card, or the record when no card there
+ * was answered, opened from this record. `cards.showPast` would open it in
+ * every window with no way back, so the row opens it in its own.
+ */
+export function openBuildsOn(own: string, basis: { id: string; cardId?: string }): void {
+  const shell = useShellStore.getState();
+  const from = { cardId: heldEntryId({ taskId: own }) };
+  if (basis.cardId) shell.openPastCard(basis.cardId, from);
+  else shell.openRecord(basis.id, from);
 }

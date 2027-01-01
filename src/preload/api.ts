@@ -167,6 +167,7 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       startHere: () => invoke("inf:app:start-here"),
       startDetails: (action) => invoke("inf:app:start-details", action),
       restartCommand: () => invoke("inf:app:restart-command"),
+      restartHere: () => invoke("inf:app:restart-here"),
       stopCommand: () =>
         readableRequest("inf:app:stop-command", () => invoke("inf:app:stop-command")),
       quit: () => invoke("inf:app:quit"),
@@ -200,33 +201,53 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
             resolve();
           });
         }),
+      onLeaving: (leave) =>
+        subscribe("inf:window:leaving", () => {
+          const left = () => void invoke("inf:window:left").catch(() => {});
+          leave().then(left, left);
+        }),
     },
     conversation: {
       send: (text) => invoke("inf:converse", text),
       lastTurn: () => invoke("inf:conversation:last-turn"),
       state: () => invoke("inf:conversation:state"),
       thread: (request) => invoke("inf:conversation:thread", request),
-      takeBack: (askId) => invoke("inf:conversation:take-back", { askId }),
+      takeBack: (askId) =>
+        readableRequest("inf:conversation:take-back", () =>
+          invoke("inf:conversation:take-back", { askId }),
+        ),
       onTurn: (listener) => subscribe("inf:firstmate:turn", ({ turn }) => listener(turn)),
-      interrupt: (turnId) => invoke("inf:firstmate:interrupt", { turnId }),
-      tryAgain: (askId) => invoke("inf:firstmate:try-again", { askId }),
+      interrupt: (turnId) =>
+        readableRequest("inf:firstmate:interrupt", () =>
+          invoke("inf:firstmate:interrupt", { turnId }),
+        ),
+      tryAgain: (askId) =>
+        readableRequest("inf:firstmate:try-again", () =>
+          invoke("inf:firstmate:try-again", { askId }),
+        ),
       sentPicture: (owner, number) => invoke("inf:pictures:sent", owner, number),
     },
     task: {
       abort: (taskId) => invoke("inf:task:abort", taskId),
       delete: (taskId) => invoke("inf:task:delete", taskId),
       run: (taskId, op, review, from) =>
-        from
-          ? invoke("inf:task:run", taskId, op, review, from)
-          : review
-            ? invoke("inf:task:run", taskId, op, review)
-            : invoke("inf:task:run", taskId, op),
-      closeDone: (taskId) => invoke("inf:task:close-done", taskId),
+        readableRequest("inf:task:run", () =>
+          from
+            ? invoke("inf:task:run", taskId, op, review, from)
+            : review
+              ? invoke("inf:task:run", taskId, op, review)
+              : invoke("inf:task:run", taskId, op),
+        ),
+      closeDone: (taskId) =>
+        readableRequest("inf:task:close-done", () => invoke("inf:task:close-done", taskId)),
       pin: (taskId, pinned, from) =>
-        from
-          ? invoke("inf:task:pin", taskId, pinned, from)
-          : invoke("inf:task:pin", taskId, pinned),
-      tags: (taskId, tagIds) => invoke("inf:task:tags", taskId, tagIds),
+        readableRequest("inf:task:pin", () =>
+          from
+            ? invoke("inf:task:pin", taskId, pinned, from)
+            : invoke("inf:task:pin", taskId, pinned),
+        ),
+      tags: (taskId, tagIds) =>
+        readableRequest("inf:task:tags", () => invoke("inf:task:tags", taskId, tagIds)),
       moveOptions: (taskId) => invoke("inf:task:move-options", taskId),
       move: (taskId, to, options) =>
         options
@@ -238,10 +259,15 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
             ? invoke("inf:task:steer", taskId, text, more)
             : invoke("inf:task:steer", taskId, text),
         ),
-      interrupt: (taskId) => invoke("inf:task:interrupt", taskId),
-      switchModel: (taskId, to) => invoke("inf:task:switch-model", taskId, to),
+      interrupt: (taskId) =>
+        readableRequest("inf:task:interrupt", () => invoke("inf:task:interrupt", taskId)),
+      switchModel: (taskId, to) =>
+        readableRequest("inf:task:switch-model", () => invoke("inf:task:switch-model", taskId, to)),
       switchOptions: (taskId) => invoke("inf:task:switch-options", taskId),
-      switchEffort: (taskId, to) => invoke("inf:task:switch-effort", taskId, to),
+      switchEffort: (taskId, to) =>
+        readableRequest("inf:task:switch-effort", () =>
+          invoke("inf:task:switch-effort", taskId, to),
+        ),
     },
     automation: {
       list: () => invoke("inf:automation:list"),
@@ -263,7 +289,8 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
         readableRequest("inf:automation:notes-save", () =>
           invoke("inf:automation:notes-save", id, text),
         ),
-      pauseAll: () => invoke("inf:automation:pause-all"),
+      pauseAll: () =>
+        readableRequest("inf:automation:pause-all", () => invoke("inf:automation:pause-all")),
       delete: (id) => invoke("inf:automation:delete", id),
       kept: () => invoke("inf:automation:kept"),
       checkKept: (id) =>
@@ -294,6 +321,10 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       configure: (repoId, changes) =>
         readableRequest("inf:repos:configure", () =>
           invoke("inf:repos:configure", repoId, changes),
+        ),
+      batchNameFiles: (repoId, name) =>
+        readableRequest("inf:repos:batch-name-files", () =>
+          invoke("inf:repos:batch-name-files", repoId, name),
         ),
       applyFileSettings: (repoId, commit) =>
         readableRequest("inf:repos:apply-file-settings", () =>
@@ -330,6 +361,7 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       letterCommandRan: () => invoke("inf:keyboard:letter-ran"),
       record: (recording) => invoke("inf:keyboard:record", recording),
       onRecorded: (listener) => subscribe("inf:keyboard:recorded", listener),
+      terminal: (typing) => invoke("inf:keyboard:terminal", typing),
       reminders: () => invoke("inf:keyboard:reminders"),
       onReminders: (listener) => subscribe("inf:keyboard:reminders", listener),
       setReminders: (on) => invoke("inf:keyboard:reminders:set", on),
@@ -452,6 +484,7 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
         remove: (browserId) => invoke("inf:browsers:remove", browserId),
         tailscaleCertificate: () => invoke("inf:browsers:tailscale-certificate"),
         tailscalePermission: () => invoke("inf:browsers:tailscale-permission"),
+        anyDevice: (asked) => invoke("inf:browsers:any-device", asked),
         onBrowsers: (listener) => subscribe("inf:browsers", listener),
         notificationsHere: () => invoke("inf:browsers:notifications-here"),
         notifyHere: () => invoke("inf:browsers:notify-here"),
@@ -460,8 +493,8 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       onResources: (listener) => subscribe("inf:computers:resources", listener),
       resourcesForUse: () => invoke("inf:computers:resources", RESOURCE_TASK_USE_DEMAND),
       directions: () => invoke("inf:computers:directions"),
-      containerApps: (deviceId, guests) =>
-        invoke("inf:computers:container-apps", deviceId, ...(guests ? [guests] : [])),
+      containerApps: (deviceId, more) =>
+        invoke("inf:computers:container-apps", deviceId, ...(more ? [more] : [])),
       nearby: (watching) => invoke("inf:devices:nearby", watching),
       onNearby: (listener) => subscribe("inf:devices:nearby", listener),
       addresses: () => invoke("inf:devices:addresses"),
@@ -520,6 +553,7 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       showFirstMate: (id) => invoke("inf:devices:show-first-mate", id),
       takeOver: (firstMate) => invoke("inf:devices:take-over", firstMate),
       setUpWork: () => invoke("inf:devices:set-up-work"),
+      setRecordAside: () => invoke("inf:devices:set-record-aside"),
       setUpHere: (reads) => invoke("inf:devices:set-up-here", reads),
       openSharing: () => invoke("inf:devices:open-sharing"),
       followAdded: () => invoke("inf:devices:follow-added"),
@@ -559,6 +593,9 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       thread: (cardId) => invoke("inf:cards:thread", cardId),
       drafts: () => invoke("inf:cards:drafts"),
       reviewModels: (cardId, actionId) => invoke("inf:cards:review-models", cardId, actionId),
+      buildMenu: (cardId, actionId, computer) =>
+        invoke("inf:cards:build-menu", cardId, actionId, computer),
+      buildWaits: (cardId, actionId) => invoke("inf:cards:build-waits", cardId, actionId),
       draft: (cardId, change) => invoke("inf:cards:draft", cardId, change),
       past: (cardId) => invoke("inf:cards:past", cardId),
       showPast: (cardId) => invoke("inf:cards:show-past", cardId),
@@ -638,8 +675,10 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       watch: (taskId) => invoke("inf:browser:watch", taskId),
       unwatch: (taskId) => invoke("inf:browser:unwatch", taskId),
       onFrame: (listener) => subscribe("inf:browser:frame", listener),
-      stop: (taskId) => invoke("inf:browser:stop", taskId),
-      reopen: (taskId) => invoke("inf:browser:reopen", taskId),
+      stop: (taskId) =>
+        readableRequest("inf:browser:stop", () => invoke("inf:browser:stop", taskId)),
+      reopen: (taskId) =>
+        readableRequest("inf:browser:reopen", () => invoke("inf:browser:reopen", taskId)),
       places: (taskId) => invoke("inf:browser:places", taskId),
       take: (taskId, handle) => invoke("inf:browser:take", taskId, handle),
       ask: (taskId, handle, id, answer) => invoke("inf:browser:ask", taskId, handle, id, answer),
@@ -673,6 +712,13 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       input: (taskId, input) =>
         readableRequest("inf:browser:input", () => invoke("inf:browser:input", taskId, input)),
       size: (taskId, size) => invoke("inf:browser:size", taskId, size),
+    },
+    terminal: {
+      startStep: (step) =>
+        readableRequest("inf:terminal:start-step", () => invoke("inf:terminal:start-step", step)),
+      read: (ask) => invoke("inf:terminal:read", ask),
+      type: (typed) => invoke("inf:terminal:type", typed),
+      resize: (size) => invoke("inf:terminal:resize", size),
     },
     projects: {
       list: () => invoke("inf:projects:list"),
@@ -949,6 +995,8 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       get: (fresh = false) => invoke("inf:settings:listings:get", fresh),
       find: (ask) => invoke("inf:settings:listings:find", ask),
       mine: () => invoke("inf:settings:listings:mine"),
+      copies: (fresh = false) => invoke("inf:settings:listings:copies", fresh),
+      link: (request) => invoke("inf:settings:listings:link", request),
       look: (id) => invoke("inf:settings:listings:look", id),
       picture: (ask) => invoke("inf:settings:listings:picture", ask),
       add: (id) => invoke("inf:settings:listings:add", id),
@@ -961,15 +1009,24 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       card: (cardId) => invoke("inf:card-links:card", cardId),
       preview: (cardId, choices, look) => invoke("inf:card-links:preview", cardId, choices, look),
       post: (cardId, choices, look) => invoke("inf:card-links:post", cardId, choices, look),
-      postSwitch: (on) => invoke("inf:card-links:post-switch", on),
+      postSwitch: (on) =>
+        readableRequest("inf:card-links:post-switch", () =>
+          invoke("inf:card-links:post-switch", on),
+        ),
       create: (cardId, choices, look) => invoke("inf:card-links:create", cardId, choices, look),
       update: (linkId, choices, look) => invoke("inf:card-links:update", linkId, choices, look),
       end: (linkId) => invoke("inf:card-links:end", linkId),
-      showDecision: (linkId, on) => invoke("inf:card-links:show-decision", linkId, on),
+      showDecision: (linkId, on) =>
+        readableRequest("inf:card-links:show-decision", () =>
+          invoke("inf:card-links:show-decision", linkId, on),
+        ),
       onChange: (listener) => subscribe("inf:card-links", listener),
       inputCounts: () => invoke("inf:card-link-input:counts"),
       input: (cardId) => invoke("inf:card-link-input:card", cardId),
-      removeNote: (cardId, noteId) => invoke("inf:card-link-input:remove", cardId, noteId),
+      removeNote: (cardId, noteId) =>
+        readableRequest("inf:card-link-input:remove", () =>
+          invoke("inf:card-link-input:remove", cardId, noteId),
+        ),
       onInput: (listener) => subscribe("inf:card-link-input", listener),
     },
     policy: {
@@ -1050,7 +1107,7 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
       callAudio: (callId, pcm) => invoke("inf:call:audio", callId, pcm),
       callCard: (callId, cardId) => invoke("inf:call:card", callId, cardId),
       callMoved: (callId, moveId, moved) => invoke("inf:call:moved", callId, moveId, moved),
-      callEnd: (callId) => invoke("inf:call:end", callId),
+      callEnd: (callId) => readableRequest("inf:call:end", () => invoke("inf:call:end", callId)),
       callNow: () => invoke("inf:call:now"),
       onCallNow: (listener) => subscribe("inf:call:now", listener),
       onCall: (listener) => subscribe("inf:call:live", listener),
@@ -1158,6 +1215,12 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
             ? invoke("inf:accounts:sign-in", accountId, options)
             : invoke("inf:accounts:sign-in", accountId),
         )) as FirstmateApi["accounts"]["signIn"],
+      tryAgain: (accountId, deviceId) =>
+        readableRequest("inf:accounts:try-again", () =>
+          deviceId
+            ? invoke("inf:accounts:try-again", accountId, deviceId)
+            : invoke("inf:accounts:try-again", accountId),
+        ),
       remove: (accountId, deviceId) =>
         readableRequest("inf:accounts:remove", () =>
           deviceId
@@ -1353,10 +1416,13 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
         readableRequest("inf:integrations:discord", () =>
           invoke("inf:integrations:discord", request),
         ),
+      cloud: (request) =>
+        readableRequest("inf:integrations:cloud", () => invoke("inf:integrations:cloud", request)),
       keepClient: (kind, file, target) =>
         target
           ? invoke("inf:integrations:client", kind, file, target)
           : invoke("inf:integrations:client", kind, file),
+      forgetClient: (kind) => invoke("inf:integrations:forget-client", kind),
       onChange: (listener) => subscribe("inf:integrations", listener),
     },
     observe: {
@@ -1377,10 +1443,18 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
         list: () => invoke("inf:plugins:personal:list"),
         onSnapshot: (listener) => subscribe("inf:plugins:personal", listener),
         reportMounts: (mounts) => invoke("inf:plugins:personal:mounts", mounts),
-        retry: (extensionId, options) => invoke("inf:plugins:retry", extensionId, options),
-        update: (extensionId) => invoke("inf:plugins:update", extensionId),
-        allow: (extensionId) => invoke("inf:plugins:allow", extensionId),
-        askFirstmate: (extensionId) => invoke("inf:plugins:ask-firstmate", extensionId),
+        retry: (extensionId, options) =>
+          readableRequest("inf:plugins:retry", () =>
+            invoke("inf:plugins:retry", extensionId, options),
+          ),
+        update: (extensionId) =>
+          readableRequest("inf:plugins:update", () => invoke("inf:plugins:update", extensionId)),
+        allow: (extensionId) =>
+          readableRequest("inf:plugins:allow", () => invoke("inf:plugins:allow", extensionId)),
+        askFirstmate: (extensionId) =>
+          readableRequest("inf:plugins:ask-firstmate", () =>
+            invoke("inf:plugins:ask-firstmate", extensionId),
+          ),
         pressed: (extensionId) => invoke("inf:plugins:pressed", extensionId),
         offPanels: () => invoke("inf:plugins:off-panels"),
         remove: (extensionId, source) =>
@@ -1388,7 +1462,9 @@ export function createApi(ipc: BridgeIpc, electron: BridgeElectron): FirstmateAp
             ? invoke("inf:plugins:remove", extensionId, source)
             : invoke("inf:plugins:remove", extensionId),
         askAgain: (extensionId, integration, action) =>
-          invoke("inf:plugins:ask-again", extensionId, integration, action),
+          readableRequest("inf:plugins:ask-again", () =>
+            invoke("inf:plugins:ask-again", extensionId, integration, action),
+          ),
       },
       integrations: (extensionId, request, options) =>
         invoke("inf:plugins:integrations", extensionId, request, options),

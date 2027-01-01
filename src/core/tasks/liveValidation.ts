@@ -64,7 +64,16 @@ function reviewVerdictProblem(
 }
 
 function missingAllowance(source: string): string {
-  return `${source === STANDING_WORDS_FROM ? "No standing override of the captain's stands on this task now." : `No current consent from ${source} stands on this task.`} Name a current direction you are served, heard from the captain, by its d: id, standing for the task override, or a kept yes's card from Already allowed whose words cover the request; a direction whose served heard is false is no yes. Otherwise ask through ${appTool("emit_card")}.validation_request.`;
+  return `${source === STANDING_WORDS_FROM ? "No standing override of the captain's stands on this task now." : `No current consent from ${source} stands on this task.`} Name a current direction you are served, confirmed by the captain, by its d: id, standing for the task override, or a kept yes's card from Already allowed whose words cover the request; a direction whose served confirmed is not true is no yes. Otherwise ask through ${appTool("emit_card")}.validation_request.`;
+}
+
+/** The captain's words an approval rests on, as the yes named for it holds them. */
+function keptAnswer(
+  yes: ValidationAllowance & Pick<CaptainAllowance, "words">,
+  at: number,
+): NonNullable<ValidationPermission["answer"]> {
+  const { words: label, wordsCard } = yes;
+  return { at, action: "kept-yes", label, ...(wordsCard === undefined ? {} : { wordsCard }) };
 }
 
 /** INF-18616: a yes that lists checks covers those alone, so the refusal names them and how to ask. */
@@ -485,7 +494,7 @@ export function recordValidation(
         // new card; the crewmate judged it covers these resources and cost,
         // and the approval rests on that yes while it is kept.
         if (yes) {
-          // Outside request #3225: a direction the captain gave before they were
+          // Outside request #3225: a direction the captain confirmed before they were
           // asked about this check is not their answer to that question,
           // whenever it was saved and whatever rests on it.
           const waiting =
@@ -496,14 +505,14 @@ export function recordValidation(
           if (waiting && answeredAt <= waiting.at)
             // i18n-exempt: served only to the crewmate as its report tool's refusal
             fail(
-              `The check ${scenario.id} is already asked as request ${waiting.request} on card ${waiting.card}, which still waits for the captain's click, and ${yes.card} rests on words heard before that question went up, so it is not their answer. Leave the check to their click on that card; only a direction heard from the captain after it went up can approve the check meanwhile.`,
+              `The check ${scenario.id} is already asked as request ${waiting.request} on card ${waiting.card}, which still waits for the captain's click, and ${yes.card} rests on a yes given before that question went up, so it is not their answer. Leave the check to their click on that card; only a direction the captain confirmed after it went up can approve the check meanwhile.`,
             );
           const approval: ValidationPermission = {
             request,
             scenario,
             state: "approved",
             at: context.at,
-            answer: { at: answeredAt, action: "kept-yes", label: yes.words },
+            answer: keptAnswer(yes, answeredAt),
             yes: yes.card,
             allowanceSnapshot,
           };
@@ -698,7 +707,7 @@ export function recordValidation(
           const yes = currentAllowance(permission);
           if (!yes) fail(missingAllowance(named));
           permission.yes = yes.card;
-          permission.answer = { at: context.at, action: "kept-yes", label: yes.words };
+          permission.answer = keptAnswer(yes, context.at);
         }
       } else if (permission.state !== "started" && permission.state !== "unknown")
         fail("An outcome belongs to an action already started, never an approval.");
@@ -768,7 +777,7 @@ function unapprovedCheckRun(
   head: string,
 ): string {
   // i18n-exempt: served only to the crewmate as its report tool's refusal
-  const ask = `The check ${scenario.id} declares what it uses, and its run needs your approval of those resources and their cost per run first, resting on a yes the captain still keeps. Name a covering direction heard from the captain by its d: id, a kept yes's card, or ${STANDING_WORDS_FROM} for the captain's standing override as a new check request's allowance; otherwise ask through ${appTool("emit_card")}.validation_request. A run of this check that already passed at this version counts once it is approved: record that same run then, never run the check again only because it started first.`;
+  const ask = `The check ${scenario.id} declares what it uses, and its run needs your approval of those resources and their cost per run first, resting on a yes the captain still keeps. Name a covering direction the captain confirmed by its d: id, a kept yes's card, or ${STANDING_WORDS_FROM} for the captain's standing override as a new check request's allowance; otherwise ask through ${appTool("emit_card")}.validation_request. A run of this check that already passed at this version counts once it is approved: record that same run then, never run the check again only because it started first.`;
   const effect = checkEffects(state, scenario, head).findLast((permission) =>
     ["approved", "started", "unknown", "succeeded", "failed"].includes(permission.state),
   );

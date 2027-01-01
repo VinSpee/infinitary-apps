@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "integration-files-run-alone",
+      "reason": "The project's own two largest integration test files now run with no other test file beside them, so they no longer fill a 16 GB Linux check machine; only how the project's tests run changes, and nothing a person sees in the app changes."
+    }
+  ]
+}

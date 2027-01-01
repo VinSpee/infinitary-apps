@@ -2,38 +2,35 @@ import * as m from "@shared/i18n/messages.generated";
 import type { TaskDetail } from "@shared/tasks";
 import { useState } from "react";
 import { useProjectTags } from "../app/useProjectTags";
+import { useTaskChange } from "../app/useTaskChange";
 import { RowMenu } from "../design";
 
 /**
  * The record's Tags row on its Info tab (docs/task-tags.md): the tags the
  * task carries, then Edit tags, a menu of the project's tags each ticked on
  * or off. A tick saves at once and leaves the menu open. Drawn only once the
- * project has tags or the task carries one.
+ * project has tags or the task carries one, or while it says why a tick was
+ * not made: the tag may be gone from the project by then.
  */
 export function RecordTags({ detail }: { detail: TaskDetail }) {
   const projectTags = useProjectTags(detail.projectId);
   const carried = detail.tags ?? [];
-  const carriedIds = carried.map((tag) => tag.id).join("\n");
-  // Ticks sent and not yet read back, so two quick ticks build on each
-  // other; they stand only until the record reads a different set.
-  const [picked, setPicked] = useState<{ from: string; on: Set<string> } | null>(null);
-  const [failed, setFailed] = useState(false);
-  if (projectTags.length === 0 && carried.length === 0) return null;
-  const on =
-    picked && picked.from === carriedIds ? picked.on : new Set(carried.map((tag) => tag.id));
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const change = useTaskChange();
+  if (projectTags.length === 0 && carried.length === 0 && refusal === null) return null;
+  const on = new Set(carried.map((tag) => tag.id));
   const flip = (tagId: string) => {
     const next = new Set(on);
     if (next.has(tagId)) next.delete(tagId);
     else next.add(tagId);
-    setPicked({ from: carriedIds, on: next });
-    setFailed(false);
-    const undo = () => {
-      setPicked(null);
-      setFailed(true);
-    };
-    window.infinitary.task.tags(detail.id, [...next]).then((result) => {
-      if (!result.ok) undo();
-    }, undo);
+    setRefusal(null);
+    change(detail.id, () => window.infinitary.task.tags(detail.id, [...next])).then(
+      (result) => {
+        if (!result.ok) setRefusal(result.text);
+      },
+      (caught: unknown) =>
+        setRefusal(caught instanceof Error ? caught.message : m.recordTagsFailed()),
+    );
   };
   return (
     <div className="row" data-record-tags-row="">
@@ -63,9 +60,9 @@ export function RecordTags({ detail }: { detail: TaskDetail }) {
             />
           </span>
         )}
-        {failed && (
+        {refusal && (
           <span role="alert" style={{ color: "var(--danger)", fontSize: "var(--text-xs)" }}>
-            {m.recordTagsFailed()}
+            {refusal}
           </span>
         )}
       </div>

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { TailscaleStatus } from "@shared/tailscale";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  APPROVAL_OWED,
   CONTROL_REFUSED,
   NO_LINK_YET,
   WITH_LINK,
@@ -56,6 +57,16 @@ describe("built-in Tailscale sign-in with no link", () => {
       { authUrl: undefined, error: JSON.parse(CONTROL_REFUSED).loginError },
       { authUrl: JSON.parse(WITH_LINK).authUrl, error: undefined },
     ]);
+    await svc.close();
+  });
+
+  it("names no page once signed in to a network that has yet to approve this computer", async () => {
+    const { svc, seen } = serviceReplaying([WITH_LINK, APPROVAL_OWED]);
+    await svc.setEnabled(true);
+    await expect.poll(() => seen.some((status) => status.authUrl !== undefined)).toBe(true);
+    await expect.poll(() => svc.status().state).toBe("starting");
+    expect(JSON.parse(APPROVAL_OWED).authUrl).toBe(JSON.parse(WITH_LINK).authUrl);
+    expect(svc.status().authUrl).toBeUndefined();
     await svc.close();
   });
 

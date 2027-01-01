@@ -194,6 +194,8 @@ export function besideShell(
     /** How the window's links to other kept first mates are made; real links by default. */
     view?: ShellOptions["view"];
     policy?: ShellOptions["policy"];
+    /** The first mate runs from the work's kept copy, and this window's copy offers to restart it. */
+    keptCopy?: boolean;
   } = {},
 ) {
   const startCore: Mock<() => Promise<Core>> = vi.fn(async () => ownCore().core);
@@ -290,6 +292,7 @@ export function besideShell(
       ...(options.starting ? { starting: options.starting } : {}),
       ...(options.answerWaitMs === undefined ? {} : { answerWaitMs: options.answerWaitMs }),
       ...(options.stopWaitMs === undefined ? {} : { stopWaitMs: options.stopWaitMs }),
+      ...(options.keptCopy ? { keptCopy: true as const } : {}),
       stopCommand: (only?: OwnedRun) => {
         starter.stops += 1;
         starter.stopped.push(only);

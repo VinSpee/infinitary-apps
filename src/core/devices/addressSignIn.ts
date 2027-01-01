@@ -18,11 +18,13 @@ import {
   remoteLoginSaid,
   wordedRemoteLoginLine,
 } from "@shared/remoteLogin";
+import { appPathsFor } from "../paths";
 import { hostPlatform } from "../platform";
 import { readStandIns } from "../standIns";
 import { readHostKey, resolveDestination, signInUser } from "./hostKey";
 import { sameHostKey } from "./hostTrust";
 import { writePrivate } from "./identity";
+import { type OwnKey, readOwnKey } from "./ownKey";
 import { PairingHostTrust } from "./pairingHostTrust";
 import { runSsh, SSH_FAILED, SSH_OPTIONS, type SshProgram, systemSsh } from "./ssh";
 import { type PasswordMethod, passwordMethods, placeOwnKey } from "./sshPassword";
@@ -76,6 +78,8 @@ export type SignInStep = {
 };
 
 const LOOK_TIMEOUT_MS = 90_000;
+/** Where a computer with no first mate of its own keeps its yeses and own key, in its data folder. */
+const SIGN_IN_FOLDER = "sign-in";
 
 /**
  * Join by its address on a computer with no first mate of its own
@@ -97,12 +101,23 @@ export function shellSignIn(
         ...(standIn ? { program: standIn, args: [] } : systemSsh()),
         ...(remoteAccessSignal ? { remoteAccessSignal } : {}),
       },
-      trust: shellSignInTrust(join(dataDir, "sign-in"), (text) =>
+      trust: shellSignInTrust(join(dataDir, SIGN_IN_FOLDER), (text) =>
         console.warn(`[sign-in] ${text}`),
       ),
     });
     return made;
   };
+}
+
+/**
+ * Each key of Infinitary's own this computer holds. A computer that had a
+ * first mate of its own before it joined another keeps the devices folder's
+ * key, which the other computer may already let in, beside a later `sign-in/` one.
+ */
+export function ownKeysHere(dataDir: string): OwnKey[] {
+  return [join(dataDir, SIGN_IN_FOLDER), appPathsFor(dataDir).devicesDir].flatMap(
+    (dir) => readOwnKey(dir) ?? [],
+  );
 }
 
 /**
@@ -170,7 +185,7 @@ export class AddressSignIn {
       if ("keyStop" in signed) return { refused: signed.keyStop };
       const asked = signed.ran;
       if ("refusal" in asked) return refused(asked.refusal, asked.reach);
-      if ("none" in asked) return { refused: linkNoneRefusal(asked.none) };
+      if ("none" in asked) return linkNoneRefused(asked, options.finds === true, self);
       let key: string;
       try {
         key = parsePairingLink(asked.link).key;
@@ -372,17 +387,31 @@ function quietStep(address: string): SignInStep {
   };
 }
 
-function linkNoneRefusal(none: ComputerLinkNone): JoinAtRefusal {
+/** Why there is no link, in words the asking program reads: one from before `finds` hears the nearest older reason. */
+function linkNoneRefused(
+  { none, home }: { none: ComputerLinkNone; home?: string },
+  finds: boolean,
+  self: string | null,
+): Extract<LinkAtAnswer, { refused: JoinAtRefusal }> {
   switch (none) {
+    case COMPUTER_LINK_NONE.organization:
+      return { refused: finds ? "organization" : "no-link" };
+    case COMPUTER_LINK_NONE.worksFor:
+      if (!finds) return { refused: "not-open" };
+      return {
+        refused: "works-for",
+        ...(home ? { home } : {}),
+        ...(home && home === self ? { own: true as const } : {}),
+      };
     case COMPUTER_LINK_NONE.notOpen:
-      return "not-open";
+      return { refused: "not-open" };
     case COMPUTER_LINK_NONE.tooOld:
-      return "too-old";
+      return { refused: "too-old" };
     case COMPUTER_LINK_NONE.noCurl:
-      return "no-curl";
+      return { refused: "no-curl" };
     case COMPUTER_LINK_NONE.controls:
-      return "controls";
+      return { refused: "controls" };
     default:
-      return "no-link";
+      return { refused: "no-link" };
   }
 }

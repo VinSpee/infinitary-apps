@@ -104,8 +104,8 @@ describe("the first mate's start of a change its crew stopped", () => {
   it("starts it on the captain's words in this turn and quotes them on its line", async () => {
     const f = stopped();
     const words = "the maintainer said yes, start the runner change again";
-    await f.agent.converse(words);
-    await f.startNow();
+    await f.agent.converse(`Back from lunch: ${words}`);
+    await f.startNow({ quote: words });
     expect(f.tasks.get("change")?.backlogSince ?? null).toBeNull();
     expect(f.lines()).toContain(
       "Your first mate started this task again from the backlog on your words: “the maintainer said yes, start the runner change again”. Its crewmate carries on in the same conversation.",

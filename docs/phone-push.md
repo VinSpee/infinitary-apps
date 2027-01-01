@@ -60,7 +60,7 @@ A `pushes.json` or `push-fcm.json` that cannot be read is never written over, an
 
 A second `CardNotifier` (`src/core/notifications.ts`) sits beside the Mac's own on the same `inf:cards` broadcast seam (`cardNotifiers`, `src/core/phonePush.ts`), so a phone hears exactly the moments the Mac's notifications show: a new card on the stage, or a card whose author answered the captain's reply.
 A body revision, an ended card and the cards found at start are not news, but an ended card standing in for its task's closing note is, once (`CardEnded.note`).
-Nor is a note Infinitary writes from its own copy: the startup note and the first crewmate's note (`Card.appNote`, #656).
+Nor is a note Infinitary writes from its own copy (`Card.appNote`, #656; `docs/saved-data/card-app-note.md` lists those notes).
 Such a note asks nothing of the person, so neither notifier shows its arrival.
 The first mate's answer to a reply under it is news as under any card.
 A paired browser that allows notifications is sent the same moments, held by the same rule, to its own push service instead of the relay (`docs/browser-door.md`, "Notifications").

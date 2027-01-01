@@ -1,5 +1,6 @@
 import type { CommentRelation } from "@shared/pullComments";
 import { type ForgeComment, ForgeError, type ForgePullComment } from "../../forge";
+import { isAppStoryComment } from "../../presentationText";
 
 /**
  * Bitbucket Data Center's pull request comments as the comment wake and a
@@ -10,7 +11,7 @@ import { type ForgeComment, ForgeError, type ForgePullComment } from "../../forg
  * in the activity's `commentAnchor`. A comment is listed again each time it
  * is edited, newest first, and a deleted one is named by a `DELETED`
  * activity. A draft comment (`PENDING`) is left out. The words are read
- * only to tell the app's own story comment; they never leave this reader.
+ * only to tell the app's own story comments; they never leave this reader.
  */
 
 /** The page size the activity is read at. */
@@ -18,9 +19,6 @@ const PAGE = 100;
 
 /** Pages read per reading; a pull request with more activity is read up to here. */
 const PAGES = 10;
-
-/** The marker the app's own story comment opens with (`presentationRegionMarkers`). */
-const STORY_MARKER = "<!-- infinitary-story:";
 
 /** The permissions that can push, on the repository or its project. */
 const WRITE_PERMISSIONS = new Set(["REPO_WRITE", "REPO_ADMIN", "PROJECT_WRITE", "PROJECT_ADMIN"]);
@@ -161,7 +159,7 @@ export async function readDataCenterPullComments(
       ...(anchor?.path ? { path: anchor.path } : {}),
       ...(typeof line === "number" ? { line } : {}),
       ...(parent !== undefined ? { replyTo: parent } : {}),
-      ...((comment.text ?? "").includes(STORY_MARKER) ? { story: true as const } : {}),
+      ...(isAppStoryComment(comment.text ?? "") ? { story: true as const } : {}),
     };
   });
 }

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "installed-windows-check-waits-for-door",
+      "reason": "Internal: the installed Windows check asks the command it started nothing until that command's doors are open; the app is unchanged."
+    }
+  ]
+}

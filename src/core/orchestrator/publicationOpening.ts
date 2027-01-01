@@ -1,5 +1,6 @@
 import type { ForgeChange } from "../forge";
 import type { StoryRequest } from "../storage/changeProjection";
+import type { PriorPublishedStory } from "./priorStory";
 
 /** How `ChangePresentations` opens or updates a change's publication, as its caller asks. */
 export type PublicationOpening = {
@@ -31,4 +32,9 @@ export type PublicationOpening = {
   record?: boolean;
   /** The ref this Mac holds the branch at when not under its own name (INF-2490). */
   source?: string;
+  /**
+   * The published story a closed task left on an already-open pull request, so a follow-up task
+   * replaces that region in place and checks its title and human edits against it.
+   */
+  prior?: PriorPublishedStory;
 };

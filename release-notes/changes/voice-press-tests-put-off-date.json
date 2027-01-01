@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "voice-press-tests-put-off-date",
+      "reason": "Tests only: two tests of a call's voice pressing a card's buttons put the card off until a time that is always still to come, where a fixed one would have passed on January 4, 2027; nothing in the app changes."
+    }
+  ]
+}

@@ -6,8 +6,8 @@ name: verify
 # suite, the replay gate and the universal package smoke on macOS. It runs
 # inside every alpha before signing, on every push to main through main.yml
 # (main's desktop release check, INF-2146), on an outside contributor's pull
-# request on GitHub's machines alone (contributors.yml, the swept batch's
-# selection), and on demand for any ref:
+# request on GitHub's machines alone (contributors.yml and contributors-mac.yml,
+# together the swept batch's selection), and on demand for any ref:
 #
 #   See docs/forge.md: manual full-system requests must opt in explicitly.
 #
@@ -19,8 +19,9 @@ name: verify
 # only, from the first piece on"): main.yml's call runs the checks part, every
 # lane but the journeys, with only the tagged tests on the Mac; an alpha that
 # reuses main's checks runs the journeys part, every journey on Linux and the
-# Mac and nothing else; a request with mac_only runs the four Mac lanes and
-# no Linux job (INF-2850); a request with linux_only runs every Linux job the
+# Mac and nothing else; an outside contributor's two runs take the linux part
+# (contributors.yml) and the mac part (contributors-mac.yml); a request with
+# mac_only runs the four Mac lanes and no Linux job (INF-2850); a request with linux_only runs every Linux job the
 # swept batch runs - the code checks, every test group, every journey and the
 # startup fixtures - and no Mac job (a change sent back from its batch,
 # docs/testing.md "What a task branch requests"); every other run is the
@@ -68,7 +69,7 @@ on:
         description: Optional Mac runner label for the desktop journeys' group that stays on the project's Mac; unset keeps the split kind
         required: false
         type: string
-      # Only an outside contributor's call sets it (contributors.yml): such a
+      # Only an outside contributor's Mac call sets it (contributors-mac.yml): such a
       # run may reach none of the project's Macs, and GitHub's runs that
       # group's journeys too close to their fixed lines, so it leaves them to
       # the batch the merge click puts it in, which runs that group
@@ -94,9 +95,16 @@ on:
         required: false
         type: string
         default: stable
+      # Only an outside contributor's Mac call sets it (contributors-mac.yml),
+      # so that three such runs leave a batch its Macs.
+      lanes_at_once:
+        description: How many jobs of the lane matrix, the Mac lanes and the Linux code checks, may run at once; 0 runs them all
+        required: false
+        type: number
+        default: 0
       # Only a call takes it, as hosted (docs/testing.md, "Main's desktop release check").
       part:
-        description: all (every lane), checks (no Linux journeys; the Mac's journeys follow all_journeys) or journeys (every journey on Linux and the Mac, nothing else)
+        description: all (every lane), checks (no Linux journeys; the Mac's journeys follow all_journeys), journeys (every journey on Linux and the Mac, nothing else), linux (every Linux lane) or mac (every Mac lane)
         required: false
         type: string
         default: all
@@ -125,7 +133,7 @@ on:
         required: false
         type: string
         default: gate
-      # Only main.yml's and contributors.yml's calls and an alpha cut's take
+      # Only main.yml's and an outside contributor's calls and an alpha cut's take
       # it (docs/testing.md, "Main's desktop release check"; docs/alpha.md,
       # "Failed alpha checks"): their runs have no verdict job, so a group
       # whose files passed their confirm passes in its own job, and the run
@@ -135,7 +143,7 @@ on:
         required: false
         type: boolean
         default: false
-      # Only contributors.yml's call and an alpha cut's take it
+      # Only an outside contributor's calls and an alpha cut's take it
       # (docs/testing.md, "An outside contributor's pull request";
       # docs/alpha.md, "Failed alpha checks"): neither run has a verdict job,
       # so each Mac lane and Linux journey group confirms its own
@@ -168,6 +176,12 @@ on:
         description: Explicitly request only the Mac jobs (unit tests; replay and package; parallel and desktop journeys), no Linux job
         type: boolean
         default: false
+      # With mac_only: the named files of scripts/mac-unit-tests.ts, three
+      # rounds each and no other Mac job, for a file whose rounds no person's
+      # Mac may run (docs/testing/installed-browsers.md).
+      mac_unit_files:
+        description: With mac_only, only these files of scripts/mac-unit-tests.ts, separated by spaces, three rounds each, and no other Mac job
+        type: string
       # Every Linux job the swept batch runs, no Mac job: the proof a change
       # sent back from its batch passes before it goes back in line (INF-5097,
       # the captain's pick "Every Linux test and journey the batch runs").
@@ -236,7 +250,9 @@ on:
 # The group reads only whether a request reuses signed copies: GitHub fails
 # a run at creation, with no job, once its group name reaches 400
 # characters, and a reuse declaration lists every changed path and names its
-# version, as `ref` does (INF-4178).
+# version, as `ref` does (INF-4178). A request that names Mac unit files can
+# name as many, so it keeps a group of its own run too, and never cancels one
+# that named others.
 # The Mac installer lane reads its caller's run through this token
 # (mac-installer.yml, actions: read); nothing here writes.
 permissions:
@@ -244,7 +260,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ${{ github.workflow == 'verify' && github.ref != 'refs/heads/main' && github.run_attempt == '1' && format('verify-request-{0}-profile={1}-full_system={2}-mac_only={3}-installer_only={4}-installer_reuse={5}-perf={6}-all_journeys={7}-mac_runner={8}-linux_only={9}-native_runner={10}', github.ref, inputs.profile || 'stable', inputs.full_system, inputs.mac_only, inputs.installer_only, inputs.installer_reuse != '', inputs.perf, inputs.all_journeys, inputs.mac_runner, inputs.linux_only, inputs.native_runner) || format('verify-{0}-{1}', github.run_id, github.run_attempt) }}
+  group: ${{ github.workflow == 'verify' && !inputs.mac_unit_files && github.ref != 'refs/heads/main' && github.run_attempt == '1' && format('verify-request-{0}-profile={1}-full_system={2}-mac_only={3}-installer_only={4}-installer_reuse={5}-perf={6}-all_journeys={7}-mac_runner={8}-linux_only={9}-native_runner={10}', github.ref, inputs.profile || 'stable', inputs.full_system, inputs.mac_only, inputs.installer_only, inputs.installer_reuse != '', inputs.perf, inputs.all_journeys, inputs.mac_runner, inputs.linux_only, inputs.native_runner) || format('verify-{0}-{1}', github.run_id, github.run_attempt) }}
   cancel-in-progress: ${{ github.workflow == 'verify' }}
 
 jobs:
@@ -265,6 +281,7 @@ jobs:
           FULL_SYSTEM: ${{ inputs.full_system }}
           MAC_ONLY: ${{ inputs.mac_only }}
           LINUX_ONLY: ${{ inputs.linux_only }}
+          MAC_UNIT_FILES: ${{ inputs.mac_unit_files }}
           INSTALLER_ONLY: ${{ inputs.installer_only }}
           INSTALLER_REUSE: ${{ inputs.installer_reuse }}
           SOURCE: ${{ inputs.ref }}
@@ -281,6 +298,10 @@ jobs:
             fi
           fi
           if [ "$MANUAL" != true ]; then exit 0; fi
+          if [ -n "${MAC_UNIT_FILES:-}" ] && [ "$MAC_ONLY" != true ]; then
+            echo 'mac_unit_files narrows a Mac-only request: send it with mac_only' >&2
+            exit 1
+          fi
           if [ "$INSTALLER_ONLY" = true ] || [ -n "$INSTALLER_REUSE" ]; then
             [ "$FULL_SYSTEM" != true ] && [ "$MAC_ONLY" != true ] && [ "$LINUX_ONLY" != true ] || { echo 'Choose installer verification, full-system, Mac-only or Linux-only, only one'; exit 1; }
           else
@@ -292,6 +313,7 @@ jobs:
               echo 'Full-system, Mac-only and Linux-only requests require an exact source commit, task and reason'; exit 1;
             }
           fi
+          if [ -n "${MAC_UNIT_FILES:-}" ]; then printf 'Only these Mac unit files, three rounds each: %s\n' "$MAC_UNIT_FILES" >> "$GITHUB_STEP_SUMMARY"; fi
           printf 'Verification request: full_system=%s mac_only=%s linux_only=%s installer_only=%s installer_reuse=%s source=%s task=%s reason=%s\n' "$FULL_SYSTEM" "$MAC_ONLY" "${LINUX_ONLY:-false}" "$INSTALLER_ONLY" "$INSTALLER_REUSE" "${SOURCE:-$WORKFLOW_SOURCE}" "$TASK" "$REASON" >> "$GITHUB_STEP_SUMMARY"
       # A by-hand request checks only a version a branch of this project holds
       # (docs/public-ci.md, "A check requested by hand"): GitHub hands out at
@@ -431,7 +453,7 @@ jobs:
   # (main.yml's call) and a Mac-only request leave it out of the run.
   linux-e2e:
     needs: request
-    if: ${{ (inputs.lanes == '' && !inputs.installer_only && !inputs.installer_reuse && !inputs.mac_only && inputs.part != 'checks') || (inputs.lanes != '' && needs.request.outputs.journeys != '[]') }}
+    if: ${{ (inputs.lanes == '' && !inputs.installer_only && !inputs.installer_reuse && !inputs.mac_only && inputs.part != 'checks' && inputs.part != 'mac') || (inputs.lanes != '' && needs.request.outputs.journeys != '[]') }}
     name: ${{ format('{0} · Linux journeys', inputs.trigger || 'Manual request') }}
     uses: ./.github/workflows/source-journeys.yml
     with:
@@ -506,8 +528,10 @@ jobs:
     name: ${{ format('{0} · {1}', inputs.trigger || 'Manual request', matrix.lane == 'linux-checks' && 'Code checks and build (Linux)' || matrix.lane == 'mac' && 'Replay and package (Mac)' || matrix.lane == 'mac-unit' && 'Unit tests (Mac)' || matrix.lane == 'parallel' && 'Parallel journeys (Mac)' || startsWith(matrix.lane, 'parallel-') && format('Parallel journeys (Mac; group {0}/8)', fromJSON('{"parallel-1":1,"parallel-2":2,"parallel-3":3,"parallel-4":4,"parallel-5":5,"parallel-6":6,"parallel-7":7,"parallel-8":8,"desktop-1":1,"desktop-2":2,"desktop-3":3,"desktop-4":4,"desktop-5":5,"desktop-6":6,"desktop-7":7,"desktop-8":8,"desktop-9":9,"desktop-10":10,"desktop-11":11,"desktop-12":12,"desktop-13":13}')[matrix.lane]) || format('Desktop journeys (Mac; group {0}/{1})', fromJSON('{"parallel-1":1,"parallel-2":2,"parallel-3":3,"parallel-4":4,"parallel-5":5,"parallel-6":6,"parallel-7":7,"parallel-8":8,"desktop-1":1,"desktop-2":2,"desktop-3":3,"desktop-4":4,"desktop-5":5,"desktop-6":6,"desktop-7":7,"desktop-8":8,"desktop-9":9,"desktop-10":10,"desktop-11":11,"desktop-12":12,"desktop-13":13}')[matrix.lane], startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && 13 || 2)) }}
     strategy:
       fail-fast: false
+      # GitHub makes at most 256 jobs of one matrix, so that many is no limit.
+      max-parallel: ${{ inputs.lanes_at_once || 256 }}
       matrix:
-        lane: ${{ fromJSON(inputs.lanes != '' && needs.request.outputs.lanes || format(inputs.part == 'journeys' && '[{0},{1}]' || inputs.mac_only && '["mac","mac-unit",{0},{1}]' || inputs.linux_only && '["linux-checks"]' || '["linux-checks","mac","mac-unit",{0},{1}]', startsWith(inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '"parallel-1","parallel-2","parallel-3","parallel-4","parallel-5","parallel-6","parallel-7","parallel-8"' || '"parallel"', startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && (inputs.skip_project_mac_group && '"desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6","desktop-7","desktop-8","desktop-9","desktop-10","desktop-11","desktop-12"' || '"desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6","desktop-7","desktop-8","desktop-9","desktop-10","desktop-11","desktop-12","desktop-13"') || '"desktop-1","desktop-2"')) }}
+        lane: ${{ fromJSON(inputs.lanes != '' && needs.request.outputs.lanes || format(inputs.part == 'journeys' && '[{0},{1}]' || inputs.mac_only && inputs.mac_unit_files && '["mac-unit"]' || (inputs.mac_only || inputs.part == 'mac') && '["mac","mac-unit",{0},{1}]' || (inputs.linux_only || inputs.part == 'linux') && '["linux-checks"]' || '["linux-checks","mac","mac-unit",{0},{1}]', startsWith(inputs.native_runner || fromJSON(vars.MAC_QUEUES || '{}').native || inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && '"parallel-1","parallel-2","parallel-3","parallel-4","parallel-5","parallel-6","parallel-7","parallel-8"' || '"parallel"', startsWith(inputs.mac_runner || fromJSON(vars.MAC_QUEUES || '{}').split || fromJSON(vars.MAC_QUEUES || '{}').journeys || fromJSON(vars.MAC_QUEUES || '{}').check || vars.MAC_RUNNER || 'macos-15', 'macos-') && (inputs.skip_project_mac_group && '"desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6","desktop-7","desktop-8","desktop-9","desktop-10","desktop-11","desktop-12"' || '"desktop-1","desktop-2","desktop-3","desktop-4","desktop-5","desktop-6","desktop-7","desktop-8","desktop-9","desktop-10","desktop-11","desktop-12","desktop-13"') || '"desktop-1","desktop-2"')) }}
     # Every Mac lane asks for the split kind, a size each Mac place can
     # take, so the lanes run side by side; until MAC_QUEUES names it, the
     # journeys kind's size, then the full check's old kind (docs/testing.md,
@@ -642,7 +666,7 @@ jobs:
           working-directory: Application Support/firstmate
       # Its log is kept for the confirm below, as the e2e step's.
       - id: unit
-        if: ${{ !cancelled() && matrix.lane == 'mac-unit' && steps.install.outcome == 'success' }}
+        if: ${{ !cancelled() && matrix.lane == 'mac-unit' && steps.install.outcome == 'success' && !inputs.mac_unit_files }}
         timeout-minutes: 60
         continue-on-error: ${{ inputs.confirm_lanes_in_group == true }}
         env:
@@ -652,6 +676,15 @@ jobs:
           set -o pipefail
           mac_tests="$(node scripts/mac-unit-tests.ts --live-catalog "$LIVE_CATALOG")"
           pnpm test $mac_tests 2>&1 | tee "$RUNNER_TEMP/lane-tests.log"
+      # The script refuses a name the list does not hold and a file whose every
+      # case skips here.
+      - id: requested-unit
+        name: Requested Mac unit files, three rounds
+        if: ${{ !cancelled() && matrix.lane == 'mac-unit' && steps.install.outcome == 'success' && inputs.mac_unit_files != '' }}
+        timeout-minutes: 60
+        env:
+          FILES: ${{ inputs.mac_unit_files }}
+        run: node scripts/unit-repeats.ts --mac-files "$FILES" --run
       # A swept batch's live pi.dev catalog probe (inputs.live_catalog warn):
       # its failure is a warning on the run and its summary, never the lane's,
       # and its log stays out of lane-tests.log, so no confirm reruns it.
@@ -678,7 +711,9 @@ jobs:
       # the fetch fails the window never reports itself loaded.
       - id: recorder
         if: ${{ !cancelled() && (matrix.lane == 'mac' || startsWith(matrix.lane, 'parallel') || startsWith(matrix.lane, 'desktop-')) && steps.install.outcome == 'success' }}
-        run: pnpm exec playwright install ffmpeg
+        uses: ./Application Support/firstmate/.github/actions/window-recorder
+        with:
+          working-directory: Application Support/firstmate
       # The browser door's journeys, in the desktop lane, open the app in a
       # plain headless Chromium beside the Electron window (docs/browser-door.md).
       - uses: ./Application Support/firstmate/.github/actions/browser-chromium
@@ -974,6 +1009,14 @@ jobs:
       - id: helper
         if: ${{ !cancelled() && matrix.lane == 'mac' && steps.package.outcome == 'success' }}
         run: scripts/check-helper.sh "dist/mac-universal/Infinitary Dev.app"
+      # A terminal needs its native files and helper program outside the
+      # packaged archive, which no journey on the source build sees
+      # (docs/terminals.md, "The installed app").
+      - id: installed-terminal
+        if: ${{ !cancelled() && matrix.lane == 'mac' && steps.package.outcome == 'success' }}
+        run: |
+          export INFINITARY_INSTALLED_APP="$PWD/dist/mac-universal/Infinitary Dev.app/Contents/MacOS/Infinitary Dev"
+          pnpm exec playwright test --config playwright.installed.config.ts installed-terminal
       # The run's page says what a red verify needs first (docs/testing.md):
       # the exact commit it checked, the first stage that failed, and, in a
       # journey lane, the e2e counts, skipped included, with every failure in
@@ -990,6 +1033,7 @@ jobs:
           STAGES: >-
             install=${{ steps.install.outcome }}
             unit=${{ steps.unit.outcome }}
+            requested-unit=${{ steps.requested-unit.outcome }}
             live-catalog=${{ steps.live-catalog.outcome }}
             build=${{ steps.build.outcome }}
             recorder=${{ steps.recorder.outcome }}
@@ -1007,6 +1051,7 @@ jobs:
             bundled-git=${{ steps.bundled-git.outcome }}
             bundled-tailscale=${{ steps.bundled-tailscale.outcome }}
             helper=${{ steps.helper.outcome }}
+            installed-terminal=${{ steps.installed-terminal.outcome }}
         run: |
           first_failed=none
           for stage in $STAGES; do
@@ -1081,7 +1126,7 @@ jobs:
   # linux-checks.
   linux-tests:
     needs: request
-    if: ${{ (inputs.lanes == '' && !inputs.installer_only && !inputs.installer_reuse && !inputs.mac_only && inputs.part != 'journeys') || (inputs.lanes != '' && needs.request.outputs.tests != '[]') }}
+    if: ${{ (inputs.lanes == '' && !inputs.installer_only && !inputs.installer_reuse && !inputs.mac_only && inputs.part != 'journeys' && inputs.part != 'mac') || (inputs.lanes != '' && needs.request.outputs.tests != '[]') }}
     # Each group's own, for a merge batch's or an alpha cut's stop, as the lanes above.
     concurrency:
       group: ${{ format('batch-stop-{0}-{1}-verify-tests-{2}-{3}', github.run_id, github.run_attempt, matrix.tests, matrix.shard) }}
@@ -1098,7 +1143,7 @@ jobs:
       # selected them (scripts/check-lanes.mjs's TEST_GROUPS, held equal to
       # this list).
       matrix:
-        include: ${{ fromJSON(inputs.lanes != '' && needs.request.outputs.tests || '[{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":1,"shards":3},{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":2,"shards":3},{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":3,"shards":3},{"tests":"Integration tests","projects":"--project integration","shard":1,"shards":3,"chromium":true},{"tests":"Integration tests","projects":"--project integration","shard":2,"shards":3,"chromium":true},{"tests":"Integration tests","projects":"--project integration","shard":3,"shards":3,"chromium":true},{"tests":"Environment checks","projects":"--project probe","shard":1,"shards":2},{"tests":"Environment checks","projects":"--project probe","shard":2,"shards":2},{"tests":"Browser tests","projects":"--project browser","shard":1,"shards":2,"chromium":true},{"tests":"Browser tests","projects":"--project browser","shard":2,"shards":2,"chromium":true}]') }}
+        include: ${{ fromJSON(inputs.lanes != '' && needs.request.outputs.tests || '[{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":1,"shards":3},{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":2,"shards":3},{"tests":"Unit tests","projects":"--project pure --project unit --project unit-isolated","shard":3,"shards":3},{"tests":"Integration tests","projects":"--project integration --project integration-alone","shard":1,"shards":3,"chromium":true},{"tests":"Integration tests","projects":"--project integration --project integration-alone","shard":2,"shards":3,"chromium":true},{"tests":"Integration tests","projects":"--project integration --project integration-alone","shard":3,"shards":3,"chromium":true},{"tests":"Environment checks","projects":"--project probe","shard":1,"shards":2},{"tests":"Environment checks","projects":"--project probe","shard":2,"shards":2},{"tests":"Browser tests","projects":"--project browser","shard":1,"shards":2,"chromium":true},{"tests":"Browser tests","projects":"--project browser","shard":2,"shards":2,"chromium":true}]') }}
     runs-on: ${{ inputs.hosted && (inputs.fleet_tests && vars.LINUX_RUNNER || 'ubuntu-24.04') || fromJSON(vars.LINUX_QUEUES || '{}').checks || vars.LINUX_RUNNER || 'ubuntu-24.04' }}
     # Under "Application Support", as the lanes above (FI3-152).
     defaults:
@@ -1271,7 +1316,7 @@ jobs:
   # confirm whose group never runs would wait out its limit.
   linux-tests-confirm:
     needs: request
-    if: ${{ inputs.confirm && inputs.lanes == '' && !inputs.installer_only && !inputs.installer_reuse && !inputs.mac_only && inputs.part != 'journeys' }}
+    if: ${{ inputs.confirm && inputs.lanes == '' && !inputs.installer_only && !inputs.installer_reuse && !inputs.mac_only && inputs.part != 'journeys' && inputs.part != 'mac' }}
     # Each confirm's own, which a merge batch's stop after failed code checks
     # enters to cancel it with its group (batch-checks.yml's stop), so a
     # cancelled group leaves no red confirm of its own beside the real failure.

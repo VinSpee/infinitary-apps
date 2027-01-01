@@ -86,6 +86,16 @@ html[data-card-overlay] [data-card-pager-lane] > div {
   background: var(--bg-1);
   box-shadow: var(--shadow-2);
 }
+/* One outline around Undo: the pager's while the arrows stand beside it, and
+   its own once it stands without them. */
+html[data-card-overlay] [data-card-pager-lane]:not([data-card-pager]) > div:has([data-card-undo]) {
+  border-color: transparent;
+  background: transparent;
+}
+html[data-card-overlay] [data-card-pager] [data-card-undo]:not(:focus-visible) {
+  /* biome-ignore lint/complexity/noImportantStyles: the pill's hairline is inline (UndoPill) */
+  border-color: transparent !important;
+}
 html[data-card-overlay] [data-card-pager-lane] [data-unread-dot] {
   /* biome-ignore lint/complexity/noImportantStyles: the dot's ring is inline (CardStack), drawn in the window's ground */
   box-shadow: 0 0 0 2px var(--bg-1) !important;

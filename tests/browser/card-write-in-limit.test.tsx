@@ -1,6 +1,7 @@
 import type { CardAction } from "@shared/cards";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
 import { answerStack, bodyDrawn, inCardBody, stageAtRest } from "./stack";
@@ -67,6 +68,7 @@ test("a long Something else answer is kept whole, counted and held until it fits
   bridge.answer("inf:cards:act", {});
   await openSize();
   await openWindow(bridge);
+  pressesGoAtOnce();
   const frame = page.frameLocator(page.elementLocator(await bodyDrawn(TITLE)));
   await stageAtRest();
   const writeIt = page.getByRole("button", { name: "Write it", exact: true });

@@ -3,6 +3,7 @@ import type { Card } from "@shared/cards";
 import { fillShownBodies } from "../cards/draftFill";
 import { changesOff, isView } from "../devices/viewWords";
 import { ReadRound, windowReads } from "../plugins/reads/oneTime";
+import { homeTakesBuildMenu } from "./buildSettings";
 import { type DraftBase, type DraftLocal, DraftSync, withDraftAnswers } from "./draftSync";
 import { homeCardsOf } from "./predictedCards";
 import { homeTakesReviewModels } from "./reviewModelPicks";
@@ -51,6 +52,9 @@ const localOf = (state: ShellState, cardId: string): DraftLocal => ({
   notes: state.replyNotes[cardId] ?? null,
   reviewModel: homeTakesReviewModels(state.thisMac)
     ? (state.reviewModelPicks[cardId] ?? null)
+    : undefined,
+  buildSettings: homeTakesBuildMenu(state.thisMac)
+    ? (state.buildSettings[cardId] ?? null)
     : undefined,
   allow: state.allowPicks[cardId] ?? null,
 });
@@ -177,6 +181,13 @@ export function startCardDrafts(
                 : withoutKey(s.reviewModelPicks, cardId),
             }
           : {}),
+        ...(parts.buildSettings !== undefined && homeTakesBuildMenu(s.thisMac)
+          ? {
+              buildSettings: parts.buildSettings
+                ? { ...s.buildSettings, [cardId]: parts.buildSettings }
+                : withoutKey(s.buildSettings, cardId),
+            }
+          : {}),
         ...(parts.allow !== undefined
           ? {
               allowPicks: parts.allow
@@ -227,6 +238,7 @@ export function startCardDrafts(
         ...Object.keys(s.replyDrafts),
         ...Object.keys(s.replyNotes),
         ...Object.keys(s.reviewModelPicks),
+        ...Object.keys(s.buildSettings),
         ...Object.keys(s.allowPicks),
       ]);
     } catch {
@@ -271,6 +283,8 @@ export function startCardDrafts(
       ...Object.keys(previous.replyNotes),
       ...Object.keys(state.reviewModelPicks),
       ...Object.keys(previous.reviewModelPicks),
+      ...Object.keys(state.buildSettings),
+      ...Object.keys(previous.buildSettings),
       ...Object.keys(state.allowPicks),
       ...Object.keys(previous.allowPicks),
     ])) {
@@ -279,6 +293,7 @@ export function startCardDrafts(
         state.replyDrafts[cardId] === previous.replyDrafts[cardId] &&
         state.replyNotes[cardId] === previous.replyNotes[cardId] &&
         state.reviewModelPicks[cardId] === previous.reviewModelPicks[cardId] &&
+        state.buildSettings[cardId] === previous.buildSettings[cardId] &&
         state.allowPicks[cardId] === previous.allowPicks[cardId]
       )
         continue;
@@ -321,6 +336,7 @@ export function startCardDrafts(
           reviewModelPicks: anew.reduce((left, id) => withoutKey(left, id), s.reviewModelPicks),
           unsentPicks: anew.reduce((left, id) => withoutKey(left, id), s.unsentPicks),
           broughtOver: anew.reduce((left, id) => withoutKey(left, id), s.broughtOver),
+          buildSettings: anew.reduce((left, id) => withoutKey(left, id), s.buildSettings),
           allowPicks: anew.reduce((left, id) => withoutKey(left, id), s.allowPicks),
         }));
       // A card or opening the stack now holds may have a draft this window

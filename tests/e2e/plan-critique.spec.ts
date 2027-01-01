@@ -6,7 +6,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { seedRepo } from "./githubStub";
 import { launchApp } from "./launch";
-import { resizeWindow } from "./layout";
+import { resizeWindow, settled } from "./layout";
 import { heroShot, regionShot, windowShot } from "./pictures";
 import { seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
@@ -35,7 +35,7 @@ import { commandSearch, pressWindowKey } from "./windowKeys";
 /**
  * Critique on a plan card (#426's plan, part critique-button;
  * docs/delivery-rigor.md, "Critiquing a plan"): a ready plan card offers
- * Critique left of its default, so ⌘2 presses it; the press closes and
+ * Critique right before its default, so ⌘2 presses it; the press closes and
  * approves nothing and starts a critic, whose typed verdict reaches the
  * planner once; the planner revises the same card, which offers Critique
  * again.
@@ -122,6 +122,33 @@ async function expectOpensCard(page: Page): Promise<void> {
   ).toBe(true);
 }
 
+/**
+ * The shown card's named choices as the eye reads them, by row and then from
+ * the left. A choice's place across the card alone does not say its order:
+ * where the key words are wide, as Ctrl+1 is on Linux, the footer takes a
+ * second row and the default moves down to it with Chat (design skill
+ * ResponseCard footer rule).
+ */
+async function choicesAsRead(page: Page, names: readonly string[]): Promise<string[]> {
+  // An arriving card still moves, and four boxes read across a frame would disagree.
+  const drawn = await settled(page, () =>
+    Promise.all(
+      names.map(async (name) => {
+        const box = await shownEntry(page).getByRole("button", { name, exact: true }).boundingBox();
+        if (!box) throw new Error(`${name} is not drawn`);
+        return { name, box };
+      }),
+    ),
+  );
+  return drawn
+    .sort(({ box: a }, { box: b }) => {
+      if (a.y + a.height <= b.y) return -1;
+      if (b.y + b.height <= a.y) return 1;
+      return a.x - b.x;
+    })
+    .map(({ name }) => name);
+}
+
 /** The planning task's row as the board reads it. */
 async function plannerRow(page: Page, taskId: string) {
   return page.evaluate(
@@ -141,12 +168,15 @@ test("Critique on a ready plan card sends it away, starts a critique, closes not
       name: m.cardPlanCritique(),
       exact: true,
     });
-    const approve = shownEntry(page).getByRole("button", {
-      name: PLAN_CRITIQUE_APPROVE,
-    });
     await expect(critique).toBeVisible();
-    const [critiqueBox, approveBox] = [await critique.boundingBox(), await approve.boundingBox()];
-    expect(critiqueBox && approveBox && critiqueBox.x < approveBox.x).toBe(true);
+    expect(
+      await choicesAsRead(page, [
+        PLAN_CRITIQUE_APPROVE,
+        m.cardPlanCritique(),
+        "Abandon",
+        "Save and defer",
+      ]),
+    ).toEqual(["Save and defer", "Abandon", m.cardPlanCritique(), PLAN_CRITIQUE_APPROVE]);
     if (SHOTS) await regionShot(card, `${SHOTS}/after-plan-card-ready.png`);
 
     // ⌘2 presses Critique, with the words in the card's reply field; the card leaves the stack at once.
@@ -306,7 +336,9 @@ test("A plan card away for its running critique leaves Waiting on you, opens ear
     expect(critique.status).not.toBe("done");
 
     // The default still answers the plan while the critique runs.
-    await shownEntry(page).getByRole("button", { name: PLAN_CRITIQUE_APPROVE }).click();
+    await shownEntry(page)
+      .getByRole("button", { name: PLAN_CRITIQUE_APPROVE, exact: true })
+      .click();
     await expect
       .poll(async () =>
         (await page.evaluate((id) => window.infinitary.tasks.detail(id), taskId)).events.some(

@@ -6,7 +6,7 @@
   "uiCallEnd": "結束通話",
   "uiCallMute": "靜音",
   "uiCallMuted": "已靜音",
-  "uiCallMutedKey": "已靜音 · 右側 {key} 可開啟麥克風",
+  "uiCallMutedKey": "已靜音，右側 {key} 可開啟麥克風",
   "uiCallOtherDevice": "{device} 正在通話",
   "uiCallOtherDeviceUnnamed": "另一部裝置正在通話",
   "uiCallSpoken": "通話中所說",
@@ -41,7 +41,7 @@
   "uiCardNextQuestion": "下一個問題",
   "uiCardPreviousQuestion": "上一個問題",
   "uiCardPutEveryCardAside": "把所有卡片放到一旁",
-  "uiCardPutEveryCardAsideRest": "把所有卡片放到一旁 · 每張都留在任務中，有變動時再回來",
+  "uiCardPutEveryCardAsideRest": "把所有卡片放到一旁\u2003每張都留在任務中，有變動時再回來",
   "uiCardRestore": "還原卡片",
   "uiCardStackMarkShownRead": "將此卡片標為已讀",
   "uiCardStackNew": {
@@ -120,9 +120,9 @@
   "uiPictureViewerCopyPicture": "複製圖片",
   "uiPictureViewerDemoFrom": "來自 {title} 的示範",
   "uiPictureViewerFitToWindow": "符合視窗",
-  "uiPictureViewerHintFitted": "{size} · 符合視窗 · 按一下或按 Z 以 1:1 顯示",
-  "uiPictureViewerHintOne": "{size} · 1:1 · 拖曳或捲動即可移動",
-  "uiPictureViewerHintOwn": "{size} · 以原始大小顯示",
+  "uiPictureViewerHintFitted": "{size}\u2003符合視窗\u2003按一下或按 Z 以 1:1 顯示",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003拖曳或捲動即可移動",
+  "uiPictureViewerHintOwn": "{size}\u2003以原始大小顯示",
   "uiPictureViewerMenu": "圖片操作",
   "uiPictureViewerNext": "下一張圖片",
   "uiPictureViewerPartFrom": "{title}（全螢幕）",
@@ -179,7 +179,7 @@
   "uiTaskFactsPlanDotsName": "進度：已完成 {done}/{total}",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "other": "· 略過 {count} 項"
+    "other": "略過 {count} 項"
   },
   "uiTaskFactsPriority": "優先順序",
   "uiTaskFactsProgress": "進度",
@@ -199,7 +199,7 @@
   "uiTaskFactsReasoning": "推理",
   "uiTaskFactsResets": "{when} 重設",
   "uiTaskFactsReview": "審查",
-  "uiTaskFactsShowEarlier": "顯示較早的項目 · {count}",
+  "uiTaskFactsShowEarlier": "顯示較早的項目\u2003{count}",
   "uiTaskFactsSkipped": "已略過",
   "uiTaskFactsTask": "任務",
   "uiTaskPriorityHigh": "高",
@@ -213,23 +213,23 @@
   "uiTaskResourceRunAhead": "前面還有 {ahead} 個",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "other": "{processors} 個處理器 · 申報 {memory} GB"
+    "other": "{processors} 個處理器\u2003申報 {memory} GB"
   },
-  "uiTaskResourceRunDisk": "等待磁碟空間 · 閒置 {space} GB",
+  "uiTaskResourceRunDisk": "等待磁碟空間\u2003閒置 {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "other": "排在最前 · 閒置 {processors} 個處理器和 {memory} GB"
+    "other": "排在最前\u2003閒置 {processors} 個處理器和 {memory} GB"
   },
   "uiTaskResourceRunHigh": "高優先順序",
   "uiTaskResourceRunLow": "低優先順序",
   "uiTaskResourceRunPressure": "記憶體吃緊",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "other": "{computer} 上的命令已結束 · 剩餘 {processes} 個處理程序"
+    "other": "{computer} 上的命令已結束\u2003剩餘 {processes} 個處理程序"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "other": "這台電腦上的命令已結束 · 剩餘 {processes} 個處理程序"
+    "other": "這台電腦上的命令已結束\u2003剩餘 {processes} 個處理程序"
   },
   "uiTaskResourceRunReadingsUnavailable": "沒有讀數",
   "uiTaskResourceRunRebuild": "優先執行：重建已核准的變更",

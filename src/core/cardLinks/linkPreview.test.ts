@@ -39,12 +39,12 @@ describe("a link's own preview", () => {
         language: "en",
         name: "Sam",
         what: "wants your input",
-        foot: "3 choices · Open until January 14",
+        foot: "3 choices\u2003Open until January 14",
       },
       post: {
         title: "Sam wants your input",
         titleOnX: "Open the card to answer",
-        description: "3 choices · Open until January 14",
+        description: "3 choices\u2003Open until January 14",
       },
     });
   });
@@ -53,7 +53,7 @@ describe("a link's own preview", () => {
     const asked = await words({ buttons: BUTTONS });
     expect([asked.picture.what, asked.picture.foot]).toEqual([
       "wants your input",
-      "2 choices · Open until January 14",
+      "2 choices\u2003Open until January 14",
     ]);
     const told = await words({ buttons: BUTTONS.slice(0, 1) });
     expect([told.post.title, told.post.description, told.post.titleOnX]).toEqual([

@@ -110,7 +110,7 @@ function holdSessions(
 ): Promise<void> {
   const holding = state.holding;
   const script = (held: boolean): Record<string, unknown> => ({
-    source: holdScript(state.answerName, holding.key, held),
+    source: holdScript(page.grants.answerName, holding.key, held),
     runImmediately: true,
   });
   holding.queue = holding.queue.then(async () => {

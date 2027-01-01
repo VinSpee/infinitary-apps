@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "try-again-keeps-the-answer",
+      "kind": "fix",
+      "area": "message-box",
+      "title": "The answer after Try again no longer disappears",
+      "body": "When you interrupted your first mate and pressed Try again, a quick answer could show beside your message and then vanish, leaving the message with no answer. The answer now stays.",
+      "noPicture": "The message and its answer look the same as before; the answer only stays where it could vanish.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

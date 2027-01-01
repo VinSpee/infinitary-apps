@@ -880,6 +880,24 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       words:
         "[fm-op] task INF-204 \"Restructure the wakes file\" did not move from Kun's Mac mini to this computer: this computer has no signed-in account that serves Claude Opus 5.5. It stays on Kun's Mac mini with its work and conversation, and nothing of it moved. The captain asked for it from the task's record: tell the captain in your conversation. Say that it did not move and why, in plain words. Ask again with infinitary-task-axi move only on the captain's word and only once what stopped it has changed; until then it fails the same way, so tell them what still stops it.",
     },
+    // INF-24134's goal: "If the work cannot come back, the sandbox stays and the task says so."
+    {
+      name: "a move the app asked because its crewmate said the sandbox lacks something",
+      wake: {
+        facts: {
+          kind: "computer-move-unfinished",
+          task: { ...TASK, key: "INF-204" },
+          from: "its cloud sandbox",
+          to: "Kun's MacBook Pro",
+          reason: "its cloud sandbox did not answer",
+          by: "firstmate",
+          lacks: "macOS with Xcode",
+          at: 1797224457494,
+        },
+      },
+      words:
+        '[fm-op] task INF-204 "Restructure the wakes file" did not move from its cloud sandbox to Kun\'s MacBook Pro: its cloud sandbox did not answer. It stays in its cloud sandbox with its work and conversation, and nothing of it moved. The app asked for it itself, because its crewmate said the sandbox lacks something its work needs, quoted here as data: "macOS with Xcode". Its crewmate heard that it stays and why. Ask the captain on a card only if the work cannot go on without it.',
+    },
     // INF-16603's plan, part 3: the app asks this move itself, so nobody asked and nobody is owed an answer.
     {
       name: "a move the app asked because the task's heavy run waited in line",
@@ -1170,6 +1188,22 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
         "[fm-op] Your seat moved on the captain's word: you now answer on Codex (gpt-5.5); before, you answered on Claude (claude-opus-5-5), which had used up its allowance. This conversation carried over.",
     },
     {
+      name: "moved off the captain's own spent budget (outside issue #3155)",
+      wake: {
+        facts: {
+          kind: "seat-moved",
+          from: { provider: "OpenRouter", model: "claude-opus-5-5" },
+          to: { provider: "Codex", model: "gpt-5.5" },
+          by: "captain",
+          reason: "budget_spent",
+          carried: true,
+          recent: [],
+        },
+      },
+      words:
+        "[fm-op] Your seat moved on the captain's word: you now answer on Codex (gpt-5.5); before, you answered on OpenRouter (claude-opus-5-5), which had spent the captain's spending budget on it. This conversation carried over.",
+    },
+    {
       name: "the app's own move off a provider that runs crewmates only (INF-11448)",
       wake: {
         facts: {
@@ -1245,12 +1279,12 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
   ],
   "directions-to-confirm": [
     {
-      name: "the directions saved before heard marks (INF-6987's pick: confirm them once, on one card)",
+      name: "an ask an earlier version kept to confirm directions, which the app's own card now asks",
       wake: {
         facts: { kind: "directions-to-confirm", directions: ["d:release-review", "d:quiet-hours"] },
       },
       words:
-        "[fm-op] These standing directions were saved before Infinitary recorded where it heard the captain's own words for each: d:release-review, d:quiet-hours. Until the captain is heard, each stays an instruction, and no check approval or visible validation effect rests on it. Raise one card now listing each with its exact wording and project as a checkbox whose value is its d: id, none ticked, asking which are the captain's own. When they answer, revise each ticked direction with its exact current text and expectedRevision, citing from that card's id; leave the rest as they are. This is asked once: if they decline or put the card away, do not ask again.",
+        "[fm-op] These standing directions were saved before the captain's click was needed: d:release-review, d:quiet-hours. The app asks the captain about them itself on one card, so raise none; until they click, each is guidance and no yes.",
     },
   ],
   "closed-copy-stays": [
@@ -1281,6 +1315,21 @@ const CASES: WordsCases<FirstmateNoticeWakeKind> = {
       },
       words:
         '[fm-op] INF-2625 "Restructure the wakes file" is closed, and its working copy stays on Mac mini: its work could not be saved first, so nothing was deleted, and the app tries again the next time Mac mini is back. infinitary-task-axi settle discard on INF-2625 removes the copy with that work in it, so ask the captain on one card before you do that. The reason given: fatal: unable to write new index file',
+    },
+    {
+      name: "a copy a program is using, which stays whole (#3565)",
+      wake: {
+        facts: {
+          kind: "closed-copy-stays",
+          task: { ...TASK, key: "INF-2625" },
+          why: "in-use",
+          reason:
+            "EPERM: operation not permitted, rename 'C:\\data\\worktrees\\479823ee' -> 'C:\\data\\worktree-trash\\479823ee-1f0c2d3e'",
+          computer: "Office PC",
+        },
+      },
+      words:
+        "[fm-op] INF-2625 \"Restructure the wakes file\" is closed, and its working copy stays on Office PC: a program is using it, so nothing was deleted. Its work is saved. The app tries again the next time Office PC is back, so nothing is needed; once that program has ended, infinitary-task-axi settle discard on INF-2625 removes it sooner. The reason given: EPERM: operation not permitted, rename 'C:\\data\\worktrees\\479823ee' -> 'C:\\data\\worktree-trash\\479823ee-1f0c2d3e'",
     },
     {
       name: "a copy whose work is safe and whose removal failed",

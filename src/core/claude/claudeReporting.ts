@@ -1,4 +1,3 @@
-import { exec } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { Agent as HttpAgent, request as httpRequest } from "node:http";
 import { Agent as HttpsAgent, request as httpsRequest } from "node:https";
@@ -7,6 +6,7 @@ import { createSecureContext, type SecureContext } from "node:tls";
 import type { ResolvedSettings } from "@anthropic-ai/claude-agent-sdk";
 import type { UsageReporting, UsageReportingRefusalReason } from "@shared/usage";
 import { loginPathCapture } from "../hostEnv";
+import { runBoundedCommand } from "../jobs/boundedCommand";
 import { collectorFailureOf, computerRoots } from "../trustedRoots";
 import { type ResolveClaudeSettings, resolveSettings } from "./claudeAccess";
 import { type ClaudeReportForward, hasClaudeReporting } from "./claudeCostReports";
@@ -319,35 +319,30 @@ export async function companyHeaders(
   return { ...fixed, ...headers };
 }
 
-function runHeadersHelper(
+async function runHeadersHelper(
   command: string,
   env: NodeJS.ProcessEnv,
   note: (line: string) => void,
 ): Promise<Record<string, string> | undefined> {
-  return new Promise((resolve) => {
-    exec(
-      command,
-      { env, timeout: HEADERS_HELPER_TIMEOUT_MS, windowsHide: true, maxBuffer: 64 * 1024 },
-      (error, stdout) => {
-        try {
-          if (error) throw error;
-          const parsed: unknown = JSON.parse(stdout);
-          if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
-          resolve(
-            Object.fromEntries(
-              Object.entries(parsed).filter(
-                (entry): entry is [string, string] => typeof entry[1] === "string",
-              ),
-            ),
-          );
-        } catch {
-          // i18n-exempt: a log line, never shown to a person
-          note("the reporting header command did not print headers; sending without them");
-          resolve(undefined);
-        }
-      },
-    );
+  const ran = await runBoundedCommand(command, {
+    timeLimitMs: HEADERS_HELPER_TIMEOUT_MS,
+    outputLimit: 64 * 1024,
+    env,
   });
+  try {
+    if (ran.kind !== "exited" || ran.code !== 0) throw new Error();
+    const parsed: unknown = JSON.parse(ran.output);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error();
+    return Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string",
+      ),
+    );
+  } catch {
+    // i18n-exempt: a log line, never shown to a person
+    note("the reporting header command did not print headers; sending without them");
+    return undefined;
+  }
 }
 
 export function resetHeadersHelperForTests(): void {

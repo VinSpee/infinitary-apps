@@ -249,7 +249,7 @@ describe("a spent allowance this Mac's own reading does not show yet", () => {
       quota: home.quota,
       placedWork: new PlacedWorkScores(db, settings),
       ledger: new DecisionStore(db),
-      contained: () => false,
+      contained: () => null,
       tasks: { get: () => undefined, onChange: () => () => {} } as never,
       ticker: { now: Date.now, register: () => () => {} } as never,
       say: () => {},
@@ -451,38 +451,51 @@ it("moves the allowance line's state when an account runs out, never when only i
   expect(spent.state).toEqual([{ subject: "claude/Work", out: true, credits: false, held: false }]);
 });
 
-it("serves each model group's room for an account whose every limit names its models (INF-11388 review)", () => {
-  const snapshot: QuotaSnapshotView = {
-    fetchedAt: READ_AT,
-    generatedAt: new Date(READ_AT).toISOString(),
-    providers: [
-      {
-        provider: "google-antigravity",
-        label: "Antigravity",
-        status: "ok",
-        stale: false,
-        windows: [
-          {
-            id: "model:gemini:7d",
-            label: "Weekly",
-            windowSeconds: 604_800,
-            percentRemaining: 98,
-            resetsAtMs: WEEKLY_RESET,
-          },
-          {
-            id: "model:claude+gpt:7d",
-            label: "Weekly",
-            windowSeconds: 604_800,
-            percentRemaining: 0,
-            resetsAtMs: OPUS_RESET,
-          },
-        ],
-      },
-    ],
-  };
-  using _now = vi.spyOn(Date, "now").mockReturnValue(READ_AT);
-  expect(quotaContextLine(snapshot, undefined, "America/Los_Angeles")).toBe(
-    "google-antigravity gemini models 98%, claude+gpt models 0% (resets Sun, Dec 13, 1:00 PM PST)",
+// Issue #646 asks for the five-hour limit beside the weekly one in the first mate's allowance too.
+it("names every limit of each model group, and only the ones whose cycle still runs", () => {
+  const limit = (id: string, label: string, percentRemaining: number, resetsAtMs: number) => ({
+    id,
+    label,
+    percentRemaining,
+    resetsAtMs,
+  });
+  const read = (weekly: number) => ({
+    where: "",
+    limitRefused: [],
+    readerless: [],
+    allowance: {
+      fetchedAt: READ_AT,
+      generatedAt: new Date(READ_AT).toISOString(),
+      providers: [
+        {
+          provider: "antigravity",
+          label: "Antigravity",
+          status: "ok" as const,
+          stale: false,
+          windows: [
+            limit("model:claude+gpt:7d", "weekly (Claude, GPT)", 0, OPUS_RESET),
+            limit("model:gemini:5h", "session (Gemini)", 0, SESSION_RESET),
+            limit("model:gemini:7d", "weekly (Gemini)", weekly, WEEKLY_RESET),
+          ],
+        },
+      ],
+    },
+  });
+  const zone = "America/Los_Angeles";
+  using now = vi.spyOn(Date, "now").mockReturnValue(READ_AT);
+  const line = quotaContextLine(read(80).allowance, undefined, zone);
+  expect(line).toMatch(
+    /^antigravity weekly \(Claude, GPT\) 0% \(resets Sun, Dec 13, 1:00 PM PST\), session \(Gemini\) 0% \(resets [^)]+\), weekly \(Gemini\) 80%$/,
+  );
+  // The line is sent again when its typed state moves: a second limit of the
+  // same group running out is news, a percentage moving is not.
+  const state = (weekly: number) => allowanceState([read(weekly)], {});
+  expect(state(75)).toEqual(state(80));
+  expect(state(0)).not.toEqual(state(80));
+
+  now.mockReturnValue(SESSION_RESET);
+  expect(quotaContextLine(read(80).allowance, undefined, zone)).toBe(
+    "antigravity weekly (Claude, GPT) 0% (resets Sun, Dec 13, 1:00 PM PST), weekly (Gemini) 80%",
   );
 });
 

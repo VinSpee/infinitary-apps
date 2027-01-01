@@ -303,7 +303,9 @@ export function gateBatch({ batch, digest, drafts, answers, verdicts, finds, met
     if (digest && newest !== null && Date.parse(actAt) !== Date.parse(newest)) {
       record(number, { number, actAt, decision: "unread", reasons: ["someone wrote on it after the reader read it, so a later run reads it again"] });
     } else if (!digest) {
-      const reason = batchRead ? `${leftOut.get(number) ?? "not in the digest"}; it is read at most twice in a Pacific day for each outside act` : "the batch's read left no digest";
+      const reason = batchRead
+        ? `${leftOut.get(number) ?? "not in the digest"}; it is read at most twice in a Pacific day for each outside act, and an issue is handed over unread once 6 hours old`
+        : "the batch's read left no digest";
       record(number, { number, actAt, decision: "unread", reasons: [reason] });
     } else if (draft) {
       const result = decide({ draft, digest, judged: judgedBy.get(number), verdict: verdictsBy.get(number), find: findsBy.get(number), meta: metas[number], releases, strategyFile, pagePath });

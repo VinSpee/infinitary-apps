@@ -135,7 +135,7 @@ export class SettingSave<T> {
   private step(event: StepEvent<SettingPress<T>>, reading?: number) {
     const home = this.home;
     const readSince = (press: SettingPress<T>) =>
-      reading !== undefined && press.lostAt !== undefined && reading > press.lostAt;
+      reading !== undefined && press.answeredAt !== undefined && reading > press.answeredAt;
     const { presses, ended } = stepPresses(this.presses, event, {
       targetOf: () => SECTION,
       evidenceOf: (press) =>
@@ -145,7 +145,7 @@ export class SettingSave<T> {
           (!press.draw || sameView(press.draw(home.view), home.view)))
           ? "holds"
           : "lacks",
-      deniedSince: readSince,
+      sinceLost: (press) => (readSince(press) ? "unconfirmed" : undefined),
     });
     this.presses = presses;
     for (const { press, end } of ended) this.finish(press, end);

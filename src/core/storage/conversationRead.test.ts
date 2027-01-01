@@ -147,6 +147,37 @@ describe("the conversation's read", () => {
     });
   });
 
+  // Intent: docs/composer.md, "Interrupting your first mate": Try again stands beside Interrupted
+  // in the conversation, and its order names the message, which the round's own id does not.
+  it("names the message of each round one sent, for its Try again", () => {
+    const { db, cards, tasks, message, tick } = fixture();
+    tick();
+    const id = cards.addFirstmateCard({
+      title: "Your reminders",
+      body: "<p>One reminder on Friday.</p>",
+      actions: [],
+    });
+    message("ask-1", "Which tasks wait on the release?");
+    tick();
+    const line = cards.addMessage(id, "captain", "move it to Monday");
+    tasks.capture.openAsk({
+      id: "ask-2",
+      text: "move it to Monday",
+      at: line.at,
+      typedUnder: { cardId: id, line: line.id },
+    });
+
+    expect(
+      readConversation(db).rounds.map((round) => [
+        round.kind,
+        "askId" in round ? round.askId : undefined,
+      ]),
+    ).toEqual([
+      ["reply", "ask-2"],
+      ["message", "ask-1"],
+    ]);
+  });
+
   // Intent: docs/composer.md, the conversation holds "the captain's acts":
   // what the card's field sent with Interrupt is one, and its round is the
   // only way back to it.

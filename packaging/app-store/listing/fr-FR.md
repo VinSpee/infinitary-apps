@@ -38,13 +38,8 @@ Pas encore d’ordinateur ? Touchez Découvrir un exemple pour essayer l’app a
 
 ## What's New
 
-- Correction d’un blocage qui pouvait se produire environ une fois par minute lorsque l’app était inactive.
-- Trouvez et ajoutez des guides et des panneaux partagés dans la rubrique Communauté des réglages.
-- Retrouvez vos anciennes tâches en recherchant des mots dans leurs messages, cartes et comptes rendus.
-- Lorsque vous balayez une carte de fusion pour y répondre, votre choix est conservé si seul l’état des vérifications change.
-- Annuler une note désélectionne désormais le texte sur la carte.
-
-Certaines de ces nouveautés nécessitent la dernière version d’Infinitary sur votre ordinateur.
+- Un défilement rapide atteint désormais le bas de la carte.
+- Après avoir répondu à une carte en la balayant, la suivante s’ouvre tout en haut.
 
 ## URLs
 

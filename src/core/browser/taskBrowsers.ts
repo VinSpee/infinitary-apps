@@ -65,6 +65,7 @@ import { PageDiagnostics } from "./diagnostics";
 import { EndedBrowsers } from "./endedBrowsers";
 import { saveDownload } from "./evidenceFiles";
 import { HiddenKeys } from "./hiddenKeys";
+import { HiddenValues } from "./hiddenValues";
 import { HomeAnswers } from "./homeAnswers";
 import { RefBook } from "./outline";
 import { PageActions } from "./pageActions";
@@ -295,7 +296,8 @@ export class TaskBrowsers {
       isHandled: (browser, handle) => this.isHandled(browser, handle),
       start: (taskId, url, opened, startOptions) => this.start(taskId, url, opened, startOptions),
       engineRefusal: (taskId) => this.takeEngineRefusal(taskId),
-      moveProfile: (taskId, browser, kept, url) => this.moveProfile(taskId, browser, kept, url),
+      moveProfile: (taskId, browser, kept, url, replaced) =>
+        this.moveProfile(taskId, browser, kept, url, replaced),
       stop: (taskId, why, returned) => this.stop(taskId, why, returned),
       select: (taskId, browser, entry) => this.select(taskId, browser, entry),
       dropPage: (taskId, browser, entry) => this.dropPage(taskId, browser, entry),
@@ -614,13 +616,20 @@ export class TaskBrowsers {
       // A mark made while the captain holds the browser reads as its crewmate's next read will.
       const held = browser.control === "captain";
       const hides = held || signedIn(browser);
+      // Read first: the address and title hide what the page's words do.
+      const places = pagePlaces(nodes, size, {
+        typedOnly: hides,
+        hideKeys: hides,
+        hiddenValues: browser.hiddenValues,
+      });
+      const title = titleOf(browser, browser.current, held).slice(0, 240);
       return {
         ok: true,
         ...size,
         // The address and title as the crewmate's own reads give them (`shown`, `titleOf`).
         url: shown(browser, addressOf(browser, browser.current), held).slice(0, 2_048),
-        title: titleOf(browser, browser.current, held).slice(0, 240),
-        places: pagePlaces(nodes, size, { typedOnly: hides, hideKeys: hides }),
+        title,
+        places,
       };
     } catch {
       return { ok: false };
@@ -837,6 +846,7 @@ export class TaskBrowsers {
       booksFrom: (this.books.get(taskId) ?? 0) + 1,
       origins: new Set(),
       hiddenAddresses: new Set(),
+      hiddenValues: new HiddenValues(),
       reached: new Set(),
       insecure: new Set(),
       heldPrivate: new Set(),
@@ -1099,13 +1109,15 @@ export class TaskBrowsers {
    * out of it into a fresh empty context of its own. Its pages there close,
    * its refs start again, and its allowance, generation and holder stay.
    * The load's outcome, or nothing when the new page could not open; the
-   * browser then stays as it was.
+   * browser then stays as it was. `replaced` runs between the two: a take
+   * makes the page the captain's there, so its load's asks and dialogs reach them.
    */
   private async moveProfile(
     taskId: string,
     browser: Browser,
     kept: boolean,
     url: string,
+    replaced?: () => void,
   ): Promise<HostLoadOutcome | undefined> {
     const entry = this.newEntry(taskId);
     const viewport = { ...browser.size };
@@ -1116,8 +1128,6 @@ export class TaskBrowsers {
       return undefined;
     }
     entry.page = page;
-    // A sign-in he took control for opens here, in another profile with grants of its own.
-    if (browser.control === "captain") page.allowCopies();
     const before = browser.pages;
     browser.pages = [entry];
     browser.current = entry;
@@ -1142,6 +1152,7 @@ export class TaskBrowsers {
         // A page that is already gone has nothing left to close.
       }
     }
+    replaced?.();
     const outcome = await loadWithinBound(this.timer, entry, page.load(url)).catch(
       (): HostLoadOutcome => ({ ok: false, code: "ERR_FAILED" }),
     );

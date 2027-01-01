@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "phone-which-copy-is-ahead",
+      "kind": "feature",
+      "area": "settings",
+      "title": "See which copy is ahead from your phone",
+      "body": "On iPhone, iPad and Android, Settings, Community, Mine now says whether your copy of a shared panel or runbook changed, the one on GitHub did, or both. What changed tells it in the words of your crew's reports and of the changes on GitHub, and Bring it in, Bring together and Keep to myself work as on your computer.",
+      "picture": {
+        "dark": "phone-which-copy-is-ahead-dark.webp",
+        "light": "phone-which-copy-is-ahead-light.webp",
+        "alt": "Mine on a phone: a shared runbook whose copy on GitHub has a change yours does not, with that change opened in words above Bring it in and Take back."
+      },
+      "docsSite": [
+        "iphone-and-ipad"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

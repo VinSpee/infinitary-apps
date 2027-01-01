@@ -306,7 +306,7 @@ export function browserCommands(): Record<string, AxiCommand<BrowserConnection>>
     ),
     snapshot: command(
       "snapshot [@ref] [--from <line>] [--find <words>] [--full]",
-      `Read the page again as an outline window: from the top, from a line, or around some words. --full shows every line. With a ref, read a passage marked cut short in full. Text you did not type yourself once the captain handed the page back reads ${HIDDEN_VALUE_WORDS}.`,
+      `Read the page again as an outline window: from the top, from a line, or around some words, whose lines then have refs. --full shows every line. With a ref, read a passage marked cut short in full. Text you did not type yourself once the captain handed the page back reads ${HIDDEN_VALUE_WORDS}.`,
       async (args, browser) => {
         const spec = "snapshot [@ref] [--from <line>] [--find <words>] [--full]";
         const [first, ...rest] = args.positional;
@@ -350,7 +350,7 @@ export function browserCommands(): Record<string, AxiCommand<BrowserConnection>>
     ),
     click: command(
       "click @ref",
-      `Click a control by its ref. A click on a link waits for the page it opens. ${rules.payment}. ${rules.review}. ${rules.document}.`,
+      `Click a control, or anything else on the page that has a ref. A click on a link waits for the page it opens. ${rules.payment}. ${rules.review}. ${rules.document}.`,
       async (args, browser) => {
         if (args.positional.length !== 1)
           invalid("click needs one ref", usage("click", "click @ref"));
@@ -381,7 +381,7 @@ export function browserCommands(): Record<string, AxiCommand<BrowserConnection>>
     ),
     fill: command(
       "fill @ref <text>",
-      'Put text in a field, replacing what it holds, or choose the option of that label in a list. It never sends a form; "" clears a field.',
+      'Put text in a field, replacing what it holds, or choose the option of that label in a list. It never sends a form; "" clears a field. To add to what a field holds, use typeat.',
       async (args, browser) => {
         const spec = "fill @ref <text>";
         const ref = refArg(args.positional[0], "fill", spec);
@@ -389,6 +389,20 @@ export function browserCommands(): Record<string, AxiCommand<BrowserConnection>>
         if (text === undefined)
           invalid('fill needs the text to put in; "" clears the field', usage("fill", spec));
         return ask(browser, "fill", "act", { action: "set", ref, text }, NO_RULES);
+      },
+    ),
+    // i18n-exempt: a command's usage, read in the crewmate's shell
+    typeat: command(
+      "typeat @ref <text>",
+      "Type text at a field's cursor with real keys, one character at a time, keeping what the field holds. A page that answers keys, such as a message box that lists names after @, answers each one: type @ and part of a name, press ArrowDown and Enter to pick it, then type the rest. A field you have not used yet has its cursor where the page puts it: press End on it first to add after its text. It takes one line, never presses Enter or Tab, and refuses a password field.",
+      async (args, browser) => {
+        // i18n-exempt: a command's usage, read in the crewmate's shell
+        const spec = "typeat @ref <text>";
+        const ref = refArg(args.positional[0], "typeat", spec);
+        const text = words(args.positional, 1);
+        // i18n-exempt: a command's usage, read in the crewmate's shell
+        if (!text) invalid("typeat needs the text to add", usage("typeat", spec));
+        return ask(browser, "typeat", "act", { action: "type", ref, text, at: "cursor" }, NO_RULES);
       },
     ),
     fillform: command(

@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { belowTaskScore } from "../../../tests/helpers/belowTaskScore";
 import { freshDatabase as openInMemoryDatabase } from "../../../tests/helpers/database";
+import { waitCap } from "../../../tests/helpers/loadClock";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { captureLoginPath, resetLoginPathForTests } from "../hostEnv";
 import { plantProgram, writeLoginShellStub } from "../loginShellStub";
@@ -29,6 +30,7 @@ import {
   NO_BASH,
   NO_GIT_BASH,
   posixBash,
+  SYNC_CAP_MS,
   stillRunning,
 } from "./jobManager";
 
@@ -64,6 +66,31 @@ function manager(now?: () => number) {
   return { jobs, exits, db };
 }
 
+/**
+ * Runs a command that must finish inside the default limit. The limit's clock stands still one
+ * millisecond short of it, so a shell that a loaded machine starts late still answers inside it.
+ */
+async function runInLimit(jobs: JobManager, input: Parameters<JobManager["run"]>[0]) {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const running = jobs.run(input);
+    vi.advanceTimersByTime(SYNC_CAP_MS - 1);
+    return await running;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+/**
+ * Keeps the app busy, hearing nothing, until a shell got as far as `reached` reads. The shell is
+ * given no time of its own, only the wall cap that ends any stuck wait of a 5 s test (`waitCap`).
+ */
+function busyUntil(reached: () => boolean): void {
+  const pause = new Int32Array(new SharedArrayBuffer(4));
+  const cap = performance.now() + waitCap(5_000);
+  while (!reached() && performance.now() < cap) Atomics.wait(pause, 0, 0, 10);
+}
+
 describe("JobManager (R2: the exit is the wake)", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -71,7 +98,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
 
   it("returns a quick command synchronously, exactly like ordinary bash", async () => {
     const { jobs, exits } = manager();
-    const outcome = await jobs.run({ ownerId: "t1", command: "echo hello", cwd: "/tmp" });
+    const outcome = await runInLimit(jobs, { ownerId: "t1", command: "echo hello", cwd: "/tmp" });
     expect(outcome).toEqual({ kind: "done", exitCode: 0, output: "hello" });
     expect(exits).toEqual([]);
     expect(jobs.hasRunningJobs("t1")).toBe(false);
@@ -117,7 +144,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
     const { jobs, exits } = manager();
     const run = { ownerId: "t1", command: "make", cwd: "/tmp", mark: "mark-1" };
     const script = "echo made; printf '\\nmark-1 /a b\\n'";
-    expect(await jobs.run({ ...run, script })).toEqual({
+    expect(await runInLimit(jobs, { ...run, script })).toEqual({
       kind: "done",
       exitCode: 0,
       output: "made",
@@ -185,7 +212,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
       belowUi: false,
       posixBash: (searchPath) => posixBash(searchPath, noBinBash),
     });
-    const outcome = await jobs.run({
+    const outcome = await runInLimit(jobs, {
       ownerId: "t1",
       command: 'echo alive; echo "$BASH"',
       cwd: "/tmp",
@@ -213,7 +240,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
 
   it("tells a command the cap it answers within, and lays the session's shell over the host's", async () => {
     const { jobs } = manager();
-    const outcome = await jobs.run({
+    const outcome = await runInLimit(jobs, {
       ownerId: "t1",
       command:
         'printf "%s|%s|" "$INFINITARY_SHELL_CAP_MS" "$INFINITARY_AXI_KEY"; echo "$PATH" | cut -d: -f1',
@@ -239,7 +266,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
     // INF-181: the channel compares this stamp with Date.now(), not the ticker.
     const before = Date.now();
     const { jobs } = manager(() => 1_700_000_000_000);
-    const outcome = await jobs.run({
+    const outcome = await runInLimit(jobs, {
       ownerId: "t1",
       command: 'printf "%s|%s" "$INFINITARY_SHELL_STARTED_MS" "$INFINITARY_SHELL_CAP_MS"',
       cwd: "/tmp",
@@ -256,7 +283,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
 
   it("merges stderr and reports the exit code", async () => {
     const { jobs } = manager();
-    const outcome = await jobs.run({
+    const outcome = await runInLimit(jobs, {
       ownerId: "t1",
       command: "echo oops 1>&2; exit 3",
       cwd: "/tmp",
@@ -278,10 +305,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
     });
     // The app busy until the command has written all of it: nothing is read
     // until both pipes hold their lines.
-    const pause = new Int32Array(new SharedArrayBuffer(4));
-    for (let tries = 0; !existsSync(written) && tries < 1000; tries += 1) {
-      Atomics.wait(pause, 0, 0, 10);
-    }
+    busyUntil(() => existsSync(written));
     expect(existsSync(written)).toBe(true);
     expect((await outcome).kind).toBe("job");
     await vi.waitFor(() => expect(exits).toHaveLength(1));
@@ -356,7 +380,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
       belowTaskScore();
       for (const belowUi of [true, false]) {
         const jobs = new JobManager({ onExit: () => {}, belowUi });
-        const outcome = await jobs.run({
+        const outcome = await runInLimit(jobs, {
           ownerId: "t1",
           command: "cat /proc/self/oom_score_adj",
           cwd: "/tmp",
@@ -701,7 +725,9 @@ describe("JobManager (R2: the exit is the wake)", () => {
       },
       onExit: (exit) => void exits.push(exit),
     });
-    expect(await jobs.run({ ownerId: "t1", command: "echo quick", cwd: "/tmp" })).toMatchObject({
+    expect(
+      await runInLimit(jobs, { ownerId: "t1", command: "echo quick", cwd: "/tmp" }),
+    ).toMatchObject({
       kind: "done",
       exitCode: 0,
     });
@@ -754,14 +780,30 @@ describe("JobManager (R2: the exit is the wake)", () => {
 
     // This one exits while the app is busy, so the quit reaches it before the app heard.
     const store = new JobStore(db);
-    const after = new JobManager({ db, onExit: () => {} });
+    let shell = 0;
+    const after = new JobManager({
+      db,
+      onExit: () => {},
+      shellGroups: {
+        add: (group) => {
+          shell = group;
+          return () => {};
+        },
+      },
+    });
     await after.run({
       ownerId: "t1",
       command: "echo built; exit 3",
       cwd: "/tmp",
       background: true,
     });
-    execFileSync("/bin/sleep", ["1"]);
+    // `ps` reads Z for a program that ended and whose parent has not heard.
+    const endedUnheard = () =>
+      execFileSync("ps", ["-o", "stat=", "-p", String(shell)], { encoding: "utf8" }).startsWith(
+        "Z",
+      );
+    busyUntil(endedUnheard);
+    expect(endedUnheard()).toBe(true);
     after.disposeAll();
     await expect
       .poll(() => store.rows())
@@ -779,7 +821,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
       onChange: () => void changes++,
       onExit: (exit) => void exits.push(exit),
     });
-    expect(await jobs.run({ ownerId: "t1", command: "true", cwd: "/tmp" })).toMatchObject({
+    expect(await runInLimit(jobs, { ownerId: "t1", command: "true", cwd: "/tmp" })).toMatchObject({
       kind: "done",
     });
     expect(changes).toBe(0);
@@ -791,7 +833,7 @@ describe("JobManager (R2: the exit is the wake)", () => {
 
   it("caps captured output at the tail", async () => {
     const { jobs } = manager();
-    const outcome = await jobs.run({
+    const outcome = await runInLimit(jobs, {
       ownerId: "t1",
       command: "for i in $(seq 1 5000); do echo line-$i-padding-padding-padding; done",
       cwd: "/tmp",
@@ -1129,7 +1171,11 @@ describe("a crewmate's shell from a Dock launch (the person's search path)", () 
     await captureLoginPath();
 
     const { jobs } = manager();
-    const outcome = await jobs.run({ ownerId: "t1", command: "node --version", cwd: "/tmp" });
+    const outcome = await runInLimit(jobs, {
+      ownerId: "t1",
+      command: "node --version",
+      cwd: "/tmp",
+    });
     expect(outcome).toEqual({ kind: "done", exitCode: 0, output: "v99.0.0-planted" });
   });
 });

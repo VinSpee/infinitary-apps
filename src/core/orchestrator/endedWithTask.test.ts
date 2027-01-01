@@ -367,6 +367,7 @@ describe("the first mate's own close, with a question the captain had seen", () 
         why: "finished",
         evidence: "The captain called the charts work finished as it stands.",
         captain_words: "turn",
+        quote: "stop the charts work, I no longer want it",
         closing_sentence: "You called it finished, so I closed it.",
       },
       "finished before you answered, so nothing here was done. Your first mate: “You called it finished, so I closed it.”",

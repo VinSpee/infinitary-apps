@@ -4,6 +4,7 @@ import type { Card } from "@shared/cards";
 import { SECRETS_WORDS } from "@shared/secrets";
 import { describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
+import { untilReleased } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { ProtectedSecrets } from "./protected";
 import type { SecretUseConsent } from "./requesters";
@@ -81,7 +82,7 @@ function fixture() {
       script,
       quick
         ? 'test -n "$DEPLOY_TOKEN"\n'
-        : `test -n "$DEPLOY_TOKEN" || exit 3\nwhile [ ! -e "${release}" ]; do sleep 0.05; done\n`,
+        : `test -n "$DEPLOY_TOKEN" || exit 3\n${untilReleased(release)}\n`,
     );
     const run = (id: string, task = TASK, controller = settings) =>
       controller.commandFor({ task }).inject({

@@ -9,7 +9,8 @@ import { googleClientState } from "./GoogleClientSetup";
  * phone's `PhoneGoogleClientState` says in the same order: a refused client,
  * then a refused sign-in as every row shows it, then Google's MCP servers
  * refusing the client or a service (`tests/e2e/integrations-google.spec.ts`),
- * then a sign-in that ends, then one that left Drive out.
+ * then a sign-in that ends, then one that left Drive out, then one that left
+ * Google Chat out.
  */
 describe("the Google row's client state", () => {
   it("names a client Google refused, even on a sign-in it refused", () => {
@@ -53,6 +54,29 @@ describe("the Google row's client state", () => {
     expect(googleClientState({ kept: true, withoutDrive: true }, "needs_reauth")).toBeUndefined();
   });
 
+  // Issue #1071: "one Google sign-in covers Chat too", so a sign-in from before Chat keeps every
+  // other service, and the row says so quietly, after Drive's own line.
+  it("says quietly that a sign-in has no Google Chat, below every other state", () => {
+    expect(googleClientState({ kept: true, withoutChat: true }, "ok")).toEqual({
+      words: "Google Chat not added",
+      tone: "quiet",
+      detail: m.integrationsGoogleWithoutChatDetail(),
+      next: "sign-in-again",
+    });
+    const both: IntegrationClientView = { kept: true, withoutDrive: true, withoutChat: true };
+    expect(googleClientState(both, "ok")?.words).toBe(m.integrationsGoogleWithoutDrive());
+    const endsAt = Date.UTC(2026, 9, 29, 16);
+    expect(googleClientState({ kept: true, endsAt, withoutChat: true }, "ok")?.tone).toBe("warn");
+    expect(googleClientState({ kept: true, withoutChat: true }, "needs_reauth")).toBeUndefined();
+    const link = "https://console.cloud.google.com/flows/enableapi";
+    expect(
+      googleClientState(
+        { kept: true, withoutChat: true, mcp: { refused: "service", off: ["sheets"], link } },
+        "ok",
+      )?.detail.startsWith("Gmail, Calendar, Drive and Docs work. Sheets is switched off"),
+    ).toBe(true);
+  });
+
   // INF-7536's ask: "what does this mean? it's unclear what i need to do". The row names what to
   // turn on, what still works, and the presses on Google's page, and never sends the person to a menu.
   it("names what to turn on, what still works and what to press, with no menu", () => {
@@ -66,7 +90,7 @@ describe("the Google row's client state", () => {
       words: "Turn on Drive, Docs and Sheets",
       tone: "warn",
       detail:
-        "Gmail and Calendar work. Drive, Docs and Sheets are switched off in your Google Cloud project. Press Turn on in Google Cloud, then Next and Enable on Google's page. Infinitary checks again when you come back.",
+        "Gmail, Calendar and Google Chat work. Drive, Docs and Sheets are switched off in your Google Cloud project. Press Turn on in Google Cloud, then Next and Enable on Google's page. Infinitary checks again when you come back.",
       next: "turn-on",
       link,
       off: { count: 3, services: "Drive, Docs and Sheets" },
@@ -80,7 +104,9 @@ describe("the Google row's client state", () => {
     );
     expect(four?.words).toBe("Turn on Google's services");
     expect(
-      four?.detail.startsWith("Calendar works. Gmail, Drive, Docs and Sheets are switched off"),
+      four?.detail.startsWith(
+        "Calendar and Google Chat work. Gmail, Drive, Docs and Sheets are switched off",
+      ),
     ).toBe(true);
     const agent = googleClientState({ kept: true, mcp: { refused: "agent", link } }, "ok");
     expect(agent?.next).toBe("open");
@@ -93,7 +119,7 @@ describe("the Google row's client state", () => {
       googleClientState(
         { kept: true, withoutDrive: true, mcp: { refused: "service", off: ["calendar"], link } },
         "ok",
-      )?.detail.startsWith("Gmail works. Calendar is switched off"),
+      )?.detail.startsWith("Gmail and Google Chat work. Calendar is switched off"),
     ).toBe(true);
     expect(
       googleClientState(

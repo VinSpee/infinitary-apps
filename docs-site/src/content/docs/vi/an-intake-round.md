@@ -26,7 +26,7 @@ Xem [Thủy thủ đọc nội dung mà bất kỳ ai cũng có thể viết](/v
 
 ## Để các phản hồi đơn giản đi mà không cần bạn nhấn {#let-plain-replies-go-without-your-click}
 
-Một phản hồi có thể được gửi đi mà không cần thẻ khi bạn đã cho phép điều đó, bằng chính lời của bạn.
+Một phản hồi có thể được gửi đi mà không cần thẻ khi một chỉ dẫn cho phép điều đó và bạn đã xác nhận chỉ dẫn ấy bằng cú nhấp của mình.
 
 1. Nói với thuyền phó một chỉ dẫn cho dự án, nêu rõ những phản hồi nào được gửi mà không cần hỏi.
    Ví dụ: “Các tác vụ gửi của lượt tiếp nhận được đăng những phản hồi rõ ràng theo đúng cách tiếp nhận của chúng ta, và không gì khác; bất cứ điều gì lạ hoặc mơ hồ đều chờ tôi nhấn.”
@@ -34,7 +34,7 @@ Một phản hồi có thể được gửi đi mà không cần thẻ khi bạn
 3. Khi một phản hồi rõ ràng thuộc phạm vi chỉ dẫn của bạn, thủy thủ của tác vụ đó đăng nó một lần, không cần thẻ, có nêu tên chỉ dẫn của bạn.
    Một phản hồi mà thủy thủ thấy lạ, hoặc không thuộc phạm vi chỉ dẫn của bạn, sẽ chờ trên thẻ phê duyệt của Infinitary để bạn nhấn.
 
-Infinitary chỉ kiểm tra rằng chỉ dẫn của bạn vẫn còn hiệu lực: cách diễn đạt hiện tại của nó là nghe từ bạn, và nó chưa bị ngừng dùng.
+Infinitary chỉ kiểm tra rằng chỉ dẫn của bạn vẫn còn hiệu lực: bạn đã xác nhận cách diễn đạt hiện tại của nó bằng một cú nhấp, và nó không bị tạm dừng hay ngừng dùng.
 Một phản hồi có nằm trong những gì lời của bạn cho phép hay không là do thủy thủ của bạn phán đoán.
 Một lần đồng ý bạn đã đưa ra trên thẻ cho cùng công việc cũng cho phép một phản hồi đi theo cùng cách.
 Khi trước đây bạn đã phê duyệt cùng loại phản hồi, thẻ phê duyệt của nó còn có thể đề xuất **Có, và đặt làm chỉ dẫn cố định**.

@@ -19,6 +19,8 @@ export type ConversationLoaded = {
   fallback: boolean;
   /** The project focus the rounds were read for; null is every project. */
   focus: string | null;
+  /** The home's count of messages as the newest page was asked for (`homeTurnOf`): later ones are not in it. */
+  seq: number;
 };
 
 export type ConversationVisit = {

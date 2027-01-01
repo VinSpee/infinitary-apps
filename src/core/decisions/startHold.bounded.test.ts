@@ -128,6 +128,7 @@ const WORDS_READ: (MergeWords | undefined)[] = [
   undefined,
   "permits",
   "permits-bans-some",
+  "permits-elsewhere",
   "asks",
   "bans-some",
   "bans-all",
@@ -165,10 +166,10 @@ it("holds a start-set merge unless the cited direction's words permit merging an
                 );
               cases++;
             }
-  expect(cases).toBe(8 * 2 * 3 * 14 * 8 * 5);
+  expect(cases).toBe(9 * 2 * 3 * 14 * 8 * 5);
 });
 
-it("names why it holds: a ban, the direction moved, an unclear reading, words that permit nothing, its risk rule, or the question's ask", () => {
+it("names why it holds: a ban, the direction moved, an unclear reading, words that permit nothing or nothing here, its risk rule, or the question's ask", () => {
   const askCited = { outcome: "answered" as const, value: `ask:d:${CITED.id}` };
   const permits = "permits" as const;
   const held = (
@@ -186,6 +187,7 @@ it("names why it holds: a ban, the direction moved, an unclear reading, words th
   expect(held({ radar: "none" })).toBe("unread");
   expect(held({ radar: "none", words: "nothing" })).toBe("unpermitted");
   expect(held({ radar: "none", words: "asks" })).toBe("unpermitted");
+  expect(held({ radar: "none", words: "permits-elsewhere" })).toBe("elsewhere");
   expect(
     startHold(
       CITED,

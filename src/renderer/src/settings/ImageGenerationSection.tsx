@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { ImageGenerationRow } from "@shared/imageGeneration";
 import { useEffect } from "react";
@@ -86,7 +87,7 @@ export function ImageGenerationSection({ accountsKey }: { accountsKey: string })
               id={`image-generation-${row.id}`}
               error={save.errors?.[row.id]}
               title={name}
-              description={`${words.uses()} · ${words.where()}`}
+              description={`${words.uses()}${FACT_GAP}${words.where()}`}
               control={
                 <Switch
                   aria-label={m.settingsImageGenerationAllow({ source: name })}

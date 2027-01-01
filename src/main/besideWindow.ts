@@ -74,6 +74,8 @@ import type { PreferenceSource } from "./windowSize";
 const JOIN_BY_ADDRESS_BESIDE = contractChange("join-by-address-beside");
 /** Where a join by address could not reach (`join-by-address-reach.md`). */
 const JOIN_BY_ADDRESS_REACH = contractChange("join-by-address-reach");
+/** What else an address found: an organization's rule, or work for another first mate (`join-by-address-finds.md`). */
+const JOIN_BY_ADDRESS_FINDS = contractChange("join-by-address-finds");
 /** The one list of own styles and themes the first mate keeps (`shared-own-list.md`). */
 const SHARED_OWN_LIST = contractChange("shared-own-list");
 
@@ -168,6 +170,8 @@ export type BesideOptions = {
   answerWaitMs?: number;
   /** How long Start it here waits for a run it asked to stop to let the folder go; a test stands in a shorter one. */
   stopWaitMs?: number;
+  /** The first mate runs from the work's kept copy (`runsFromKeptCopy`): offer Restart from this copy. */
+  keptCopy?: true;
 };
 
 export type BesideWindowOptions = {
@@ -306,6 +310,8 @@ export class BesideWindow {
   private startsOver = false;
   /** Restart it ended a command that did not answer: the window waits under its notice for the one started again. */
   private restarting = false;
+  /** The run Restart from this copy let go: its end is not the first mate stopping. */
+  private replaced: OwnedRun | null = null;
   /**
    * The first mate moved to another computer (docs/devices.md, "Moving the
    * first mate"): once its command ends, the window starts over as a window
@@ -751,6 +757,36 @@ export class BesideWindow {
     return true;
   }
 
+  /** Restart from this copy is offered once, while nothing else is under way (docs/run.md, "A first mate on the work's kept copy"). */
+  offersRestartHere(): boolean {
+    const { keptCopy, starter } = this.options.beside;
+    const busy = this.replaced || this.shown || this.restart || this.startedAt || this.recovering;
+    return keptCopy === true && !!starter && !busy;
+  }
+
+  /** Restart from this copy: the starter's agent names this program, stopping the run as Stop does; a refused start starts here. */
+  restartHere(): boolean {
+    const { starter, ownedRun, status } = this.options.beside;
+    const outgoing = starter && this.offersRestartHere() ? (ownedRun?.(status()) ?? null) : null;
+    if (!starter || !outgoing) return false;
+    this.replaced = outgoing;
+    this.endedStarts.startOver(outgoing);
+    const restart = { from: outgoing, startedBefore: null, settled: false, refused: false };
+    this.restart = restart;
+    this.restarting = true;
+    this.startedAt = this.options.now();
+    this.show(this.restartingNotice());
+    void starter.start().then((started) => {
+      restart.settled = true;
+      restart.refused = !started;
+      if (this.closed || this.restart !== restart) return;
+      if (!started) return this.options.relaunch({ startHere: true });
+      this.settleRestart(status());
+      if (this.restart === restart) this.show(this.restartingNotice());
+    });
+    return true;
+  }
+
   /**
    * Stop, in Settings → General (docs/run.md, "Quit and Stop"): the
    * command's first mate and its crew stop cleanly, and nothing starts
@@ -846,11 +882,15 @@ export class BesideWindow {
     if (this.held) await this.held;
     const changes = this.window.homeChanges();
     if (!listsChange(changes, JOIN_BY_ADDRESS_BESIDE)) return { refused: "failed" };
-    // A first mate from before reads its options strictly, so it is asked no `reach`.
-    const { reach: _, ...asked } = options;
+    // A first mate from before reads its options strictly, so it is asked only what it knows.
+    const { reach: _reach, finds: _finds, ...asked } = options;
     return this.window.dispatch("inf:devices:link-at", [
       address,
-      listsChange(changes, JOIN_BY_ADDRESS_REACH) ? { ...asked, reach: true } : asked,
+      {
+        ...asked,
+        ...(listsChange(changes, JOIN_BY_ADDRESS_REACH) ? { reach: true as const } : {}),
+        ...(listsChange(changes, JOIN_BY_ADDRESS_FINDS) ? { finds: true as const } : {}),
+      },
     ]);
   }
 
@@ -1607,7 +1647,9 @@ export class BesideWindow {
     // recorded before it started is an earlier command's, and the window
     // waits for this one as long as it would for a start entry before showing the stopped notice.
     const started = this.startedAt;
-    const neverStarted = started !== null && status.running === false && (end?.at ?? 0) < started;
+    // Restart from this copy let the run it replaces go: its end is that of an earlier command too.
+    const earlier = (end?.at ?? 0) < (started ?? 0) || sameRun(end?.of, this.replaced);
+    const neverStarted = started !== null && status.running === false && earlier;
     if (neverStarted)
       end =
         now() - started < waitMs

@@ -701,7 +701,19 @@ describe.runIf(process.platform === "darwin")(
       ).not.toThrow();
       expect(text).not.toContain("\n");
 
-      const { out, code } = await run(text, "yes\n", macUname(), trusting(release));
+      const erase = "\x1b[K";
+      const countsIn = (out: string) =>
+        out
+          .split("\r")
+          .filter((piece) => piece.startsWith(erase))
+          .map((piece) => piece.slice(erase.length).split("\n")[0] ?? "");
+      // The command looks once a second, later on a busy Mac: the last bytes
+      // wait for a count before them.
+      let counted = false;
+      release.holdLast(() => counted);
+      const { out, code } = await run(text, "yes\n", macUname(), trusting(release), (soFar) => {
+        counted = countsIn(soFar).length > 0;
+      });
       expect(code).toBe(0);
       const total = fileSizeWords(release.size);
       expect(shown(out)).toBe(
@@ -713,11 +725,7 @@ describe.runIf(process.platform === "darwin")(
         ].join("\n"),
       );
       // Each count rewrote the one line, toward the release's own size.
-      const erase = "\x1b[K";
-      const counts = out
-        .split("\r")
-        .filter((piece) => piece.startsWith(erase))
-        .map((piece) => piece.slice(erase.length).split("\n")[0] ?? "");
+      const counts = countsIn(out);
       expect(counts.length).toBeGreaterThan(1);
       for (const count of counts) {
         expect(count.startsWith(`${COMMAND_DOWNLOADING} `)).toBe(true);

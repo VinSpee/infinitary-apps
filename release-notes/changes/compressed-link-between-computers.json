@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "compressed-link-between-computers",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Your other computers and phones load faster on slow connections",
+      "body": "What your first mate's computer sends to your other computers and phones, and what they send back, now crosses compressed. In our tests, conversations shrank to less than half their size. On a slow connection, windows and lists fill in sooner, and you use less mobile data. Two computers both need this update; a phone needs only your first mate's computer to have it.",
+      "noPicture": "Nothing looks different; the same things arrive sooner.",
+      "noDocsSite": "No page describes how messages cross between computers.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,1348 @@
+{
+  "about": "The 4 second wait with Undo after a press that closes a card (primitives/predicted-changes.md, \"The wait before a send\"). src/renderer/src/app/pressWait.test.ts replays it, and an app that adds Undo replays the same cases. `at` is milliseconds since the case began; `out` is what each step must do, in order. `choices` says which card buttons wait.",
+  "waitMs": 4000,
+  "cases": [
+    {
+      "name": "a press is sent once its 4 seconds are over",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 3999,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        },
+        {
+          "at": 8000,
+          "do": "time",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "Undo brings the card back and nothing is ever sent",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 3000,
+          "do": "undo",
+          "out": [
+            {
+              "do": "back",
+              "press": "merge"
+            }
+          ]
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 4100,
+          "do": "leave",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "Undo still counts when the timer is late",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 4200,
+          "do": "undo",
+          "out": [
+            {
+              "do": "back",
+              "press": "merge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Undo after the send does nothing",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        },
+        {
+          "at": 4001,
+          "do": "undo",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "the time stands still while the pointer or the focus is on Undo",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "rest",
+          "on": true,
+          "out": []
+        },
+        {
+          "at": 9000,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 9000,
+          "do": "rest",
+          "on": false,
+          "out": []
+        },
+        {
+          "at": 11999,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 12000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "resting on Undo twice stops the time once",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "rest",
+          "on": true,
+          "out": []
+        },
+        {
+          "at": 2000,
+          "do": "rest",
+          "on": true,
+          "out": []
+        },
+        {
+          "at": 3000,
+          "do": "rest",
+          "on": false,
+          "out": []
+        },
+        {
+          "at": 3500,
+          "do": "rest",
+          "on": false,
+          "out": []
+        },
+        {
+          "at": 5999,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 6000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "the next press on another card sends the waiting one first",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "press",
+          "press": "got-it",
+          "card": {
+            "id": "b",
+            "lifecycle": "life-b-1",
+            "offer": "offer-b-1"
+          },
+          "waits": true,
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        },
+        {
+          "at": 4999,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 5000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "got-it"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "only the last press can come back",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "press",
+          "press": "got-it",
+          "card": {
+            "id": "b",
+            "lifecycle": "life-b-1",
+            "offer": "offer-b-1"
+          },
+          "waits": true,
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        },
+        {
+          "at": 2000,
+          "do": "undo",
+          "out": [
+            {
+              "do": "back",
+              "press": "got-it"
+            }
+          ]
+        },
+        {
+          "at": 3000,
+          "do": "undo",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "a press that goes at once sends the waiting one first",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "press",
+          "press": "put-aside",
+          "card": {
+            "id": "b",
+            "lifecycle": "life-b-1",
+            "offer": "offer-b-1"
+          },
+          "waits": false,
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            },
+            {
+              "do": "send",
+              "press": "put-aside"
+            }
+          ]
+        },
+        {
+          "at": 5000,
+          "do": "time",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "a press that goes at once never waits",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "put-aside",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": false,
+          "out": [
+            {
+              "do": "send",
+              "press": "put-aside"
+            }
+          ]
+        },
+        {
+          "at": 1,
+          "do": "undo",
+          "out": []
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "a second press on the waiting card is not a press of its own",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 100,
+          "do": "press",
+          "press": "hold",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 200,
+          "do": "press",
+          "press": "put-aside",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": false,
+          "out": []
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a card that stays as it was changes nothing",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-1",
+              "offer": "offer-a-1"
+            },
+            {
+              "id": "b",
+              "lifecycle": "life-b-1",
+              "offer": "offer-b-1"
+            }
+          ],
+          "out": []
+        },
+        {
+          "at": 2000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-1",
+              "offer": "offer-a-1"
+            }
+          ],
+          "out": []
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a card with a new offer drops the press",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-1",
+              "offer": "offer-a-2"
+            }
+          ],
+          "out": [
+            {
+              "do": "drop",
+              "press": "merge",
+              "why": "changed"
+            }
+          ]
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "a card answered or closed elsewhere drops the press",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "b",
+              "lifecycle": "life-b-1",
+              "offer": "offer-b-1"
+            }
+          ],
+          "out": [
+            {
+              "do": "drop",
+              "press": "merge",
+              "why": "closed"
+            }
+          ]
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "a card raised again under its id is another card",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-2",
+              "offer": "offer-a-1"
+            }
+          ],
+          "out": [
+            {
+              "do": "drop",
+              "press": "merge",
+              "why": "closed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a card its author ended drops the press",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-1",
+              "offer": "offer-a-1",
+              "ended": true
+            }
+          ],
+          "out": [
+            {
+              "do": "drop",
+              "press": "merge",
+              "why": "closed"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "closing an ended card waits like any press",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "close",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1",
+            "ended": true
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-1",
+              "offer": "offer-a-1",
+              "ended": true
+            }
+          ],
+          "out": []
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": [
+            {
+              "do": "send",
+              "press": "close"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a card that changes while Undo is rested on drops the press",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 500,
+          "do": "rest",
+          "on": true,
+          "out": []
+        },
+        {
+          "at": 6000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-1",
+              "offer": "offer-a-2"
+            }
+          ],
+          "out": [
+            {
+              "do": "drop",
+              "press": "merge",
+              "why": "changed"
+            }
+          ]
+        },
+        {
+          "at": 6500,
+          "do": "rest",
+          "on": false,
+          "out": []
+        },
+        {
+          "at": 20000,
+          "do": "time",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "a lost link drops the press, and nothing is sent once it is back",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 1000,
+          "do": "unreachable",
+          "out": [
+            {
+              "do": "drop",
+              "press": "merge",
+              "why": "unreachable"
+            }
+          ]
+        },
+        {
+          "at": 2000,
+          "do": "cards",
+          "cards": [
+            {
+              "id": "a",
+              "lifecycle": "life-a-1",
+              "offer": "offer-a-1"
+            }
+          ],
+          "out": []
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 5000,
+          "do": "leave",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "closing the window sends the waiting press at once, once",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 500,
+          "do": "leave",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 4001,
+          "do": "leave",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "closing the window sends a press Undo is rested on",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 500,
+          "do": "rest",
+          "on": true,
+          "out": []
+        },
+        {
+          "at": 9000,
+          "do": "leave",
+          "out": [
+            {
+              "do": "send",
+              "press": "merge"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a window that shows nothing any more forgets the press",
+      "steps": [
+        {
+          "at": 0,
+          "do": "press",
+          "press": "merge",
+          "card": {
+            "id": "a",
+            "lifecycle": "life-a-1",
+            "offer": "offer-a-1"
+          },
+          "waits": true,
+          "out": []
+        },
+        {
+          "at": 500,
+          "do": "forget",
+          "out": [
+            {
+              "do": "drop",
+              "press": "merge",
+              "why": "forgotten"
+            }
+          ]
+        },
+        {
+          "at": 4000,
+          "do": "time",
+          "out": []
+        }
+      ]
+    },
+    {
+      "name": "with nothing waiting, nothing comes of any event",
+      "steps": [
+        {
+          "at": 0,
+          "do": "undo",
+          "out": []
+        },
+        {
+          "at": 1,
+          "do": "rest",
+          "on": true,
+          "out": []
+        },
+        {
+          "at": 2,
+          "do": "cards",
+          "cards": [],
+          "out": []
+        },
+        {
+          "at": 3,
+          "do": "unreachable",
+          "out": []
+        },
+        {
+          "at": 4,
+          "do": "time",
+          "out": []
+        },
+        {
+          "at": 5,
+          "do": "leave",
+          "out": []
+        }
+      ]
+    }
+  ],
+  "choices": [
+    {
+      "name": "a reply to its author",
+      "card": {
+        "actions": [
+          {
+            "id": "go",
+            "label": "Go",
+            "default": true
+          }
+        ]
+      },
+      "action": "go",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "Decline",
+      "card": {
+        "actions": [
+          {
+            "id": "decline",
+            "label": "Go",
+            "declines": true
+          }
+        ]
+      },
+      "action": "decline",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "a merge",
+      "card": {
+        "actions": [
+          {
+            "id": "merge",
+            "label": "Go",
+            "effect": {
+              "kind": "merge",
+              "after": "close"
+            }
+          }
+        ]
+      },
+      "action": "merge",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "Merge anyway",
+      "card": {
+        "actions": [
+          {
+            "id": "merge-anyway",
+            "label": "Go",
+            "effect": {
+              "kind": "merge",
+              "after": "close"
+            },
+            "passes": "checks"
+          }
+        ]
+      },
+      "action": "merge-anyway",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "Allow on a write",
+      "card": {
+        "actions": [
+          {
+            "id": "allow",
+            "label": "Go",
+            "effect": {
+              "kind": "request_write",
+              "ask": "w-1"
+            }
+          }
+        ]
+      },
+      "action": "allow",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "Review carefully on our own change",
+      "card": {
+        "actions": [
+          {
+            "id": "review",
+            "label": "Go",
+            "care": "reviewed"
+          }
+        ]
+      },
+      "action": "review",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "Review carefully on someone else's pull request, which asks first",
+      "card": {
+        "actions": [
+          {
+            "id": "review",
+            "label": "Go",
+            "care": "reviewed"
+          }
+        ],
+        "theirs": {
+          "careful": true
+        }
+      },
+      "action": "review",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "Allow more on a cost card",
+      "card": {
+        "actions": [
+          {
+            "id": "more",
+            "label": "Go",
+            "effect": {
+              "kind": "host",
+              "op": "allow-cost",
+              "arg": "t-1"
+            }
+          }
+        ]
+      },
+      "action": "more",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "Not until",
+      "card": {
+        "actions": [
+          {
+            "id": "until",
+            "label": "Go",
+            "until": {
+              "kind": "date",
+              "at": 1798606000000
+            }
+          }
+        ]
+      },
+      "action": "until",
+      "source": "chrome",
+      "waits": true
+    },
+    {
+      "name": "Discard, which asks first",
+      "card": {
+        "actions": [
+          {
+            "id": "discard",
+            "label": "Go",
+            "effect": {
+              "kind": "settle",
+              "mode": "discard",
+              "confirm": true
+            },
+            "confirmDiscard": true
+          }
+        ]
+      },
+      "action": "discard",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "a choice that opens Settings",
+      "card": {
+        "actions": [
+          {
+            "id": "open",
+            "label": "Go",
+            "effect": {
+              "kind": "open",
+              "target": "settings"
+            }
+          }
+        ]
+      },
+      "action": "open",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "a choice that opens the task's browser",
+      "card": {
+        "actions": [
+          {
+            "id": "open",
+            "label": "Go",
+            "effect": {
+              "kind": "open",
+              "target": "browser"
+            }
+          }
+        ]
+      },
+      "action": "open",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "a saved sign-in, which opens the browser",
+      "card": {
+        "actions": [
+          {
+            "id": "open",
+            "label": "Go",
+            "effect": {
+              "kind": "open",
+              "target": "browser",
+              "savedSignIn": true
+            }
+          }
+        ]
+      },
+      "action": "open",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "signing an account in again",
+      "card": {
+        "actions": [
+          {
+            "id": "restore",
+            "label": "Go",
+            "effect": {
+              "kind": "host",
+              "op": "restore-account",
+              "arg": "acc-1"
+            }
+          }
+        ]
+      },
+      "action": "restore",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "Run in Terminal",
+      "card": {
+        "actions": [
+          {
+            "id": "run",
+            "label": "Go",
+            "effect": {
+              "kind": "host",
+              "op": "run-terminal-step",
+              "arg": "{}"
+            }
+          }
+        ]
+      },
+      "action": "run",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "a restart that asks for the Mac's password",
+      "card": {
+        "actions": [
+          {
+            "id": "restart",
+            "label": "Go",
+            "effect": {
+              "kind": "host",
+              "op": "restart-fseventsd",
+              "arg": "1"
+            }
+          }
+        ]
+      },
+      "action": "restart",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "Allow on a Secrets card",
+      "card": {
+        "actions": [
+          {
+            "id": "allow",
+            "label": "Go",
+            "effect": {
+              "kind": "host",
+              "op": "secrets-decision",
+              "arg": "pass-1"
+            }
+          }
+        ]
+      },
+      "action": "allow",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "a plain choice beside a Secrets one",
+      "card": {
+        "actions": [
+          {
+            "id": "later",
+            "label": "Go"
+          },
+          {
+            "id": "allow",
+            "label": "Go",
+            "effect": {
+              "kind": "host",
+              "op": "secrets-decision",
+              "arg": "pass-1"
+            }
+          }
+        ]
+      },
+      "action": "later",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "Critique",
+      "card": {
+        "actions": [
+          {
+            "id": "critique",
+            "label": "Go",
+            "critique": true
+          }
+        ]
+      },
+      "action": "critique",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "Advise",
+      "card": {
+        "actions": [
+          {
+            "id": "advise",
+            "label": "Go",
+            "advise": true
+          }
+        ]
+      },
+      "action": "advise",
+      "source": "chrome",
+      "waits": false
+    },
+    {
+      "name": "a button in the card's body",
+      "card": {
+        "actions": [
+          {
+            "id": "go",
+            "label": "Go"
+          }
+        ]
+      },
+      "action": "go",
+      "source": "frame",
+      "waits": false
+    },
+    {
+      "name": "a choice an older card keeps open",
+      "card": {
+        "actions": [
+          {
+            "id": "go",
+            "label": "Go",
+            "keepsOpen": true
+          }
+        ]
+      },
+      "action": "go",
+      "source": "chrome",
+      "waits": false
+    }
+  ]
+}

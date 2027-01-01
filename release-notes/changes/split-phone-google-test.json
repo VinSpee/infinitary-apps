@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-phone-google-test",
+      "reason": "Internal: the iPhone and Android checks of Google's row in Settings run as two parts, the sign-in and the signed-in row, instead of one that ran near its time limit on the iPhone, with every step kept; nothing a person sees changes."
+    }
+  ]
+}

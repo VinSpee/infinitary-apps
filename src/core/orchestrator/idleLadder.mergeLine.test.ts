@@ -262,7 +262,7 @@ describe("a kept merge in line at an older version than the task's current one",
     return harness;
   }
 
-  async function climbsAsAStall(harness: Awaited<ReturnType<typeof inLine>>) {
+  async function climbsAsAStall(harness: Awaited<ReturnType<typeof inLine>>, unpushed = false) {
     const { crewmate, ops, supervisor, taskId } = harness;
     const idleSince = harness.tasks.get(taskId)?.idleSince ?? Date.now();
     const prompts = crewmate.promptCalls.length;
@@ -274,6 +274,12 @@ describe("a kept merge in line at an older version than the task's current one",
     const line = renderWake(mergeLineWake(approval, "host-queue", APPROVED));
     expect(crewmate.promptCalls.some((prompt) => prompt.includes(line))).toBe(false);
     await endTurn(crewmate, taskId);
+    if (unpushed) {
+      // The kept merge stops on the commit and asks for it once (#2613 keeps
+      // the reading where no checkout can answer), and that turn ends too.
+      await vi.waitFor(() => expect(crewmate.promptCalls.at(-1)).toContain("were never pushed"));
+      await endTurn(crewmate, taskId);
+    }
     supervisor.watch.reconcileIdle(idleSince + 2 * STALL_WAKE_MS);
     await vi.waitFor(() => expect(idleWakes(ops)).toHaveLength(1));
     supervisor.disposeAll();
@@ -305,6 +311,6 @@ describe("a kept merge in line at an older version than the task's current one",
     seedDelivery(harness.tasks, harness.taskId, {
       unpushed: { pushed: APPROVED, head: NEWER, commits: [NEWER] },
     });
-    await climbsAsAStall(harness);
+    await climbsAsAStall(harness, true);
   });
 });

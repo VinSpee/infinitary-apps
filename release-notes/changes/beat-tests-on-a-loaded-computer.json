@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "beat-tests-on-a-loaded-computer",
+      "reason": "Four tests that ask for a heartbeat between two pieces of work now pass however many heartbeats a loaded computer fits there, and the turn queue's tests wait for the queue to be empty before the next one starts; tests only, nothing in the app changes."
+    }
+  ]
+}

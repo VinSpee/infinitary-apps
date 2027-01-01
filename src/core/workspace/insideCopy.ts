@@ -1,4 +1,4 @@
-import { readFile, rm } from "node:fs/promises";
+import { readFile, rename, rm } from "node:fs/promises";
 import { join } from "node:path";
 import {
   NO_SUCH_COMMAND,
@@ -7,7 +7,9 @@ import {
 } from "../../../worker-environments/lib/files.ts";
 import { cloneSettingsDir, ownGitDir } from "./cloneSettings";
 import { git, gitConfigValue } from "./git";
+import { OPERATION_UNDER_WAY } from "./operationUnderWay";
 import { stashesOf } from "./stashes";
+import { checkOutSubmodules, UnsupportedWork } from "./workMove";
 import { pathExists } from "./worktreeLink";
 
 /**
@@ -28,7 +30,9 @@ export type InsideCopy = {
   path: string;
   start: Start;
   /** Git's address for the copy, with git's own `options` for the side inside. */
-  address: (options?: readonly string[]) => string;
+  address: (options?: readonly string[]) => Promise<string>;
+  /** The clone here already holds all it does, and it has stopped: reading it would start it for nothing. */
+  home?: boolean;
 };
 
 type Find = (taskId: string) => Promise<InsideCopy | undefined>;
@@ -42,6 +46,11 @@ export function configureInsideCopies(by: Find | undefined): void {
 /** The task's copy inside once its work is there; undefined while the clone here is the only copy. */
 export async function insideCopyOf(taskId: string): Promise<InsideCopy | undefined> {
   return find?.(taskId);
+}
+
+/** Whether a copy inside can still hold the task's latest work; a runtime that does not answer may keep one. */
+export async function mayBeInside(taskId: string): Promise<boolean> {
+  return insideCopyOf(taskId).then(Boolean, () => true);
 }
 
 /** Git inside, where the copy's own hooks and watcher would be a command's, and never the app's to wait for. */
@@ -83,6 +92,10 @@ rm -f .git/infinitary-in
 git for-each-ref '--format=delete %(refname)' refs/infinitary/in | git update-ref --stdin
 `;
 
+/** The tree a command staged inside, none while a conflict is in it; and whether a merge or the like is under way. */
+const STAGED_REF = "refs/infinitary/out/staged";
+const UNDER_WAY_REF = "refs/infinitary/out/under-way";
+
 /**
  * Puts the work on refs the app can fetch, and says what they are. Edits on
  * no commit are written as a tree through an index of its own, so the one a
@@ -97,6 +110,8 @@ rm -f "$index" "$index.lock"
 [ ! -f .git/index ] || cp .git/index "$index" || exit 1
 # Exported in a shell of its own: some shells give a function's commands no variable set before its name.
 apart() ( export GIT_INDEX_FILE="$index" LC_ALL=C; git "$@" )
+# What a command staged, which an index with a conflict in it cannot say.
+staged=$(apart write-tree 2>/dev/null)
 # Git stages every other file when it can stage one of them in no way, such as an empty repository.
 said=$(apart add --ignore-errors -A 2>&1 >/dev/null) || partly=1
 tree=$(apart write-tree) || exit 1
@@ -108,6 +123,10 @@ left=$(
 )
 rm -f "$index"
 git update-ref refs/infinitary/out/tree "$tree" || exit 1
+under=
+for doing in ${OPERATION_UNDER_WAY.join(" ")}; do [ ! -e ".git/$doing" ] || under=$tree; done
+note() { if [ -n "$2" ]; then git update-ref "$1" "$2"; else git update-ref -d "$1"; fi; }
+note ${STAGED_REF} "$staged" && note ${UNDER_WAY_REF} "$under" || exit 1
 if at=$(git rev-parse --verify --quiet 'HEAD^{commit}'); then
   git update-ref refs/infinitary/out/head "$at" || exit 1
 else
@@ -136,6 +155,52 @@ echo "tree $tree"
 git for-each-ref '--format=%(objectname) %(refname)' refs/heads refs/tags refs/remotes refs/infinitary
 `;
 
+/** Before a line that says why the work cannot come, and before one that names a submodule checked out inside. */
+const STAYS = "stays ";
+const SUBMODULE = "submodule ";
+
+/**
+ * <path> <the task's folders that come whole>...: what no reading carries, one
+ * line each. A repository inside the copy comes as its commit alone, so only a
+ * submodule whose every commit is where it lives can be made again; any other
+ * stays, unless git ignores it as it does build output. Of the folders, only
+ * plain files with a name on one line come, and none in a git folder.
+ */
+// i18n-exempt: a shell script run inside
+const INNER = `${GIT}
+shift
+quiet() { git -c safe.directory='*' -c core.quotepath=off "$@" 2>/dev/null; }
+find . -name .git -prune -print | while IFS= read -r at; do
+  dir=\${at%/.git}
+  [ "$dir" != . ] || continue
+  if [ "$dir" = "$at" ] || [ ! -e "$at" ]; then echo "${STAYS}its working copy holds a repository at $at, whose name spans lines"; continue; fi
+  [ -f "$at" ] || [ -e "$at/HEAD" ] || continue
+  name=\${dir##*/}
+  over=\${dir%/*}
+  dir=\${dir#./}
+  ! quiet check-ignore -q -- "./$dir" || continue
+  ! quiet -C "$over" check-ignore -q -- "./$name" || continue
+  case $(quiet -C "$over" --literal-pathspecs ls-files --stage -- "./$name") in
+    "160000 "*) ;;
+    *) echo "${STAYS}its working copy holds $dir, a repository of its own, which a move cannot carry"; continue ;;
+  esac
+  if ! outer=$(quiet -C "$over" --literal-pathspecs status --porcelain --ignore-submodules=none -- "./$name") ||
+    ! inner=$(quiet -C "$dir" status --porcelain --untracked-files=normal --ignore-submodules=none) ||
+    [ -n "$outer$inner" ]; then
+    echo "${STAYS}its working copy has changes inside its submodule $dir, which a move cannot carry"; continue
+  fi
+  saved=$(quiet -C "$dir" rev-parse --verify --quiet refs/stash)
+  if ! own=$(quiet -C "$dir" rev-list --max-count=1 HEAD --branches $saved --not --remotes) || [ -n "$own" ]; then
+    echo "${STAYS}its submodule $dir holds commits only the sandbox has, which a move cannot carry"; continue
+  fi
+  echo "${SUBMODULE}$dir"
+done
+for folder do
+  [ ! -d "$folder" ] || find "$folder" \\( -iname .git -prune -o ! -type f ! -type d -o -name '*
+*' -prune \\) -print | sed -n 's|^/.*|${STAYS}its task folders hold &, which is no plain file, or is in a git folder, or has a name on two lines|p'
+done
+`;
+
 /** <path> <branch>: goes to the branch, already given, unless that would lose an edit. */
 // i18n-exempt: a shell script run inside
 const CHECKOUT = `${GIT}
@@ -162,8 +227,9 @@ const TAKES = ["-c", "receive.denyCurrentBranch=ignore", "-c", "receive.shallowU
 const CARRIED = ["refs/heads/*", "refs/tags/*", "refs/remotes/*", "refs/infinitary/*"];
 const same = (ref: string) => `+${ref}:${ref}`;
 
-function push(cwd: string, copy: InsideCopy, refspecs: readonly string[]): Promise<string> {
-  return git(cwd, [...EXT, "push", "--quiet", "--no-verify", copy.address(TAKES), ...refspecs]);
+async function push(cwd: string, copy: InsideCopy, refspecs: readonly string[]): Promise<string> {
+  const address = await copy.address(TAKES);
+  return git(cwd, [...EXT, "push", "--quiet", "--no-verify", address, ...refspecs]);
 }
 
 /**
@@ -177,8 +243,8 @@ export async function enterInside(cwd: string, copy: InsideCopy): Promise<void> 
   const format = await git(gitDir, ["rev-parse", "--show-object-format"]);
   await scriptInside(copy.start, MAKE, [copy.path, format], await settingsText(gitDir));
   await rm(`${mirrorIndex(cwd)}.lock`, { force: true });
-  await seedMirrorIndex(cwd);
   const env = { GIT_INDEX_FILE: mirrorIndex(cwd) };
+  await seedMirrorIndex(cwd, env);
   const tree = await git(cwd, ["write-tree"], { env });
   const stashes = await stashesOf(gitDir);
   await push(cwd, copy, [
@@ -208,8 +274,11 @@ export function leftInside(id: string): readonly string[] {
 
 /** Makes the clone at `cwd` hold what the copy inside does: commits, saved work, edits and which branch it is on. */
 export async function bringOut(cwd: string, copy: InsideCopy): Promise<void> {
+  // What came out before is not in a clone made again since.
+  const took = await tookFromInside(cwd);
+  if (took && copy.home) return;
   const said = await scriptInside(copy.start, SNAPSHOT, [copy.path]);
-  if (brought.get(copy.id)?.said === said) return;
+  if (took && brought.get(copy.id)?.said === said) return;
   const { branch, head, tree, left } = snapshotIn(said);
   if (left.length)
     console.warn(`[workspace] git inside ${copy.path} could not read ${left.join(", ")}`);
@@ -225,7 +294,7 @@ export async function bringOut(cwd: string, copy: InsideCopy): Promise<void> {
     // Nobody works in the mirror, so its checked-out branch moves like any other.
     "--update-head-ok",
     "--update-shallow",
-    copy.address(),
+    await copy.address(),
     ...CARRIED.map(same),
   ]);
   if (branch) {
@@ -235,20 +304,68 @@ export async function bringOut(cwd: string, copy: InsideCopy): Promise<void> {
   await takeStashes(cwd);
   // Only a reading works in the mirror, one at a time, so a lock there is one cut short's.
   await rm(join(await ownGitDir(cwd), "index.lock"), { force: true });
-  await rm(`${mirrorIndex(cwd)}.lock`, { force: true });
-  if (!(await pathExists(mirrorIndex(cwd)))) await seedMirrorIndex(cwd);
-  const env = { GIT_INDEX_FILE: mirrorIndex(cwd) };
+  const index = took ? mirrorIndex(cwd) : `${mirrorIndex(cwd)}.first`;
+  await rm(`${index}.lock`, { force: true });
+  const env = { GIT_INDEX_FILE: index };
+  if (!took) await seedMirrorIndex(cwd, env);
   await git(cwd, ["read-tree", "--reset", "-u", tree], { env });
   await git(cwd, ["read-tree", ...(head ? [head] : ["--empty"])]);
   // It says with its exit code that files differ from the index, as edits do.
   await git(cwd, ["update-index", "-q", "--refresh"]).catch(() => "");
+  if (!took) await rename(index, mirrorIndex(cwd));
   brought.set(copy.id, { said, left });
+}
+
+/**
+ * After its last reading (`bringOut`), makes the clone at `cwd` a working copy
+ * to go on in: what was staged inside is staged here too. A merge or the like
+ * under way inside is in no commit and no file, so it refuses one, as a move
+ * between computers does (`packWork`). Each of `submodules` is checked out here
+ * again, by the clone's own settings, since no command ever ran in it.
+ */
+export async function takeOverInside(cwd: string, submodules: string[]): Promise<void> {
+  const at = (ref: string) => git(cwd, ["rev-parse", "--verify", "--quiet", ref]).catch(() => "");
+  if (await at(UNDER_WAY_REF))
+    // i18n-exempt: the same reason as `packWork`'s, which reaches a person as what the system answered
+    throw new UnsupportedWork("its working copy is in the middle of a merge, rebase or similar");
+  const staged = await at(STAGED_REF);
+  if (staged) {
+    await git(cwd, ["read-tree", staged]);
+    // It says with its exit code that files differ from the index, as edits do.
+    await git(cwd, ["update-index", "-q", "--refresh"]).catch(() => "");
+  }
+  await checkOutSubmodules(cwd, { submodules }).catch(async (caught: unknown) => {
+    // The task stays inside, where it may drop a submodule whose files here no reading would remove.
+    await git(cwd, ["submodule", "deinit", "--force", "--all"], { cloneOwnSettings: true });
+    throw caught;
+  });
+}
+
+/**
+ * The submodules checked out in the copy inside, which `takeOverInside` checks
+ * out again. It throws, naming the path, for what a reading would leave there
+ * without a word (`INNER`), in the copy or in the task's own `folders`.
+ */
+export async function submodulesInside(
+  copy: InsideCopy,
+  folders: readonly string[],
+): Promise<string[]> {
+  const said = (await scriptInside(copy.start, INNER, [copy.path, ...folders])).split("\n");
+  const why = said.find((line) => line.startsWith(STAYS));
+  if (why) throw new UnsupportedWork(why.slice(STAYS.length));
+  return said
+    .filter((line) => line.startsWith(SUBMODULE))
+    .map((line) => line.slice(SUBMODULE.length));
 }
 
 /** The copy's environment is gone, and what it last said with it. */
 export function forgetInside(id: string): void {
   brought.delete(id);
+  given.delete(id);
 }
+
+/** The refs each copy was last given, as they stood. */
+const given = new Map<string, string>();
 
 /** Gives the copy inside the clone's own refs `names`, as they stand here. */
 export async function giveInside(
@@ -256,7 +373,13 @@ export async function giveInside(
   copy: InsideCopy,
   names: readonly string[],
 ): Promise<void> {
-  if (names.length) await push(cwd, copy, names.map(same));
+  if (names.length === 0) return;
+  // i18n-exempt: git's own words
+  const at = await git(cwd, ["for-each-ref", "--format=%(objectname) %(refname)", ...names]);
+  // One that has stopped is started for what is new to it, and once.
+  if (copy.home && given.get(copy.id) === at) return;
+  await push(cwd, copy, names.map(same));
+  given.set(copy.id, at);
 }
 
 /** Checks a branch inside out, moved to `at` when that is given and is a commit the copy holds. */
@@ -305,11 +428,24 @@ async function settingsText(gitDir: string, sections?: readonly string[]): Promi
   return lines.map((line) => `${line}\n`).join("");
 }
 
-/** The mirror's index of every file it shows, edits included; its ordinary one holds the checked-out commit. */
+/**
+ * The mirror's index of every file it shows, edits included; its ordinary one
+ * holds the checked-out commit. It is there only once the clone holds all its
+ * copy inside did when that was last read.
+ */
 const mirrorIndex = (cwd: string) => join(cloneSettingsDir(cwd), "mirror-index");
 
-async function seedMirrorIndex(cwd: string): Promise<void> {
-  const env = { GIT_INDEX_FILE: mirrorIndex(cwd) };
+/** Whether the clone at `cwd` holds what was last brought out of the copy inside. */
+export function tookFromInside(cwd: string): Promise<boolean> {
+  return pathExists(mirrorIndex(cwd));
+}
+
+/** The clone at `cwd` is made again, so the next reading brings all that the copy inside holds. */
+export async function startMirrorOver(cwd: string): Promise<void> {
+  await rm(mirrorIndex(cwd), { force: true });
+}
+
+async function seedMirrorIndex(cwd: string, env: { GIT_INDEX_FILE: string }): Promise<void> {
   await git(cwd, ["read-tree", "HEAD"], { env }).catch(() =>
     git(cwd, ["read-tree", "--empty"], { env }),
   );

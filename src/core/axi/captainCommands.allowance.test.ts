@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { QuotaProviderView } from "@shared/quota";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { parseClaudeUsage } from "../quota/providers/claude";
 import { type CaptainConnection, captainAxi } from "./captainCommands";
 import { answerTaskAxiCommand } from "./cli";
@@ -117,5 +117,42 @@ describe("the command's allowance rows", () => {
     const { command } = await rowsOf(reading);
     expect(weekly?.resetText).not.toBe(session?.resetText);
     expect(command).toMatchObject([{ provider: "Claude", left: "0%", resets: weekly?.resetText }]);
+  });
+
+  // Issue #646: a five-hour reading outlives its own reset until the next
+  // report, and its 0% is no longer what the account has left.
+  it("leaves out an Antigravity five-hour reading once its reset passes", async () => {
+    const reset = NOW + HOUR;
+    const reading: QuotaProviderView = {
+      provider: "antigravity",
+      label: "Antigravity",
+      status: "ok",
+      stale: false,
+      measuredAt: NOW,
+      windows: [
+        {
+          id: "model:gemini:5h",
+          label: "session (Gemini)",
+          percentRemaining: 0,
+          resetsAtMs: reset,
+          resetText: "resets 10:00am",
+        },
+        {
+          id: "model:gemini:7d",
+          label: "weekly (Gemini)",
+          percentRemaining: 80,
+          resetsAtMs: WEEKLY_RESET,
+          resetText: "resets Tue",
+        },
+      ],
+    };
+    using now = vi.spyOn(Date, "now").mockReturnValue(reset - 1);
+    expect((await rowsOf(reading)).command).toMatchObject([
+      { left: "0%", resets: "resets 10:00am" },
+    ]);
+    now.mockReturnValue(reset);
+    const { command, home } = await rowsOf(reading);
+    expect(command).toMatchObject([{ left: "80%", resets: "resets Tue" }]);
+    expect(home).toEqual(command);
   });
 });

@@ -23,6 +23,28 @@ function fixture() {
   return tasks;
 }
 
+function selectedRenamedDraft() {
+  const tasks = fixture();
+  seedDelivery(tasks, "invite", {
+    checkTarget: {
+      id: "renamed-draft",
+      kind: "github",
+      host: "github.com",
+      owner: "octo",
+      name: "invites",
+      number: 12,
+      headSha: HEAD,
+      base: "main",
+      branch: "bugfix/abo/renamed-draft",
+      method: "squash",
+      title: "Renamed task draft",
+      at: 4_000,
+    },
+    reviewDraft: { number: 12, draft: true },
+  });
+  return tasks;
+}
+
 /** GitHub's reading of #12 held for its code owners' review. */
 function pull(fields: Partial<ForgePull> = {}): ForgePull {
   return {
@@ -202,5 +224,61 @@ describe("the crew's review draft a reading keeps", () => {
     // Another pull request's reading leaves the crew's draft alone.
     observePullReview(tasks, "invite", pull({ number: 13 }), 7_000, false);
     expect(tasks.get("invite")?.delivery?.reviewDraft).toEqual({ number: 12, draft: true });
+  });
+
+  // Intent: INF-9's approved review finding 8135108087; a selected request
+  // opened as a renamed task branch still owns its later review observations.
+  it("keeps reviewers and sign-in skip facts for its selected renamed-branch draft", () => {
+    const tasks = selectedRenamedDraft();
+    observePullReview(
+      tasks,
+      "invite",
+      draft({
+        review: {
+          state: "required",
+          waitsOn: [{ name: "octo/web-owners", team: true, codeOwner: true }],
+          asks: [{ name: "alice", codeOwner: true }],
+          signInMaySkip: true,
+        },
+      }),
+      5_000,
+      false,
+    );
+    expect(kept(tasks)).toMatchObject({
+      number: 12,
+      head: HEAD,
+      state: "required",
+      waitsOn: [{ name: "octo/web-owners", team: true, codeOwner: true }],
+      asks: [{ name: "alice", codeOwner: true }],
+      signInMaySkip: true,
+    });
+    const retained = kept(tasks);
+    observePullReview(
+      tasks,
+      "invite",
+      pull({ number: 31, review: { state: "changes-requested", changesBy: [{ name: "bob" }] } }),
+      5_500,
+      false,
+    );
+    expect(kept(tasks)).toEqual(retained);
+    expect(runbookLines(tasks)).toEqual([]);
+  });
+
+  it("updates a selected renamed-branch draft after the host marks it ready", () => {
+    const tasks = selectedRenamedDraft();
+    observePullReview(tasks, "invite", draft(), 5_000, false);
+    expect(tasks.get("invite")?.delivery?.reviewDraft).toEqual({ number: 12, draft: true });
+    observePullReview(
+      tasks,
+      "invite",
+      pull({
+        readiness: "blocked",
+        review: { state: "required", waitsOn: [{ name: "alice" }] },
+      }),
+      6_000,
+      false,
+    );
+    expect(tasks.get("invite")?.delivery?.reviewDraft).toEqual({ number: 12, draft: false });
+    expect(kept(tasks)).toMatchObject({ number: 12, head: HEAD, state: "required" });
   });
 });

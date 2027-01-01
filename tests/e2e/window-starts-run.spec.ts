@@ -211,11 +211,11 @@ test("the window starts the command in the background, quits alone, and stops it
       expect(standIn.runs(LABEL)).toHaveLength(1);
       first = commandPid(userDataDir);
       expect(standIn.runs(LABEL)).toEqual([first]);
-      expect(await page.evaluate(() => window.infinitary.devices.thisMac())).toEqual({
-        role: "home",
-        left: null,
-        byCommand: true,
-      });
+      const { caughtUp, ...mac } = await page.evaluate(() => window.infinitary.devices.thisMac());
+      expect(mac).toEqual({ role: "home", left: null, byCommand: true });
+      // A command welcoming the window only after the ten seconds it waits makes it read everything
+      // once (docs/run.md, "The window opened beside it"), which a slow computer's start can take.
+      expect([undefined, 1]).toContain(caughtUp);
 
       // Section: Settings → General offers Stop, and Start at login is the command's.
       await openGeneral(opened);

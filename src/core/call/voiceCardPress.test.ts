@@ -179,7 +179,7 @@ describe("a call's voice answering the card in front", () => {
         {
           id: "later",
           label: "Ask me tomorrow",
-          until: { kind: "date", at: Date.UTC(2027, 0, 4, 17) },
+          until: { kind: "date", at: Date.now() + 24 * 60 * 60_000 },
         },
         { id: "wait", label: "Not now", default: true },
       ],

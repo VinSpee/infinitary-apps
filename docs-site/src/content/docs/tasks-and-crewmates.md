@@ -20,7 +20,7 @@ Tasks, on the right of the window, lists your tasks by where they stand:
 - **Backlog**: it waits for you to start it.
   Press **Start** on its row when you want it to begin.
   A task assigned to your first mate, such as a step it does itself after a merge, waits here too: its **Start** hands it to your first mate instead of a crewmate. Once your first mate has it, it moves to **Working**, reads *With your first mate* and has no **Start**, and it stays until your first mate closes it.
-- **Done · 7d**: finished this week.
+- **Done, 7d**: finished this week.
 
 A row may add a word after its title, such as "blocked", "held", "checks" or "could not start".
 A task that could not start offers **Try again**.
@@ -93,7 +93,7 @@ The board shows Waiting on you at the top, then three columns: Backlog, Queued a
 <img class="picture-dark" src="/pictures/task-board-dark.webp" alt="The task board: a row of the project's tags, one task waiting on you at the top, then the Backlog, Queued and Working columns." width="876" height="493" />
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="The task board: a row of the project's tags, one task waiting on you at the top, then the Backlog, Queued and Working columns." width="876" height="493" />
 
-Its views also list the whole backlog, Done · 7d, and work dropped this week.
+Its views also list the whole backlog, **Done, 7d**, and work dropped this week.
 **Your asks** lists each of your messages that started work on the board, newest first, with the tasks it started.
 A merged task says whether your app has it yet, and finished tasks fold into one line you can open.
 Type words in **Find a task** to narrow every lane by key or title; **Earlier matches** lists older done work that holds the words anywhere in its record.
@@ -121,6 +121,7 @@ Open a task to see its card.
 Under its title is a row of tabs:
 
 - **Info**: what you asked, where it stands, its tags, and how it is delivered.
+  When the task builds on another, such as a plan you approved, **Builds on** opens that plan as you answered it.
 - **Timeline**: where the task's time went, from when it was created to when it closed, or to now. Each lane - Working, Checks, Review, Waiting on you, Waiting on other work, Waiting for Start, Waiting in line, Merging and Nothing recorded - shows its stretches on one clock and its total. The waits before a start say why the task had not begun: it needed other work first, nobody had asked for its start yet, or it stood in line for its turn. Lanes can overlap, so their totals can add up to more than the whole. Move between lanes with the up and down arrows to hear each one's total and see its stretches. Once a task closes, the app keeps its whole time and each lane's total, so you can ask the first mate where a week of tasks spent their time, or chart it in a panel of your own.
 - **Cards**: the cards the task has shown you, with how many.
 - **Files**: every file, picture, recording and sound clip on the task's cards, each once, with how many. Save or open the files, save them all at once, and open the pictures and recordings in the picture viewer. A file that is a PDF, a recording, a picture or a sound has **View**, which opens it in the app's own viewer.

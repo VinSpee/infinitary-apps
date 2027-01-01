@@ -9,13 +9,21 @@ import { firstmateReadsFiling } from "../tasks/filingPriority";
 import { blockerCleared } from "../tasks/taskHolds";
 import { TaskService } from "../tasks/taskService";
 import { keyOrId } from "../tasks/taskWriter";
+import type { Parts } from "../turnParts";
 import { escapeCardText } from "./cardText";
 import { HOST_CARD_PRIORITY } from "./hostCards";
 import type { IdleLadderHost } from "./idleLadder";
 import type { NextMoveBegun } from "./idleWakes";
 import { type ClosedParts, lastPartCard, lastPartCardId } from "./lastPartCard";
 import { questionsNaming } from "./reviewCard";
-import { NET_WAKES, nextMoveCardId, type OwnerPass, ownerPass, type WaitOwners } from "./waitOwner";
+import {
+  liveWait,
+  NET_WAKES,
+  nextMoveCardId,
+  type OwnerPass,
+  ownerPass,
+  type WaitOwners,
+} from "./waitOwner";
 import type { TypedWake } from "./wakes";
 
 export { nextMoveCardId };
@@ -90,8 +98,8 @@ type LastPart = { record: TaskRecord; parent: TaskRecord; since: number; closed:
 /** A part the check asks about: the card that asks the captain, and the pass's step for it. */
 type Asked = { card: string; act: () => void };
 
-/** How many parts the start's sweep reads on one turn of the main thread. */
-const WAITING_PAGE = 100;
+/** How many live tasks the pass reads between two rests. */
+const LIVE_PAGE = 100;
 
 /** Live work only a start moves: open on request, or started and back in the backlog. */
 function waitsForStart(record: TaskRecord): boolean {
@@ -114,39 +122,29 @@ export class NextMove {
     private readonly repeatMs: number,
   ) {}
 
-  /** One pass over every live part that waits for a start; runs inside the ladder's projection. */
-  reconcile(now: number): void {
-    const pass = ownerPass();
-    const asked = new Set<string>();
-    for (const record of this.waiting()) {
-      const found = this.read(record, pass, now);
-      if (!found) continue;
-      asked.add(found.card);
-      found.act();
-    }
-    this.withdrawMoved(asked);
-  }
-
   /**
-   * The same pass for the start's sweep, a page of parts on each turn of the
-   * main thread (`IdleLadder.reconcileIdleInTurns`). Work moves between two
-   * turns, so each page reads its parts as they stand then, and the last turn
-   * reads again the parts whose card is up before it takes a card down.
+   * One pass over every live part that waits for a start, a page of live tasks
+   * between rests. A page holds the other open tasks too, so a part is mostly
+   * read ahead with the open work that waits on it. Work may move at a rest, so
+   * each page reads its parts as they stand then, and the last stretch reads
+   * again the parts whose card is up before it takes a card down.
    */
-  async reconcileInTurns(now: () => number, nextTurn: () => Promise<void>): Promise<void> {
+  *parts(now: () => number): Parts<void> {
     const tasks = this.host.tasks;
-    const parts = this.waiting().map((record) => record.id);
-    for (let from = 0; from < parts.length; from += WAITING_PAGE) {
-      await nextTurn();
-      const page = parts.slice(from, from + WAITING_PAGE);
+    const live = [...tasks.listOpen(), ...tasks.listActive().filter(waitsForStart)].map(
+      (record) => record.id,
+    );
+    for (let from = 0; from < live.length; from += LIVE_PAGE) {
+      yield;
+      const page = live.slice(from, from + LIVE_PAGE);
       const at = now();
       tasks.readProjection(() => {
-        tasks.readAhead(page);
         const pass = ownerPass();
+        this.readAhead(page, pass);
         for (const id of page) this.readNow(id, pass, at)?.act();
       });
     }
-    await nextTurn();
+    yield;
     const at = now();
     tasks.readProjection(() => {
       const pass = ownerPass();
@@ -155,10 +153,38 @@ export class NextMove {
     });
   }
 
-  /** The live parts that wait for a start: open on request, or started and back in the backlog. */
-  private waiting(): TaskRecord[] {
+  /**
+   * Reads ahead what this page's parts are read from: the page, then a step at
+   * a time the live work outside it that their chains of waits (`chainHead`)
+   * and their walks (`begunOf`) go on to, so a step costs the same few
+   * statements however much work waits. Each reader reads anything else itself.
+   */
+  private readAhead(page: readonly string[], pass: OwnerPass): void {
     const { tasks } = this.host;
-    return [...tasks.listOpen(), ...tasks.listActive()].filter(waitsForStart);
+    const parts = page.flatMap((id) => tasks.get(id) ?? []).filter(waitsForStart);
+    if (parts.length === 0) return;
+    tasks.readAhead(page);
+    const read = new Set(page);
+    const follow = (near: (record: TaskRecord) => TaskRecord | TaskRecord[]) => {
+      const walked = new Set(parts.map((part) => part.id));
+      for (let step = parts; step.length > 0; ) {
+        const next = new Map(step.flatMap(near).map((record) => [record.id, record]));
+        step = [...next.values()].filter(
+          (record) => !TaskService.isClosed(record) && !walked.has(record.id),
+        );
+        const unread = step.map((record) => record.id).filter((id) => !read.has(id));
+        if (unread.length > 0) tasks.readAhead(unread);
+        for (const id of unread) read.add(id);
+        for (const record of step) walked.add(record.id);
+      }
+    };
+    follow((record) => liveWait(tasks.graph, record.id) ?? []);
+    follow((record) => {
+      if (this.owners.stopped(record, pass) || tasks.starts.goAt(record.id) !== undefined)
+        return [];
+      const parent = record.parentId ? tasks.get(record.parentId) : undefined;
+      return [...tasks.graph.liveWaiters(record.id), ...(parent ? [parent] : [])];
+    });
   }
 
   private readNow(id: string, pass: OwnerPass, now: number): Asked | undefined {

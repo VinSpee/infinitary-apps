@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "phone-cards-rest-top-and-bottom",
+      "kind": "fix",
+      "title": "Cards on your phone rest at their very top and very bottom",
+      "body": "On iPhone and Android, a hard scroll through a card now lands at its very end, with the last button whole. The next card after a swipe opens at its very top.",
+      "area": "cards",
+      "noPicture": "A fixed card looks like any card at its top or at its end; only where it used to come to rest was wrong.",
+      "noDocsSite": "The docs site never says where a scroll through a card comes to rest.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -53,24 +53,24 @@ data class PhonePanelSummary(val line: Line?, val parts: List<Part>) {
  * not even the first part fits beside the title the parts take a line of their own under it. The iPhone's
  * `PhonePanelPartsFit` keeps the same rule.
  *
- * `widths` holds null for a part said on rest, which is never drawn; `dot` is the room between two drawn parts.
+ * `widths` holds null for a part said on rest, which is never drawn; `gap` is the room between two drawn parts.
  */
-class PhonePanelPartsFit(widths: List<Double?>, dot: Double, beside: Double, below: Double) {
+class PhonePanelPartsFit(widths: List<Double?>, gap: Double, beside: Double, below: Double) {
     val below: Boolean = widths.firstNotNullOfOrNull { it }?.let { it > beside + SLACK } ?: false
-    val shown: List<Boolean> = whole(widths, dot, if (this.below) below else beside)
+    val shown: List<Boolean> = whole(widths, gap, if (this.below) below else beside)
 
     companion object {
         /** A subpixel of rounding is not a part that does not fit. */
         private const val SLACK = 0.5
 
         /** The first drawn part always shows, cut by the header when even a line of its own is too narrow for it. */
-        private fun whole(widths: List<Double?>, dot: Double, room: Double): List<Boolean> {
+        private fun whole(widths: List<Double?>, gap: Double, room: Double): List<Boolean> {
             var used: Double? = null
             var full = false
             return widths.map { width ->
                 val held = used
                 if (width == null || full) return@map false
-                val next = if (held == null) width else held + dot + width
+                val next = if (held == null) width else held + gap + width
                 if (held != null && next > room + SLACK) { full = true; return@map false }
                 used = next
                 true

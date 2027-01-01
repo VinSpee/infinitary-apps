@@ -4,6 +4,7 @@ import { automationEventWords } from "@shared/automationWords";
 import * as m from "@shared/i18n/messages.generated";
 import { INTEGRATIONS_MCP_WORDS, mcpOwnAppReturn } from "@shared/integrations";
 import { fenced, fencedSpans } from "@shared/outsideData";
+import { sentenceCase } from "@shared/sentenceCase";
 import { X_DATA_FENCE, X_NAME } from "@shared/x";
 import { X_EVENTS, xMentionItem } from "../../src/core/integrations/providers/mcp/xEvents";
 import { scratchDir } from "../helpers/scratchDirs";
@@ -95,7 +96,7 @@ test("a rule saved by keys wakes the first mate once for a mention on X from the
       await expect.poll(async () => (await opened()).length, { timeout: 30_000 }).toBe(1);
       await x.browse((await opened())[0] ?? "");
       await expect(tab.locator('[data-integration-row="mcp-x"]')).toContainText(
-        INTEGRATIONS_MCP_WORDS.connected,
+        sentenceCase(INTEGRATIONS_MCP_WORDS.connected),
         { timeout: 30_000 },
       );
     });

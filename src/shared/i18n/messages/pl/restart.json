@@ -5,6 +5,7 @@
   "restartWaiting": "Praca nie została podjęta po ponownym otwarciu aplikacji: {reason}.",
   "restartWhyComputerReopened": "jego komputer otworzył się ponownie i nie potwierdził jeszcze nowego żądania",
   "restartWhyComputerUpdate": "najpierw trzeba zaktualizować jego komputer",
+  "restartWhyFolderGone": "na komputerze, na którym działa twój pierwszy oficer, brakuje jego folderu",
   "restartWhyMustUpdateOn": "najpierw trzeba zaktualizować Infinitary na {computer}",
   "restartWhyNewGuidance": "nowe wskazówki przyszły, zanim automatyczne wznawianie zostało potwierdzone",
   "restartWhyNoConversation": "jego zapisana rozmowa jest niedostępna",

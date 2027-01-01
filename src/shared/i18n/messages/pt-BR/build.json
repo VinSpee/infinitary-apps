@@ -1,0 +1,32 @@
+{
+  "buildMenuAsProject": "Como este projeto faz",
+  "buildMenuAsSoonAsItCan": "Assim que puder",
+  "buildMenuAsksFirstDetail": "Mesmo onde uma regra sua permitiria mesclar",
+  "buildMenuAt": "Às",
+  "buildMenuAutomatic": "Automático",
+  "buildMenuBuildsElsewhere": "As tarefas são executadas em {builds}: {buildsWait}. Este plano foi executado em {plan}: {planWait}.",
+  "buildMenuChevron": "Escolher ajustes para {button}",
+  "buildMenuChevronPicked": "Escolher ajustes para {button}, agora {picks}. Delete limpa",
+  "buildMenuComputer": "Computador",
+  "buildMenuHead": "Ajustes para {button}",
+  "buildMenuHeavyRunsWaiting": {
+    "plural": "count",
+    "one": "{count} execução pesada na fila",
+    "many": "{count} execuções pesadas na fila",
+    "other": "{count} execuções pesadas na fila"
+  },
+  "buildMenuHighPriority": "Prioridade alta",
+  "buildMenuLowPriority": "Prioridade baixa",
+  "buildMenuMergesOnItsOwnDetail": "Quando as verificações passarem, com qualquer risco",
+  "buildMenuMerging": "Mesclagem",
+  "buildMenuNone": "Este botão não oferece ajustes agora",
+  "buildMenuReading": "Lendo as ajustes",
+  "buildMenuSet": "Definir",
+  "buildMenuStart": "Início",
+  "buildMenuStartTime": "Horário de início",
+  "buildMenuStartsAt": "Começa às {time}",
+  "buildMenuUnread": "Não foi possível ler as ajustes",
+  "buildMenuUsual": "Ajustes habituais",
+  "buildMenuWaitUnknown": "Espera desconhecida",
+  "buildMenuWaitUnknownInLine": "espera desconhecida"
+}

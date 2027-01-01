@@ -69,6 +69,8 @@ const REPORT_FACT: Record<keyof FactsOf<"report">, "now" | "waits" | "beside"> =
 function reportMayWait(facts: FactsOf<"report">): boolean {
   // A blocked review has no findings its builder can fix: the first mate settles it.
   if (facts.review && facts.review.verdict !== "findings") return false;
+  // The work now goes on with no yes, or stops for want of one (#2906).
+  if (facts.withdrawn?.some((card) => card.consent)) return false;
   let waits = false;
   for (const [name, value] of Object.entries(facts)) {
     if (value === undefined || (Array.isArray(value) && value.length === 0)) continue;

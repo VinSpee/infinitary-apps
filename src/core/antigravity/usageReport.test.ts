@@ -6,7 +6,8 @@ import { familyOf, groupOf, parseUsageGroups, parseUsageReport, spentHold } from
  * Intent: INF-3776's approved plan and #982's (INF-11388, part 1) - the
  * Antigravity allowance shows each model group's weekly limit from the
  * program's own usage report as its own meter, and a report it cannot read
- * shows no reading rather than a wrong one.
+ * shows no reading rather than a wrong one. A paid plan's five-hour limit
+ * shows beside the weekly one (docs/antigravity-client.md).
  * The fixture is the program's real answer to
  * `agy -p /usage --output-format json`, with its conversation id replaced.
  */
@@ -31,6 +32,34 @@ describe("the Antigravity usage report", () => {
         status: "allowed",
         utilization: 0,
         resetsAt: Date.parse("2026-11-19T05:53:45Z"),
+        at: NOW,
+      },
+    ]);
+  });
+
+  it("reads a group's five-hour limit as a window of its own beside the weekly one", () => {
+    // A paid plan's report names it `5h`, with the id `gemini-5h`, as the
+    // published parsers of the same report read it; the capture is a free plan's.
+    const paid = JSON.parse(REPORT);
+    const [weekly] = paid.command.data.groups[0].buckets;
+    paid.command.data.groups[0].buckets = [
+      weekly,
+      {
+        ...weekly,
+        id: "gemini-5h",
+        window: "5h",
+        remaining_fraction: 0.25,
+        reset_time: "2026-11-12T08:20:00Z",
+      },
+    ];
+
+    expect(parseUsageReport(JSON.stringify(paid), NOW)?.slice(0, 2)).toEqual([
+      expect.objectContaining({ windowId: "model:gemini:7d", status: "allowed" }),
+      {
+        windowId: "model:gemini:5h",
+        status: "allowed",
+        utilization: 0.75,
+        resetsAt: Date.parse("2026-11-12T08:20:00Z"),
         at: NOW,
       },
     ]);
@@ -89,7 +118,7 @@ describe("the Antigravity usage report", () => {
   });
 
   it("leaves out a window whose name it does not know, even one an object carries itself", () => {
-    // A window id goes to the quota store as text; only "weekly" is known.
+    // A window id goes to the quota store as text.
     const unknown = JSON.parse(REPORT);
     for (const group of unknown.command.data.groups) {
       group.buckets = ["constructor", "toString", "five_hour"].map((window) => ({

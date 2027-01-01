@@ -63,6 +63,7 @@ Thuyền phó dừng trong vài giây và không hoàn tác những gì đã là
 Tin nhắn của bạn khi đó ghi **Đã ngắt**, bên cạnh là **Thử lại**, nút này đưa tin nhắn cho thuyền phó một lần nữa.
 Khi thuyền phó không nói gì trong 3 phút, một dòng dưới ô tin nhắn sẽ cho biết, kèm nút **Ngắt**.
 Ứng dụng iPhone, iPad và Android có cùng nút, cùng dòng báo đó và **Thử lại**.
+Khi điện thoại đang hiện một thẻ, hãy chạm vào ô tin nhắn để thấy nút này.
 
 ### Thêm ảnh và tệp {#add-pictures-and-files}
 

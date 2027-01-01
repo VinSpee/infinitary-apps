@@ -56,6 +56,8 @@ const RECOVERY_CODES = Array.from(
   () => `${draw(4, HEX_DIGITS)}7-${draw(5, HEX_DIGITS)}`,
 );
 const CODE_LINES = RECOVERY_CODES.map((code) => `<p>${code}</p>`).join("");
+/** Shaped like the labelled key, and never shown as one on any page here. */
+const PLAIN_ID = draw(32, HEX_DIGITS);
 export const KEYS = [LABELLED_KEY, SHAPED_KEY, ISSUED_KEY, ...RECOVERY_CODES];
 
 const KEY_TEXTS: Record<string, Field> = {
@@ -190,20 +192,27 @@ export function drawnCases(): DrawnCase[] {
   // Text the crewmate typed itself is no reason to refuse, but it may be the label that tells a key.
   const hiddenKey = `<p>${LABELLED_KEY}</p>`;
   const named = '<input aria-label="Name">';
-  for (const [field, html, types] of [
-    ["a key named in a field", named + inside(HIDDEN, hiddenKey), "Deploy token"],
+  for (const [field, html, types, drawn] of [
+    ["a key named in a field", named + inside(HIDDEN, hiddenKey), "Deploy token", true],
     [
       "a key named in a text area",
       `<textarea aria-label="Name"></textarea>${inside(HIDDEN, hiddenKey)}`,
       "Deploy token",
+      true,
     ],
-    ["a key in a frame, named in a field", named + framed(HIDDEN, hiddenKey), "Deploy token"],
-    ["an id beside a field that names no key", named + inside(HIDDEN, hiddenKey), "Ada"],
+    ["a key in a frame, named in a field", named + framed(HIDDEN, hiddenKey), "Deploy token", true],
+    [
+      "an id beside a field that names no key",
+      named + inside(HIDDEN, `<p>${PLAIN_ID}</p>`),
+      "Ada",
+      false,
+    ],
+    ["a key this browser has hidden before", named + inside(HIDDEN, hiddenKey), "Ada", true],
   ] as const)
     cases.push({
       way: "hidden from readers",
       field,
-      drawn: types === "Deploy token",
+      drawn,
       html,
       types,
     });

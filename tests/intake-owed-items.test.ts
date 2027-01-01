@@ -12,7 +12,7 @@
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -41,6 +41,7 @@ import {
   saveNoIndexes,
   saveNoneInFlight,
   saveNoPushes,
+  saveNoRounds,
 } from "./helpers/savedReads";
 
 const OWED_CLI = fileURLToPath(new URL("../scripts/intake/owed-items.mjs", import.meta.url));
@@ -287,8 +288,9 @@ describe("owed-items.mjs, what a round lists", () => {
         "    user:",
         "      login: reporter-99",
         "      type: User",
-        "    labels[1]{name}:",
+        "    labels[2]{name}:",
         "      bug",
+        "      pr-welcome",
         "    comments: 0",
         '    created_at: "2026-11-25T18:25:53Z"',
         "    author_association: CONTRIBUTOR",
@@ -311,6 +313,7 @@ describe("owed-items.mjs, what a round lists", () => {
       ].join("\n"),
     );
     saveNoneInFlight(dir);
+    saveNoRounds(dir);
     saveEmpty(dir, ["closed-1", "closed-timer-1", "pulls-1"]);
     saveNoPushes(dir);
     saveNoIndexes(dir);
@@ -370,13 +373,14 @@ describe("owed-items.mjs, what a round lists", () => {
           "      type: User",
           "    labels[2]{name}:",
           "      bug",
-          "      needs triage",
+          "      pr-welcome",
           "    comments: 0",
           `    created_at: "2026-12-14T1${i}:00:00Z"`,
           "    author_association: NONE",
         ]),
       ].join("\n"),
     );
+    saveNoRounds(dir);
     const refused = spawnSync(
       process.execPath,
       [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
@@ -463,6 +467,7 @@ describe("owed-items.mjs, what a round lists", () => {
     const later = "2026-12-14T12:00:00Z";
     expect(run("in-flight", later)).not.toContain("tasks-unheld");
     saveNoneInFlight(dir);
+    saveNoRounds(dir);
     writeFileSync(
       join(dir, "tasks-unheld-1"),
       "columns[1]: item\nrow_count: 1\nrows[1]{item}:\n  371\n",
@@ -543,6 +548,7 @@ describe("owed-items.mjs, what a round lists", () => {
     const full = Array.from({ length: 100 }, (_, i) =>
       item(400 + i, new Date(Date.parse("2026-11-02T08:00:00Z") + i * 3_600_000).toISOString(), {
         comments: i === 0 ? 1 : 0,
+        labels: ["bug", "pr-welcome"],
       }),
     );
     writeFileSync(join(dir, "open-1"), printedRead(`${open}&page=1`, itemFields, full));
@@ -559,7 +565,9 @@ describe("owed-items.mjs, what a round lists", () => {
     // Empty pages print as the app prints them, `0 items` and `0 workflow_runs`.
     writeFileSync(
       join(dir, "open-2"),
-      printedRead(`${open}&page=2`, itemFields, [item(500, "2026-12-01T08:00:00Z")]),
+      printedRead(`${open}&page=2`, itemFields, [
+        item(500, "2026-12-01T08:00:00Z", { labels: ["bug", "pr-welcome"] }),
+      ]),
     );
     writeFileSync(join(dir, "closed-1"), printedRead("/closed", itemFields, []));
     saveEmpty(dir, ["closed-timer-1"]);
@@ -595,6 +603,7 @@ describe("owed-items.mjs, what a round lists", () => {
     expect(reads().stdout).toBe("All 12 GitHub reads are saved.\n");
 
     saveNoneInFlight(dir);
+    saveNoRounds(dir);
     const out = execFileSync(
       process.execPath,
       [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
@@ -728,6 +737,7 @@ describe("what GitHub's recheck of whose turn it is changes in the list", () => 
     saveEmpty(dir, ["closed-1", "closed-timer-1", "comments-1"]);
     saveNoPushes(dir);
     saveNoneInFlight(dir);
+    saveNoRounds(dir);
     saveNoIndexes(dir);
     writeFileSync(
       join(dir, "turns-run"),
@@ -815,12 +825,13 @@ describe("what a local round lists beside GitHub's side", () => {
     ...(crewReply ? { crewReply } : {}),
   });
 
-  it("leaves an unlabeled issue to GitHub for six hours after it was filed or written on, and a pull request never", () => {
+  it("leaves an issue nobody answered to GitHub at any age, a later reply for six hours, and a pull request never", () => {
     const listed = (sends: boolean) =>
       owedItems({
         open: [
           item(1701, hoursAgo(5.9)),
           item(1702, hoursAgo(6)),
+          item(1700, hoursAgo(200)),
           item(1703, hoursAgo(90), { comments: 2 }),
           item(1704, hoursAgo(90), { comments: 3 }),
           item(1705, hoursAgo(1), { pull: true }),
@@ -835,9 +846,100 @@ describe("what a local round lists beside GitHub's side", () => {
         permissions: PERMISSIONS,
         local: { now: NOW, sends },
       });
-    expect(listed(true).batches).toEqual([[1702, 1705, 1704]]);
-    expect(listed(true).skipped.onGitHub).toBe(2);
-    expect(listed(false).batches).toEqual([[1702, 1701, 1705, 1703, 1704]]);
+    expect(listed(true).batches).toEqual([[1705, 1704]]);
+    expect(listed(true).skipped.onGitHub).toBe(4);
+    expect(listed(true).overdue).toEqual([1700, 1702]);
+    expect(listed(false).batches).toEqual([[1700, 1702, 1701, 1705, 1703, 1704]]);
+    expect(listed(false).overdue).toEqual([]);
+  });
+
+  // INF-18717's review reason for this step: an issue GitHub misses could get no answer.
+  it("prints one line naming each issue GitHub left for six hours, and none in flight, answered, labeled or younger", () => {
+    const dir = mkdtempSync(join(tmpdir(), "owed-items-overdue-"));
+    dirs.push(dir);
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+    const batches = (open: SavedItem[]) => {
+      writeFileSync(join(dir, "open-1"), printedRead("/open", ["number"], open));
+      return execFileSync(
+        process.execPath,
+        [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
+        { encoding: "utf8" },
+      );
+    };
+    saveEmpty(dir, ["closed-1", "closed-timer-1", "pulls-1"]);
+    saveNoPushes(dir);
+    saveNoIndexes(dir);
+    saveNoneInFlight(dir);
+    writeFileSync(
+      join(dir, "tasks-items-1"),
+      'tasks[1]:\n  - key: INF-1\n    status: open\n    matching_markers[1]{marker}:\n      "item:1763"\n',
+    );
+    writeFileSync(join(dir, "tasks-waiting-1"), "matching: 0\ntasks: 0 matching tasks\n");
+    for (const kind of ["marked", "rounds"]) {
+      writeFileSync(join(dir, `tasks-${kind}-1`), "written: 0\n");
+      writeFileSync(join(dir, `${kind}-1.jsonl`), "");
+    }
+    writeFileSync(
+      join(dir, "permission-maintainer-1"),
+      "status: 200\nok: true\npermission: admin\n",
+    );
+    writeFileSync(
+      join(dir, "comments-1"),
+      printedRead("/comments", ["issue_url"], [crew(1764, ago(29))]),
+    );
+    const others = [
+      item(1762, ago(5)),
+      item(1763, ago(30)),
+      item(1764, ago(30), { comments: 1 }),
+      item(1765, ago(30), { labels: ["bug", "pr-welcome"] }),
+      item(1766, ago(30), { labels: ["bug", "needs maintainer"] }),
+    ];
+    const named = batches([item(1761, ago(7)), item(1760, ago(50)), ...others]);
+    expect(named).toContain(
+      "\nGitHub's intake left 2 issues with no reply or label for over 6 hours: #1760, #1761.\n",
+    );
+    expect(named).toContain("Batch 1: 1765, 1766\n");
+    expect(batches([item(1761, ago(7)), ...others])).toContain(
+      "\nGitHub's intake left an issue with no reply or label for over 6 hours: #1761.\n",
+    );
+    expect(batches(others)).not.toContain("GitHub's intake left");
+  });
+
+  // INF-24122's list was built 7 hours after it read GitHub, which had labeled #3737 in 7 minutes.
+  it("counts an issue's six hours to the oldest open page's read, however long the list then waited", () => {
+    const dir = mkdtempSync(join(tmpdir(), "owed-items-waited-"));
+    dirs.push(dir);
+    const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000);
+    saveEmpty(dir, ["closed-1", "closed-timer-1", "comments-1", "pulls-1"]);
+    saveNoPushes(dir);
+    saveNoIndexes(dir);
+    saveNoneInFlight(dir);
+    const waiting = Array.from({ length: 100 }, (_, i) =>
+      item(1801 + i, ago(50).toISOString(), { labels: ["waiting on author"] }),
+    );
+    writeFileSync(join(dir, "open-1"), printedRead("/open", ["number"], waiting));
+    writeFileSync(
+      join(dir, "open-2"),
+      printedRead("/open", ["number"], [item(1901, ago(7.1).toISOString())]),
+    );
+    const builtFrom = (...readHoursAgo: number[]) => {
+      for (const [i, hours] of readHoursAgo.entries()) {
+        utimesSync(join(dir, `open-${i + 1}`), ago(hours), ago(hours));
+      }
+      return execFileSync(
+        process.execPath,
+        [OWED_CLI, "batches", "--dir", dir, "--since", "none today"],
+        { encoding: "utf8" },
+      );
+    };
+    for (const waited of [builtFrom(7, 7), builtFrom(7, 0)]) {
+      expect(waited).toContain("Listed 0 (0 with no crew reply) in 0 batches;");
+      expect(waited).toContain(" 1 still with GitHub,");
+      expect(waited).not.toContain("GitHub's intake left");
+    }
+    expect(builtFrom(0, 0)).toContain(
+      "left an issue with no reply or label for over 6 hours: #1901.",
+    );
   });
 
   // The review of INF-17646's rule: GitHub never takes such an issue, so waiting for it gains nothing.
@@ -891,9 +993,9 @@ describe("what a local round lists beside GitHub's side", () => {
         open: [item(1721, hoursAgo(20), { labels: ["question"], comments: 1 })],
         comments: [byBot(1721, hoursAgo(19), crewReply)],
         local: beside(),
-      }).batches;
-    expect(listed(true)).toEqual([]);
-    expect(listed(false)).toEqual([[1721]]);
+      });
+    expect(listed(true)).toMatchObject({ batches: [], overdue: [] });
+    expect(listed(false)).toMatchObject({ batches: [], overdue: [1721] });
     const undecided = {
       open: [
         item(1721, hoursAgo(20)),
@@ -943,6 +1045,7 @@ describe("what a local round lists beside GitHub's side", () => {
     saveNoPushes(dir);
     saveNoIndexes(dir);
     saveNoneInFlight(dir);
+    saveNoRounds(dir);
     const run = (command: string, ...extra: string[]) =>
       spawnSync(
         process.execPath,
@@ -998,7 +1101,8 @@ describe("what a local round lists beside GitHub's side", () => {
     const files = () => reads().map((line) => line.replace(/^.* > .*\//, ""));
 
     const others: SavedItem[] = [
-      item(1801, hoursAgo(50)),
+      // GitHub's side never takes an issue so labeled, so a round lists it at any age.
+      item(1801, hoursAgo(50), { labels: ["bug", "pr-welcome"] }),
       filed(1802, []),
       filed(1803, ["from-discord"], { pull: true }),
     ];
@@ -1008,6 +1112,7 @@ describe("what a local round lists beside GitHub's side", () => {
     saveNoPushes(dir);
     saveNoIndexes(dir);
     saveNoneInFlight(dir);
+    saveNoRounds(dir);
     save(`permission-${FILING_ACCOUNT}`, { permission: "admin" });
     expect(files()).toEqual(["All 11 GitHub reads are saved."]);
     expect(run("batches").stdout).toContain("Batch 1: 1801");
@@ -1406,6 +1511,7 @@ describe("owed-items.mjs reads, bounded: following it saves every page the round
                 pushes: [],
                 permissions: {},
                 pages: {},
+                openReadAt: Infinity,
                 handoff: {},
                 turns: {},
                 discordRead: [],

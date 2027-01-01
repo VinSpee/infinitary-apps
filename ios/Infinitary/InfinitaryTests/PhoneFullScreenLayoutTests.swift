@@ -244,8 +244,7 @@ import XCTest
 
     /// A 2,437-point note read on an iPhone 17 Pro, as its scroller reported it: 1,767 points of travel while the chrome is
     /// aside, 90 of them the end zone, reached by a coast of 45 points a frame.
-    private func reading(to left: Double) -> PhoneMessageContext {
-        let context = PhoneMessageContext()
+    private func reading(to left: Double, in context: PhoneMessageContext = PhoneMessageContext()) -> PhoneMessageContext {
         context.besideRow = true; context.rowHeight = 64; context.bottomSafe = 34
         context.readerScrolls = true
         var offset = 0.0
@@ -313,6 +312,244 @@ import XCTest
             }
             XCTAssertEqual(last, end, accuracy: 0.2, "Carried \(by) points, the words stand \(last - end) points past their end")
         }
+    }
+
+    /// A card's scroller as the return finds it: 752 points tall under the window's 59-point top while the bars are aside,
+    /// 608 under the bar's 113 once they are back.
+    @MainActor @Observable final class ReadCard {
+        let context = PhoneMessageContext(), hold = PhoneWordsHold()
+        var words: CGFloat = 2_437
+        var height: CGFloat = 608
+        init() { context.homeTopChanged(113, windowTop: 59); context.wordsHeight = 608; context.card = .current("read") }
+    }
+    private struct ReadCardWords: View {
+        let card: ReadCard
+        var body: some View {
+            ScrollView {
+                Color.gray.frame(height: card.words).background { PhoneWordsHoldFinder(hold: card.hold) }
+            }
+            .contentMargins(.bottom, card.context.chromeEndRoom ? 90 + card.context.returnRoom : 0, for: .scrollContent)
+            .frame(width: 393, height: card.height)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { card.context.wordsHeight = $0 }
+            .frame(maxHeight: .infinity, alignment: .top).ignoresSafeArea()
+        }
+    }
+    private func readCard(_ card: ReadCard) async throws -> (window: UIWindow, page: UIScrollView) {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(x: 0, y: 0, width: width, height: 852)
+        window.rootViewController = UIHostingController(rootView: ReadCardWords(card: card))
+        window.makeKeyAndVisible()
+        func scroller(_ view: UIView) -> UIScrollView? {
+            view as? UIScrollView ?? view.subviews.lazy.compactMap(scroller).first
+        }
+        try await until("The card never drew its words") { scroller(window).map { $0.contentSize.height >= card.words } ?? false }
+        return (window, try XCTUnwrap(scroller(window)))
+    }
+    private func until(_ problem: String, _ holds: () -> Bool) async throws {
+        var deadline = PhoneWaitDeadline(10)
+        while !holds() {
+            if deadline.expired() { return XCTFail(problem) }
+            try await Task.sleep(for: .seconds(PhoneWaitDeadline.tick))
+        }
+    }
+    /// Holds the main thread, so no frame is drawn; an async test may not call the sleep itself.
+    private func keepBusy(for seconds: Double) { Thread.sleep(forTimeInterval: seconds) }
+    private func end(of page: UIScrollView) -> CGFloat {
+        page.contentSize.height + page.adjustedContentInset.bottom - page.bounds.height
+    }
+
+    /// The captain: "if i scroll really hard and let the momentum scroll the rest of the card, i would expect it to land at
+    /// the very bottom in the end. however it would end up at this awkward position". Their picture rests 46 points short:
+    /// the top bar's 54 points moved the words before the scroller was any shorter, and the card's words, a third of a point
+    /// taller in that moment, had UIKit pull them back by all that ran past the 8 points spare.
+    func testWordsAtTheirEndStayThereWhileTheCardGrowsUnderTheReturningBars() async throws {
+        let card = ReadCard()
+        let (window, page) = try await readCard(card)
+        defer { window.isHidden = true }
+        _ = reading(to: 0, in: card.context)
+        card.height = 752
+        try await until("The scroller never took the room the bars left") { page.bounds.height == 752 && page.adjustedContentInset.bottom >= 90 }
+        page.contentOffset.y = end(of: page)
+
+        card.context.readerScrolls = false
+        XCTAssertFalse(card.context.chromeHidden, "At rest at the end the bars come back")
+        window.layoutIfNeeded()
+        card.hold.edgeMoved(by: 54)
+        card.words += 1.0 / 3
+        window.layoutIfNeeded()
+        card.height = 608
+        try await until("The room under the words never left") { !card.context.chromeEndRoom && page.bounds.height == 608 && page.adjustedContentInset.bottom < 1 }
+        XCTAssertEqual(page.contentOffset.y, end(of: page), accuracy: 0.5, "The words rest short of their end")
+    }
+
+    private final class TouchedScroller: UIScrollView {
+        var touched = false, coasts = false
+        override var isTracking: Bool { touched }
+        override var isDecelerating: Bool { coasts }
+    }
+    /// The same ask, "the very bottom", with the reach line under the bar leaving as the words come to rest at their end, or
+    /// in the last frame of their bounce, 0.7 points past it: UIKit puts them at the new end, 22.6 points up, as the scroller
+    /// grows, and the hold moved them by it once more. A phone too busy to draw for 0.4 seconds, or a second hold taking the
+    /// first one's place after them, changes nothing.
+    func testALineLeavingUnderWordsAtTheirEndKeepsThemThere() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        for (past, busy, replaced) in [(0, 0, false), (0.7, 0, false), (0, 0.4, false), (0, 0.4, true)] {
+            let window = UIWindow(windowScene: scene)
+            window.frame = CGRect(x: 0, y: 0, width: width, height: 852)
+            let page = TouchedScroller(frame: CGRect(x: 0, y: 135.6, width: width, height: 585.4))
+            page.contentInsetAdjustmentBehavior = .never
+            page.contentSize = CGSize(width: width, height: 2_437)
+            let hold = PhoneWordsHold()
+            page.addSubview(PhoneWordsHoldFinder.Finder(hold))
+            let controller = UIViewController()
+            controller.view.addSubview(page)
+            window.rootViewController = controller
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            // A hold reads where the page is drawn. One never drawn answers with where it was last put, and a second hold saw no move.
+            try await until("The page was never drawn") { page.layer.presentation() != nil }
+            page.contentOffset.y = end(of: page) + past
+            page.coasts = past > 0
+            var held = true
+            hold.hold(by: -22.6, follows: true, for: 0.6) { held = replaced }
+            page.frame = CGRect(x: 0, y: 113, width: width, height: 608)
+            page.contentOffset.y = min(page.contentOffset.y, end(of: page))
+            page.coasts = false
+            keepBusy(for: busy)
+            if replaced { hold.hold(by: -22.6, follows: true, for: 0.6) { held = false } }
+            try await until("The hold never ended") { !held }
+            XCTAssertEqual(page.contentOffset.y, end(of: page), accuracy: 0.5,
+                           "The words, \(past) points past their end, rest short of it after \(busy) busy seconds, replaced: \(replaced)")
+        }
+    }
+
+    /// The same ask, "the very bottom", on a short card: a 135-point drag to its end steps the bar aside under the finger, and
+    /// the bar comes back as it lifts. The words stand where the finger took them.
+    func testABarBackAsTheFingerLiftsKeepsTheWordsWhereItTookThem() {
+        let page = TouchedScroller(frame: CGRect(x: 0, y: 78, width: 702, height: 225))
+        page.contentInsetAdjustmentBehavior = .never
+        page.contentSize = CGSize(width: 702, height: 700)
+        let hold = PhoneWordsHold()
+        page.addSubview(PhoneWordsHoldFinder.Finder(hold))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 852, height: 393))
+        window.addSubview(page)
+        page.touched = true
+        page.contentOffset.y = 100
+        hold.edgeMoved(by: -54)
+        XCTAssertEqual(page.contentOffset.y, 46, "The words keep their place under the finger as the bar leaves")
+        page.contentOffset.y = 81
+        page.touched = false
+        hold.edgeMoved(by: 54)
+        XCTAssertEqual(page.contentOffset.y, 135, "The returning bar put the words back from where the finger left them")
+    }
+
+    @MainActor @Observable final class Barred {
+        var bar: CGFloat
+        var below: CGFloat
+        let hold = PhoneWordsHold()
+        init(bar: CGFloat, below: CGFloat) { self.bar = bar; self.below = below }
+    }
+    private struct BarredWords: View {
+        let stage: Barred
+        var body: some View {
+            ScrollView {
+                Color.gray.frame(height: 1_200).background { PhoneWordsHoldFinder(hold: stage.hold) }
+            }
+            .onScrollerTopChange { stage.hold.edgeMoved(by: $0, covered: $1) }
+            .padding(.top, stage.below)
+            .safeAreaPadding(.top, stage.bar)
+            .ignoresSafeArea()
+        }
+    }
+    /// The same ask, "the very bottom", on a phone on its side, whose cards run on under the top bar: as it comes back its 78
+    /// points cover the words and leave them where they are, at rest or carried on. Upright the scroller stands below the bar
+    /// and moves by its 54 points, and its words with it. It starts clear of any phone's own safe area, which SwiftUI
+    /// would otherwise run it on under.
+    func testTheBarLeavesTheWordsWhereTheyAreOnScreen() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let cases: [(start: CGFloat, bar: CGFloat, moved: CGFloat)] = [(0, 78, 0), (100, 0, 54)]
+        for (start, bar, moved) in cases {
+            for carried: CGFloat in [0, 20] {
+                let window = UIWindow(windowScene: scene)
+                window.frame = CGRect(x: 0, y: 0, width: 852, height: 393)
+                let stage = Barred(bar: 0, below: start)
+                window.rootViewController = UIHostingController(rootView: BarredWords(stage: stage))
+                window.makeKeyAndVisible()
+                defer { window.isHidden = true }
+                func scroller(_ view: UIView) -> UIScrollView? { view as? UIScrollView ?? view.subviews.lazy.compactMap(scroller).first }
+                try await until("The words were never drawn") { scroller(window).map { $0.contentSize.height >= 1_200 } ?? false }
+                let page = try XCTUnwrap(scroller(window))
+                let top = page.convert(page.bounds.origin, to: nil).y
+                page.contentOffset.y = 100
+                if carried > 0 { stage.hold.carry(by: carried, for: 0.2) }
+                stage.bar = bar; stage.below = start + moved
+                try await until("The bar never came back") { page.adjustedContentInset.top == bar && page.convert(page.bounds.origin, to: nil).y == top + moved }
+                let rest = 100 + carried + moved
+                try await until("The words never came to rest at \(rest), \(carried) on, under a bar of \(bar)") { abs(page.contentOffset.y - rest) < 0.5 }
+                try await Task.sleep(for: .milliseconds(100))
+                XCTAssertEqual(page.contentOffset.y, rest, accuracy: 0.5, "The words left their place as the bar came back")
+            }
+        }
+    }
+    /// The same, with the bar leaving under a finger: moved for it, the words went past their top, the bars came back at once
+    /// and the card's last choice came to rest below its edge.
+    func testABarLeavingUnderAFingerMovesNoWordsItOnlyCovered() {
+        let page = TouchedScroller(frame: CGRect(x: 0, y: 0, width: 702, height: 309))
+        page.contentInsetAdjustmentBehavior = .never
+        page.contentSize = CGSize(width: 702, height: 409)
+        let hold = PhoneWordsHold()
+        page.addSubview(PhoneWordsHoldFinder.Finder(hold))
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 852, height: 393))
+        window.addSubview(page)
+        page.touched = true
+        page.contentOffset.y = 13.3
+        hold.edgeMoved(by: 0, covered: -78)
+        XCTAssertEqual(page.contentOffset.y, 13.3, accuracy: 0.5, "The leaving bar moved the words under the finger")
+    }
+
+    /// The captain: "when i swipe to decide on a card and the next card reveals, the next card often has a small scroll
+    /// offset at the top, not showing the very top". The bars stepped aside for the card that left, so their return moves
+    /// no other card's words.
+    func testTheReturningBarsMoveOnlyTheCardTheySteppedAsideFor() async throws {
+        let card = ReadCard()
+        let (window, _) = try await readCard(card)
+        defer { window.isHidden = true }
+        let context = reading(to: 600, in: card.context)
+        XCTAssertTrue(context.chromeHidden)
+        XCTAssertTrue(context.edgesMoveWords(of: "read"))
+        context.card = .current("next")
+        context.chrome { $0.cardChanged() }
+        XCTAssertFalse(context.chromeHidden, "Another card brings the bars back")
+        XCTAssertFalse(context.edgesMoveWords(of: "next"), "The next card moves off its top")
+        try await until("The next card's own reading never moves its words") { context.edgesMoveWords(of: "next") }
+    }
+
+    /// The same ask, "the very bottom", on a phone whose return's first frames were slow: the room under the words waits
+    /// for the scroller's height, not for a clock, and a height that settles elsewhere ends the wait too.
+    func testTheRoomUnderTheWordsWaitsForTheScrollersHeight() async throws {
+        let context = PhoneMessageContext()
+        context.wordsHeight = 608
+        _ = reading(to: 0, in: context)
+        context.wordsHeight = 752
+        context.readerScrolls = false
+        XCTAssertFalse(context.chromeHidden)
+        let start = CACurrentMediaTime()
+        var height: CGFloat = 752
+        while CACurrentMediaTime() - start < 1 {
+            height -= 0.5; context.wordsHeight = height
+            XCTAssertTrue(context.chromeEndRoom, "The room left while the scroller still stood \(height) points tall")
+            guard context.chromeEndRoom else { return }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        context.wordsHeight = 608
+        try await until("The room never left once the scroller was back at its height") { !context.chromeEndRoom }
+
+        _ = reading(to: 0, in: { context.readerScrolls = false; return context }())
+        XCTAssertTrue(context.chromeEndRoom)
+        context.wordsHeight = 640
+        context.readerScrolls = false
+        try await until("The room stays under another card's words") { !context.chromeEndRoom }
     }
 
     /// Panels on an iPhone 16 Pro, 393 by 852 points: a 59-point window top, the 54-point bar that leaves with reading and

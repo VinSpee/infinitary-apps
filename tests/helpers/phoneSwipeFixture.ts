@@ -12,6 +12,7 @@ import { textOf } from "@shared/cardHeadings";
 import { REVIEW_CAREFULLY_WORDS } from "@shared/vocabulary";
 import { parseDocument } from "htmlparser2";
 import { MOCK_MODEL_ID, MOCK_MODEL_LABEL, MOCK_PROVIDER_ID } from "../e2e/mockModels";
+import { buildPlanState, raiseBuildPlan } from "./phoneBuildPlan";
 import { clearPhoneCards } from "./phoneCrewCards";
 
 const seededCardIds = new WeakMap<Core, Map<string, string>>();
@@ -329,6 +330,135 @@ function changeHeldDeckFirst(core: Core): Record<string, string> {
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
   core.services.supervisor.cards.flushBroadcast();
   return { changed: heldDeck.first.title };
+}
+
+/**
+ * The `cards-undo` part's cards, in stack order: a pick to keep, one that leaves with the next press, one that goes as the
+ * person leaves the app, one later changed on the computer, one put aside, and a note.
+ */
+const tapWait = {
+  berth: { id: "tap-berth", title: "Book the visitor berth" },
+  flag: { id: "tap-flag", title: "Raise the harbour flag" },
+  horn: { id: "tap-horn", title: "Sound the fog horn" },
+  slip: { id: "tap-slip", title: "Open the slipway" },
+  aside: { id: "tap-aside", title: "Order new mooring lines" },
+  note: { id: "tap-note", title: "The buoy log is in" },
+};
+
+const slipway = (core: Core, body: string) =>
+  core.services.supervisor.addFirstmateCard({
+    ...tapWait.slip,
+    body,
+    actions: [
+      { id: "not-now", label: "Not now", declines: true },
+      { id: "open-slip", label: "Open it", default: true },
+    ],
+  });
+
+/** Six real cards for the `cards-undo` journey part, whose choices, Got it and minus are tapped (#2904, #2781). */
+async function seedTapWaitFixture(core: Core): Promise<Record<string, string>> {
+  await clearPhoneCards(core);
+  const cards = core.services.supervisor;
+  const { berth, flag, horn, slip, aside, note } = tapWait;
+  seededCardIds.set(
+    core,
+    new Map([
+      [
+        berth.id,
+        cards.addFirstmateCard({
+          ...berth,
+          body: `<p>A visiting yacht asks for a berth tonight.</p>
+      <fieldset data-inf-options-only><legend>Berth</legend>
+      <label><input type="radio" required name="berth" value="a"> Berth A</label>
+      <label><input type="radio" required name="berth" value="c"> Berth C</label></fieldset>`,
+          actions: [
+            { id: "not-now", label: "Not now", declines: true },
+            { id: "book-berth", label: "Book it", default: true },
+          ],
+        }),
+      ],
+      [
+        flag.id,
+        cards.addFirstmateCard({
+          ...flag,
+          body: "<p>The harbour opens at noon.</p>",
+          actions: [
+            { id: "not-now", label: "Not now", declines: true },
+            { id: "raise", label: "Raise it", default: true },
+          ],
+        }),
+      ],
+      [
+        horn.id,
+        cards.addFirstmateCard({
+          ...horn,
+          body: "<p>Fog is due at dusk.</p>",
+          actions: [
+            { id: "not-now", label: "Not now", declines: true },
+            { id: "sound", label: "Sound it", default: true },
+          ],
+        }),
+      ],
+      [slip.id, slipway(core, "<p>The slipway is clear since this morning.</p>")],
+      [
+        aside.id,
+        cards.addFirstmateCard({
+          ...aside,
+          body: "<p>Two lines are worn.</p>",
+          actions: [{ id: "order", label: "Order them", default: true }],
+        }),
+      ],
+      [
+        note.id,
+        cards.addFirstmateCard({
+          ...note,
+          body: "<p>All four buoys reported overnight.</p>",
+          actions: [],
+        }),
+      ],
+    ]),
+  );
+  cards.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  cards.cards.flushBroadcast();
+  return Object.fromEntries(Object.entries(tapWait).map(([name, card]) => [name, card.title]));
+}
+
+/** The slipway card changes on the computer, in place under its id, while the phone holds the choice tapped on it. */
+function changeTapWaitCard(core: Core): Record<string, string> {
+  slipway(core, "<p>A trailer now blocks the slipway.</p>");
+  core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  core.services.supervisor.cards.flushBroadcast();
+  return { changed: tapWait.slip.title };
+}
+
+/** A card no step has answered, since the computer refuses one raised again under an answered card's id. */
+const tapClosed = { id: "tap-lamp", title: "Light the pier lamp" };
+
+async function seedTapWaitClosed(core: Core): Promise<Record<string, string>> {
+  await clearPhoneCards(core);
+  const supervisor = core.services.supervisor;
+  const card = supervisor.addFirstmateCard({
+    ...tapClosed,
+    body: "<p>The lamp was serviced this week.</p>",
+    actions: [
+      { id: "not-now", label: "Not now", declines: true },
+      { id: "light", label: "Light it", default: true },
+    ],
+  });
+  seededCardIds.set(core, new Map([[tapClosed.id, card]]));
+  supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  supervisor.cards.flushBroadcast();
+  return { title: tapClosed.title };
+}
+
+/** The lamp card is answered on the computer, for good, while the phone holds another choice tapped on it. */
+function closeTapWaitCard(core: Core): Record<string, string> {
+  const { cards } = core.services.supervisor;
+  const card = cards.shown(seededCardIds.get(core)?.get(tapClosed.id) ?? "");
+  if (!card) throw new Error("The lamp card is not on screen.");
+  cards.resolve(card, "light", "Light it");
+  cards.flushBroadcast();
+  return { closed: tapClosed.title };
 }
 
 const planner = {
@@ -707,11 +837,33 @@ async function seedSwipeDiscardFixture(
 }
 
 /**
+ * Waits until no open or ended card has the title, one put aside apart. A tapped choice is sent as Undo leaves, so a phone
+ * that reads the home right then can be a moment early.
+ */
+export async function cardClosed(
+  core: Core,
+  until: (predicate: () => boolean) => Promise<void>,
+  title: string,
+): Promise<{ ok: true }> {
+  const { cards } = core.services.supervisor;
+  await until(
+    () =>
+      ![...cards.snapshot(), ...cards.ended.values()].some(
+        (card) => card.title === title && !card.minimized,
+      ),
+  );
+  return { ok: true };
+}
+
+/**
  * Handles `POST swipe-decide-fixture`, `POST swipe-deck-order-fixture`, `POST swipe-held-deck-fixture`,
  * `POST swipe-held-arrival`, `POST swipe-held-change`, `POST swipe-plan-fixture`, `GET swipe-plan-critique`,
  * `POST swipe-finding-fixture`, `GET swipe-finding-advice`, `POST swipe-careful-fixture`, `GET swipe-review-presses`,
  * `POST swipe-discard-fixture`, `POST swipe-discard-tall-fixture`, `POST swipe-strip-fixture`, `POST swipe-strip-rewrite`,
- * `POST swipe-stopped-note-fixture` and `GET swipe-decide-state` for the `cards-swipe` journey part.
+ * `POST swipe-stopped-note-fixture` and `GET swipe-decide-state` for the `cards-swipe` journey part,
+ * `POST swipe-build-plan` and `GET swipe-build-state` for the `cards-build` part, and
+ * `POST tap-wait-fixture`, `POST tap-wait-change`, `POST tap-wait-closed-fixture` and `POST tap-wait-close` for the
+ * `cards-undo` part, which reads the same state.
  */
 export async function phoneSwipeCommand(core: Core, route: string): Promise<unknown> {
   if (route === "POST swipe-decide-fixture") {
@@ -723,6 +875,10 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
   if (route === "POST swipe-held-deck-fixture") {
     return await seedSwipeHeldDeckFixture(core);
   }
+  if (route === "POST tap-wait-fixture") return await seedTapWaitFixture(core);
+  if (route === "POST tap-wait-change") return changeTapWaitCard(core);
+  if (route === "POST tap-wait-closed-fixture") return await seedTapWaitClosed(core);
+  if (route === "POST tap-wait-close") return closeTapWaitCard(core);
   if (route === "POST swipe-held-arrival") return raiseHeldDeckArrival(core);
   if (route === "POST swipe-held-change") return changeHeldDeckFirst(core);
   if (route === "POST swipe-discard-fixture")
@@ -747,6 +903,9 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
   if (route === "GET swipe-finding-advice") return swipeFindingAdvice(core);
   if (route === "POST swipe-careful-fixture") return await seedSwipeCarefulFixture(core);
   if (route === "GET swipe-review-presses") return reviewPresses.get(core) ?? {};
+  if (route === "POST swipe-build-plan")
+    return { ...(await reviewMenu(core)), ...(await raiseBuildPlan(core)) };
+  if (route === "GET swipe-build-state") return await buildPlanState(core);
   if (route === "GET swipe-decide-state") {
     const cards = core.services.supervisor.cards;
     const ids = seededCardIds.get(core) ?? new Map<string, string>();
@@ -755,20 +914,26 @@ export async function phoneSwipeCommand(core: Core, route: string): Promise<unkn
     const open = cards.snapshot();
     const openIds = open.filter((c) => !c.minimized).map((c) => toLogical.get(c.id) ?? c.id);
     const minimizedIds = open.filter((c) => c.minimized).map((c) => toLogical.get(c.id) ?? c.id);
-    const pastActions: Record<string, { how: string; actionId: string | null }> = {};
+    const pastActions: Record<string, { how: string; actionId: string | null; at: number }> = {};
+    // When the person's reply on each card came, on the same clock as `at`, so the order of the two reads whatever the
+    // phone took over them.
+    const repliedAt: Record<string, number> = {};
     for (const [logical, actual] of ids) {
+      const reply = cards.thread(actual).messages.find((message) => message.who === "captain");
+      if (reply) repliedAt[logical] = reply.at;
       const past = cards.past(actual);
       if (past?.ending) {
         pastActions[logical] = {
           how: past.ending.how,
           actionId: "actionId" in past.ending ? (past.ending.actionId ?? null) : null,
+          at: past.ending.at,
         };
       }
     }
     const stripCard = stripCards.get(core);
     const answeredAt = stripCard && cards.past(stripCard.cardId)?.ending.at;
     const stripLeadMs = stripCard?.sentAt && answeredAt ? answeredAt - stripCard.sentAt : null;
-    return { openIds, minimizedIds, pastActions, stripLeadMs };
+    return { openIds, minimizedIds, pastActions, repliedAt, stripLeadMs, now: Date.now() };
   }
   return undefined;
 }

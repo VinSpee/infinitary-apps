@@ -3,7 +3,7 @@ import { cardReplyText, replyWithSettings } from "@shared/cardAnswerLines";
 import type { CardNote } from "@shared/cardNotes";
 import type { Card, CardAnswer } from "@shared/cards";
 import { WINDOW_SEARCH_ORDER } from "@shared/reviewWindow";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { mulberry32, pick } from "../../../tests/helpers/generatedCalls";
 import {
   EXCERPT,
@@ -55,8 +55,9 @@ beforeAll(async () => {
 }, 60_000);
 
 const readers: RecordReader[] = [];
-afterAll(async () => {
-  await Promise.all(readers.map((reader) => reader.dispose()));
+// After each test, since a reader's process holds its memory until it is ended.
+afterEach(async () => {
+  await Promise.all(readers.splice(0).map((reader) => reader.dispose()));
 });
 
 function world(start = Date.now(), dir = scratchDir("infinitary-task-search-")) {

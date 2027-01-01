@@ -124,6 +124,20 @@ describe("what a person reads in Terminal", () => {
     ]);
   });
 
+  // The plan after outside report #3591, point a: what stays is named apart from unmerged work.
+  it("names what it left because it cannot tell that it made it", () => {
+    expect(
+      helperWords.cleanedUp([], [], [], {
+        left: ["/work/worktrees/my.notes", "/work/tasks/mine"],
+        needed: ["/work/repos"],
+      }),
+    ).toEqual([
+      "Infinitary removed what it set up here, with its sign-ins.",
+      "Infinitary left what it cannot tell it made, in /work/worktrees/my.notes, /work/tasks/mine.",
+      "Infinitary kept its copies of projects in /work/repos, because a folder it left here needs them.",
+    ]);
+  });
+
   it("says what it could not remove yet, and when it tries again, instead of claiming it removed it", () => {
     expect(helperWords.cleanedUp([], [], ["/work/worktrees/t2"])).toEqual([
       "Infinitary could not remove all it set up here yet, in /work/worktrees/t2.",

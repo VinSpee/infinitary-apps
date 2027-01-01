@@ -81,6 +81,18 @@ describe("the first mate's computer's update row", () => {
     expect(idle.list).toBeNull();
   });
 
+  it("names the open terminals the restart ends, before what cannot be undone", () => {
+    const terminals = ["Rebuild the system", "Sign in to the registry"];
+    const { lines } = homeUpdateConfirm(
+      { ...OFFERED, stops: { ...OFFERED.stops, terminals } },
+      "Mac mini",
+    );
+    expect(lines.slice(-2)).toEqual([
+      "A terminal ends when its computer updates or restarts. Open now: Rebuild the system and Sign in to the registry.",
+      expect.stringContaining("cannot be undone"),
+    ]);
+  });
+
   // The plan's preview leaves a computer that needs a person out of what follows by itself.
   it("names only the computers that follow by themselves as following after", () => {
     const steps = ["same", "behind", "getting", "waiting", "restarting", "away"];

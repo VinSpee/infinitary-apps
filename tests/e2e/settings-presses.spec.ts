@@ -212,6 +212,8 @@ async function openProjectTags(page: Page): Promise<void> {
   await open(page, "projects");
   await projectLine(page, PROJECT).getByRole("button").click();
   await expect(page.locator("[data-project-tags]")).toBeVisible();
+  // The box is drawn before its tags are read, and a link held meanwhile would hold that read too.
+  await expect(tagRow(page, TIDES)).toBeVisible();
 }
 
 async function renameTag(page: Page, from: string, to: string): Promise<void> {

@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "hook-launchers",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Hooks keep the script another program starts",
+      "body": "A hook can start its script through another program: timeout 5 python3 guard.py, sudo, xargs, uv run, or call, cmd /c and PowerShell on Windows. In a project's hook, Infinitary keeps a copy of that script when you turn the hook on. A hook whose script it cannot keep is listed as Not run with the reason; there, name the script by its full path. Where Infinitary cannot tell which files a program runs, as with python3 -m, the hook's row in Settings says so. A hook you turned on without a copy of its script stops each call it covers until you press Turn on again or turn it off.",
+      "picture": {
+        "dark": "hook-launchers-dark.webp",
+        "light": "hook-launchers-light.webp",
+        "alt": "Settings, General, Hooks: a python3 -m hook that can be turned on, with a line saying python3 -m may run files from the crewmate's working copy and that Infinitary keeps no copy of them, above a timeout 10 python3 guard.py hook listed as Not run"
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

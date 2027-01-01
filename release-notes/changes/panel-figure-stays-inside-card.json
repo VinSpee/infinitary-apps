@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "panel-figure-stays-inside-card",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Drawings stay inside their panels on a maximized card",
+      "body": "A drawing or picture inside a bordered panel no longer stretches past the panel's borders when a card is maximized. It keeps to the panel's width with the rest of the panel's contents.",
+      "picture": {
+        "dark": "panel-figure-stays-inside-card-dark.webp",
+        "light": "panel-figure-stays-inside-card-light.webp",
+        "alt": "A maximized card with a bordered panel holding a drawing and a picture, both inside the panel's left and right borders"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

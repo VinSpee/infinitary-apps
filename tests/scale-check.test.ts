@@ -35,6 +35,7 @@ import { computerSelectors } from "./helpers/accountSelectors";
 import { freshDatabase } from "./helpers/database";
 import { fakeBinding, fakeSessionFactory } from "./helpers/fakeSession";
 import { type BatchSample, lineGrowth, measureBatches } from "./helpers/scaleBatches";
+import { measureBuildWaits, scaleLine } from "./helpers/scaleBuildWaits";
 import { seedClosedReadings, seedWaitingCrew, seedWaitingReviews } from "./helpers/scaleLooks";
 import { measureLogins, measureTracker } from "./helpers/scaleOutside";
 import { measureProjects } from "./helpers/scaleProjects";
@@ -371,6 +372,7 @@ async function sample(large: boolean, closed: number) {
   const meter = scaleMeter(db);
   const { measure, readings, payload } = meter;
 
+  const line = scaleLine(tasks);
   const supervisor = new CrewSupervisor({
     sessions: { pi: fakeSessionFactory() },
     bind: async (accountId) => fakeBinding(accountId),
@@ -387,6 +389,8 @@ async function sample(large: boolean, closed: number) {
     broadcastEvent: payload,
     broadcastCards: payload,
     cacheReadings: (taskId, limit) => usage.cacheReadings(taskId, limit),
+    lineWait: (computerId) => line.waitingNow(computerId),
+    askLine: (computerId) => line.askNow(computerId),
   });
   const selfSourceDir = join(paths.userData, "self-source");
   mkdirSync(selfSourceDir, { recursive: true });
@@ -695,6 +699,7 @@ async function sample(large: boolean, closed: number) {
     expect(tasks.listLive()).toHaveLength(live);
     expect(tasks.heldByLiveWork().size).toBe(live + heldClosed);
     expect(cardStore.listOpen()).toHaveLength(openCards);
+    await measureBuildWaits(meter, supervisor, tasks, cardStore, line, WORK_COMPUTER, settled);
     await measureProjects(meter, db, paths, repos, tasks, large ? LONG.projects : 2);
     await measureTracker(meter, paths, large);
     await measureLogins(meter, paths, tasks, large);
@@ -710,6 +715,7 @@ async function sample(large: boolean, closed: number) {
     protocol.dispose();
     releasePush();
     presentation.dispose();
+    line.dispose();
     await supervisor.disposeAll();
     db.close();
   }

@@ -1071,6 +1071,28 @@ describe("the uses' switches", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it("asks no other model a question worded for the native one alone when that one fails", async () => {
+    // Intent: the person's ruling on the computer question: with no answer
+    // from their decision model, no fallback model is asked (INF-15841).
+    const adapted = answering("adapted", false, "left");
+    const dispatch = vi.spyOn(adapted, "decide");
+    const service = new DecisionModels({
+      settings: settingsPort(NATIVE_SETTINGS),
+      adapted,
+      createNative: () => failing("jev", true, "rate-limited"),
+      ...KEY_PORT,
+    });
+    const caller = { purpose: "computer", use: "computer" as const };
+    const decide = (more: { nativeOnly?: true }) =>
+      service.decide({ ...caller, ...more }, state, { q: WITH_ABSTAIN }, signal());
+    expect((await decide({ nativeOnly: true })).q).toMatchObject({
+      outcome: "failed",
+      reason: "rate-limited",
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    expect((await decide({})).q?.source).toBe("adapted/v1");
+  });
+
   it("offers Gemini beside Jev, built from its own row, and keeps its approval and key apart from Jev's", async () => {
     const built: string[] = [];
     const settings: DecisionsSettings = {

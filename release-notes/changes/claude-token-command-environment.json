@@ -4,8 +4,8 @@
       "id": "claude-token-command-environment",
       "kind": "fix",
       "area": "subscriptions",
-      "title": "Claude sessions get your gateway’s address, headers and token command in their environment",
-      "body": "When you set a gateway’s address, extra headers or a token command for Claude Code, Infinitary now hands them to each Claude session in its environment. On Windows, the token command stays where it was. If Claude Code’s own configuration file names another address or other headers, the session takes yours from a settings file that is removed when it ends. Your command runs as before, and the gateway receives the same requests.",
+      "title": "Claude’s command line no longer shows your gateway settings on Mac and Linux",
+      "body": "The gateway headers, address and token command you set up for Claude Code were on the command line of each Claude session Infinitary started. On a shared Mac or Linux computer, other accounts could read them there while the session ran. They are no longer there. Other accounts can still read the command line of any program your token command runs, so have that program read a key from a file only you can open. On Windows, the token command stays where it was. Your command runs as before, and the gateway receives the same requests.",
       "noPicture": "Nothing on screen changes; only how a Claude session is handed these settings does.",
       "noDocsSite": "No page says how a Claude session is handed these settings.",
       "provenance": { "origin": "change" }

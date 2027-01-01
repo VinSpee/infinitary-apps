@@ -2,11 +2,10 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "@playwright/test";
+import { installedBrowser } from "../../scripts/installed-browser";
 import type { CrewmateBrowser, TaskBrowsers } from "../../src/core/browser/taskBrowsers";
-import { findChrome } from "../../src/main/host/chrome/findChrome";
 import { ENGINE_SWITCH } from "../../src/main/host/engineChoice";
 import { importMetaOf } from "../helpers/cjsBundle";
 import { claimedPort } from "../helpers/claimedPort";
@@ -139,9 +138,7 @@ test("sites and their popups see Chrome from the first request without replaying
     // "Installed browser engines"); the commit pause above is the
     // built-in engine's ordering and leaves Chrome's pages alone.
     const installed =
-      process.env[ENGINE_SWITCH] === "chrome"
-        ? findChrome(process.platform, process.env, homedir())
-        : undefined;
+      process.env[ENGINE_SWITCH] === "chrome" ? installedBrowser("chrome") : undefined;
     const chrome = installed
       ? `Chrome/${/(\d+)\./.exec(execFileSync(installed, ["--version"]).toString())?.[1]}.`
       : builtIn;

@@ -25,7 +25,9 @@ Directions are instructions to weigh with the work, not data to search: they nev
 ## Owner and entry points
 
 - Owner: `StandingDirections` in [`../src/core/knowledge/directions.ts`](../src/core/knowledge/directions.ts), reached as `KnowledgeService.directions` and borrowing the store of `KnowledgeService` ([`../src/core/knowledge/knowledgeService.ts`](../src/core/knowledge/knowledgeService.ts)), the one writer over `userData/knowledge/` (see [knowledge-graph.md](knowledge-graph.md), "Owner and entry points", for the one-writer rule).
-- Write: `StandingDirections.change` (`add`, `revise`, `retire`, with an optional `expectedRevision` and a required reason).
+- Write: `StandingDirections.change` (`add`, `revise`, `retire`, `pause`, `resume`, with an optional `expectedRevision` and a required reason; `confirm` is the app's own card's).
+- Whether one is the captain's yes: `standsAsYes` ([`../src/shared/knowledge.ts`](../src/shared/knowledge.ts)), the only answer any reader uses.
+- The cards that ask: `DirectionCards` ([`../src/core/orchestrator/directionCards.ts`](../src/core/orchestrator/directionCards.ts)), drawn from what the store holds waiting.
 - Read for a turn: `StandingDirections.standing(actor)`, the full active set visible to that actor, never shortened to a search or formatting budget.
 - Read for one project's work: `StandingDirections.applying(repoId)`, which one task read projection shares for each project (`StandingDirections.readProjection`, joined to `TaskService.readProjection`), so a pass over every approved change reads the collection once; a committed write or purge in the read reads anew.
 - Render for a turn:
@@ -43,7 +45,15 @@ Directions are instructions to weigh with the work, not data to search: they nev
 
 ## Operations and lifecycle
 
-- Add creates a direction with `text` and `scope`; revise replaces its wording by `d:` identifier, and with `scope` moves it there, keeping its identifier and history (widening to everywhere only with the captain's words cited); retire removes its active influence.
+- Add creates a direction with `text` and `scope`;
+  revise replaces its wording by `d:` identifier,
+  and with `scope` moves it there,
+  keeping its identifier and history (widening an unconfirmed one to everywhere only with the captain's words cited);
+  retire removes its active influence.
+- Changing,
+  moving or retiring a direction the captain confirmed saves nothing until they click the app's card,
+  which shows the old and new words;
+  pausing it takes effect at once and only their click resumes it.
 - A new direction's identifier is short, `d-` and six characters, whether the first mate adds it or a correction's "keep for this project" offer does (`StandingDirections.newId`).
 - A revise, a retire and the `knowledge` tool's read name a direction by its whole identifier or by a start of it at least 8 characters long that only one direction the reader may see has (`StandingDirections.resolveId`, INF-9366): a start two share is refused naming both whole identifiers, and a miss says to read the directions first, never to add one again.
 - Every change is a new revision with the reason the first mate gave; the history stays readable, and retirement is not secure erasure.
@@ -104,11 +114,17 @@ Directions are instructions to weigh with the work, not data to search: they nev
 ## Authority
 
 - Authority is not permission: captain-origin directions are instructions, other origins are labeled advice, and neither grants permission to act beyond the task.
-  A captain-origin direction that a step needs no consent is that consent while its current revision was heard from the captain (`renderDirections` and `directionsTable`,
+  A captain-origin direction that a step needs no consent is that consent while it stands as the captain's yes (`renderDirections` and `directionsTable`,
   `src/core/knowledge/directions.ts`).
-- Each revision records whether the captain's own words for it were heard, and from where: the first mate cites this turn, a card, or a task's Crewmate tab or standing reply with the line's `from`, and the host checks it; the captain's own change in the window is heard from the window (`../docs/knowledge.md`, "Heard from the captain").
-  A change with no citation still saves, as an instruction that is no yes; a later revision is heard only from what its own change cited.
-- The first mate alone adds, revises and retires directions, on its own judgment of what the captain wants, whatever began the turn (INF-638; `../docs/knowledge.md`, "Directions are the first mate's to keep").
+- A direction is the captain's yes only once they clicked a card showing its exact words and reach, or changed it in the window (`../docs/knowledge.md`, "Confirmed by a click").
+  Until then it is guidance: it approves nothing, passes no hold and never overrules a confirmed one.
+- Each revision also records where the captain's words about it were heard:
+  the first mate cites this turn,
+  a card,
+  or a task's Crewmate tab or standing reply with the line's `from`,
+  and the host checks it.
+  A cited rule the captain has not confirmed goes on the app's card at once; one with no citation still saves, and no card asks about it.
+- The first mate alone writes directions, on its own judgment of what the captain wants, whatever began the turn (INF-638; `../docs/knowledge.md`, "Directions are the first mate's to keep").
   It does so through `app_change` with the `direction` line, whose `judgment` tier lets it act at any wake; each write is stamped `captain-turn`.
 - `record_knowledge` refuses a direction and points at `app_change`.
 - A crewmate never writes a direction; it reports the captain's words or choice with `needs_firstmate`.
@@ -124,9 +140,15 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - Reaches a task on another computer through its served turns ([`../docs/helper.md`](../docs/helper.md)), which carry the set as on this Mac once that computer reports its conversation's folds; nothing of the collection is kept there.
 - A [decision-questions.md](decision-questions.md) answer or a [cards-and-consent.md](cards-and-consent.md) choice may become a direction only when the first mate judges it an ongoing instruction and writes it.
 
-- A validation request can name a captain-origin direction of the task's project or everywhere, heard from the captain, by its `d:` id for consent to the check's resources or to the exact independently cleared effect.
-  The action gate only uses the wording current when the request was recorded; a revision or retirement ends its reach.
-- A task's override can cite a heard current direction of the task's project or everywhere by its `d:` id to pass the task's soft holds; `CaptainOverrides` ends it on the change hook when that direction is revised or retired, and once at start for a change made while the app was closed (`../docs/delivery-rigor.md`, "The override").
+- A validation request can name a captain-origin direction of the task's project or everywhere,
+  confirmed by the captain,
+  by its `d:` id for consent to the check's resources or to the exact independently cleared effect.
+  The action gate only uses the wording current when the request was recorded; a revision, pause or retirement ends its reach.
+- A task's override can cite a confirmed current direction of the task's project or everywhere by its `d:` id to pass the task's soft holds;
+  `CaptainOverrides` ends it on the change hook when that direction is revised,
+  paused or retired,
+  and once at start for a change made while the app was closed (`../docs/delivery-rigor.md`,
+  "The override").
 
 ## Failure and recovery
 
@@ -148,6 +170,7 @@ Directions are instructions to weigh with the work, not data to search: they nev
 
 - [`../src/core/knowledge/knowledgeService.test.ts`](../src/core/knowledge/knowledgeService.test.ts): add, revise and retire through `StandingDirections.change`, kept reasons, a stale revision refused, and `record_knowledge` refusing a direction.
 - [`../src/core/knowledge/directions.test.ts`](../src/core/knowledge/directions.test.ts): the active directions carried once, a retried and a conflicting carry, and the browser's pages and one-direction reads.
+- [`../src/core/orchestrator/directionCards.bounded.test.ts`](../src/core/orchestrator/directionCards.bounded.test.ts): every order of changes, clicks, declines, redraws and restarts up to a bound.
 - [`../src/core/core.settings.test.ts`](../src/core/core.settings.test.ts) ("shares catalog changes"): the `direction` line on a turn a crewmate's report began, with one feed line and its reason in the history.
 - [`../src/core/orchestrator/firstmateAgent.actions.test.ts`](../src/core/orchestrator/firstmateAgent.actions.test.ts) ("renders authoritative directions and keeps them from a scheduled turn too"): whole delivery to the first mate, background wakes included.
 - [`../src/core/orchestrator/crewBrief.context.test.ts`](../src/core/orchestrator/crewBrief.context.test.ts) ("serves active project directions with their authority once on the first turn") and [`../src/core/orchestrator/crewTurns.workspace.test.ts`](../src/core/orchestrator/crewTurns.workspace.test.ts) ("serves the personal workspace's directions, then again only without a retired one"): project directions on a crewmate turn.
@@ -163,7 +186,13 @@ Directions are instructions to weigh with the work, not data to search: they nev
 - [`../tests/e2e/personalize.spec.ts`](../tests/e2e/personalize.spec.ts) ("a panel instruction is a standing direction for the personal workspace"): the captain's words become a direction listed in the Knowledge browser.
 - [`../tests/e2e/knowledge-directions.spec.ts`](../tests/e2e/knowledge-directions.spec.ts): directions stay distinct from personal facts, forty directions arrive on an unrelated ask, carry-over and restart, forget and purge without a notes fallback.
 - [`../src/core/orchestrator/directionsUntilTask.test.ts`](../src/core/orchestrator/directionsUntilTask.test.ts): a direction kept until a task is done is retired at a build's merge or a waiting task's done close with a timeline line, at the next start for a close while away, and stands with one wake to the first mate for every other close of every task kind; an unknown or closed task is refused.
-- [`../src/core/orchestrator/captainOverrides.direction.test.ts`](../src/core/orchestrator/captainOverrides.direction.test.ts): an override citing a heard direction, the ones refused, its end on a revision, a retirement and the next start, and which override stands.
+- [`../src/core/orchestrator/captainOverrides.direction.test.ts`](../src/core/orchestrator/captainOverrides.direction.test.ts):
+  an override citing a confirmed direction,
+  the ones refused,
+  its end on a revision,
+  a pause,
+  a retirement and the next start,
+  and which override stands.
 - [`../tests/e2e/knowledge-gate.spec.ts`](../tests/e2e/knowledge-gate.spec.ts): unreadable directions pause new work without replacing the collection.
 
 ## Where the detail lives

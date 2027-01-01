@@ -30,6 +30,7 @@ internal class PhoneSessionTapChanges(
 
     suspend fun shown(kind: PhoneIntent.Kind, channel: String, args: List<JsonElement>, restore: (() -> Unit)?, taps: Boolean): JsonElement {
         val id = ledger.add(kind, wall())
+        val place = ledger.intent(id)?.place
         restore?.let { restorers[id] = it }
         refold()
         try {
@@ -46,16 +47,21 @@ internal class PhoneSessionTapChanges(
         } catch (error: Throwable) {
             when (error) {
                 // A caller that stopped waiting never learns the outcome, which stays the computer's to report.
-                is PhoneError.Unconfirmed, is kotlinx.coroutines.CancellationException -> ledger.lose(id, welcomes)
+                is PhoneError.Unconfirmed, is kotlinx.coroutines.CancellationException -> {
+                    ledger.lose(id, welcomes)
+                    if (ledger.intent(id) == null) restorers.remove(id)
+                }
                 else -> {
                     // Out of reach, the notice says what the message box's line says, that nothing goes later, as the
                     // iPhone's `settle` does: `Unavailable`'s own words are the join screen's, which ask to check the network.
                     val words = (if (error is PhoneError.Unavailable) changeRefusal else null)
                         ?: error.message ?: PhoneMessages.`phoneSessionRequestRefused`(`computer` = computerName())
+                    val restorer = restorers.remove(id)
                     // A sighting the computer did not take only leaves the card new, as on the iPhone; nobody asked for it.
-                    ledger.drop(id)?.takeIf { it.kind !is PhoneIntent.Kind.Seen }
-                        ?.let { notify(PhoneChangeNotice(words, it.place)) }
-                    restorers.remove(id)?.invoke()
+                    // A press whose question left before this answer is out of the ledger, yet it was refused all the same.
+                    val taken = ledger.drop(id) != null || restorer != null
+                    if (taken && kind !is PhoneIntent.Kind.Seen) notify(PhoneChangeNotice(words, place))
+                    restorer?.invoke()
                 }
             }
             refold()

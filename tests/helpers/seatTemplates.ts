@@ -27,7 +27,7 @@ export async function seatTemplates(): Promise<{ text: string; drops: TemplateDr
     ["crewmate, every runtime, commands in its shell", appCommandLines(crew, true, drops)],
     [
       "crewmate reader, every runtime, commands through a tool",
-      appCommandLines(splitAppCommands(readers).commands, false, []),
+      appCommandLines(splitAppCommands(readers).commands, false, [], '"'),
     ],
     [
       "first mate, every runtime, commands through its command tool",

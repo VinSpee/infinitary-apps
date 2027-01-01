@@ -1,20 +1,19 @@
 /**
  * Where a standing direction was heard from the captain (INF-6987's approved
- * plan, piece P; docs/knowledge.md, "Heard from the captain"): each revision
- * records whether the captain's own words for it were heard and from where,
- * only a heard current revision is a yes, and the directions saved before
- * these marks are confirmed once, on one card (the captain's pick: "Confirm
- * today's directions once, on one card"). Each case drives the first mate's
- * own app_change with the real card stack and Crewmate tab, and reads the
- * saved direction back from Knowledge.
+ * plan, piece P; docs/knowledge.md, "Where a direction was heard"): each
+ * revision records whether the captain's own words for it were heard and from
+ * where. That is where words came from and no yes: only their click on a card
+ * showing the exact words is one (INF-23140). Each case drives the first
+ * mate's own app_change with the real card stack and Crewmate tab, and reads
+ * the saved direction back from Knowledge.
  */
 
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { ACTIONS } from "@shared/actions";
 import { CREWMATE_TAB_VIA } from "@shared/provenance";
 import Database from "better-sqlite3";
 import { describe, expect, it, vi } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import {
   bindDirections,
   fakeClockEachTest,
@@ -24,14 +23,13 @@ import {
   toolsOf,
 } from "../../../tests/helpers/firstmateHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { mergeDirectionOf, mergeQuestion } from "../decisions/mergeQuestion";
 import { KnowledgeService } from "../knowledge/knowledgeService";
 import { openInMemoryDatabase } from "../storage/db";
-import { InboxStore } from "../storage/inboxStore";
 import { keptYeses } from "../tasks/alreadyAllowed";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
 import { DIRECTION_REFUSED } from "./captainOverrides";
-import { askToConfirmDirections, DIRECTIONS_TO_CONFIRM_ONCE } from "./directionsToConfirm";
 
 fakeClockEachTest();
 
@@ -53,13 +51,6 @@ function readDirection(knowledge: KnowledgeService, id: string) {
   const read = knowledge.directions.read({ id });
   if (read.state !== "ready") throw new Error(`No direction ${id}: ${read.state}`);
   return read.direction;
-}
-
-/** The directions still waiting for the captain's confirmation, by id. */
-function unmarkedIds(knowledge: KnowledgeService): string[] {
-  const rows = knowledge.directions.unmarked();
-  if (!Array.isArray(rows)) throw new Error(`Knowledge is unavailable: ${rows.reason}`);
-  return rows.map((row) => row.id).sort();
 }
 
 function card(h: Harness, title: string, body = "<p>Shall I keep this as a rule?</p>") {
@@ -88,6 +79,7 @@ describe("where the captain's words for a direction were heard", () => {
     });
     const knowledge = h.knowledge as KnowledgeService;
     bindDirections(h.agent, knowledge);
+    const changes = vi.spyOn(knowledge.directions, "change");
     const key = h.tasks.get("t-journeys")?.key ?? "t-journeys";
     expect(
       (
@@ -144,10 +136,11 @@ describe("where the captain's words for a direction were heard", () => {
     expect(readDirection(knowledge, "journeys")).toMatchObject({
       heard: { from: "crewmate-tab", task: key },
     });
-    // Outside request #3225: a yes counts from when the captain said it, not from its save.
-    const given = knowledge.directions
-      .standing({ kind: "firstmate", origin: "agent", canCreate: false })
-      .map(({ id, heardAt }) => [id, heardAt]);
+    // Outside request #3225: each carries when the captain gave its words, not when it was saved.
+    const given = changes.mock.calls.map(([change, by]) => [
+      change.op === "add" && change.id,
+      by?.heardAt,
+    ]);
     expect(Object.fromEntries(given)).toEqual({
       squash: turnAt,
       releases: cardAt,
@@ -215,7 +208,7 @@ describe("where the captain's words for a direction were heard", () => {
     );
     expect(weekly).not.toContain(DIRECTION_REFUSED);
     // A scheduled wake carries no words of the captain's, so nothing could have been cited.
-    expect(weekly).not.toContain("Not heard:");
+    expect(weekly).not.toContain("Not confirmed:");
     const saved = readDirection(knowledge, "weekly");
     expect(saved.heard).toBeUndefined();
     expect(saved.history[0]?.heard).toBeUndefined();
@@ -236,36 +229,34 @@ describe("what a change that cites none of the turn's words is told first", () =
   // direction widened after the captain's click was saved unheard, and only
   // a list field said so, which ended the yes it already gave.
 
-  it("says first that a revision with no citation in a typed turn is not heard and ended the heard yes", async () => {
+  it("says first that a save with no citation in a typed turn is guidance, and never offers those typed words as a yes", async () => {
     const h = setup({ silent: true });
     const knowledge = h.knowledge as KnowledgeService;
     bindDirections(h.agent, knowledge);
     await h.agent.converse("From now on, squash-merge every pull request.");
-    await direction(
-      h,
-      { op: "add", id: "squash", text: "Squash-merge every pull request.", from: "turn" },
-      "The captain said it in this turn.",
-    );
     const answer = await direction(
       h,
-      { op: "revise", id: "d:squash", text: "Squash-merge every pull request and branch." },
+      { op: "add", id: "squash", text: "Squash-merge every pull request and branch." },
       "The first mate widened it.",
     );
     expect(JSON.parse(answer).notice).toBe(
-      "Not heard: this change cited no words of the captain's, though this turn carries words the captain typed. " +
-        "Revision 2 of d:squash is saved on your judgment alone, so no crewmate can use it as the captain's yes. " +
-        "It replaced revision 1, heard from words the captain typed, so the yes that revision gave has ended. " +
-        'To save it heard, revise d:squash again with the same text and from "turn".',
+      "Not confirmed: this change cited no words of the captain's, though this turn carries words the captain typed. " +
+        "Revision 1 of d:squash is guidance saved on your judgment alone: it approves nothing, and no crewmate can use it as the captain's yes. " +
+        "No click of this turn's showed these exact words. If the captain stated this rule, revise it again with from naming where, and the app's card asks for their click; what they typed alone is no yes.",
     );
-    // The change still saves on the first mate's judgment, as built.
-    expect(readDirection(knowledge, "squash")).toMatchObject({ revision: 2 });
+    expect(readDirection(knowledge, "squash")).toMatchObject({ revision: 1 });
     expect(readDirection(knowledge, "squash").heard).toBeUndefined();
+    // Retiring guidance on judgment alone is said too.
+    const retired = await direction(h, { op: "retire", id: "d:squash" }, "No longer needed.");
+    expect(JSON.parse(retired).notice).toContain(
+      "d:squash, guidance the captain never confirmed, is retired on your judgment alone; say so in your answer if they did not ask for it.",
+    );
   });
 
   // INF-13678's approved call plan: the actions that need the captain's own
   // typed words stay on cards on a call; docs/knowledge.md says `turn` is
   // for words the captain typed this turn.
-  it("refuses turn for words spoken on a call, and offers no turn citation when it saves unheard", async () => {
+  it("refuses turn for words spoken on a call, and offers no citation as a yes when it saves", async () => {
     const h = setup({ silent: true });
     const knowledge = h.knowledge as KnowledgeService;
     bindDirections(h.agent, knowledge);
@@ -277,7 +268,7 @@ describe("what a change that cites none of the turn's words is told first", () =
         "The captain said it on the call.",
       ),
     ).toContain(
-      `${DIRECTION_REFUSED} This turn's words were spoken on a call, not typed: save the change on your own judgment by leaving from out, or ask the captain on a card and cite that card's id.`,
+      `${DIRECTION_REFUSED} This turn's words were spoken on a call, not typed: save the change as guidance by leaving from out, or ask the captain on a card that shows the exact words and cite that card's id.`,
     );
     expect(knowledge.directions.read({ id: "squash" })).toEqual({ state: "missing" });
     const answer = await direction(
@@ -286,30 +277,34 @@ describe("what a change that cites none of the turn's words is told first", () =
       "The captain said it on the call.",
     );
     expect(JSON.parse(answer).notice).toBe(
-      "Not heard: this change cited no words of the captain's, though this turn carries words the captain spoke on a call. " +
-        "Revision 1 of d:squash is saved on your judgment alone, so no crewmate can use it as the captain's yes. " +
-        "None of this turn's words or clicks would pass as its citation.",
+      "Not confirmed: this change cited no words of the captain's, though this turn carries words the captain spoke on a call. " +
+        "Revision 1 of d:squash is guidance saved on your judgment alone: it approves nothing, and no crewmate can use it as the captain's yes. " +
+        "No click of this turn's showed these exact words. If the captain stated this rule, revise it again with from naming where, and the app's card asks for their click; what they typed alone is no yes.",
     );
     expect(readDirection(knowledge, "squash").heard).toBeUndefined();
   });
 
-  it("names the clicked card as the citation that passes, and that citation hears it", async () => {
-    const h = setup({ silent: true });
+  it("names the clicked card as the citation that confirms when it showed these words, and that citation does", async () => {
+    const h = setup({ silent: true, crewKnowledge: true });
     const knowledge = h.knowledge as KnowledgeService;
     bindDirections(h.agent, knowledge);
-    const runners = card(h, "Allow hosted runners too?");
+    const text = "Run checks on self-hosted and hosted runners without asking.";
+    const runners = card(
+      h,
+      "Allow hosted runners too?",
+      `<figure data-inf-wording data-inf-reach="first-mate" data-inf-accept="keep"><blockquote data-inf-after>${text}</blockquote></figure>`,
+    );
     h.supervisor.cardActions.act(runners, "keep", "chrome");
     await tick();
-    const text = "Run checks on self-hosted and hosted runners without asking.";
     const answer = await direction(
       h,
       { op: "add", id: "runners", scope: "captain", text },
       "The captain chose Keep it.",
     );
     expect(JSON.parse(answer).notice).toBe(
-      `Not heard: this change cited no words of the captain's, though this turn carries the captain's click on card "Allow hosted runners too?". ` +
-        "Revision 1 of d:runners is saved on your judgment alone, so no crewmate can use it as the captain's yes. " +
-        `To save it heard, revise d:runners again with the same text and from "${runners}".`,
+      `Not confirmed: this change cited no words of the captain's, though this turn carries the captain's click on card "Allow hosted runners too?". ` +
+        "Revision 1 of d:runners is guidance saved on your judgment alone: it approves nothing, and no crewmate can use it as the captain's yes. " +
+        `Their click on card "${runners}" showed these exact words: revise d:runners again with the same text and from "${runners}" to make them their yes.`,
     );
     expect(
       await direction(
@@ -317,10 +312,54 @@ describe("what a change that cites none of the turn's words is told first", () =
         { op: "revise", id: "d:runners", text, from: runners },
         "The captain chose Keep it.",
       ),
-    ).not.toContain("Not heard:");
+    ).not.toContain("Not confirmed:");
     expect(readDirection(knowledge, "runners")).toMatchObject({
       revision: 2,
       heard: { from: "card", card: runners },
+      confirmed: { from: "card", card: runners },
+    });
+  });
+});
+
+describe("a cited click changes a confirmed direction only as its card showed", () => {
+  // The person's choice "Changes to a direction you confirmed: its words, reach or end".
+  it("asks on the app's card when the change also drops the task the direction ends with", async () => {
+    const h = setup({
+      silent: true,
+      crewKnowledge: true,
+      seedTasks: [{ id: "t-ship", title: "Ship the check", status: "idle" }],
+    });
+    const knowledge = h.knowledge as KnowledgeService;
+    bindDirections(h.agent, knowledge);
+    const old = "Run the staging check before a merge.";
+    const text = "Run the staging and docs checks before a merge.";
+    knowledge.directions.change(
+      {
+        op: "add",
+        id: "staging",
+        text: old,
+        until: { task: "t-ship", key: "t-ship" },
+        reason: "Kept on a card.",
+      },
+      CONFIRMED,
+    );
+    const widen = card(
+      h,
+      "Add the docs check?",
+      `<figure data-inf-wording data-inf-reach="first-mate" data-inf-accept="keep"><blockquote data-inf-before>${old}</blockquote><blockquote data-inf-after>${text}</blockquote></figure>`,
+    );
+    h.supervisor.cardActions.act(widen, "keep", "chrome");
+    await tick();
+    await direction(
+      h,
+      { op: "revise", id: "d:staging", text, until: null, from: widen },
+      "The captain chose Keep it.",
+    );
+    expect(readDirection(knowledge, "staging")).toMatchObject({
+      revision: 1,
+      text: old,
+      until: { taskId: "t-ship" },
+      waiting: { kind: "change", text },
     });
   });
 });
@@ -407,10 +446,10 @@ describe("a Keep click on a correction offer hears only its own reach", () => {
   });
 });
 
-describe("only a heard current revision is a yes", () => {
+describe("only a confirmed current revision is a yes", () => {
   const HARBOR = { id: "repo-harbor", name: "harbor", path: "/projects/harbor" };
 
-  it("hears a later revision only from its own citation, and lists only heard ones as kept yeses", () => {
+  it("hears a later revision only from its own citation, and lists only confirmed ones as kept yeses and as directions a merge may rest on", () => {
     const knowledge = new KnowledgeService({
       projects: { get: (id) => (id === HARBOR.id ? HARBOR : undefined), list: () => [HARBOR] },
     });
@@ -420,29 +459,30 @@ describe("only a heard current revision is a yes", () => {
     if (!record) throw new Error("No task.");
     const yeses = () =>
       keptYeses(tasks, record, undefined, knowledge.directions).map((y) => y.card);
-    knowledge.directions.change({
-      op: "add",
-      id: "staging",
-      scope: HARBOR.id,
-      text: "Run the staging check without asking.",
-      reason: "The captain said so.",
-      heard: { from: "turn" },
-    });
-    knowledge.directions.change({
-      op: "add",
-      id: "own-judgment",
-      scope: HARBOR.id,
-      text: "Run the slow check without asking.",
-      reason: "The first mate's reading of an earlier choice.",
-    });
+    /** The directions the merge question offers as permitting a merge. */
+    const merges = () =>
+      Object.keys(
+        mergeQuestion(knowledge.directions.applying(HARBOR.id).map(mergeDirectionOf)).criteria,
+      ).filter((choice) => choice.startsWith("merge:"));
+    const add = (id: string, text: string, by = {}) =>
+      knowledge.directions.change(
+        { op: "add", id, scope: HARBOR.id, text, reason: "Kept.", heard: { from: "turn" } },
+        by,
+      );
+    add("staging", "Run the staging check without asking.", CONFIRMED);
+    add("typed-only", "Run the slow check without asking.");
     expect(yeses()).toEqual(["d:staging"]);
-    knowledge.directions.change({
-      op: "revise",
-      id: "d:staging",
-      expectedRevision: 1,
-      text: "Run the staging and slow checks without asking.",
-      reason: "The first mate widened it on its own judgment.",
-    });
+    expect(merges()).toEqual(["merge:d:staging"]);
+    knowledge.directions.change(
+      {
+        op: "revise",
+        id: "d:staging",
+        expectedRevision: 1,
+        text: "Run the staging and slow checks without asking.",
+        reason: "The captain widened it on the app's card.",
+      },
+      CONFIRMED,
+    );
     const staging = knowledge.directions.read({ id: "staging" });
     expect(staging.state === "ready" && staging.direction.heard).toBeUndefined();
     expect(
@@ -452,11 +492,14 @@ describe("only a heard current revision is a yes", () => {
       { revision: 2, heard: undefined },
       { revision: 1, heard: { from: "turn" } },
     ]);
+    expect(yeses()).toEqual(["d:staging"]);
+    knowledge.directions.change({ op: "pause", id: "d:staging", reason: "Stop it for now." });
     expect(yeses()).toEqual([]);
+    expect(merges()).toEqual([]);
   });
 
-  // Outside request #3225: words given before a question are no answer to it, however late they were saved.
-  it("counts a yes from when its words were given, and one saved before that was kept from its save", () => {
+  // Outside request #3225: a yes given before a question is no answer to it, however late it was saved.
+  it("counts a yes from the click that gave it, also where the time of its words was not kept", () => {
     const dir = scratchDir("infinitary-words-time-");
     const open = () =>
       new KnowledgeService({
@@ -471,20 +514,44 @@ describe("only a heard current revision is a yes", () => {
     vi.advanceTimersByTime(60_000);
     const savedAt = Date.now();
     const knowledge = open();
+    const clicked = {
+      from: "card",
+      card: "card-staging",
+      title: "Keep the staging rule?",
+    } as const;
     knowledge.directions.change(
       {
         op: "add",
         id: "staging",
         scope: HARBOR.id,
         text: "Run the staging check without asking.",
+        reason: "The captain chose Keep.",
+        heard: clicked,
+      },
+      { confirm: clicked, clickedAt: saidAt, heardAt: saidAt },
+    );
+    const yes = (service: KnowledgeService, card = "d:staging") =>
+      keptYeses(tasks, record, undefined, service.directions).find((each) => each.card === card);
+    expect(yes(knowledge)).toMatchObject({ at: savedAt, heardAt: saidAt });
+    // Words typed earlier are the captain's yes only from their click on the app's card.
+    knowledge.directions.change(
+      {
+        op: "add",
+        id: "smoke",
+        scope: HARBOR.id,
+        text: "Run the smoke check without asking.",
         reason: "The captain said so.",
         heard: { from: "turn" },
       },
-      saidAt,
+      { heardAt: saidAt, ask: "app-directions-turn" },
     );
-    const yes = (service: KnowledgeService) =>
-      keptYeses(tasks, record, undefined, service.directions)[0];
-    expect(yes(knowledge)).toMatchObject({ at: savedAt, heardAt: saidAt });
+    vi.advanceTimersByTime(60_000);
+    const pressedAt = Date.now();
+    knowledge.directions.change(
+      { op: "confirm", directions: [{ id: "smoke", revision: 1 }] },
+      { confirm: { from: "card", card: "app-directions-turn" } },
+    );
+    expect(yes(knowledge, "d:smoke")).toMatchObject({ at: savedAt, heardAt: pressedAt });
     knowledge.close();
     // The collection as a build before the words' time left it.
     const older = new Database(join(dir, "knowledge.db"));
@@ -493,161 +560,12 @@ describe("only a heard current revision is a yes", () => {
     );
     older.close();
     const reopened = open();
-    expect(yes(reopened)).toMatchObject({ at: savedAt, heardAt: savedAt });
+    expect(yes(reopened)).toMatchObject({ at: savedAt, heardAt: saidAt });
     reopened.close();
   });
 });
 
-describe("confirming the directions saved before heard marks", () => {
-  /**
-   * A home whose directions an earlier build saved: its knowledge
-   * collection is at schema 4, before `direction_heard`, so the update
-   * opens them with no mark.
-   */
-  function olderHome(texts: Record<string, string>): KnowledgeService {
-    const dir = join(scratchDir("infinitary-heard-"), "knowledge");
-    mkdirSync(dir, { recursive: true });
-    const projects = { get: () => undefined, list: () => [] };
-    const earlier = new KnowledgeService({ dir, projects });
-    for (const [id, text] of Object.entries(texts))
-      earlier.directions.change({ op: "add", id, scope: "captain", text, reason: "Kept." });
-    earlier.close();
-    const db = new Database(join(dir, "knowledge.db"));
-    db.exec("DROP TABLE direction_heard; DELETE FROM schema_migrations WHERE version IN (5, 7);");
-    db.close();
-    return new KnowledgeService({ dir, projects });
-  }
-
-  it("asks once, ever, and hears each ticked direction from that card", async () => {
-    const knowledge = olderHome({
-      mornings: "Plan reviews for the morning.",
-      squash: "Squash-merge every pull request.",
-      quiet: "Never post to the team channel.",
-    });
-    expect(unmarkedIds(knowledge)).toEqual(["mornings", "quiet", "squash"]);
-    const h = setup({ silent: true, knowledge: false });
-    bindDirections(h.agent, knowledge);
-    askToConfirmDirections({
-      knowledge,
-      inbox: new InboxStore(h.db),
-      notify: (wake) => h.agent.notifyOp(wake, "agent"),
-    });
-    await tick();
-    expect(h.session.prompts).toHaveLength(1);
-    for (const id of ["d:mornings", "d:squash", "d:quiet"])
-      expect(h.session.prompts[0]).toContain(id);
-    expect(h.session.prompts[0]).toContain("Raise one card now listing each");
-    // The next start finds the ask already made.
-    const again = vi.fn();
-    askToConfirmDirections({ knowledge, inbox: new InboxStore(h.db), notify: again });
-    expect(again).not.toHaveBeenCalled();
-    h.session.emitTurnEnd("Asked.");
-    h.session.resolveNextPrompt();
-    await tick();
-
-    const box = (id: string) =>
-      `<label><input type="checkbox" name="directions" value="d:${id}"> ${id}</label>`;
-    const confirm = h.supervisor.addFirstmateCard({
-      title: "Which of these directions are yours?",
-      body: `<fieldset><legend>Directions</legend>${["mornings", "squash", "quiet"].map(box).join("")}</fieldset>`,
-      actions: [{ id: "confirm", label: "Confirm the ticked ones", default: true }],
-    });
-    h.supervisor.cardActions.act(confirm, "confirm", "chrome", {
-      answers: [
-        {
-          name: "directions",
-          values: ["d:mornings", "d:squash"],
-          labels: ["mornings", "squash"],
-          changed: true,
-        },
-      ],
-    });
-    await tick();
-    const confirmFrom = (id: string, text: string) =>
-      direction(
-        h,
-        { op: "revise", id: `d:${id}`, expectedRevision: 1, text, from: confirm },
-        "The captain ticked it on the confirm card.",
-      );
-    await confirmFrom("mornings", "Plan reviews for the morning.");
-    await confirmFrom("squash", "Squash-merge every pull request.");
-    expect(await confirmFrom("quiet", "Never post to the team channel.")).toContain(
-      `${DIRECTION_REFUSED} The captain's click on card "Which of these directions are yours?" named d:mornings, d:squash, not d:quiet; it heard only those.`,
-    );
-    // The click turn's only words are its button's label, so citing this
-    // turn cannot hear a direction the click left unticked.
-    expect(
-      await direction(
-        h,
-        {
-          op: "revise",
-          id: "d:quiet",
-          expectedRevision: 1,
-          text: "Never post to the team channel.",
-          from: "turn",
-        },
-        "The captain clicked Confirm the ticked ones.",
-      ),
-    ).toContain(
-      `${DIRECTION_REFUSED} This turn carries the captain's choice on a card, not words they typed: cite that card's id as from`,
-    );
-    for (const id of ["mornings", "squash"])
-      expect(readDirection(knowledge, id)).toMatchObject({
-        revision: 2,
-        heard: { from: "card", card: confirm },
-      });
-    expect(readDirection(knowledge, "quiet")).toMatchObject({ revision: 1 });
-    expect(unmarkedIds(knowledge)).toEqual(["quiet"]);
-    h.session.emitTurnEnd("Confirmed two.");
-    h.session.resolveNextPrompt();
-    await tick();
-
-    // A click that ticks none hears none of the directions it offered.
-    const none = h.supervisor.addFirstmateCard({
-      title: "Is this one yours?",
-      body: `<fieldset><legend>Directions</legend>${box("quiet")}</fieldset>`,
-      actions: [{ id: "confirm", label: "Confirm the ticked ones", default: true }],
-    });
-    h.supervisor.cardActions.act(none, "confirm", "chrome", {
-      answers: [{ name: "directions", values: [], changed: false }],
-    });
-    await tick();
-    expect(
-      await direction(
-        h,
-        {
-          op: "revise",
-          id: "d:quiet",
-          expectedRevision: 1,
-          text: "Never post to the team channel.",
-          from: none,
-        },
-        "The captain clicked without ticking it.",
-      ),
-    ).toContain(
-      `${DIRECTION_REFUSED} The captain's click on card "Is this one yours?" ticked no direction, so it heard none.`,
-    );
-    expect(readDirection(knowledge, "quiet")).toMatchObject({ revision: 1 });
-  });
-
-  it("asks nothing on a home whose directions all carry marks, and records the ask as made", () => {
-    const knowledge = new KnowledgeService({
-      projects: { get: () => undefined, list: () => [] },
-    });
-    knowledge.directions.change({
-      op: "add",
-      id: "mornings",
-      scope: "captain",
-      text: "Plan reviews for the morning.",
-      reason: "The first mate's own judgment, saved by this build.",
-    });
-    const inbox = new InboxStore(openInMemoryDatabase());
-    const notify = vi.fn();
-    askToConfirmDirections({ knowledge, inbox, notify });
-    expect(notify).not.toHaveBeenCalled();
-    expect(inbox.woken("", DIRECTIONS_TO_CONFIRM_ONCE)).toBe(true);
-  });
-
+describe("what a direction change answers", () => {
   it("refuses a mirrored heard field by naming from and all four citations, and saves nothing", async () => {
     // Intent: issue #612 / INF-9628 gap (a) - passing the read-side `heard`
     // field must point the first mate at `from` and its four citations.
@@ -679,10 +597,10 @@ describe("confirming the directions saved before heard marks", () => {
     expect(knowledge.directions.read({ id: "quiet-builds" })).toEqual({ state: "missing" });
   });
 
-  it("answers uncited saves and revisions in words, and names heard changes in Activity lines", async () => {
-    // Intent: issue #612 / INF-9628 gaps (b) and (d) - uncited saves/revisions
-    // state in words that they are not heard and pass no hold (and when they
-    // dropped heard), and Activity lines surface heard status and changes.
+  it("says in words what each change approves and which card asks", async () => {
+    // Intent: issue #612 / INF-9628 gap (b) - a save that is no yes states in
+    // words that it passes no hold; INF-23140 - a cited one names the app's
+    // card that asks, and a change to a confirmed one saves nothing.
     const h = setup({ silent: true });
     const knowledge = h.knowledge as KnowledgeService;
     bindDirections(h.agent, knowledge);
@@ -692,75 +610,74 @@ describe("confirming the directions saved before heard marks", () => {
     await tick();
 
     const rule = "Run checks before merge.";
-    const quoted = `${rule} Quote: "Yes, run checks before merge."`;
+    const answerTo = async (value: Record<string, unknown>) =>
+      JSON.parse(await direction(h, value, "Saving the checks rule.")).answer;
 
-    // Uncited add: answer says not heard / passes no hold, Activity says not heard.
-    const uncitedAdd = JSON.parse(
-      await direction(h, { op: "add", id: "checks", text: rule }, "Judgment alone."),
-    );
-    expect(uncitedAdd.answer).toMatchObject({ id: "d:checks", revision: 1, heard: false });
-    expect(uncitedAdd.answer.note).toMatch(/not heard from the captain/i);
-    expect(uncitedAdd.answer.note).toMatch(/passes no hold/i);
-    expect(ACTIONS.direction.done({ op: "add", text: rule, heard: false })).toBe(
-      `saved the standing direction "${rule}" (not heard from you)`,
-    );
-
-    // Cited revise of unheard revision: Activity says now heard, answer has no unheard note.
-    const citedRevise = JSON.parse(
-      await direction(
-        h,
-        { op: "revise", id: "d:checks", expectedRevision: 1, text: rule, from: replied },
-        "Cited the captain's card reply.",
-      ),
-    );
-    expect(citedRevise.answer).toMatchObject({
+    expect(await answerTo({ op: "add", id: "checks", text: rule })).toEqual({
+      id: "d:checks",
+      revision: 1,
+      confirmed: false,
+      note: "Saved as guidance, which approves nothing and passes no hold, and no card asks the captain about it. When they asked for this rule, revise it with the same text citing from.",
+    });
+    const cited = await answerTo({ op: "revise", id: "d:checks", text: rule, from: replied });
+    const { card: ask } = readDirection(knowledge, "checks").waiting ?? {};
+    expect(cited).toEqual({
       id: "d:checks",
       revision: 2,
-      heard: { from: "card", card: replied },
+      confirmed: false,
+      waiting: "confirm",
+      note: `Saved as guidance, which approves nothing and passes no hold. The app's card ${ask} asks the captain to confirm its exact words. Write no card for it.`,
     });
-    expect(citedRevise.answer.note).toBeUndefined();
-    expect(ACTIONS.direction.done({ op: "revise", text: rule, wasHeard: false, heard: true })).toBe(
-      `revised the standing direction "${rule}" (now heard from you)`,
-    );
 
-    // Uncited revise of a heard revision: answer says it dropped heard and passes no hold;
-    // Activity says no longer heard.
-    const droppedRevise = JSON.parse(
-      await direction(
-        h,
-        { op: "revise", id: "d:checks", expectedRevision: 2, text: quoted },
-        "Added a supporting quote without citing.",
-      ),
+    knowledge.directions.change(
+      { op: "confirm", directions: [{ id: "checks", revision: 2 }] },
+      CONFIRMED,
     );
-    expect(droppedRevise.answer).toMatchObject({ id: "d:checks", revision: 3, heard: false });
-    expect(droppedRevise.answer.note).toMatch(/dropped heard/i);
-    expect(droppedRevise.answer.note).toMatch(/passes no hold/i);
-    expect(
-      ACTIONS.direction.done({ op: "revise", text: quoted, wasHeard: true, heard: false }),
-    ).toBe(`revised the standing direction "${quoted}" (no longer heard from you)`);
+    const widened = `${rule} Skip them for docs.`;
+    const waits = await answerTo({ op: "revise", id: "d:checks", text: widened });
+    expect(waits).toMatchObject({ revision: 2, confirmed: true, waiting: "change" });
+    expect(waits.note).toContain(
+      "Nothing was saved: the captain confirmed d:checks, so this waits for their click.",
+    );
+    expect(readDirection(knowledge, "checks")).toMatchObject({ revision: 2, text: rule });
 
-    // Uncited revise of an already-unheard revision: answer says not heard / passes no hold
-    // without claiming it dropped heard; Activity says not heard.
-    const stillUnheard = JSON.parse(
-      await direction(
-        h,
-        { op: "revise", id: "d:checks", expectedRevision: 3, text: `${quoted} (v2)` },
-        "Small rewording without citing.",
-      ),
-    );
-    expect(stillUnheard.answer.note).toMatch(/not heard from the captain/i);
-    expect(stillUnheard.answer.note).toMatch(/passes no hold/i);
-    expect(stillUnheard.answer.note).not.toMatch(/dropped heard/i);
-    expect(
-      ACTIONS.direction.done({ op: "revise", text: rule, wasHeard: false, heard: false }),
-    ).toBe(`revised the standing direction "${rule}" (not heard from you)`);
+    const paused = await answerTo({ op: "pause", id: "d:checks" });
+    expect(paused).toMatchObject({ revision: 2, confirmed: "paused" });
+    expect(paused.note).toContain("it is no yes and passes no hold until the captain clicks");
+  });
 
-    // Cited add and cited revise of a heard revision stay plain.
-    expect(ACTIONS.direction.done({ op: "add", text: rule, heard: true })).toBe(
-      `saved the standing direction "${rule}"`,
+  // INF-23140: Activity shows a change's old and new words and whether the
+  // person confirmed it, or that it waits for their click.
+  it("words each Activity line with the old and new words and what stands", () => {
+    const text = "Run every check before a merge.";
+    const from = "Run checks before merge.";
+    const line = (value: Record<string, unknown>) => ACTIONS.direction.done(value);
+    expect(line({ op: "add", text })).toBe(
+      `Saved a standing direction as guidance, which approves nothing: “${text}”`,
     );
-    expect(ACTIONS.direction.done({ op: "revise", text: rule, wasHeard: true, heard: true })).toBe(
-      `revised the standing direction "${rule}"`,
+    expect(line({ op: "add", text, confirmed: true })).toBe(
+      `Saved a standing direction you confirmed: “${text}”`,
+    );
+    expect(line({ op: "revise", text, from, waits: true })).toBe(
+      `Asked you to change a standing direction from “${from}” to “${text}”. The old words stay in force until you click`,
+    );
+    expect(line({ op: "revise", text, from: text, waits: true, paused: true })).toBe(
+      `Paused a standing direction and asked you to change where or how long it applies: “${text}”`,
+    );
+    expect(line({ op: "revise", text, from, confirmed: true })).toBe(
+      `Changed a standing direction as you confirmed, from “${from}” to “${text}”`,
+    );
+    expect(line({ op: "revise", text, from: text, moved: true })).toBe(
+      `Changed where or how long a standing direction you have not confirmed applies: “${text}”`,
+    );
+    expect(line({ op: "revise", text, from: text, moved: false })).toBe(
+      `Saved a standing direction as guidance, which approves nothing: “${text}”`,
+    );
+    expect(line({ op: "retire", text, waits: true })).toBe(
+      `Asked you to retire a standing direction, which stays in force until you click: “${text}”`,
+    );
+    expect(line({ op: "retire", text, wasConfirmed: true })).toBe(
+      `Retired a standing direction you had confirmed: “${text}”`,
     );
   });
 });

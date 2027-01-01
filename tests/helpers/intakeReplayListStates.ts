@@ -48,3 +48,10 @@ export const firstListRun = (text: string, lines = "") => {
 export const BATCH_30 = "For the first mate: read 173, 340";
 export const SWEEP_30 =
   "For the first mate: drop INF-3, replaced by INF-1\nFor the first mate: round for INF-5";
+
+export const LEFT_COUNTS = "Listed 1 (1 with no crew reply) in 1 batches; 3 still with GitHub.";
+export const LEFT_LINE =
+  "GitHub's intake left 2 issues with no reply or label for over 6 hours: #660, #661.";
+
+/** A list that names the issues GitHub's side left, then its one batch. */
+export const LEFT_LIST_PASS = listRun(LEFT_COUNTS, `${LEFT_LINE}\nFor the first mate: read 664`);

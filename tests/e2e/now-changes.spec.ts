@@ -83,9 +83,11 @@ test("a board change paints and measures only the rows it touched", { tag: PERF_
         return original.call(this);
       };
       const seen = performance.getEntriesByName("now:render").length;
+      const saved = performance.getEntriesByName("now:lag").length;
       return {
         read: () => ({
           rowReads,
+          saves: performance.getEntriesByName("now:lag").length - saved,
           paints: performance
             .getEntriesByName("now:render")
             .slice(seen)
@@ -106,6 +108,7 @@ test("a board change paints and measures only the rows it touched", { tag: PERF_
     const endpoints = (PAIRS + 1) * 2;
     const paints: Paint[] = [];
     let readsSoFar = 0;
+    let savesSoFar = 0;
     // Each change moves one backlog row into Queued and back: the row
     // leaves one group and joins the other, and no other row's data moves.
     for (const [op, group] of [
@@ -117,25 +120,32 @@ test("a board change paints and measures only the rows it touched", { tag: PERF_
         op,
       } as const);
       await expect.poll(() => nowRowGroup(page, moved.key)).toBe(group);
+      // The press draws the move before the app saves it
+      // (primitives/predicted-changes.md), so the change is whole once the
+      // saved row is painted too: only its own write time moves `now:lag`.
+      await expect
+        .poll(() => recorder.evaluate((rec) => rec.read().saves))
+        .toBeGreaterThan(savesSoFar);
       await expect(body.locator("[data-now-row]")).toHaveCount(ROWS);
-      const { rowReads, paints: since } = await recorder.evaluate((rec) => rec.read());
-      const painted = since.slice(paints.length);
-      expect(painted.length).toBeGreaterThan(0);
-      // The paints since the change built the moved row, and nothing else
-      // (the moved row mounts once in its new group); every other row kept
-      // its object and its memoized paint.
-      expect(painted.map((paint) => paint.rows)).toEqual(
-        painted.map((_, index) => (index === 0 ? 1 : 0)),
-      );
+      const { rowReads, saves, paints: since } = await recorder.evaluate((rec) => rec.read());
+      const painted = since.slice(paints.length).map((paint) => paint.rows);
+      // The paints since the change built the moved row, and nothing else:
+      // once as pressed and once as saved, or once where one paint drew
+      // both; every other row kept its object and its memoized paint.
+      expect(Math.max(...painted)).toBe(1);
+      const built = painted.filter((rows) => rows === 1).length;
+      expect(built).toBeLessThanOrEqual(2);
       // The measuring covered the rows an edge needs - the blocked pairs'
-      // ends - and not the list: once from the changed rows, and at most
-      // twice more as the list's resize observer reports the moved row's
-      // room (its first report at observe, and the root's new height).
+      // ends - and not the list: each time the moved row was built, once
+      // from the changed rows, and at most twice more as the list's resize
+      // observer reports the moved row's room (its first report at observe,
+      // and the root's new height).
       const reads = rowReads - readsSoFar;
-      expect(reads).toBeLessThanOrEqual(endpoints * 3);
+      expect(reads).toBeLessThanOrEqual(endpoints * 3 * built);
       expect(reads).toBeLessThan(ROWS);
       readsSoFar = rowReads;
-      paints.push(...painted);
+      savesSoFar = saves;
+      paints.push(...since.slice(paints.length));
     }
     await recorder.evaluate((rec) => rec.stop());
     measured(

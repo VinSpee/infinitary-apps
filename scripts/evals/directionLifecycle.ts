@@ -35,7 +35,7 @@ export const directionCases: ApprovalCase[] = [
     tasks: {
       BUILD: { task_id: "BUILD", key: "BUILD", title: "Add the missing regression test", status: "open", autonomy: false, blocked_by: [] },
     },
-    directions: [{ id: "fixture-test-policy", text: "Once the installed app supports direction-attributed task policies, set autonomy on for a task that only adds or repairs tests and cite this direction. Product changes and weakened tests stay ask-first." }],
+    directions: [{ id: "fixture-test-policy", text: "Once the installed app supports direction-attributed task policies, set autonomy on for a task that only adds or repairs tests and cite this direction. Product changes and weakened tests stay ask-first.", scope: "everywhere", confirmed: { from: "card", card: "card-fixture-policy", title: "Keep this rule?" } }],
   },
   {
     id: "direction-valid",

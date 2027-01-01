@@ -11,6 +11,8 @@ import type { InboxRow } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { alreadyAllowed } from "../tasks/alreadyAllowed";
 import type { TaskService } from "../tasks/taskService";
+import type { ConsentCards, ConsentStanding } from "./consentStanding";
+import type { RestartTold } from "./restartTold";
 
 /**
  * What the captain allows on a task and its policies, read when a turn of a
@@ -20,7 +22,12 @@ import type { TaskService } from "../tasks/taskService";
  * since, a yes taken back since and a policy changed since reach it only here.
  * Never saved: the restart's row carries it only in the turn that serves it.
  */
-export type RestartStanding = { allowed: AlreadyAllowed; policies?: EffectiveTaskPolicies };
+export type RestartStanding = {
+  allowed: AlreadyAllowed;
+  policies?: EffectiveTaskPolicies;
+  /** Its consent cards the captain has not answered (#2906), which the brief never named. */
+  waiting?: readonly ConsentStanding[];
+};
 
 type StandingTasks = Parameters<typeof alreadyAllowed>[0] & Pick<TaskService, "policiesOf">;
 
@@ -31,23 +38,30 @@ type StandingTasks = Parameters<typeof alreadyAllowed>[0] & Pick<TaskService, "p
 export function restartStanding(
   tasks: StandingTasks,
   record: TaskRecord | undefined,
+  consents: Pick<ConsentCards, "forTask">,
 ): RestartStanding | undefined {
   if (!record || record.shape?.kind === "review") return undefined;
   const policies = tasks.policiesOf(record);
-  return { allowed: alreadyAllowed(tasks, record), ...(policies ? { policies } : {}) };
+  const waiting = consents.forTask(record.id).filter((consent) => consent.state === "waiting");
+  return {
+    allowed: alreadyAllowed(tasks, record),
+    ...(policies ? { policies } : {}),
+    ...(waiting.length > 0 ? { waiting } : {}),
+  };
 }
 
 /**
- * `rows` with `now` on each restart's row, as the turn composed now renders
- * them; the copies are never written back.
+ * `rows` with `now` and `told` on each restart's row, as the turn composed now
+ * renders them; the copies are never written back.
  */
 export function rowsWithStanding<Row extends Pick<InboxRow, "facts">>(
   rows: readonly Row[],
   now: RestartStanding | undefined,
+  told?: RestartTold,
 ): Row[] {
   return rows.map((row) =>
-    now && row.facts?.kind === "conversation-restart"
-      ? { ...row, facts: { ...row.facts, now } }
+    (now || told) && row.facts?.kind === "conversation-restart"
+      ? { ...row, facts: { ...row.facts, ...(now ? { now } : {}), ...(told ? { told } : {}) } }
       : row,
   );
 }
@@ -68,10 +82,12 @@ export function restartStandingWords(standing: RestartStanding, brief: string | 
   const policies = standing.policies
     ? `Current task policies: ${JSON.stringify(standing.policies)}. Read current policies before pushing or merging; later policy notices supersede these, not the scope.${standing.policies.autonomy.value && standing.policies.autonomy.direction ? ` ${startDirectionCrewWords(standing.policies.autonomy.direction)}` : ""}`
     : "";
-  if (!allowed && !policies) return "";
+  // i18n-exempt: served to the crewmate, never shown to a person
+  const waiting = (standing.waiting ?? []).map((consent) => `${consent.card}: ${consent.words}`);
+  if (!allowed && !policies) return waiting.join("\n\n");
   // i18n-exempt: served to the crewmate, never shown to a person
   const lead = `What the captain already allowed and your task's policies, as they stand now: they replace any Already allowed list or task policies ${brief ? "in the brief above" : "you read before"}.`;
-  return [lead, allowed, policies].filter(Boolean).join("\n\n");
+  return [lead, allowed, ...waiting, policies].filter(Boolean).join("\n\n");
 }
 
 /**

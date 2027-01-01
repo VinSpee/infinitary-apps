@@ -2,18 +2,18 @@
  * INF-2394: fixture ownership follows the product reader.
  * @journey-area src/core/forge/providers/github/
  */
-import { execFileSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
-import { presentationBodyLimit, presentationCommentLimit } from "../../src/core/forge/presentation";
+import { presentationBodyLimit } from "../../src/core/forge/presentation";
 import { fileAnswer } from "./githubStubFiles";
+import { stubIssues, tooLong } from "./githubStubIssues";
 import { appLimits } from "./githubStubLimits";
-import { runningRuns } from "./githubStubRuns";
+import { stubRuns } from "./githubStubRuns";
+import { STUB_LOGIN, STUB_NAME, STUB_USER_ID, stubSignIns } from "./githubStubSignIn";
 import {
   type GitHubStub,
+  newestReviewsOf,
   STUB_REVIEW_REFUSAL,
   type StubAccount,
   type StubAsyncMerge,
@@ -54,6 +54,22 @@ import {
  * failing checks is a refusal case its spec names, never a happy path.
  */
 
+// Specs import these from here, never from their owners: a changed product file selects a
+// journey only through a stand-in the spec imports directly (`@journey-area`, above).
+export { STUB_OPEN_ISSUE } from "./githubStubIssues";
+export { hostRepo, seedRepo } from "./githubStubRepo";
+export { STUB_JOB_FAILURE_LINE } from "./githubStubRuns";
+export {
+  GITHUB_STUB_KEY,
+  STUB_LOGIN,
+  STUB_NAME,
+  STUB_USER_CODE,
+  STUB_USER_ID,
+  seedGitHubSignIn,
+  seedShortLivedGitHubSignIn,
+  stubRefreshToken,
+  stubRenewedToken,
+} from "./githubStubSignIn";
 export type {
   GitHubStub,
   StubAccount,
@@ -66,25 +82,11 @@ export type {
 };
 export { STUB_REVIEW_REFUSAL };
 
-export const GITHUB_STUB_KEY = "gho_e2e_sign_in";
-export const STUB_USER_CODE = "WDJB-MJHT";
-export const STUB_LOGIN = "octo";
-/** The stand-in account's permanent number, which GitHub answers beside its login. */
-export const STUB_USER_ID = 583231;
-/** The stand-in account's display name, which GitHub answers beside its login. */
-export const STUB_NAME = "Octo Example";
-/** The one open issue every stand-in project holds, which a reader's Build row names. */
-export const STUB_OPEN_ISSUE = 14;
 /** The notification `/notifications` answers with, and the pull request on a listing's second page. */
 export const STUB_NOTIFICATION_TITLE = "Release 0.4.0 is out";
 export const STUB_SECOND_PAGE_TITLE = "Second page";
 /** What the REST API answers, with its 401, a call whose sign-in it does not take. */
 export const STUB_BAD_CREDENTIALS = "Bad credentials";
-/** The line of the failed job's log that says why it failed. */
-export const STUB_JOB_FAILURE_LINE = "Missing measurement input";
-/** The Nth refresh token a short-lived sign-in is handed, and the Nth access token a renewal answers. */
-export const stubRefreshToken = (n: number) => `ghr_e2e_refresh_${n}`;
-export const stubRenewedToken = (n: number) => `gho_e2e_renewed_${n}`;
 
 export async function startGitHubStub(
   options: {
@@ -94,30 +96,11 @@ export async function startGitHubStub(
 ): Promise<GitHubStub> {
   const webHost = options.host ?? "github.com";
   const log: string[] = [];
+  const branchesAsked: string[] = [];
   const writes: string[] = [];
-  const openedIssues: Array<{ path: string; body: string }> = [];
-  /** The open issue's state, which a PATCH closes or opens again. */
-  let openIssueState: "open" | "closed" = "open";
   const evidenceProjects = new Set<number>();
   const evidence = new Map<string, { bytes: Buffer; mediaType: string }>();
   const merges: StubMerge[] = [];
-  const commitStatuses = new Map<
-    string,
-    { id: number; context: string; state: string; description?: string }[]
-  >();
-  // GitHub gives every status it is sent an id of its own, newest highest.
-  let statusIds = 0;
-  const putStatus = (
-    sha: string,
-    status: { context: string; state: string; description?: string },
-  ): number => {
-    statusIds += 1;
-    commitStatuses.set(sha, [
-      ...(commitStatuses.get(sha) ?? []).filter((item) => item.context !== status.context),
-      { id: statusIds, ...status },
-    ]);
-    return statusIds;
-  };
   const asyncMerges: StubAsyncMerge[] = [];
   const asyncResults = new Map<string, { status: string; details: Record<string, unknown> }>();
   let asyncRequests = 0;
@@ -135,64 +118,18 @@ export async function startGitHubStub(
   // The default branch's version follows its check files, as a commit id follows its tree, so
   // two stand-ins with different files never share the app's answer for one version.
   let checkFilesVersion = createHash("sha1").update("{}").digest("hex");
-  const dispatches: StubDispatch[] = [];
-  const cancelledRuns = new Set<number>();
   let anyPull: StubPull | null = null;
   const opened = new Map<string, StubPull>();
   const queued: StubPull[] = [];
   /** The pull requests the app opened, in order; a later one may reuse an earlier one's branch. */
   const appOpened: StubPull[] = [];
-  // Issue comments: a crew story for someone else's pull request, and the app's comments that
-  // carry a batch's stories past its description.
-  const issueComments = new Map<
-    number,
-    { id: number; body: string; user: { login: string }; html_url: string }[]
-  >();
-  let nextCommentId = 1;
-  const reruns: string[] = [];
-  const cancelledCheckRuns: number[] = [];
+  const allPulls = () => [...opened.values(), ...(anyPull ? [anyPull] : [])];
+  const pullNumbered = (number: number) => allPulls().find((pull) => pull.number === number);
   let nextNumber = 100;
-  let checkRuns: StubCheckRun[] = [
-    { name: "linux-checks", status: "completed", conclusion: "success" },
-  ];
-  let evidenceHead: string | undefined;
-  const evidenceRuns = runningRuns();
-  let workflowReadFailure: { status: number; message: string } | undefined;
   const pullReadFailures = new Map<number, { status: number; message: string }>();
   const pullReadHolds = new Map<number, { asked: number; released: Promise<void> }>();
-  const measurementZip = readFileSync("tests/fixtures/forge/measurement.zip");
-  let rejected = false;
-  let device: {
-    mode: "pending" | "approved" | "exchanged" | "denied" | "expired";
-    token: string;
-  } = {
-    mode: "pending",
-    token: GITHUB_STUB_KEY,
-  };
-  let userCode = STUB_USER_CODE;
-  let shortLived = false;
-  let access = "";
-  let liveRefresh = "";
-  let refreshSerial = 0;
-  let renewals = 0;
-  let exchanges = 0;
-  const ended = new Set<string>();
-  const refreshes: string[] = [];
-  /** A sign-in as GitHub hands it over, short-lived or not. */
-  const issue = (token: string) => {
-    access = token;
-    if (!shortLived) return { access_token: token, token_type: "bearer", scope: "repo,workflow" };
-    refreshSerial += 1;
-    liveRefresh = stubRefreshToken(refreshSerial);
-    return {
-      access_token: token,
-      token_type: "bearer",
-      scope: "repo,workflow",
-      expires_in: 28_800,
-      refresh_token: liveRefresh,
-      refresh_token_expires_in: 15_897_600,
-    };
-  };
+  const signIns = stubSignIns();
+  const issues = stubIssues(webHost, (number) => pullNumbered(number) !== undefined);
   /** The projects the person starred on GitHub, `owner/name`. */
   let starred: readonly string[] = [];
   let projects = [{ fullName: "octo/meterlab", private: true, updatedAt: "2026-09-20T10:00:00Z" }];
@@ -214,15 +151,12 @@ export async function startGitHubStub(
   let onBranchDelete: (branch: string) => void = () => {};
   const deletedBranches: string[] = [];
   let openedChecks: StubCheckRun[] | undefined;
-  /** A pushed branch's own checks, by the commit they run at. */
-  const commitChecks = new Map<string, StubCheckRun[]>();
   let openedReview: StubReview | undefined;
   let openedFiles: string[] | undefined;
   const readied: number[] = [];
   const reviewRequests: { number: number; reviewers: string[] }[] = [];
   let mergeButtons = { squash: true, merge: true, rebase: true };
   const reviews: Array<{ number: number; body: unknown }> = [];
-  let priorPullRequestWorkflows = false;
   let conflicted: (head: string) => boolean = () => false;
   const knownConflicts = new Set<string>();
   let openChanges: { number: number; title: string; draft?: boolean; checks?: string | null }[] =
@@ -292,6 +226,16 @@ export async function startGitHubStub(
     ...(pull.draft ? { draft: true } : {}),
   });
 
+  const runs = stubRuns({
+    webHost,
+    base: () => base,
+    branchHead: (branch) => headOf?.(branch),
+    opened,
+    allPulls,
+    headOfPull,
+    openedChecks: () => openedChecks,
+  });
+
   const server: Server = createServer((req, res) => {
     void read(req)
       .then(async (bytes) => {
@@ -319,91 +263,13 @@ export async function startGitHubStub(
           res.writeHead(status, { "content-type": "application/json" });
           res.end(JSON.stringify(json));
         };
-        /** GitHub's refusal of a description or a comment past its limit, in its own words. */
-        const tooLong = (body: string | undefined, limit: number) => {
-          if (body === undefined || Array.from(body).length <= limit) return false;
-          send(422, {
-            message: "Validation Failed",
-            errors: [
-              {
-                resource: "Issue",
-                code: "custom",
-                field: "body",
-                message: `body is too long (maximum is ${limit} characters)`,
-              },
-            ],
-          });
-          return true;
-        };
 
-        // GitHub's device flow (the OAuth host).
-        if (method === "POST" && path === "/login/device/code") {
-          // A new code starts pending: the test answers for the person.
-          device = { ...device, mode: "pending" };
-          send(200, {
-            device_code: "stub-device",
-            user_code: userCode,
-            verification_uri: `${base}/login/device`,
-            expires_in: 900,
-            interval: 1,
-          });
-          return;
-        }
-        if (method === "POST" && path === "/login/oauth/access_token") {
-          const form = new URLSearchParams(raw);
-          if (form.get("grant_type") === "refresh_token") {
-            const spent = form.get("refresh_token") ?? "";
-            refreshes.push(spent);
-            if (!spent || spent !== liveRefresh) {
-              send(200, { error: "bad_refresh_token" });
-              return;
-            }
-            // The refresh token works once and retires the access token it came with.
-            ended.add(access);
-            renewals += 1;
-            send(200, issue(stubRenewedToken(renewals)));
-            return;
-          }
-          if (device.mode === "approved") {
-            exchanges += 1;
-            const token = device.token;
-            device = { ...device, mode: "exchanged" };
-            send(200, issue(token));
-          } else if (device.mode === "exchanged") {
-            // GitHub hands a code's sign-in over once.
-            send(200, { error: "bad_verification_code" });
-          } else if (device.mode === "denied") {
-            send(200, { error: "access_denied" });
-          } else if (device.mode === "expired") {
-            send(200, { error: "expired_token" });
-          } else {
-            send(200, { error: "authorization_pending" });
-          }
-          return;
-        }
+        if (signIns.answer({ method, path, raw, base }, send)) return;
 
-        // Signed storage reads deliberately need no sign-in; the forge must drop it.
-        if (method === "GET" && path === "/workflow-storage/measurement.zip") {
-          if (req.headers.authorization) {
-            send(400, { message: "Sign-in leaked to storage" });
-            return;
-          }
-          res.writeHead(200, { "content-type": "application/zip" });
-          res.end(measurementZip);
-          return;
-        }
-        if (method === "GET" && path === "/workflow-storage/job.log") {
-          if (req.headers.authorization) {
-            send(400, { message: "Sign-in leaked to storage" });
-            return;
-          }
-          res.writeHead(200, { "content-type": "text/plain" });
-          res.end(`Prepare data\nMeasure pairs: exit 1\n${STUB_JOB_FAILURE_LINE}\n`);
-          return;
-        }
+        if (runs.stored({ method, path }, req, res, send)) return;
         // The REST API: every call carries the app's sign-in as a bearer.
         const auth = req.headers.authorization ?? "";
-        if (!auth.startsWith("Bearer ") || rejected || ended.has(auth.slice("Bearer ".length))) {
+        if (!auth.startsWith("Bearer ") || signIns.refuses(auth.slice("Bearer ".length))) {
           send(401, { message: STUB_BAD_CREDENTIALS });
           return;
         }
@@ -487,6 +353,7 @@ export async function startGitHubStub(
           // GitHub's review state of one pull request, which its REST reading does not carry.
           if (asked.query?.includes("reviewDecision")) {
             const review = reviewsHeld.get(asked.variables?.number ?? -1);
+            const newestReviews = newestReviewsOf(review);
             send(200, {
               data: {
                 repository: {
@@ -501,12 +368,8 @@ export async function startGitHubStub(
                           : { __typename: "User", login: who.login },
                       })),
                     },
-                    latestOpinionatedReviews: {
-                      nodes: (review?.changesBy ?? []).map((login) => ({
-                        state: "CHANGES_REQUESTED",
-                        author: { login },
-                      })),
-                    },
+                    latestOpinionatedReviews: newestReviews,
+                    counted: newestReviews,
                   },
                 },
               },
@@ -624,247 +487,10 @@ export async function startGitHubStub(
           : sharedWithFirst
             ? (held?.sharedWithFirst?.push ?? true)
             : true;
-        if (
-          method === "GET" &&
-          rest === "/actions/runs" &&
-          url.searchParams.has("head_sha") &&
-          workflowReadFailure
-        ) {
-          send(workflowReadFailure.status, { message: workflowReadFailure.message });
-          return;
-        }
-        if (method === "POST" && rest === "/actions/workflows/verify.yml/dispatches") {
-          const body = JSON.parse(raw || "{}") as { ref?: string; inputs?: StubDispatch["inputs"] };
-          let headSha: string | undefined;
-          try {
-            headSha = body.ref && headOf ? headOf(body.ref) : undefined;
-          } catch {
-            /* unknown ref */
-          }
-          if (!body.ref || !headSha) {
-            send(422, { message: "The requested branch has not been pushed." });
-            return;
-          }
-          dispatches.push({
-            workflow: "verify.yml",
-            ref: body.ref,
-            headSha,
-            ...(body.inputs ? { inputs: body.inputs } : {}),
-          });
-          res.writeHead(204);
-          res.end();
-          return;
-        }
-        const cancel = /^\/actions\/runs\/(\d+)\/cancel$/.exec(rest);
-        if (method === "POST" && cancel) {
-          const runId = Number(cancel[1]);
-          // A check run's workflow run, as GitHub answers its cancel: 202 while it runs, 409 once it finished.
-          const checks = checkRuns.filter((check) => check.run === runId);
-          if (dispatches[runId - 1000]) {
-            cancelledRuns.add(runId);
-            send(202, {});
-          } else if (checks.length === 0) {
-            send(404, { message: "Run not found" });
-          } else if (checks.every((check) => check.status === "completed")) {
-            send(409, { message: "Cannot cancel a workflow run that is completed." });
-          } else {
-            for (const check of checks)
-              if (check.status !== "completed")
-                Object.assign(check, { status: "completed", conclusion: "cancelled" });
-            cancelledCheckRuns.push(runId);
-            send(202, {});
-          }
-          return;
-        }
-        // GitHub's failed-job reruns answer 201 with an empty body.
-        if (
-          method === "POST" &&
-          /^\/actions\/(?:jobs\/\d+\/rerun|runs\/\d+\/rerun(?:-failed-jobs)?)$/.test(rest)
-        ) {
-          reruns.push(`${method} ${path}`);
-          send(201, {});
-          return;
-        }
-        if (
-          method === "GET" &&
-          rest === "/actions/runs" &&
-          url.searchParams.get("event") === "workflow_dispatch"
-        ) {
-          const runs = dispatches
-            .map((run, index) => ({
-              id: 1000 + index,
-              path: `.github/workflows/${run.workflow}`,
-              event: "workflow_dispatch",
-              head_branch: run.ref,
-              head_sha: run.headSha,
-              status: cancelledRuns.has(1000 + index) ? "completed" : "queued",
-              conclusion: cancelledRuns.has(1000 + index) ? "cancelled" : null,
-            }))
-            .filter((run) => run.head_branch === url.searchParams.get("branch"));
-          send(200, { total_count: runs.length, workflow_runs: runs });
-          return;
-        }
-        if (
-          method === "GET" &&
-          evidenceHead &&
-          owner === "octo" &&
-          name === "meterlab" &&
-          rest.startsWith("/actions/")
-        ) {
-          const run = {
-            id: 10,
-            name: "Test-speed experiment",
-            head_sha: evidenceHead,
-            head_branch: "main",
-            run_attempt: 1,
-            status: "completed",
-            conclusion: "failure",
-            html_url: `https://${webHost}/${owner}/${name}/actions/runs/10`,
-          };
-          if (evidenceRuns.answer(rest, run, send)) return;
-          const job = {
-            id: 20,
-            run_id: 10,
-            head_sha: evidenceHead,
-            run_attempt: 1,
-            name: "test-speed-experiment",
-            status: "completed",
-            conclusion: "failure",
-            steps: [
-              { name: "Measure pairs", number: 3, status: "completed", conclusion: "failure" },
-            ],
-          };
-          const artifact = {
-            id: 30,
-            name: "test-speed-measurements",
-            size_in_bytes: measurementZip.length,
-            expired: false,
-            expires_at: "2026-10-14T00:00:00Z",
-            workflow_run: { id: 10 },
-          };
-          if (rest === "/actions/runs") {
-            const runs = url.searchParams.get("head_sha") === evidenceHead ? [run] : [];
-            send(200, { workflow_runs: runs, total_count: runs.length });
-            return;
-          }
-          if (rest === "/actions/runs/10") {
-            send(200, run);
-            return;
-          }
-          if (rest === "/actions/runs/10/attempts/1/jobs") {
-            send(200, { jobs: [job], total_count: 1 });
-            return;
-          }
-          if (rest === "/actions/runs/10/artifacts") {
-            send(200, { artifacts: [artifact], total_count: 1 });
-            return;
-          }
-          if (rest === "/actions/jobs/20") {
-            send(200, job);
-            return;
-          }
-          if (rest === "/actions/artifacts/30") {
-            send(200, artifact);
-            return;
-          }
-          if (rest === "/actions/jobs/20/logs" || rest === "/actions/artifacts/30/zip") {
-            const file = rest.endsWith("/logs") ? "job.log" : "measurement.zip";
-            res.writeHead(302, { location: `${base}/workflow-storage/${file}?signed=disposable` });
-            res.end();
-            return;
-          }
-        }
-        const thread = /^\/issues\/(\d+)\/comments$/.exec(rest);
-        const commentWrite = /^\/issues\/comments\/(\d+)$/.exec(rest);
-        if (thread) {
-          const number = Number(thread[1]);
-          const pull =
-            [...opened.values()].find((pull) => pull.number === number) ??
-            (anyPull?.number === number ? anyPull : undefined);
-          if (!pull && number !== STUB_OPEN_ISSUE) {
-            send(404, { message: "Not Found" });
-            return;
-          }
-          const rows = issueComments.get(number) ?? [];
-          if (method === "GET") {
-            const size = Number(url.searchParams.get("per_page") ?? 30);
-            const page = Number(url.searchParams.get("page") ?? 1);
-            if (page * size < rows.length) {
-              const next = new URL(url);
-              next.searchParams.set("page", String(page + 1));
-              res.setHeader("link", `<${next.href}>; rel="next"`);
-            }
-            send(200, rows.slice((page - 1) * size, page * size));
-            return;
-          }
-          if (method === "POST") {
-            const text = String(JSON.parse(raw || "{}").body ?? "");
-            if (tooLong(text, presentationCommentLimit("github.com"))) return;
-            const id = nextCommentId++;
-            const row = {
-              id,
-              body: text,
-              user: { login: STUB_LOGIN },
-              html_url: `https://${webHost}/${owner}/${name}/issues/${number}#issuecomment-${id}`,
-            };
-            issueComments.set(number, [...rows, row]);
-            send(201, row);
-            return;
-          }
-        }
-        if (commentWrite && method === "PATCH") {
-          const row = [...issueComments.values()]
-            .flat()
-            .find((row) => row.id === Number(commentWrite[1]));
-          if (!row) {
-            send(404, { message: "Not Found" });
-            return;
-          }
-          const text = String(JSON.parse(raw || "{}").body ?? "");
-          if (tooLong(text, presentationCommentLimit("github.com"))) return;
-          row.body = text;
-          send(200, row);
-          return;
-        }
-        if (commentWrite && method === "DELETE") {
-          const id = Number(commentWrite[1]);
-          const thread = [...issueComments].find(([, rows]) => rows.some((row) => row.id === id));
-          if (!thread) {
-            send(404, { message: "Not Found" });
-            return;
-          }
-          issueComments.set(
-            thread[0],
-            thread[1].filter((row) => row.id !== id),
-          );
-          res.writeHead(204);
-          res.end();
-          return;
-        }
+        const call = { method, path, rest, url, raw, owner, name, res, send };
+        if (runs.answer(call) || issues.answer(call)) return;
         if (method === "GET" && rest === `/collaborators/${STUB_LOGIN}/permission`) {
           send(200, { permission: "write" });
-          return;
-        }
-        if (rest === `/issues/${STUB_OPEN_ISSUE}` && (method === "GET" || method === "PATCH")) {
-          if (method === "PATCH") {
-            const state = (JSON.parse(raw || "{}") as { state?: string }).state;
-            if (state === "open" || state === "closed") openIssueState = state;
-          }
-          send(200, {
-            number: STUB_OPEN_ISSUE,
-            state: openIssueState,
-            html_url: `https://${webHost}/${owner}/${name}/issues/${STUB_OPEN_ISSUE}`,
-          });
-          return;
-        }
-        if (method === "POST" && rest === "/issues") {
-          openedIssues.push({ path, body: raw });
-          const body = JSON.parse(raw || "{}") as { title?: string };
-          send(201, {
-            number: 12,
-            title: body.title ?? "",
-            html_url: `https://${webHost}/${owner}/${name}/issues/12`,
-          });
           return;
         }
         if (method === "PATCH" && rest === "/git/refs/heads/topic") {
@@ -928,12 +554,7 @@ export async function startGitHubStub(
         if (method === "GET" && rest === "/pulls") {
           // A list with no branch filter names every open request, forks included.
           if (!url.searchParams.has("head")) {
-            const all = new Map(
-              [...opened.values(), ...(anyPull ? [anyPull] : [])].map((pull) => [
-                pull.number,
-                pull,
-              ]),
-            );
+            const all = new Map(allPulls().map((pull) => [pull.number, pull]));
             send(
               200,
               [...all.values()]
@@ -944,6 +565,7 @@ export async function startGitHubStub(
           }
           const head = url.searchParams.get("head") ?? "";
           const branch = head.slice(head.indexOf(":") + 1);
+          branchesAsked.push(branch);
           const found = opened.get(branch);
           if (
             found &&
@@ -976,7 +598,7 @@ export async function startGitHubStub(
             body?: string;
             draft?: boolean;
           };
-          if (tooLong(body.body, presentationBodyLimit("github.com"))) return;
+          if (tooLong(send, body.body, presentationBodyLimit("github.com"))) return;
           const branch = body.head ?? "";
           if (!headOf) {
             // GitHub opens a change only for a branch it has: the spec names it.
@@ -1005,9 +627,7 @@ export async function startGitHubStub(
             send(failure.status, { message: failure.message });
             return;
           }
-          const pull =
-            [...opened.values()].find((open) => open.number === number) ??
-            (anyPull?.number === number ? anyPull : undefined);
+          const pull = pullNumbered(number);
           if (!pull) {
             send(404, { message: "Not Found" });
             return;
@@ -1070,97 +690,6 @@ export async function startGitHubStub(
             200,
             (pull?.files ?? []).map((filename) => ({ filename, status: "modified" })),
           );
-          return;
-        }
-        if (method === "GET" && /^\/commits\/[^/]+\/check-runs$/.test(rest)) {
-          const sha = decodeURIComponent(rest.split("/")[2] ?? "");
-          // A change that carries its own checks answers them at its own head.
-          const own = [...opened.values()].find((pull) => {
-            if (!pull.checks || pull.merged || pull.closed) return false;
-            try {
-              return headOfPull(pull) === sha;
-            } catch {
-              return false;
-            }
-          });
-          // Checks that finished on an earlier head say nothing of this one: its own start again.
-          const moved = own?.checksHead !== undefined && own.checksHead !== sha;
-          const pushed = own ? openedChecks : commitChecks.get(sha);
-          const runs = own && !moved ? own.checks : pushed;
-          const listed = (runs ?? checkRuns).map(({ run, ...check }) =>
-            run === undefined ? check : { ...check, check_suite: { id: run } },
-          );
-          send(200, { total_count: listed.length, check_runs: listed });
-          return;
-        }
-        if (method === "GET" && rest === "/actions/runs") {
-          if (
-            priorPullRequestWorkflows &&
-            url.searchParams.get("event") === "pull_request" &&
-            checkRuns.length === 0
-          ) {
-            send(200, { total_count: 1, workflow_runs: [] });
-            return;
-          }
-          if (url.searchParams.get("head_sha") && checkRuns.length === 0) {
-            send(200, { total_count: 0, workflow_runs: [] });
-            return;
-          }
-          // One pull request workflow's runs, each a check suite, finished
-          // once every check run in it has.
-          const numbers = [...new Set(checkRuns.flatMap((check) => check.run ?? []))];
-          const target = [...opened.values(), ...(anyPull ? [anyPull] : [])].find((pull) => {
-            if (pull.closed || pull.merged) return false;
-            try {
-              return headOfPull(pull) === url.searchParams.get("head_sha");
-            } catch {
-              return false;
-            }
-          });
-          const branchOf = (number: number) => {
-            const branch = checkRuns.find((check) => check.run === number)?.branch;
-            return branch
-              ? { head_branch: branch, head_repository: { full_name: `${owner}/${name}` } }
-              : {};
-          };
-          const runs = numbers.map((number) => ({
-            id: number,
-            run_number: number,
-            check_suite_id: number,
-            workflow_id: 1,
-            name: "ci",
-            event: "pull_request",
-            ...branchOf(number),
-            pull_requests: target ? [{ number: target.number }] : [],
-            head_sha: url.searchParams.get("head_sha"),
-            status: runStatus(checkRuns.filter((check) => check.run === number)),
-          }));
-          send(200, { total_count: runs.length, workflow_runs: runs });
-          return;
-        }
-        const statusPost = method === "POST" ? /^\/statuses\/([^/]+)$/.exec(rest) : null;
-        if (statusPost?.[1]) {
-          const body = JSON.parse(raw) as { context: string; state: string; description?: string };
-          const id = putStatus(decodeURIComponent(statusPost[1]), body);
-          send(201, { id, ...body });
-          return;
-        }
-        const statusList = method === "GET" ? /^\/commits\/([^/]+)\/statuses$/.exec(rest) : null;
-        if (statusList?.[1]) {
-          send(200, commitStatuses.get(decodeURIComponent(statusList[1])) ?? []);
-          return;
-        }
-        const statusRead = method === "GET" ? /^\/commits\/([^/]+)\/status$/.exec(rest) : null;
-        if (statusRead?.[1]) {
-          const statuses = commitStatuses.get(decodeURIComponent(statusRead[1])) ?? [];
-          const state = statuses.some(
-            (status) => status.state === "failure" || status.state === "error",
-          )
-            ? "failure"
-            : statuses.some((status) => status.state === "pending")
-              ? "pending"
-              : "success";
-          send(200, { state, statuses, total_count: statuses.length });
           return;
         }
         if (method === "GET" && rest === "/branches/main") {
@@ -1251,9 +780,7 @@ export async function startGitHubStub(
             commit_title?: string;
             commit_message?: string;
           };
-          const pull =
-            [...opened.values()].find((open) => open.number === number) ??
-            (anyPull?.number === number ? anyPull : undefined);
+          const pull = pullNumbered(number);
           if (!pull) {
             send(404, { message: "Not Found" });
             return;
@@ -1356,9 +883,7 @@ export async function startGitHubStub(
             commit_title?: string;
             commit_message?: string;
           };
-          const pull =
-            [...opened.values()].find((open) => open.number === number) ??
-            (anyPull?.number === number ? anyPull : undefined);
+          const pull = pullNumbered(number);
           if (!pull || pull.merged) {
             send(404, { message: "Not Found" });
             return;
@@ -1398,9 +923,7 @@ export async function startGitHubStub(
         }
         if (method === "PATCH" && numbered) {
           const number = Number(numbered[1]);
-          const pull =
-            [...opened.values()].find((open) => open.number === number) ??
-            (anyPull?.number === number ? anyPull : undefined);
+          const pull = pullNumbered(number);
           if (!pull) {
             send(404, { message: "Not Found" });
             return;
@@ -1410,7 +933,7 @@ export async function startGitHubStub(
             body?: string;
             state?: string;
           };
-          if (tooLong(update.body, presentationBodyLimit("github.com"))) return;
+          if (tooLong(send, update.body, presentationBodyLimit("github.com"))) return;
           if (update.title !== undefined) pull.title = update.title;
           if (update.body !== undefined) pull.body = update.body;
           if (update.state === "closed") pull.closed = true;
@@ -1437,15 +960,15 @@ export async function startGitHubStub(
       INFINITARY_GITHUB_ENTERPRISE_API_URL: `${base}/api/v3`,
     },
     requests: () => [...log],
+    branchesAsked: () => [...branchesAsked],
     writes: () => [...writes],
-    openedIssues: () => [...openedIssues],
-    commentsOn: (number) => (issueComments.get(number) ?? []).map((row) => row.body),
-    openIssueState: () => openIssueState,
+    ...signIns.controls,
+    ...issues.controls,
+    ...runs.controls,
     merges: () => [...merges],
     reviews: () => [...reviews],
     mergeRequests: () =>
       log.filter((request) => /^PUT \S+\/pulls\/\d+\/merge(?:-async)?$/.test(request)),
-    dispatches: () => [...dispatches],
     asyncMerges: () => [...asyncMerges],
     setMergeQueue: (on) => {
       mergeQueue = on;
@@ -1456,9 +979,7 @@ export async function startGitHubStub(
     },
     inMergeQueue: () => [...hostQueue],
     queueMerges: (number) => {
-      const pull =
-        [...opened.values()].find((open) => open.number === number) ??
-        (anyPull?.number === number ? anyPull : undefined);
+      const pull = pullNumbered(number);
       if (!pull || !hostQueue.delete(number))
         throw new Error(`the merge queue does not hold pull request #${number}`);
       const head = headOfPull(pull);
@@ -1471,9 +992,7 @@ export async function startGitHubStub(
         throw new Error(`the merge queue does not hold pull request #${number}`);
     },
     requestText: (number) => {
-      const pull =
-        [...opened.values()].find((pull) => pull.number === number) ??
-        (anyPull?.number === number ? anyPull : undefined);
+      const pull = pullNumbered(number);
       return pull ? { title: pull.title, description: pull.body ?? "" } : undefined;
     },
     editDescription: (number, edit) => {
@@ -1481,7 +1000,6 @@ export async function startGitHubStub(
       if (!pull) throw new Error(`No pull request ${number} to edit.`);
       pull.body = edit(pull.body ?? "");
     },
-    comments: (number) => (issueComments.get(number) ?? []).map(({ id, body }) => ({ id, body })),
     setRulesets: (sets) => {
       rulesets = sets;
     },
@@ -1518,25 +1036,13 @@ export async function startGitHubStub(
     }) {
       opened.set(pull.branch, { ...pull });
     },
-    priorPullRequestWorkflows(on: boolean) {
-      priorPullRequestWorkflows = on;
-    },
     setHead: (sha) => {
       if (anyPull) anyPull = { ...anyPull, headSha: sha };
     },
     mergeByHand: (number) => {
-      const pull =
-        [...opened.values()].find((open) => open.number === number) ??
-        (anyPull?.number === number ? anyPull : undefined);
+      const pull = pullNumbered(number);
       if (!pull) throw new Error(`no change #${number} to merge`);
       pull.merged = true;
-    },
-    setChecks: (runs) => {
-      checkRuns = runs;
-    },
-    statuses: (sha) => [...(commitStatuses.get(sha) ?? [])],
-    setWorkflowReadFailure: (failure) => {
-      workflowReadFailure = failure;
     },
     setPullReadFailure: (number, failure) => {
       if (failure) pullReadFailures.set(number, failure);
@@ -1553,45 +1059,6 @@ export async function startGitHubStub(
           release();
         },
       };
-    },
-    reruns: () => [...reruns],
-    cancelledCheckRuns: () => [...cancelledCheckRuns],
-    serveWorkflowEvidence: (headSha, running) => {
-      evidenceHead = headSha;
-      evidenceRuns.set(running);
-    },
-    rejectSignIn: () => {
-      rejected = true;
-    },
-    acceptSignIn: () => {
-      rejected = false;
-    },
-    issueShortLived: () => {
-      shortLived = true;
-    },
-    issuedBefore: (token) => {
-      shortLived = true;
-      const issued = issue(token);
-      return { token: issued.access_token, refreshToken: issued.refresh_token ?? "" };
-    },
-    endAccess: () => {
-      ended.add(access);
-    },
-    refreshes: () => [...refreshes],
-    exchanges: () => exchanges,
-    device: {
-      setCode: (code) => {
-        userCode = code;
-      },
-      approve: (token = GITHUB_STUB_KEY) => {
-        device = { mode: "approved", token };
-      },
-      deny: () => {
-        device = { ...device, mode: "denied" };
-      },
-      expire: () => {
-        device = { ...device, mode: "expired" };
-      },
     },
     setProjects: (next) => {
       projects = next.map((project) => ({
@@ -1630,9 +1097,6 @@ export async function startGitHubStub(
         closed: pull.closed === true,
         draft: pull.draft === true,
       })),
-    setCommitChecks: (sha, runs) => {
-      commitChecks.set(sha, runs);
-    },
     setOpenedChecks: (runs) => {
       openedChecks = runs;
     },
@@ -1675,125 +1139,4 @@ function isGraphqlRead(body: string): boolean {
   } catch {
     return false;
   }
-}
-
-/**
- * A workflow run's status from its check runs, as GitHub reads one: finished
- * once every check run is, in progress once a machine runs one, and otherwise
- * what its check runs say - `pending` for a run a concurrency group holds,
- * `queued` for one waiting for a machine.
- */
-function runStatus(checks: readonly StubCheckRun[]): string {
-  if (checks.every((check) => check.status === "completed")) return "completed";
-  if (checks.some((check) => check.status === "in_progress")) return "in_progress";
-  return checks.find((check) => check.status !== "completed")?.status ?? "in_progress";
-}
-
-/**
- * A GitHub sign-in already made, exactly where the app keeps one
- * (`userData/forges/github.com/sign-in.json`, 0700 and 0600): for the specs
- * whose subject is a proposed change rather than signing in.
- */
-export function seedGitHubSignIn(
-  userDataDir: string,
-  token = GITHUB_STUB_KEY,
-  host = "github.com",
-  /** GitHub's number for the account, as a sign-in made since numbers were kept holds it. */
-  user?: number,
-): void {
-  const dir = join(userDataDir, "forges", host);
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  chmodSync(join(userDataDir, "forges"), 0o700);
-  const file = join(dir, "sign-in.json");
-  // A GitHub Enterprise host's key names its kind and git's user name, as a key sign-in keeps it.
-  const server = host === "github.com" ? {} : { kind: "github", gitUser: "x-access-token" };
-  writeFileSync(
-    file,
-    `${JSON.stringify({ token, scopes: ["repo"], login: STUB_LOGIN, createdAt: 1, ...server, ...(user === undefined ? {} : { user: String(user) }) })}\n`,
-    { mode: 0o600 },
-  );
-}
-
-/**
- * A short-lived GitHub sign-in as a version before Secrets kept it
- * (`docs/saved-data-compatibility.md`, "A code-host sign-in kept in
- * Secrets"): the access token and refresh token GitHub issued
- * (`GitHubStub.issuedBefore`) in plain text in the host's file, with the
- * eight hours and six months GitHub gave them.
- */
-export function seedShortLivedGitHubSignIn(
-  userDataDir: string,
-  issued: { token: string; refreshToken: string },
-  issuedAt = Date.now(),
-): void {
-  const dir = join(userDataDir, "forges", "github.com");
-  mkdirSync(dir, { recursive: true, mode: 0o700 });
-  chmodSync(join(userDataDir, "forges"), 0o700);
-  writeFileSync(
-    join(dir, "sign-in.json"),
-    `${JSON.stringify({
-      token: issued.token,
-      scopes: ["repo", "workflow"],
-      login: STUB_LOGIN,
-      createdAt: issuedAt,
-      refreshToken: issued.refreshToken,
-      expiresAt: issuedAt + 28_800_000,
-      refreshExpiresAt: issuedAt + 15_897_600_000,
-    })}\n`,
-    { mode: 0o600 },
-  );
-}
-
-/**
- * A real git repository the app manages as a project on GitHub: the
- * direct-pr specs' working folder. Its origin is recorded on the repos row;
- * nothing here pushes anywhere.
- */
-export function seedRepo(userDataDir: string): {
-  repoDir: string;
-  branchHead: (branch: string) => string;
-} {
-  const repoDir = join(userDataDir, "repo");
-  const git = (...args: string[]) => execFileSync("git", args, { stdio: "pipe" }).toString();
-  git("init", "--initial-branch=main", repoDir);
-  git("-C", repoDir, "config", "user.name", "Test");
-  git("-C", repoDir, "config", "user.email", "test@localhost");
-  git("-C", repoDir, "commit", "--allow-empty", "-m", "init");
-  return {
-    repoDir,
-    branchHead: (branch: string) => git("-C", repoDir, "rev-parse", `refs/heads/${branch}`).trim(),
-  };
-}
-
-/**
- * Give the stand-in a repository of its own for a project's folder, as GitHub has: a bare copy
- * the folder's origin reaches through git's `insteadOf`, whose branches the stand-in reads,
- * merges into and deletes. A folder that stands in for its own origin refuses a merge whenever
- * the app's git holds its index lock, such as the folder refresh after the merge before
- * (`WorkspaceService.refreshManagedCheckout`); a bare repository has no index. Answers git in it.
- */
-export function hostRepo(
-  github: GitHubStub,
-  repoDir: string,
-  origin: string,
-): (...args: string[]) => string {
-  const hosted = `${repoDir}-on-github.git`;
-  const run = (dir: string, ...args: string[]) =>
-    execFileSync("git", ["-C", dir, ...args], { stdio: "pipe" })
-      .toString()
-      .trim();
-  run(repoDir, "clone", "--quiet", "--bare", ".", hosted);
-  run(repoDir, "remote", "add", "origin", origin);
-  run(repoDir, "config", `url.${hosted}.insteadOf`, origin);
-  run(repoDir, "fetch", "--quiet", "origin");
-  run(repoDir, "remote", "set-head", "origin", "--auto");
-  github.headOf((branch) => run(hosted, "rev-parse", `refs/heads/${branch}`));
-  // A push git was not told to force takes only a version main can fast-forward to.
-  github.onPutIn((sha) => {
-    run(hosted, "push", "--quiet", ".", `${sha}:refs/heads/main`);
-  });
-  github.onBranchDelete((branch) => {
-    run(hosted, "update-ref", "-d", `refs/heads/${branch}`);
-  });
-  return (...args) => run(hosted, ...args);
 }

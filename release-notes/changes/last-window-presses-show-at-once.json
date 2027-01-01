@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "last-window-presses-show-at-once",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Every press answers at once, however slow the connection",
+      "body": "When you control your first mate from another computer or a browser, clicking a task whose card you put aside now brings the card back at once. A shared card's switches, a note you remove from its link, and Settings on a phone's browser change at the press too. Ending a call on another device, a task browser's Stop, Open again, Back and Reload, and a panel's own buttons show that they are working until the answer comes. If a press was not made, it goes back and says why.",
+      "noPicture": "The controls look the same; they change at the press instead of after the answer.",
+      "noDocsSite": "No page says how fast these controls answer; what each press does is unchanged.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

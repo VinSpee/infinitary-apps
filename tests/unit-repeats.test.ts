@@ -9,7 +9,7 @@ import {
   VITEST_RUN_MAX_PROCESSORS,
   vitestRunNeeds,
 } from "../scripts/heavy-run-place.ts";
-import { MAC_UNIT_FILES } from "../scripts/mac-unit-tests.ts";
+import { MAC_UNIT_FILES, requestedMacFiles } from "../scripts/mac-unit-tests.ts";
 import { unitFiles } from "../scripts/unit-files.ts";
 import { directUnitReach } from "../scripts/unit-reach.ts";
 import {
@@ -18,6 +18,7 @@ import {
   linuxCannotProve,
   localRunNeeds,
   needsPart,
+  owedLines,
   owedRounds,
   partMatrix,
   REACH_PART_FLOOR,
@@ -35,14 +36,16 @@ import {
   runEditedRounds,
   runLinuxReach,
   runLocalUnits,
+  runMacRounds,
   runReach,
   runRepetitions,
   selectLinuxReach,
   selectLocalUnits,
   selectRepeats,
   summaryLines,
+  withoutInstalledBrowsers,
 } from "../scripts/unit-repeats.ts";
-import { crewCeiling } from "../src/core/crewGroups";
+import { type CrewCeiling, crewCeiling } from "../src/core/crewGroups";
 import { emptyCapacity } from "../src/core/placed/resourceCapacity";
 import { scratchDir } from "./helpers/scratchDirs";
 
@@ -283,38 +286,45 @@ describe("the local rounds' place in the load line", () => {
     // INF-15350's run of 323 direct readers, the widest round measured.
     const wide = { repeat: files(3, "edited"), once: files(323, "readers"), onMac: [] };
     // A task program's own group on Linux where the person's systemd holds task programs, laid out as
-    // src/core/crewGroups.ts makes it, with the crew slice's limit and "max" in every other group's memory.max.
+    // src/core/crewGroups.ts makes it, with the crew slice's limits and "max" in every other group's files. Once
+    // slowing the crew has failed, its slowing point is at the ceiling for a while, and the line's most is not.
     const crewSlice =
       "/user.slice/user-1000.slice/user@1000.service/infinitary.slice/infinitary-crew.slice";
     const linux =
-      (crewMaxBytes: number) =>
+      (crew: CrewCeiling, lifted = false) =>
       (path: string): string | undefined =>
         path === "/proc/self/cgroup"
-          ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-task-INF_16199-3.scope\n`
+          ? `0::${crewSlice}/infinitary-crew-INF_16199.slice/infinitary-crew-INF_16199-relief.slice/infinitary-task-INF_16199-3.scope\n`
           : path === `/sys/fs/cgroup${crewSlice}/memory.max`
-            ? `${crewMaxBytes}\n`
-            : path.endsWith("/memory.max") && path !== "/sys/fs/cgroup/memory.max"
-              ? "max\n"
-              : undefined;
+            ? `${crew.ceilingBytes}\n`
+            : path === `/sys/fs/cgroup${crewSlice}/memory.high`
+              ? `${lifted ? crew.ceilingBytes : crew.highBytes}\n`
+              : /\/memory\.(max|high)$/.test(path) && !path.startsWith("/sys/fs/cgroup/memory.")
+                ? "max\n"
+                : undefined;
     // A Mac has no control groups to read.
     const mac = () => undefined;
-    // The line's own most: installed memory less its margin, never past the crew's ceiling (docs/heavy-runs.md).
-    const lineMostBytes = (totalBytes: number, ceilingBytes?: number) =>
-      Math.min(emptyCapacity(8, totalBytes).memoryBytes, ceilingBytes ?? Number.POSITIVE_INFINITY);
+    // An undefined limit would have `oneRunMostMib` read this computer's own, which a Linux work computer has.
+    const limitFrom = (read: (path: string) => string | undefined) =>
+      cgroupMemoryLimitBytes(read) ?? Number.POSITIVE_INFINITY;
+    // The line's own most: installed memory less its margin, never past where the kernel starts slowing the crew
+    // (docs/heavy-runs.md). A run sized to the crew's ceiling instead once stalled every task on an 8 GiB computer.
+    const lineMostBytes = (totalBytes: number, crew?: CrewCeiling) =>
+      Math.min(
+        emptyCapacity(8, totalBytes).memoryBytes,
+        crew?.highBytes ?? Number.POSITIVE_INFINITY,
+      );
 
     it("asks no more than an 8 GiB Mac or Linux computer's line gives one run, as much of it as fits", () => {
       const total = 8 * GIB;
       // An app that peaked at 3 GiB raises the crew's reserve past a fifth of memory.
-      const ceiling = crewCeiling(total, 3 * GIB).ceilingBytes;
+      const crew = crewCeiling(total, 3 * GIB);
       for (const [read, most] of [
         [mac, lineMostBytes(total)],
-        [linux(ceiling), lineMostBytes(total, ceiling)],
+        [linux(crew), lineMostBytes(total, crew)],
+        [linux(crew, true), lineMostBytes(total, crew)],
       ] as const) {
-        const sized = localRunNeeds(
-          wide,
-          undefined,
-          oneRunMostMib(total, cgroupMemoryLimitBytes(read)),
-        );
+        const sized = localRunNeeds(wide, undefined, oneRunMostMib(total, limitFrom(read)));
         expect(sized.needs.memoryMib * MIB).toBeLessThanOrEqual(most);
         expect(sized.needs.memoryMib * MIB).toBeGreaterThan(most - 256 * MIB);
         expect(sized.measuredMib).toBe(localRunNeeds(wide).needs.memoryMib);
@@ -322,23 +332,16 @@ describe("the local rounds' place in the load line", () => {
     });
 
     // Formal verification, bounded check: every file count up to 2000 on one and two workers, none, one or two of the
-    // files starting the whole core, on computers of 8 to 64 GiB, each with no crew ceiling, the crew's ceiling for a
+    // files starting the whole core, on computers of 8 to 64 GiB, each with no crew limits, the crew's limits for a
     // small app and for an app at its largest share.
     it("never asks past what the line gives one run, and asks a round's whole measure wherever it fits", () => {
       const widest = HEAVY_RUN_NEEDS["unit-repeats"].memoryMib;
       const wrong: string[] = [];
       for (const gib of [8, 12, 16, 18, 20, 24, 32, 64]) {
         const total = gib * GIB;
-        for (const ceiling of [
-          undefined,
-          crewCeiling(total).ceilingBytes,
-          crewCeiling(total, total).ceilingBytes,
-        ]) {
-          const mostMib = oneRunMostMib(
-            total,
-            cgroupMemoryLimitBytes(ceiling === undefined ? mac : linux(ceiling)),
-          );
-          const most = lineMostBytes(total, ceiling);
+        for (const crew of [undefined, crewCeiling(total), crewCeiling(total, total)]) {
+          const mostMib = oneRunMostMib(total, limitFrom(crew === undefined ? mac : linux(crew)));
+          const most = lineMostBytes(total, crew);
           // The line's words name whole 256 MiB steps.
           const stepsBelow = Math.floor(most / MIB / 256) * 256;
           for (const cores of [0, 1, 2]) {
@@ -356,7 +359,7 @@ describe("the local rounds' place in the load line", () => {
                   asks !== (whole * MIB <= most ? whole : stepsBelow)
                 )
                   wrong.push(
-                    `${count} files on ${workers} workers holding ${cores} whole cores, ${gib} GiB, ceiling ${ceiling}: asks ${asks} MiB of ${whole}`,
+                    `${count} files on ${workers} workers holding ${cores} whole cores, ${gib} GiB, crew ${crew?.highBytes}: asks ${asks} MiB of ${whole}`,
                   );
               }
             }
@@ -444,6 +447,121 @@ describe("what stays local beside the branch check", () => {
   it("names only test files that exist among the ones Linux skips", () => {
     for (const file of Object.keys(LINUX_SKIPS))
       expect(existsSync(join(root, file)), file).toBe(true);
+  });
+});
+
+// INF-24307, the captain's approved repo rule: no test starts an installed Chrome or Edge on a computer someone uses,
+// and what did not run there is named as owed, never read as passed.
+describe("the files that start an installed browser, on a computer that may start none", () => {
+  const chrome = (name: string) => `src/main/host/chrome/${name}.integration.test.ts`;
+  const engine = chrome("chromeEngine");
+  const reach = chrome("chromeReach");
+  const pictures = chrome("chromePictures.windows");
+  const policy = chrome("installedBrowserPolicy");
+  const [macListed = ""] = MAC_UNIT_FILES;
+  const pick = (changed: readonly string[], refused: boolean) =>
+    selectLocalUnits(changed, undefined, "", "", refused);
+
+  it("runs none of them, and names each edited one with the machine that owes its rounds", () => {
+    const edited = [engine, pictures, policy, macListed];
+    const selection = pick(edited, true);
+    expect(selection.repeat).toEqual([macListed]);
+    expect(selection.owed.toSorted()).toEqual([engine, pictures, policy].toSorted());
+    expect(selection.onMac).not.toContain(engine);
+    const text = summaryLines("origin/main", selection);
+    expect(text.find((line) => line.startsWith(`- \`${engine}\``))).toContain(
+      "`mac_unit_files` request",
+    );
+    expect(text.find((line) => line.startsWith(`- \`${pictures}\``))).toContain(
+      "windows.yml's tests job",
+    );
+    expect(text.find((line) => line.startsWith(`- \`${policy}\``))).toContain(
+      "installed-browser-policy.yml",
+    );
+    // Where a browser may start, nothing changes.
+    const allowed = pick(edited, false);
+    expect(allowed.repeat.toSorted()).toEqual(edited.toSorted());
+    expect([...allowed.owed, ...allowed.toMergeBatch]).toEqual([]);
+  });
+
+  it("prints a Mac request the request's own reader takes, for the Mac files alone", () => {
+    const lines = owedLines({ owed: [engine, pictures, reach], toMergeBatch: [] });
+    const inputs = JSON.parse(lines.find((line) => line.startsWith("{")) ?? "") as Record<
+      string,
+      string
+    >;
+    expect(inputs.mac_only).toBe("true");
+    expect(requestedMacFiles(inputs.mac_unit_files ?? "")).toEqual([engine, reach]);
+    expect(owedLines({ owed: [pictures], toMergeBatch: [] }).join("\n")).not.toContain(
+      'mac_unit_files":',
+    );
+  });
+
+  it("rests the unedited ones on the merge batch", () => {
+    const changed = ["src/main/host/chrome/chromeEngine.ts"];
+    const selection = pick(changed, true);
+    expect(selection.toMergeBatch).toContain(engine);
+    expect(selection.once).not.toContain(engine);
+    expect(pick(changed, false).once).toContain(engine);
+    expect(summaryLines("origin/main", selection)).toContain(`- \`${engine}\``);
+  });
+
+  it("leaves them out of a branch-check selection run there, each named", () => {
+    const whole = {
+      run: [engine, "tests/a.test.ts"],
+      repeat: [policy],
+      elsewhere: [],
+      windows: [],
+    };
+    const left = withoutInstalledBrowsers(whole);
+    expect([left.run, left.repeat]).toEqual([["tests/a.test.ts"], []]);
+    expect(left.elsewhere.map(({ file }) => file).toSorted()).toEqual([engine, policy].toSorted());
+  });
+});
+
+describe("the Mac files a request names", () => {
+  const root = resolve(import.meta.dirname, "..");
+  const [first = "", second = ""] = MAC_UNIT_FILES;
+  /** Vitest's own report of a round in which `passed` had a passing case and every other file only skipped ones. */
+  const rounds = (passed: readonly string[]) => {
+    let count = 0;
+    const status = runMacRounds(
+      [first, second],
+      (args) => {
+        count++;
+        const out = args.find((arg) => arg.startsWith("--outputFile"))?.split("=")[1] ?? "";
+        writeFileSync(
+          out,
+          JSON.stringify({
+            testResults: [first, second].map((file) => ({
+              name: join(root, file),
+              assertionResults: [
+                {
+                  status: passed.includes(file) ? "passed" : "pending",
+                  title: "a case",
+                  fullName: "a case",
+                },
+              ],
+            })),
+          }),
+        );
+        return 0;
+      },
+      () => undefined,
+      root,
+    );
+    return { status, count };
+  };
+
+  it("are files of the Mac list, and at least one", () => {
+    expect(requestedMacFiles(` ${first}\n${second} ${first} `)).toEqual([first, second]);
+    for (const named of ["", "  ", "tests/unit-repeats.test.ts", `${first} --config=other.ts`])
+      expect(() => requestedMacFiles(named), named).toThrow("mac_unit_files names files of");
+  });
+
+  it("run three rounds, and fail when every case of one skips on the Mac", () => {
+    expect(rounds([first, second])).toEqual({ status: 0, count: 3 });
+    expect(rounds([first])).toEqual({ status: 1, count: 1 });
   });
 });
 
@@ -652,6 +770,7 @@ describe("the pull request's direct-reader round", () => {
       "unit",
       "unit-isolated",
       "integration",
+      "integration-alone",
       "probe",
       "browser",
     ]);
@@ -700,7 +819,7 @@ describe("the pull request's direct-reader round", () => {
     const report = vi.fn();
     expect(runLinuxReach(files, run, report, root)).toBe(1);
     expect(report).toHaveBeenCalledExactlyOnceWith([
-      "These selected test files did not run in pure, unit, unit-isolated, integration, probe, browser:",
+      "These selected test files did not run in pure, unit, unit-isolated, integration, integration-alone, probe, browser:",
       "- `tests/release-workflows-pr-checks.test.ts`",
     ]);
   });
@@ -709,7 +828,7 @@ describe("the pull request's direct-reader round", () => {
     const report = vi.fn();
     expect(runLinuxReach(["src/shared/actions.test.ts"], () => 0, report, root)).toBe(1);
     expect(report).toHaveBeenCalledExactlyOnceWith([
-      "These selected test files did not run in pure, unit, unit-isolated, integration, probe, browser:",
+      "These selected test files did not run in pure, unit, unit-isolated, integration, integration-alone, probe, browser:",
       "- `src/shared/actions.test.ts`",
     ]);
   });
@@ -768,7 +887,7 @@ describe("the pull request's direct-reader round", () => {
       const report = vi.fn();
       expect(runLinuxReach(files, run, report, root)).toBe(1);
       expect(report).toHaveBeenLastCalledWith([
-        "These selected test files did not run in pure, unit, unit-isolated, integration, probe, browser:",
+        "These selected test files did not run in pure, unit, unit-isolated, integration, integration-alone, probe, browser:",
         `- \`${missed}\``,
       ]);
     });

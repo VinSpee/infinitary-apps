@@ -1,5 +1,12 @@
 import type { AllowKind } from "@shared/allowMenu";
-import { answersQuestion } from "@shared/cardAnswers";
+import type { StoredBuildSettings } from "@shared/buildSettings";
+import {
+  answersQuestion,
+  CARD_ANSWER_NAME_MAX,
+  SENT_WORDS_ANSWER,
+  TYPED_QUESTION_ANSWER,
+  TYPED_WORDS_ANSWER,
+} from "@shared/cardAnswers";
 import {
   type CardDraft,
   type CardDraftChange,
@@ -15,11 +22,12 @@ import type { KeptCardDraft, KeptPutOff } from "@shared/putOff";
 import type { StoredReviewModelPick } from "@shared/reviewModelPick";
 import { sentAnswers } from "../storage/cardEvidenceStore";
 import type { AppDatabase } from "../storage/db";
+import { ownWords, typedValues, type UnsentWords } from "./unsentWords";
 
 /**
  * Each shown card's unsent draft (docs/card-authoring.md, "Unsent picks
  * follow you"): the one writer of `card_drafts`, the review button's model
- * pick and the Allow button's yes among its parts. Every window that shows a
+ * pick, the Allow button's yes and the approval's settings among its parts. Every window that shows a
  * card reads its draft at each welcome and sends what it changed, and the
  * app writes Recommend defaults' picks as a card arrives, is revised or
  * comes back (`prefill`) and empties the field's words and notes with a
@@ -56,6 +64,8 @@ const NOTES = "notes";
 const REVIEW_MODEL = "review-model";
 /** The Allow button's pick, JSON null once it went back to its start. */
 const ALLOW = "allow";
+/** The approval's picks, JSON null once they went back to the usual settings. */
+const BUILD_SETTINGS = "build-settings";
 /** The app's own last pick of a question (`prefill`), which no draft carries. */
 const APP = "app:";
 /** Beside an open card's answer: it was brought over from an ended card, with the option values its question had then. */
@@ -76,6 +86,8 @@ function draftOf(cardId: string, lifecycle: string | null, rows: readonly Row[])
     else if (row.part === REVIEW_MODEL && value !== null)
       draft.reviewModel = value as StoredReviewModelPick;
     else if (row.part === ALLOW && value !== null) draft.allow = value as AllowKind;
+    else if (row.part === BUILD_SETTINGS && value !== null)
+      draft.buildSettings = value as StoredBuildSettings;
   }
   return draft;
 }
@@ -157,6 +169,8 @@ function partsOf(change: Partial<CardDraftChange>): Map<string, string> {
   if (change.notes !== undefined) parts.set(NOTES, JSON.stringify(change.notes));
   if (change.reviewModel !== undefined) parts.set(REVIEW_MODEL, JSON.stringify(change.reviewModel));
   if (change.allow !== undefined) parts.set(ALLOW, JSON.stringify(change.allow));
+  if (change.buildSettings !== undefined)
+    parts.set(BUILD_SETTINGS, JSON.stringify(change.buildSettings));
   return parts;
 }
 
@@ -225,6 +239,30 @@ export class CardDrafts {
     return unsentIn(this.rows(cardId), this.elsewhere(cardId, this.card(cardId))).picks;
   }
 
+  /** Which fields of a card hold words the captain typed and has not sent, never the words. */
+  unsentWords(cardId: string): UnsentWords {
+    const picks = this.unsentPicks(cardId);
+    const carried = this.of(cardId)
+      .answers.filter((answer) => answer.changed)
+      .map((answer) => answer.name);
+    const typedIn = new Set(carried.filter((name) => name.startsWith(TYPED_QUESTION_ANSWER)));
+    const typed = carried
+      .filter((name) => name.startsWith(TYPED_WORDS_ANSWER))
+      .map((name) => name.slice(TYPED_WORDS_ANSWER.length));
+    return {
+      fields: picks
+        .filter(
+          (pick) => typedValues(pick).length > 0 && typedIn.has(TYPED_QUESTION_ANSWER + pick.name),
+        )
+        .map((pick) => pick.name),
+      rows: [
+        ...picks.filter((pick) => pick.written !== undefined).map((pick) => pick.name),
+        ...typed.filter((name) => name.startsWith("?")).map((name) => name.slice(1)),
+      ],
+      unnamed: typed.some((name) => name.startsWith("#")),
+    };
+  }
+
   /** Tells every window what an ended card still holds unsent, once its ending is saved. */
   ended(cardId: string): void {
     if (this.rows(cardId).length > 0) this.push(this.of(cardId));
@@ -273,8 +311,35 @@ export class CardDrafts {
    * as the card does; on an ended card every window hears that they are sent.
    * Pushed like a window's change, at a new revision, so a
    * change a window made before it heard this passes over the emptied parts.
+   * The person's own words among the sent answers are marked as sent, so a
+   * revision with no field for them does not show them as never sent; a
+   * preview's setting is marked whole, since its words are somewhere in it.
    */
   replied(cardId: string): void {
+    this.emptied(cardId);
+    const card = this.card(cardId);
+    if (!card || card.ended) return;
+    const marks = [...this.sent(cardId, card.lifecycle_id).values()].flatMap((answer) => {
+      const words = answer.json ? answer.values : ownWords(answer);
+      const name = SENT_WORDS_ANSWER + answer.name;
+      return words.length > 0 && name.length <= CARD_ANSWER_NAME_MAX
+        ? [{ name, values: [], labels: words, changed: true }]
+        : [];
+    });
+    if (marks.length === 0) return;
+    // Apart from the emptying, which a draft too full for the marks still needs.
+    this.write(
+      cardId,
+      {
+        since: this.rows(cardId).reduce((most, row) => Math.max(most, row.revision), 0),
+        ...(card.lifecycle_id ? { lifecycle: card.lifecycle_id } : {}),
+        answers: marks,
+      },
+      true,
+    );
+  }
+
+  private emptied(cardId: string): void {
     const held = this.rows(cardId);
     const holds = (part: string, empty: unknown) =>
       held.some((row) => row.part === part && row.value_json !== JSON.stringify(empty));
@@ -307,13 +372,15 @@ export class CardDrafts {
     const draft = this.of(cardId);
     const words = draft.words.trim().length > 0 ? draft.words : undefined;
     const notes = draft.notes.length > 0 ? draft.notes : undefined;
-    const { reviewModel } = draft;
-    if (draft.answers.length === 0 && !words && !notes && !reviewModel) return undefined;
+    const { reviewModel, buildSettings } = draft;
+    if (draft.answers.length === 0 && !words && !notes && !reviewModel && !buildSettings)
+      return undefined;
     return {
       answers: draft.answers,
       ...(words ? { words } : {}),
       ...(notes ? { notes } : {}),
       ...(reviewModel ? { reviewModel } : {}),
+      ...(buildSettings ? { buildSettings } : {}),
     };
   }
 
@@ -382,6 +449,7 @@ export class CardDrafts {
           ...(kept.words !== undefined ? { words: kept.words } : {}),
           ...(kept.notes !== undefined ? { notes: kept.notes } : {}),
           ...(kept.reviewModel ? { reviewModel: kept.reviewModel } : {}),
+          ...(kept.buildSettings ? { buildSettings: kept.buildSettings } : {}),
         },
         !brought,
       );
@@ -517,6 +585,7 @@ export class CardDrafts {
           else if (part === NOTES) passed.notes = true;
           else if (part === REVIEW_MODEL) passed.reviewModel = true;
           else if (part === ALLOW) passed.allow = true;
+          else if (part === BUILD_SETTINGS) passed.buildSettings = true;
           else passed.answers = [...(passed.answers ?? []), part.slice(ANSWER.length)];
           continue;
         }

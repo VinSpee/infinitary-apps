@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-overlay-width-seen-report",
+      "reason": "Test-only fix: the overlay card width browser test answers the window's seen report, which a focused test page sends, so it passes whether or not its page has the focus. No app behavior changes."
+    }
+  ]
+}

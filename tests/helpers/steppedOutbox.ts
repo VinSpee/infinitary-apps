@@ -64,3 +64,55 @@ export function steppedOutbox(io: typeof fs = fs, options: { holdArrivals?: true
     hearAll,
   };
 }
+
+/**
+ * The outbox's writer run as its thread runs it, one file's writes per turn
+ * of the loop and each word heard on a later turn, but on the test's own
+ * thread and file system `io`. The thread loads its own `node:fs`, which no
+ * `vi.mock` reaches, so a file that stands in for the disk's syncs gives the
+ * computer's outbox this writer to reach them too.
+ */
+export function outboxOnThisThread(io: typeof fs = fs): OutboxTransportFactory {
+  return (listener) => {
+    const news: OutboxNews[] = [];
+    let hearing: NodeJS.Immediate | undefined;
+    let turn: NodeJS.Immediate | undefined;
+    let retry: NodeJS.Timeout | undefined;
+    const hearAll = () => {
+      hearing = undefined;
+      for (let word = news.shift(); word; word = news.shift()) listener(word);
+    };
+    const core = outboxWriterCore(io, (word) => {
+      news.push(word);
+      hearing ??= setImmediate(hearAll);
+    });
+    const schedule = () => {
+      turn ??= setImmediate(work);
+    };
+    function work() {
+      turn = undefined;
+      if (core.next()) return schedule();
+      const wait = core.wait();
+      if (wait >= 0 && !retry)
+        retry = setTimeout(() => {
+          retry = undefined;
+          schedule();
+        }, wait);
+    }
+    return {
+      send: (order) => {
+        core.receive(order);
+        schedule();
+      },
+      // As the thread's close: every waiting write tried once, every word heard.
+      close: async () => {
+        clearImmediate(turn);
+        clearTimeout(retry);
+        turn = retry = undefined;
+        core.drain();
+        clearImmediate(hearing);
+        hearAll();
+      },
+    };
+  };
+}

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "browser-hidden-keys-everywhere",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates keep more of your keys private on signed-in sites",
+      "body": "After you sign in to a site in a task's browser, the crewmate's view of its pages hides keys more consistently, and it can ask you to keep more kinds of key in Secrets without reading them.",
+      "noPicture": "No window of the app changes; only what a crewmate reads from a page does.",
+      "noDocsSite": "The docs site already says a crewmate does not read keys on a signed-in page; this makes it more consistent.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

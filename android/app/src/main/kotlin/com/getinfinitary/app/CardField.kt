@@ -56,7 +56,10 @@ import kotlinx.serialization.json.JsonObject
  * card's photos stay while another card, Tasks or Activity shows. The card's queued notes are its draft's
  * (`PhoneCardDrafts.notes`), which the computer keeps for every screen; photos stay on this phone.
  */
-class CardFieldPhotos {
+class CardFieldPhotos(
+    /** Takes what a press carried once its question is gone, whose field left with it: the message box. */
+    val box: (words: String, photos: List<PhonePhoto>) -> Unit = { _, _ -> },
+) {
     private val held = mutableStateMapOf<String, List<PhonePhoto>>()
 
     operator fun get(cardId: String): List<PhonePhoto> = held[cardId].orEmpty()

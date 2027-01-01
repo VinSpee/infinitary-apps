@@ -10,6 +10,15 @@
   margin: -4px 0 12px;
 }
 
+/* A landing marks the whole section, whose words fill its edges, as in the
+   shared lists (communityLists.css): the accent bar stands beside them. */
+[data-setting="add-first-mate"][data-setting][data-setting-landed] {
+  background: transparent;
+}
+[data-setting="add-first-mate"][data-setting][data-setting-landed]::before {
+  inset-inline-start: calc(-1 * var(--space-2));
+}
+
 .fm-devices-box {
   background: var(--bg-1);
   border: 1px solid var(--line-1);
@@ -36,8 +45,8 @@
   margin-top: 6px;
 }
 
-/* Add another first mate sits under the first mates box, at its left edge: the box's own edge
-   separates them, so the first launch's centered group under a hairline would float beside it. */
+/* The ways to connect to an existing first mate sit under Add another first mate's heading, at its
+   left edge, so the first launch's centered group under a hairline would float beside it. */
 [data-first-mates-add] .fm-join-group {
   width: 100%;
   align-items: flex-start;
@@ -47,6 +56,10 @@
 
 [data-first-mates-add] .fm-join-row {
   justify-content: flex-start;
+}
+
+[data-first-mates-add] .fm-join-aside {
+  margin-inline: 0;
 }
 
 .fm-devices-box > .fm-devices-row:first-child {
@@ -132,8 +145,8 @@
 }
 
 .fm-devices-detail {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 
@@ -190,8 +203,8 @@
 /* The mono state on a row's right (components/machines/MachineRow): its
    tasks in the accent, idle, connecting, or out of reach in warn. */
 .fm-devices-state {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   white-space: nowrap;
   color: var(--fg-3);
 }
@@ -226,11 +239,8 @@
 }
 
 .fm-devices-foot-label {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--fg-3);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
 }
 
 /* + A Mac's question, under the chip foot: how to add it. */
@@ -332,11 +342,8 @@
 }
 
 .fm-devices-nearby-label {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   color: var(--fg-3);
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
   margin-bottom: 4px;
 }
 
@@ -659,8 +666,8 @@ select.fm-runs-on {
 
 .fm-devices-move-count {
   margin-inline-start: 8px;
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 
@@ -941,6 +948,41 @@ select.fm-runs-on {
 
 .fm-devices-panel[data-browser-panel] .fm-devices-panel-say[data-tone="warn"] {
   color: var(--warn);
+}
+
+.fm-any-device {
+  padding: 14px 18px;
+  border-top: 1px solid var(--line-1);
+}
+
+.fm-devices-panel .fm-any-device {
+  margin-top: 14px;
+  padding: 12px 0 0;
+}
+
+.fm-any-device-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.fm-any-device-title {
+  font-size: var(--text-sm);
+  color: var(--fg-1);
+}
+
+.fm-any-device .fm-devices-panel-say {
+  margin: 0;
+}
+
+.fm-any-device .fm-devices-panel-say[data-tone="warn"] {
+  color: var(--warn);
+}
+
+.fm-any-device [data-any-device-now]:not(:empty) {
+  margin-top: 6px;
 }
 
 .fm-devices-panel .fm-browser-here {

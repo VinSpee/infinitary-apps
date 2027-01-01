@@ -47,6 +47,7 @@ export const DESKTOP_BUILD: readonly string[] = [
   "scripts/ensure-electron-installed.mjs",
   "scripts/ensure-bundled-git.ts",
   "scripts/repair-koffi-calls.ts",
+  "scripts/ready-node-pty.ts",
   "scripts/build-tailscale.ts",
   "scripts/build-git-launcher.ts",
   "scripts/git-launcher.c",
@@ -60,6 +61,7 @@ export const DESKTOP_BUILD: readonly string[] = [
   "scripts/generate-messages.ts",
   "scripts/github-errors.ts",
   "scripts/web-bridge.ts",
+  "scripts/browser-copy.ts",
 ];
 
 /**
@@ -74,8 +76,10 @@ export const BUILD_SCRIPTS_THAT_SHIP_NOTHING: Readonly<Record<string, string>> =
   "scripts/refuse-build-during-e2e.ts": "it only refuses a build while journeys run",
   "scripts/heavy-run-place.ts": "it only runs the build in its place in this computer's load line",
   "scripts/prepare-local-codesign.mjs": "it prepares this computer's local signing, never the release's",
-  "scripts/bundle-catalog-fence.ts": "it only refuses a preload or panel library build that keeps the whole message catalog",
+  "scripts/bundle-catalog-fence.ts": "it only refuses a preload, panel library or silence guard build that keeps the whole message catalog",
   "scripts/page-bundle-fence.ts": "it only refuses a page build that imports the message contract",
+  "scripts/migration-list.ts":
+    "it only completes a list of migrations that misses one, and main's list never does",
   "scripts/phone-android.ts":
     "the message compiler imports it only to write the Android app's files, which the desktop build never packages",
   "scripts/release-notes.ts":

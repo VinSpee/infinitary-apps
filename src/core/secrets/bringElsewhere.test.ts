@@ -17,6 +17,7 @@ import {
 } from "@shared/workSecrets";
 import { describe, expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
+import { untilReleased } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { SecretBringsThere } from "../helper/secretBrings";
 import { hostEnv } from "../hostEnv";
@@ -585,7 +586,7 @@ describe("a bring's kept keys go to one call from one computer", () => {
       const av = tool(
         f.there,
         "av",
-        `while [ ! -f '${go}' ]; do sleep 0.01; done
+        `${untilReleased(go, BUDGET.timeout, 10)}
 printf 'DEPLOY_TOKEN=%s\\0' "$VAULT_SESSION"`,
       );
       await f.command.bring(keyedBring(av, f.there));

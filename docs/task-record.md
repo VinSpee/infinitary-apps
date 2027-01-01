@@ -247,6 +247,44 @@ What reads them is `CrewWatch.reconcileIdle` and the crew line's `stalled` fact 
 `device_id` on the execution record (migration 63, moved by migration 97, written only by `TaskService.placement.setDevice`) names the paired computer that runs work holding the task's conversation, and null is this Mac (`docs/helper.md`, "The home's side").
 Such a row has no working copy here, so the boot keeps it active once its conversation was recorded (`sessionFile`) rather than by its `worktreeDir`, never marks its turn interrupted, and reads it as resumable whatever its activity: a turn it was running went on there.
 
+## A folder that is away
+
+A task's folder can be missing while the task is open: a person or another program moved it, or the disk it is on is not there.
+That closes nothing.
+A clone whose work is inside its container is made again where it was (`docs/worker-environments.md`, "The clone's folder is gone").
+The app never looks before a turn; it reads whether the folder is there once a turn or a reopen failed (`missingFolder`, `src/core/session/missingFolder.ts`).
+When it is not, the words wait unspent and go again by the honest retry (`docs/inbox.md`), the first time after 90 s and at most every 15 min, so the task goes on by itself once the folder is back.
+The timeline names the folder and where it belongs (`feedProblemFolderMissing`): on each turn that fails for it, and once for a conversation that cannot be opened again until one opens.
+A failure its backend typed,
+such as a refusal or a cut-off,
+keeps its own reason,
+and a backend that says only in prose what failed keeps its words,
+since they can be a sign-in's or a provider's;
+its task stays open either way.
+A folder a takeover could not bring back never returns by itself, so a message to that task is refused at once instead (`docs/devices.md`, "What the takeover brings back").
+One turn still closes its task: a review whose copy the app could not move to the builder's newer version ends with that refusal, folder or not.
+A computer that runs work reads its own disk and sends the folder with the failure (`src/shared/contract-changes/missing-folder.md`).
+
+What git holds of the copy stays too, or the folder would be no repository once it is back.
+`git worktree prune` forgets every copy whose folder is not at its place,
+and the app runs it when another task of the project starts or closes,
+and in its own cleanup of the project after a fetch, a local merge or a personal workspace turn's commit.
+Each of these locks the open tasks' away copies first,
+as `git worktree lock` does,
+and unlocks them as it ends (`holdingAwayCopies`,
+`src/core/workspace/awayCopies.ts`),
+inside the project's queue of worktree commands.
+So no lock stands while a copy is moved,
+parked or removed,
+which git refuses for a locked one;
+a lock left by a stop inside a prune goes before the next prune,
+move or removal,
+and one a person made stays theirs.
+A copy the app itself takes away or makes anew is let go first, whatever its task's row says (`letGoOf`).
+One still standing after that failed, such as a removal a mounted disk refused, is held again (`guardIfStanding`).
+The home asks its task record which copies are an open task's, and a computer that runs work asks the notes it keeps of its tasks' branches; one that cannot be read is held.
+A prune a person or a crewmate runs by hand is git's own and holds nothing.
+
 ## A folder a merge left behind
 
 After a merge the host brings the project's folder up to date only by fast-forwarding a clean folder on the branch work goes into (`WorkspaceService.refreshManagedCheckout`); any other state is refused with a typed cause (`FolderRefreshCause`, `src/shared/folderRefresh.ts`, which owns its words), such as edits of its own, another branch, no branch, a failed fetch or commits of its own on that branch (INF-549).
@@ -259,6 +297,20 @@ The host then files one task under the project, "Bring the folder up to date", a
 Its shape carries the facts as `in_place`, a host stamp: the crewmate's working directory is the folder itself, with no working copy and no branch, and the task ships nothing, so it has no delivery, rigor or autonomy, no delivery tools and no merge card, and it runs on this Mac whatever the project's Runs on says.
 Its brief is filled from those facts at each start (`renderFolderRepairBrief`), how the fetch or git status failed among them: the crewmate judges whether the folder is safe to bring up to date, may set edits aside on a backup branch or a stash, and asks the captain on a card before it discards or overwrites anything, moves the folder off its default branch, pushes or opens a pull request.
 A later refusal on the same project while that task is open or active updates its facts, notes it, and tells its crewmate, with how its fetch or git status failed; it files nothing new.
+A refusal for uncommitted edits, another branch or no branch also names what holds the folder back in `in_place.blocker`, where it can be read (#3276).
+That is a digest of the checked-out branch, or the checked-out commit on no branch, the branch work goes into and that branch's local version (`ManagedCheckout.blockerOf`).
+It also covers each edited file's state, staged version, size, write time and change time.
+It keeps no contents.
+A cancelled or discarded repair holds for its digest while it is the project's latest closed one.
+A later merge with that digest files nothing and gives that repair the newer facts, and so does an app start that finds origin moved on.
+An app start keeps the version and the task of the last merge on it.
+A repair that failed does not hold for its digest, so the next merge files another, or an app start once origin has moved on.
+The merged task's note then says the folder was not brought up to date and names no repair.
+A new edit, another branch or, on no branch, another commit changes the digest, so the next merge files a repair.
+Edits inside another repository in the folder cannot be seen, so while git status lists one the folder gets no digest, and each merge files a repair unless one is open or active.
+Start again on a dropped repair with a digest keeps its `in_place` facts, so the new task works in the folder.
+It is refused while another folder repair stands for the project, naming that one, so two never work in the folder at once.
+A repair with no digest starts again as ordinary work.
 Once a minute the host reads each such folder without changing it (`WorkspaceService.folderCurrent`), and a task whose folder is clean, on its default branch and at or past the merged version closes as finished with a line saying so, unless its crewmate is mid-turn or one of its cards is up (`InPlaceWork.closeCurrentFolders`).
 That pass goes over every live task, and it reads the project only of work in place.
 A refusal for `no-origin` or `no-default-branch` read no default branch, so the minute's read takes it from the folder's own `origin/HEAD`, as the next merge's update does (INF-583).
@@ -284,7 +336,9 @@ A project with no address has nothing to clone from and no origin to be level wi
 At each app start, the computer that keeps the record reads every project with an address once, in the background (`InPlaceWork.checkFoldersAtStart`, `WorkspaceService.refreshAtStart`).
 A missing folder is left for the work that next needs it; a folder on another branch or on none is left alone without a fetch; one that cannot be read, git status included, or is level with or ahead of origin's default branch, is left as it is.
 A clean folder behind on its default branch is fast-forwarded, as after a merge, with one Activity line.
-One behind with edits or commits of its own gets the repair, with `noticed: "app-start"`, unless the captain dropped the project's latest repair while origin's default branch stood where it stands now; once that moves on, the next start files it again.
+One behind with edits or commits of its own gets the repair, with `noticed: "app-start"`.
+It gets none while origin's default branch stands where it stood when the project's latest dropped repair closed, whether cancelled, discarded or failed.
+Once that moves on, the next start files it again, unless that repair was cancelled for edits with the same digest, as after a merge.
 
 A pull request an abandoned task could not close gets the same kind of task (INF-549's sibling).
 When a discarded, cancelled or superseded task's pull request is refused its close (`TaskClosing.closeOpenPullRequest`), the host files one task under the project, "Close the pull request", with `in_place.pull` naming the pull request, its link and branch, the abandoned task, and what the host answered (`InPlaceWork.filePullRepair`); one stands per pull request.
@@ -463,7 +517,9 @@ A review's builder is its parent (the one stored join), and which review a build
 The captain changes a named open task's Delivery, Merging and Care by talking to the first mate, not through new record controls; the one exception is a merge card's Review carefully, which raises Care to Careful (`docs/delivery-rigor.md`, "Raising care from a merge card").
 `update_task` takes `delivery: direct-pr|local-only|project`, `autonomy: on|off|project`, and `rigor: quick|standard|reviewed|project`.
 Omission preserves a policy; `project` resets it to the current project setting, including a project's permission to merge on its own.
-`autonomy: on` with `direction` and `direction_item` before the task starts records the heard direction and item that set it (`autonomyDirection`), kept until a later Merging edit replaces it (`docs/delivery-rigor.md`, "Merging set at start from a direction").
+`autonomy: on` with `direction` and `direction_item` before the task starts records the confirmed direction and item that set it (`autonomyDirection`),
+kept until a later Merging edit replaces it (`docs/delivery-rigor.md`,
+"Merging set at start from a direction").
 An explicit request is consent; ambiguity about the task, policy or consent gets one specific question rather than a routine confirmation.
 `TaskService.updateFields` commits the live policy revision, cancellation of old pending approval, and its actor-attributed Activity/feed event together; a rejected mixed edit rolls back its other fields too.
 `WorkShape.policies` holds edits separately from original asks, dispatch stamps, published delivery facts, pull request identity and evidence.
@@ -543,7 +599,16 @@ The one card and note, and a review, belong to the change by its id; the deliver
 The first mate's `start_now` also waits while its own open decision still asks the captain about the task, and so do its `start_policy` when-ready on queued work, its `link_tasks remove` of the last wait of when-ready work, and any other `update_task` edit that leaves when-ready work waiting on nothing, such as `needs_merge` or `start_at_approval` letting an approved base answer its last wait, each of which would let the ready sweep start it (INF-6091; the soft hold `card-question`, `docs/delivery-rigor.md` "The holds"; `src/core/orchestrator/cardHeldStart.ts`).
 The decision is one kept on the task, or one filed as its own record that names the task in `related`.
 The captain's click takes the card off the stack at once, but the choice reaches the first mate on its next turn, so the hold stays while that choice waits unread on the first mate's lane.
-It holds only a start not yet made - queued work, or started work in the backlog - and only on a turn that carries no words the captain typed - a message or a steer, never only a click on another card; the first mate's read of the captain's choice on that card, their typed words, their Start on the task, or the first mate's withdrawal of the card lifts it, the refusal names the card, and the first mate then starts the task again.
+It holds only a start not yet made - queued work,
+or started work in the backlog - and a click on another card never lifts it;
+the first mate's read of the captain's choice on that card,
+the exact words they typed this turn that start it,
+passed as `quote` (`docs/delivery-rigor.md`,
+"The override"),
+their Start on the task,
+or the first mate's withdrawal of the card lifts it,
+the refusal names the card,
+and the first mate then starts the task again.
 A decision kept on another task, which names this one only for context, holds nothing.
 Work already set to start when ready before the card went up is held too when its wait ends, since its first start waits for the first mate's go (`docs/task-graph.md`, "A queued task's go"): the ready sweep asks the first mate nothing and the task stays queued until the choice is read or the card withdrawn, and a turn that ends while the card still asks leaves it queued rather than starting it as it is (INF-9572's review).
 Goal edits atomically update `tasks.goal`, the structured intent and the host-rendered goal in the stored template.
@@ -551,6 +616,10 @@ The captain's verbatim words, constraints, delivery and escalation context are n
 Queued intent tasks render from saved intent at dispatch (escalations retain their host-authored context).
 
 A by-key `tasks` read carries the latest `outcome`, `card` and its words `card_words`, complete chronological `reports` with event ids, saved timeline `decisions`, the explicit `basis`, and the most recent pinned `brief`.
+Each card that asked a yes of the captain is listed in `consents` with where it stands now,
+who answered it and what that allows,
+and `card` and `card_words` say the same (`docs/delivery-rigor.md`,
+"Where a consent card stands").
 Each of `decisions` names who ended its card (`by`): the captain for their choice, its author for a withdrawal, which holds no action the captain chose (INF-2828, `docs/card-authoring.md` "A decision its author withdrew").
 It names `computer`, the computer the task's crewmate ran on, and `evidence_folder`, its evidence folder there, so a crewmate reports a file on another computer as a gap instead of searching for it (INF-1217, `docs/macos-privacy.md`).
 A crewmate's `tasks` also takes `projects`: true answers every project's key, name and folder instead of tasks; the first mate's has no such parameter, which keeps it out of the first mate's fixed context.
@@ -694,7 +763,10 @@ A name that holds a link to a missing branch counts as taken too, though git lis
 A saved ref a person deletes comes back at the next launch while git still holds its commit.
 A save whose commit is gone, a project no longer here and a folder git cannot read are passed over, and each launch looks at them again.
 Git's cleanup deletes a commit no ref has named for two weeks, and a ref made midway through one may be left naming nothing, which fails every later cleanup there.
-So from before a launch's services start until the saves are named again, no git command the app runs starts one, neither the app's own after a fetch nor git's after a commit or a merge (`holdCleanups` in `src/core/workspace/git.ts`).
+So from before a launch's services start until the saves are named again,
+the app starts none of its own (`holdCleanups` in `src/core/workspace/git.ts`),
+and no git command it runs ever starts git's in the folder it runs in.
+A push to an origin that is itself a folder still starts git's there, after the settings of that folder.
 The repair passes over a project where a cleanup that anything else started is under way.
 A version before the kept lines of `docs/task-retention.md` ("What is bounded") could fold a long task's save note away, though its ref stayed.
 So each launch also looks for the ref of every closed task whose history was folded and names no save (`lostSaves`, `findLostSaves`).
@@ -715,6 +787,15 @@ A title it copies from an unsafe data reader's follow-up is still the reader's w
 The supervisor carries the basis, captain-named model and task-level delivery, autonomy and care declarations, but no session, chosen model/account, delivery outcome or escalation stamp.
 It dispatches through the ordinary Start path with fresh routing, not a tier increase, after pending retirement has finished.
 The replacement's brief reads its predecessors beside discovered-from origins, carrying their keys, full reports and saved work even when they never reported.
+It says how each predecessor ended, and what that makes of its work (`standingOf`, `src/core/orchestrator/intentBrief.ts`):
+work that was dropped or discarded is no spec, so the brief names its report and saved work without telling the crewmate to build on them;
+work whose last say from the captain was words or a card turned down leaves the reading of what they said to the crewmate (`captainStance`, `src/core/orchestrator/workShape.ts`),
+and each card they turned down or wrote on since they last went on comes with it, the app's own Decline and a merge card included;
+Done on its answer counts as going on, and a yes to a side step, such as a sign-in or a write, counts for nothing;
+any other work, failed work included, is built on.
+The attempt a stronger model retries always is, since the captain rejected it.
+A task made by Start again continues the saved work however it ended, and changes what the captain's words turned down.
+A task that names earlier work as its basis reads the same.
 The crewmate starts a fresh conversation, but a replacement for a change with saved work starts at the saved commit in the same repository, including edits the previous crewmate never committed.
 The old task’s Start again note distinguishes it from a task linked only because another carries its work.
 The home starts the new branch at that commit (`WorkspaceService.baseAt`); a computer that runs work takes the same guarded first step as `branch_from` above, with the saved commit carried to its private ref.
@@ -733,7 +814,12 @@ Drop task and Discard ("One drop"), stronger-model retries, provider retries and
 The one exception to "Recorded waits" ("a wait with no recorded event shows no time") is a "Background work" wait (`id: "job"`): it has no scheduled end, so it never carries a `next` event and nothing estimates when it finishes, but the host knows when it began.
 `WorkPostures.workWaitFacts` reads `jobSince`, the earlier of the host job's start (`oldestRunningJob`) and the client's first reported work (`clientJobsSince`), only while a job runs, so a start left over after the work ended is dropped; `taskWaitsOf` puts it in the wait's `since`.
 A crewmate's check-back that owns the wait keeps its own `since` and its `check-back` event instead.
-Only the task record and the phone's record say it, as `Background work · running since <time>` where the start is known and no check-back owns the wait (in the header's status line, or in the attention section where that owns the wait; without a known start the wait reads as the bare label), one catalog message (`taskWaitBackgroundRunningSince`) so every language words the whole line; tiles and rows still show no time for it.
+Only the task record and the phone's record say it,
+as `Background work running since <time>` where the start is known and no check-back owns the wait (in the header's status line,
+or in the attention section where that owns the wait;
+without a known start the wait reads as the bare label),
+one catalog message (`taskWaitBackgroundRunningSince`) so every language words the whole line;
+tiles and rows still show no time for it.
 
 ## Ready waiting is a presentation projection
 
@@ -811,7 +897,13 @@ A level's gate that is the level the work asked for is that ask's own wait: a pr
 Its words say it starts by itself once a model at that level has allowance, and that the first mate can start it sooner on another model.
 When no allowance reset can end that wait, the gate carries why (`TaskGate.cause`, set by the hold that routed it): `empty` when no model is placed at the level, and `pictures` when the task carries pictures and every model placed there reads text only (`docs/routing.md`, "Pictures").
 The words then say that, and that it starts once a model is placed there, or one there reads pictures; the record's wait and queue line read the same cause, so none of them names allowance.
-Any other gate on queued work is one first mate set with `start_after`: a level's allowance, a plan's allowance by its provider's name, or a time in this computer's zone.
+Any other gate on queued work is one first mate set with `start_after`:
+a level's allowance,
+a plan's allowance by its provider's name,
+or a time in this computer's zone,
+which the captain may also have picked as they approved its plan (`docs/task-graph.md`,
+"Settings picked at approval"),
+so a time's words name nobody.
 The captain's own gate and live gates on underway work keep the paused box above.
 An allowance gate left over from before the work started does not.
 
@@ -879,9 +971,26 @@ Every event kind has one place: a `row` of its own, `folded` under the row it le
 | `replied` | row | A reply its crewmate or the first mate wrote under one of the task's cards reads as its first sentence under the card's title. |
 
 Each writer of a `note` declares what it is, through `TaskService.note`'s required `news`, stored as `data.news`.
-News is a row: a merge approval or refusal, a kept merge that ended, the captain's override and its take-back (quoting the captain's words, `docs/delivery-rigor.md` "The holds"), a working copy kept, a quiet crewmate, a failed install, what happened to the task's browser.
-Bookkeeping folds: where the working copy came from, dependencies installed, a working copy removed with its work saved, a closed task's leftover files removed, lint findings at a commit, a refused merge card.
+News is a row:
+a merge approval or refusal,
+a kept merge that ended,
+the captain's override and its take-back (quoting the captain's words,
+`docs/delivery-rigor.md` "The holds"),
+a change or send that Always allowed in Settings,
+Always allow here or Allow for this task let run,
+a working copy kept,
+a quiet crewmate,
+a failed install,
+what happened to the task's browser.
+Bookkeeping folds:
+where the working copy came from,
+dependencies installed,
+a working copy cleared with its work saved,
+a closed task's leftover files removed,
+lint findings at a commit,
+a refused merge card.
 A note written before writers declared is news unless the host wrote it.
+Git hooks a working copy lacks are news too (`docs/forge.md`, "Hooks").
 
 A reply the captain typed under a card is recorded as the whole message its crewmate was sent.
 The steer's `data.words` says where the captain's own words sit in that text, a span rather than a copy (`replyWordsSpan`, `src/core/orchestrator/wakes.ts`), and Activity reads the card's title by `cardId`.
@@ -925,6 +1034,7 @@ Before it closes, the close reads every delivery fact it can: the pull request o
 It records each fact on the close event (`deliveryFacts`, `src/shared/deliveryFacts.ts`) as checked by the app, stated by the first mate, or unread when the app could not read it, and its answer lists them.
 Each fact keeps its sentence as a saved fact (`said`) beside its English `text` (`docs/i18n/delivery-facts.md`); the close's answer lists the English.
 A fact the app cannot read never stops the close.
+A branch of the task's the host could not answer for is one of them: the fact names the branch a pull request may still be open from.
 The task's own pull request stays open where the project lives when the close is not `carried_on`, and the record says it is still open; a `carried_on` close closes it unless the carrier shares it.
 When the first mate closes on its own, four soft holds stop the close: `decisions` (a card or a wait the captain owns, or an answer the captain asked for and has not read), `parts` (open children), `waits` (a task it waits on, or a gate the captain does not own) and `proof`, the delivery proof.
 An unsafe data reader's approval card that asks only to open web pages is no decision: the close retires those pages, never opened, just before it goes through, and a card that also holds a write or an offer row still holds it (`docs/agents-reach.md`, "Web pages").
@@ -932,7 +1042,12 @@ A gate names its owner (`gateOwnerWords`, `src/core/orchestrator/gateOwner.ts`):
 An answer closed `carried_on` by the task the captain's own reply under its crewmate's card started (`spawn_crewmate`'s `from_card`, `docs/card-threads.md`) passes `decisions` on its own: the reply shows the captain read the answer and chose what follows, so its answer card still up or never chosen on holds nothing; a card that still asks, a wait on the captain, a reply under another card and any other carrier still hold it.
 The refusal of an answer the captain has not read names that way before the override sentence, so the first mate takes it rather than recording the captain's reply as an override (`carriedOnWay`): with its crewmate's card up it names that card's id to pass as `from_card`, once no card is up it also names its crewmate's report with `finished` true, which passes it too, and it says when the carrier the close named was not started from that card.
 The proof holds while its crewmate is still working, has guidance queued or has not reported, while its own pull request reads open, while a `merged` close's change does not read merged, and while its working copy holds work that is not merged and the close names nowhere else it went.
-The task's own pull requests are the ones it opened: its own branch's, one its `open_change` opened on another branch, which the review it keeps of it marks opened (`MergeReview.opened`), and one `open_change` opened in another project the app manages (`ownPullNumbers` in `reviewCopy.ts`).
+The task's own pull requests are the ones it opened:
+its own branch's,
+one its `open_change` opened on another branch,
+which the review it keeps of it marks opened (`MergeReview.opened`),
+one `open_change` opened in another project the app manages (`ownPullNumbers` in `reviewCopy.ts`),
+and one the host holds open from its branches though its record never named it (`readOpenPulls` in `openPulls.ts`).
 A later review of a pull request it opened keeps the mark, and one whose every review the slot's newest eight have pushed out reads as someone else's.
 A pull request the task only reviewed or checked, from a contributor's fork or another branch, is someone else's even while it is the current change: it never holds the close and the close records no fact about it.
 The refusal for an open one names its ways out (`ownOpenWords`): its merge card merges it, so the first mate steers its crewmate to show it, and a `carried_on` close passes it; for a contribution to the original project it says that project's maintainers merge it, so the task stays open while its crewmate follows their answer.
@@ -944,7 +1059,13 @@ That refusal names the batch's ways out, its crewmate's `check_change` batch dec
 A refusal for queued guidance names each message still waiting for the crewmate: its id, how long ago it was queued, whether it was never delivered, tried and not taken, or handed to a turn that never finished with it, and its words (`waitingGuidance`, `src/core/orchestrator/waitingGuidance.ts`).
 When the first mate judges the crewmate no longer needs one, the close's `drop_waiting` names its id: while the crewmate is idle, the close reads its holds as if the message were gone and drops it from the crewmate's lane only once the close goes through, so a close refused for anything else drops nothing; it writes the dropped words on the task's timeline as the first mate's, and cancels a response request it carried (INF-4072); a working crewmate refuses the drop, and an id not waiting for the task is left alone.
 Where the work went is a merged pull request or commit, a release or the task carrying it on; for the working copy of a started answer task closed `answered`, it is also a live task that names it as its basis or waits on it, and that close still saves the copy.
-The captain's own words pass every soft hold: `captain_words` names where they came in (this turn, the card or the Crewmate tab line), and the close records them with the facts.
+The captain's own words pass every soft hold:
+`captain_words` names where they came in (this turn,
+the card or the Crewmate tab line),
+`quote` is their exact words there,
+which the host finds before it closes anything,
+and the close records those alone with the facts,
+which a line after the close shows (`docs/delivery-rigor.md`, "The override").
 They are words asking the close or saying the work is over; thanks or an acknowledgement alone asks none, as the parameter tells the first mate (#1386).
 A merge click is never such words; merging stays on the merge card.
 The close only refuses outright what no words change: a task that is not crew work, one already closed, one another settle holds, and missing evidence or a missing carrier.
@@ -1019,7 +1140,17 @@ saving its work and removing the copy can take minutes on a busy computer.
   in one write (`tellCopyStays`,
   `src/core/orchestrator/copyStays.ts`).
   Each reason is told once until the task is dropped again, though every start tries the copy again.
-  A start names every copy whose work it could not save in one feed line of its own, so that task's line stays off the feed then.
+  A start names every copy whose work it could not save in one feed line of its own, and every copy in use in another, so that task's line stays off the feed then.
+- **A copy in use stays whole.**
+  A copy is deleted only once one rename took it from its path (`WorkspaceService.removeTaskWorktree`).
+  Windows refuses that rename while a program works in the copy or holds a file in it, though it lets every file the program does not hold be deleted.
+  So a refused rename (`CopyInUse`,
+  `src/core/workspace/copyInUse.ts`) deletes nothing:
+  the copy keeps every file,
+  the ones git ignores included,
+  and its branch checked out,
+  though its work is saved by then (#3565).
+  The feed says a program is using it, and the next start, or the next contact with the computer holding it, tries again.
 - **Work that builds on it waits.**
   A start whose task branches from, combines, continues or retries a closed task waits until that task's copy has gone or stayed (`sourcesPutAway`), so it finds the saved work.
   It looks again before it takes that work or its brief names it,
@@ -1031,7 +1162,57 @@ saving its work and removing the copy can take minutes on a busy computer.
   A first mate's move and a reset wait for the copies still going.
 
 A copy on another computer goes the same way (`docs/helper.md`, "Its working copies").
-There only a failed save is told: a removal that fails is tried again the next time that computer is back.
+There a failed save and a copy in use are told: any other removal that fails is tried again the next time that computer is back.
+
+### Only the task's own copy goes
+
+A person can move or remove a task's copy and put a folder of their own at its path, so the path alone never says whose a folder is.
+Every cleanup asks one rule, `folderAtCopy` (`src/core/workspace/ownCopy.ts`), before it saves from, moves or deletes the folder at a task's place:
+a close,
+a discard,
+a purge,
+the start's retries,
+the removal after a move between computers,
+the start's pass over folders no record explains,
+a joined computer's keep,
+retire and discard,
+and the removal of that computer.
+
+- **The mark.**
+  Each copy is marked as its task's when it is made or taken back (`markCopy`): a private ref, `refs/worktree/infinitary/copy-of/<task>`, in the copy's own git data.
+  It follows the copy through a rename and `git worktree move`, no other checkout of the repository lists it, and a copy the pool gives the next task loses the mark of the last.
+- **A folder with no mark** is judged by the note the app keeps of the task's copy, which names the copy's own `.git` (`docs/saved-data/own-copy-note.md`).
+  The folder is the task's when its `.git` is the noted one, and never when it is another, even on the task's own branch.
+  So a copy whose mark went with its project's folder still goes at a discard or a purge.
+- **A copy with neither mark nor note** was made before copies had them.
+  A copy that a computer's own service handed over has a mark and no note.
+  It is the task's while it has the task's own branch checked out in the task's repository; on any other branch, or detached, it is left.
+  Only a joined computer's own removal also takes it then, while the task is recorded as open there (`docs/helper/what-a-removal-leaves.md`).
+  In the place of either copy, a person's worktree on the task's own branch still counts as the task's.
+- **A folder that is not the task's** stays exactly as it was.
+  The task closes as with its copy missing: what its branch holds is saved, and the branch goes unless a working copy still has it checked out, as one the person moved does.
+  The record and the feed say "working copy not in its place - the folder there is not marked as this task's,
+  so it was left as it is",
+  and the record then names what the branch held as "saved from the task's branch".
+  Neither says that the folder's edits were saved or offers a discard.
+- **A folder with no `.git`, or one git cannot read,** is not the task's either, unless the note tells it as the task's; a copy that a mounted disk may hide is refused instead.
+  A close then says that the copy was not in its place and offers no discard, since a discard would leave that folder too.
+- **Commits a task's own clone made off its branch** are saved with the branch when another folder stands in the clone's place.
+  Its container stays, since it can hold the only copy of the task's latest work (`AnotherInClonesPlace`).
+  It goes with the task's cleanup once the clone is back in its place.
+  With nothing in the clone's place it goes too, once the clone is made there again and holds its work (`docs/worker-environments.md`, "The clone's folder is gone").
+  A discard keeps it at the home and lets it go on a computer that runs work.
+  Until it goes, a computer that runs work keeps the task's data, which names the container, when the home asks to remove it.
+- **A start** that finds a folder with files and no `.git` at its task's place refuses and leaves it (`createTaskWorktree`): it can be a person's, or the task's own copy whose `.git` is gone.
+  A folder with no files in it is replaced.
+- **A move** to another computer or repository writes that line in place of the one that says the copy was removed.
+  When the task's copy had stayed through an earlier try, the note's data also names the ref that holds its work (`helper/working-copy-in-use.md`).
+- **A folder no record explains** stays with one feed line at each start that says why: it is not marked as a task's own copy, or its project's folder is not where it was.
+  "Its work could not be saved first" is said only of a copy whose save failed.
+- **A purge** names each folder it left in its answer.
+
+A task that works in its project's own folder has no copy, so nothing here removes that folder.
+`ownCopy.bounded.test.ts` checks the rule for every folder it names, at the home and on a computer that runs work.
 
 ## A question a close takes down
 
@@ -1146,9 +1327,36 @@ The window draws its overview from the shared task facts (`TaskFactRows`, `TaskF
    A backlog parent with open parts, one that waits for your Start and runs no program of its own, neither blocked nor waiting on a dropped task, says what its parts wait on: its last part by name (`Its last part waits for your Start`, `Its last part is waiting on you`, `Waiting for its last part`), or how many are open with each status counted, most pressing first, and that the parent closes by itself once its parts close; the status pill shows no reason beside it.
    The open work under its finished parts, the record's `partsUnderFinished` (down each line from a finished part, the nearest open task), is counted the same way after the open parts (`Under its finished parts: 1 working`), and alone under `Waiting for the work under its finished parts` when no part of its own is open, so the sentence names the work its pill reads (INF-13436).
    Its pill's word follows those parts: the most pressing among them, so it reads Working while a part works and Waiting on you while a part's card waits, from the row's `partsStatus` (`settlePartsStatus`, INF-6805), which reads a part's own open parts too, so a parent of a parent follows its deepest work, and reads a finished part as the open work under it (INF-13436); a blocked parent keeps Backlog, and its bar stays its own, so it never offers a part's Show the card or Continue.
-   A queued parent, which starts by itself when nothing holds it, and a program say their queue line, `Waiting for its parts · since <date>` (`queueWaitOf`, `src/core/tasks/queueWait.ts`).
+   A queued parent, which starts by itself when nothing holds it, and a program say their queue line, `Waiting for its parts since <date>` (`queueWaitOf`, `src/core/tasks/queueWait.ts`).
+   A plan the captain saved says that it waits in its status alone, "Saved until you reopen the plan"; what the plan itself waits on still shows here.
 2. On a task closed as done, the Delivered row: each delivery fact the close read, with how it is known (`RecordDelivered`).
-3. The task's place among other tasks as rows of keys: Part of, Waits on, Holds up and Parts, and the outside issue it answers as a link under Issue (`RecordRelations`; `docs/agents-reach.md`, "A reader's offer rows").
+3. The task's place among other tasks:
+   Part of,
+   Builds on,
+   Waits on,
+   Holds up and Parts,
+   and the outside issue it answers as a link under Issue (`RecordRelations`;
+   `docs/agents-reach.md`,
+   "A reader's offer rows").
+   Builds on gives the title of the task this one is grounded in,
+   its `basis`,
+   so an approved plan can be read again from the work built on it,
+   and a plan an earlier version saved as a separate build can be read before Start.
+   Pressing it,
+   or Enter on it,
+   opens the newest card the captain answered there as a past card,
+   by a choice,
+   words that settled it or Done on a saved answer,
+   never one they only read (`CardService.answeredCardOf`),
+   or that task's record when it has none,
+   and Hide or Esc returns to this record (`openBuildsOn`,
+   `src/renderer/src/plugins/point/openTask.ts`).
+   The past card opens only in the window whose row was pressed.
+   The record's own read carries that task and its card (`TaskDetail.basis.task`),
+   found again at each read;
+   the row leaves out a basis that is also the parent or that no longer resolves (`recordBuildsOn`,
+   `src/shared/recordBuildsOn.ts`,
+   which the phone kits replay).
    Parts is a fold, open at first, its summary the count of closed parts and a bar of them by status; open, it lists every part in filing order, each with its status mark, title, key and status word, and pressing a part opens its record (`RecordParts`, `TaskDetail.parts`, INF-6805).
    Past eight parts with some closed, the closed rows fold behind one line counting them.
    A part row has no Start or Show the card: the captain opens the part and acts there.
@@ -1156,7 +1364,11 @@ The window draws its overview from the shared task facts (`TaskFactRows`, `TaskF
 4. The goal, whole, with the captain's words folded under it, closed, the fold's name counting them ("Your 2 messages"); the fold also holds why a crew filing was filed and why the first mate built without a plan (`RecordGoal`, `recordWordsFoldName`).
    The title stays the task's one line in the chrome.
 5. Project, Now, Progress and the Browser line, as the summary draws them.
-   Project names the task's project, and in a project of several repositories the repository it works in beside it ("Harbor Ledger · ledger-api"; `projectFact`, `src/renderer/src/character/crew/projectFact.ts`, and `PhoneRecord.projectFact` on the phone).
+   Project names the task's project,
+   and in a project of several repositories the repository it works in beside it ("Harbor Ledger ledger-api";
+   `projectFact`,
+   `src/renderer/src/character/crew/projectFact.ts`,
+   and `PhoneRecord.projectFact` on the phone).
    Tags follows Project once the project has tags or the task carries one: the tags it carries, then Edit tags (`RecordTags`, `docs/task-tags.md`).
 6. One row of facts under a hairline, as the summary's footer row: the model, the task's Difficulty badge (the level its routing asked for), the reasoning, the change with its checks as one cell, the review, Delivery, Priority when the task is not normal (Urgent, High or Low; `taskPriorityWords`), Runs on, a dim mono Use cell and a Run cell beside it ("Live resource use"), then Why this model.
    A backlog parent that runs no program never runs itself, so its record leaves out Now, Delivery, Runs on and Use, and keeps Spend (`partsDoTheWork`); a queued parent and a program keep every fact.
@@ -1218,7 +1430,59 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   Status is `open | active | done | dropped` with `activity` (starting/running/idle/interrupted) while active and `closed_reason` once closed; the offline corpus scripts pass the column through verbatim.
   The `delivered` status and the `finish` settle mode were retired together (cards/tasks/agents P2, WI-11, migration 30 maps every historical `delivered` row to `done`): an idle crewmate with unlanded work stays `active` and resumable, shown in the Tasks panel's `working` group like any other active row (captain: "if it's finished and doesn't need me, why is it even there?"; the captain later dropped the group's own separate "to land" bucket - it's just working), until merged, landed, or discarded.
   Settling CLOSES: land -> done/landed, merge-pr -> done/merged (also when the task's current pull request, read by its number, was already merged outside the app and none of its other pull requests is open or unreadable: nothing is sent, with autonomy on or off; INF-2490), an explicitly verified external release -> done/released (`settle_task` done, why `released`, with `evidence` recorded on the timeline; commits only history calls unmerged, such as a squash merge's originals, are kept on the task's kept ref, INF-2628), verified folder work -> done/finished (done, why `finished`, with `evidence`, leaving the folder untouched), any merged pull request or commit on main -> done/merged (done, why `merged`, with `delivered_in`), each through the one close as done ("One close as done"), discard -> dropped/discarded ("One drop"), and - on a task whose deliverable is an ANSWER (Task B of the crew-posture rationalization) - the captain's choice on its own crewmate's card closes it done/answered unless the crewmate declared that card `continues` (INF-1226) or it hands the captain the task's browser (INF-1322), while putting the card away never completes the task; reading an ordinary note still reaches its author, and a marked saved answer waits for explicit Done (the one other path, captain's call C of 2026-09-24: `settle_task` done, why `answered`, closes an IDLE answer task the first mate itself declared an internal step at creation - `WorkShape.internal_step`, its judgment under its instructions, stored and honoured with no host inference - done/answered once a live task names it as its basis or waits on it through a blocks link or once its crewmate reported its answer (INF-1137), or an answer task whose crewmate reports it finished after explicit acknowledgement, never merely after putting away a marked saved answer; a verified result-handoff receipt also permits reported idle work to close under the delivery safeguards in `docs/task-graph.md`), while merge-pr and land are refused on it outright; only the worktree and branch go, the row, its timeline and the session JSONL under `crewmates/<id>` stay (captain: "we shouldn't remove the entire session JSONL altogether"; P5 scopes pruning).
-  Fleet hygiene is enforced in code (interaction P0, WI-7): every close refusal is a structured `SettleRefusal` (`{ refused, task, tasks, ways, text }`, WI-12) whose runnable ways ride the settle wake as a fenced JSON block the first mate carries as effect buttons (`proceed_with_open` lets a settle bypass the children-open gate, keeping children planned); every closed status stamps `closed_at` in `patch`, a done/dropped close ALWAYS retires the worktree and branch (captain, 2026-09-22: "cleaned up period. no exceptions") - whatever never landed (uncommitted edits, tracked and untracked but not ignored, plus branch commits) is first saved as ONE commit on the hidden ref `refs/infinitary/kept/<task-id>` (`WorkspaceService.retireTaskWorktree`; outside refs/heads, never named on a surface, nothing expires it yet), git ancestry only decides whether a save is needed (it reads squash-merged work as unlanded forever), and the one exception is a save that FAILS, which keeps the tree with a feed line, until a drop of the closed task removes it ("One drop"); a task on a computer that runs work keeps its working copy there, `present` with no `worktree_dir`, and its close saves the same commit there, brings it home as a bundle and only then deletes the copy (`docs/helper.md`, "Its working copies"), and a working copy there whose task this Mac no longer records goes by the same rule, its work saved here first (`docs/helper.md`, "Leftovers"); boot hygiene applies the same rule to closed rows still holding a tree and to directories under `userData/worktrees` no record explains; the first mate's own discard of unlanded work is refused without `confirm` (its ways: discard anyway, or land/merge instead only on work that has a merge, a change that is not a review, which the merge's last look reads too, `hasMerge`; `settleRefusals.discardWays.bounded.test.ts` checks every task shape under every delivery), while the captain's confirmed Discard beside Merge saves the work and drops the task so Start again can restore it, a crewmate's merge card is one `merge` effect the host labels by the repository's posture, with a danger `settle discard` beside a merge that closes the task (INF-2744) - and never a keep button (closing the card is the keep; cards/tasks/agents P1), commissioning installs pnpm dependencies before the first turn (`WorkspaceService.installDependencies`, a timeline note; through `corepack pnpm`, at the `packageManager` version, when the search path holds corepack and no pnpm, and failing as "pnpm not found" when it holds neither, `pnpmCommand.ts`), and `reconcileFleetHygiene` at boot deletes every leftover task branch (marked as a task's, or named `fm/task-*`) no live task explains, each saved on its task's kept ref first, saying nothing about one that went and naming in its feed line one that could not be deleted (`leftoverBranches.ts`).
+  Fleet hygiene is enforced in code (interaction P0,
+  WI-7):
+  every close refusal is a structured `SettleRefusal` (`{ refused, task, tasks, ways, text }`,
+  WI-12) whose runnable ways ride the settle wake as a fenced JSON block the first mate carries as effect buttons (`proceed_with_open` lets a settle bypass the children-open gate,
+  keeping children planned);
+  every closed status stamps `closed_at` in `patch`,
+  a done/dropped close ALWAYS retires the task's own worktree and branch (captain,
+  2026-09-22:
+  "cleaned up period. no exceptions";
+  a folder in its place that is not the task's stays,
+  "Only the task's own copy goes") - whatever never landed (uncommitted edits,
+  tracked and untracked but not ignored,
+  plus branch commits) is first saved as ONE commit on the hidden ref `refs/infinitary/kept/<task-id>` (`WorkspaceService.retireTaskWorktree`;
+  outside refs/heads,
+  never named on a surface,
+  nothing expires it yet),
+  git ancestry only decides whether a save is needed (it reads squash-merged work as unlanded forever),
+  and the two exceptions are a save that FAILS,
+  which keeps the tree with a feed line,
+  until a drop of the closed task removes it ("One drop"),
+  and a tree a program is using,
+  which stays whole until a later try finds it free ("After the close answers");
+  a task on a computer that runs work keeps its working copy there,
+  `present` with no `worktree_dir`,
+  and its close saves the same commit there,
+  brings it home as a bundle and only then deletes the copy (`docs/helper.md`,
+  "Its working copies"),
+  and a working copy there whose task this Mac no longer records goes by the same rule,
+  its work saved here first (`docs/helper.md`,
+  "Leftovers");
+  boot hygiene applies the same rule to closed rows still holding a tree and to directories under `userData/worktrees` no record explains that are a task's own copy;
+  the first mate's own discard of unlanded work is refused without `confirm` (its ways:
+  discard anyway,
+  or land/merge instead only on work that has a merge,
+  a change that is not a review,
+  which the merge's last look reads too,
+  `hasMerge`;
+  `settleRefusals.discardWays.bounded.test.ts` checks every task shape under every delivery),
+  while the captain's confirmed Discard beside Merge saves the work and drops the task so Start again can restore it,
+  a crewmate's merge card is one `merge` effect the host labels by the repository's posture,
+  with a danger `settle discard` beside a merge that closes the task (INF-2744) - and never a keep button (closing the card is the keep;
+  cards/tasks/agents P1),
+  commissioning installs pnpm dependencies before the first turn (`WorkspaceService.installDependencies`,
+  a timeline note;
+  through `corepack pnpm`,
+  at the `packageManager` version,
+  when the search path holds corepack and no pnpm,
+  and failing as "pnpm not found" when it holds neither,
+  `pnpmCommand.ts`),
+  and `reconcileFleetHygiene` at boot deletes every leftover task branch (marked as a task's,
+  or named `fm/task-*`) no live task explains,
+  each saved on its task's kept ref first,
+  saying nothing about one that went and naming in its feed line one that could not be deleted (`leftoverBranches.ts`).
   The D-13 purge is the one control that deletes the record; a closed task's leftover files go a week after the close (`docs/task-retention.md`).
   `crew_status` and the strip list resumable records (idle/interrupted) with the report from the `outcome` column, so a restart forgets nothing.
   Projects (`projects` table, `ProjectStore`): Scratch plus the projects the managed repositories belong to, each repository naming its one project in `repos.project_id`; a repository's own project is born in `saveNewRepo`'s transaction unless it joins an existing one, and is archived when its last repository is unregistered; keys `<KEY>-<seq>` (`deriveProjectKey`, or the key chosen when the project was added, `docs/fleet.md` "Choosing a task key") are the conversational handle from P3 on.
@@ -1342,7 +1606,7 @@ The query view omits a closing card or offer body only when it is identical to t
 Its action, submitted answers and other closing metadata remain in `resolution`; a differing historical body stays there too.
 The stored resolution is unchanged, and `taskResolutionBody` reads a closing body from its own field or the identical newest body.
 A by-key read is an overview (INF-8684 fix 3): it keeps every field of 1,000 characters or fewer (`TASK_OVERVIEW_FIELD_CHARACTERS`) and names each longer one, whether that field is its own text or JSON, and that field's length, under a note that each is one field read away.
-It keeps `resolution`, the captain's closing choice and answers, and `plan_parts` at any length while the read fits, so a non-default answer is never hidden behind a name (INF-439).
+It keeps `resolution`, the captain's closing choice and answers, `consents` and `plan_parts` at any length while the read fits, so a non-default answer is never hidden behind a name (INF-439).
 A closing body that `resolution` holds itself reads there as its words (`closingWords`, `src/core/pi/taskClosingWords.ts`), since its markup was most of what a closed task's read cost (INF-17284); the choice, the answers and every other part stay as saved.
 The index then also names `resolution` with its whole size and says that field read gives the markup.
 A card body identical to the offer's is not repeated there, and the index says so; a body of drawings alone, whose words are empty, stays markup.
@@ -1598,7 +1862,7 @@ Live rows, and work done this week, are the board's: a view narrows them by key 
 
 Each row carries `match` (`foundTaskViewSchema`): the place, its id where it has one, and a snippet.
 A view draws one muted line from it,
-such as `In a report · …Columnar parquet came out`,
+such as `In a report  …Columnar parquet came out`,
 in the words of `taskMatchLine` (`src/shared/taskMatch.ts`),
 which the panels,
 the board and both phones say alike.
@@ -1740,6 +2004,13 @@ The models are the person's own placements (`ModelSlots.placements`), so a place
 A model that cannot take the task now stays listed, dimmed, with why: its provider is not signed in or serves no account, the person's settings keep it off this task (Use on, approval mode or a reader's limits, on this computer or the one the task runs on), it is not placed, its allowance is used up, it cannot read the pictures in the task's brief, or its context is too small for the task.
 The reasons are typed facts (`preferenceMissKind` in `src/core/routing/routingEngine.ts`, and `kept` from `Router.switchModels` for a served model its settings filter out), worded from the catalog in the reader's language.
 The renderer reads the lists when the menu opens (`inf:task:switch-options`, `TaskMoves.switchOptions`): each level's Auto is the switch's own plan for that level (`TaskMoves.preparedMove`), so the model it names is the one a pick would switch to.
+Opened again,
+the menu shows the rows it last read for the task's model,
+level and waiting switch while it reads them again (`docs/task-graph.md`,
+"Settings picked at approval");
+once any of those changes it reads anew,
+so a check never stands on an earlier choice.
+A switch drawn at its press counts as such a change too, and its rows are read once more when the press ends, since the home lists the menu from the record as it was until it has recorded the switch.
 The choice checked is a waiting switch's ask, else the shape's kept choice: a named model, On demand as a premium ask, another level as `level_ask`; with none, Auto at the level the task runs at.
 
 A pick asks the switch above as the captain: a model by name, Auto as that level, and On demand's Auto as a premium ask.

@@ -12,6 +12,7 @@ import {
   cardCompareSide,
   cardCompareSlider,
   cardCompareValue,
+  cardKeptWords,
   cardNoteCopied,
   cardNoteCopy,
 } from "../i18n/messages.generated";
@@ -23,6 +24,7 @@ import {
   FRAME_COMPARE_WORDS_ATTRIBUTE,
   FRAME_COPIED_WORD_ATTRIBUTE,
   FRAME_COPY_WORD_ATTRIBUTE,
+  FRAME_KEPT_WORDS_ATTRIBUTE,
   FRAME_PRIVATE_ATTRIBUTE,
 } from "./bridge";
 import { BUILTIN_FRAME_PANELS, FRAME_LIB_BOOT, frameLibUrl } from "./frameLib";
@@ -352,12 +354,17 @@ export const FRAME_LOCALE_ATTRIBUTE = "data-locale";
  * and the way its text runs, so a frame's own words and its layout follow
  * the window's (docs/i18n.md, "The language fact"), the locale its dates
  * and times take (`FRAME_LOCALE_ATTRIBUTE`), and the words of the bridge's
- * Copy on a block of text to take out (`FRAME_COPY_WORD_ATTRIBUTE`).
+ * Copy on a block of text to take out (`FRAME_COPY_WORD_ATTRIBUTE`) and of
+ * its heading over kept words (`FRAME_KEPT_WORDS_ATTRIBUTE`).
  */
 function languageAttributes(language = currentLanguage()): string {
   const locale = regionalLocale(language);
-  const [copy, copied] = inLanguage(language, () => [cardNoteCopy(), cardNoteCopied()]);
-  return `lang="${escapeAttribute(language)}" dir="${textDirection(language)}"${locale ? ` ${FRAME_LOCALE_ATTRIBUTE}="${escapeAttribute(locale)}"` : ""} ${FRAME_COPY_WORD_ATTRIBUTE}="${escapeAttribute(copy)}" ${FRAME_COPIED_WORD_ATTRIBUTE}="${escapeAttribute(copied)}"`;
+  const [copy, copied, kept] = inLanguage(language, () => [
+    cardNoteCopy(),
+    cardNoteCopied(),
+    cardKeptWords(),
+  ]);
+  return `lang="${escapeAttribute(language)}" dir="${textDirection(language)}"${locale ? ` ${FRAME_LOCALE_ATTRIBUTE}="${escapeAttribute(locale)}"` : ""} ${FRAME_COPY_WORD_ATTRIBUTE}="${escapeAttribute(copy)}" ${FRAME_COPIED_WORD_ATTRIBUTE}="${escapeAttribute(copied)}" ${FRAME_KEPT_WORDS_ATTRIBUTE}="${escapeAttribute(kept)}"`;
 }
 
 /**

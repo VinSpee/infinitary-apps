@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "Damit es weiterläuft und mit diesem Computer startet, führt ein Administrator dies einmal aus:",
+  "bootMissing": "Hier ist nichts eingerichtet, das Infinitary beim Hochfahren dieses Computers startet. Wenn du es nicht anders startest, führe aus:",
+  "bootMissingAtLogin": "Hier ist nichts eingerichtet, das Infinitary startet, wenn {user} sich anmeldet. Wenn du es nicht anders startest, führe aus:",
   "bootOffRunAgain": "Führe dies erneut aus, um es zu beenden.",
   "bootOffStopRefusedLinux": "Infinitary startet nicht mehr beim Hochfahren als {user}, aber systemd hat den laufenden Durchlauf nicht beendet: {reason}",
-  "bootOffStopRefusedMac": "launchd hat den Durchlauf von Infinitary nicht beendet, daher startet es weiterhin beim Hochfahren als {user}: {reason}"
+  "bootOffStopRefusedMac": "launchd hat den Durchlauf von Infinitary nicht beendet, daher startet es weiterhin beim Hochfahren als {user}: {reason}",
+  "bootStopsAfterLogout": "Infinitary stoppt etwa zehn Sekunden, nachdem {user} sich abgemeldet hat, und nichts startet es beim Hochfahren dieses Computers."
 }

@@ -11,10 +11,8 @@ import {
 import { join } from "node:path";
 import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import type { AccountView } from "@shared/accounts";
-import { savedUseOn } from "@shared/accountUseOn";
 import { type CutOff, isLapsedRefresh } from "@shared/authFailure";
-import { type AccountBudget, accountBudgetSchema, budgetPeriod } from "@shared/budget";
-import { takesBudget } from "@shared/budgetProviders";
+import type { AccountBudget } from "@shared/budget";
 import { CLAUDE_ACCESS_ACCOUNT_LABEL, type ClaudeAccessSource } from "@shared/claudeAccess";
 import { isClientIssueReason } from "@shared/claudeClient";
 import {
@@ -23,7 +21,6 @@ import {
   isCustomApiProvider,
 } from "@shared/customApi";
 import type { CustomFileConnection, CustomHomeDefinition } from "@shared/customApiFile";
-import type { ReasoningCapabilities } from "@shared/modelSlots";
 import type { BackendId } from "@shared/providers";
 import {
   BEDROCK_PROVIDER_ID,
@@ -35,11 +32,7 @@ import {
   isOfferedProvider,
   isProviderOff,
 } from "@shared/providers";
-import {
-  allowanceProviderOf,
-  CREDITS_SWITCH_PROVIDERS,
-  type QuotaCreditsView,
-} from "@shared/quota";
+import type { QuotaCreditsView } from "@shared/quota";
 import { cutText } from "@shared/textCut";
 import {
   type AccountBackend,
@@ -53,23 +46,30 @@ import {
 import {
   type CredentialHealth,
   type CredentialStamp,
-  CUT_OFF_REFUSED,
-  CUT_OFF_SIGNED_OUT,
   isWithheldReason,
   type RenewalOutcome,
   type RenewReason,
   servesModels,
 } from "../accounts/credentialHealth";
 import type { AppPaths } from "../paths";
-import type { AccountCutOff, AccountRecord, HoldSeen, QuotaWait } from "./accountRecord";
+import type {
+  AccountCutOff,
+  AccountRecord,
+  AccountRows,
+  HoldSeen,
+  QuotaWait,
+} from "./accountRecord";
 import { AccountVaultCustom } from "./accountVaultCustom";
+import { AccountVaultCutOffs } from "./accountVaultCutOffs";
+import { AccountVaultModelPool, type PooledAccount } from "./accountVaultModelPool";
 import type { AccountVaultOptions } from "./accountVaultOptions";
+import { AccountVaultSettings } from "./accountVaultSettings";
 import { COPILOT_PROVIDER_ID, copilotMeterAuth } from "./copilotMeter";
 import { OPENAI_VOICE_MISSES, type OpenAiVoiceMiss } from "./customApiAccounts";
 import { type CustomApiSecrets, startCustomApiKeys } from "./customApiKeys";
+import { shownCutOff } from "./cutOffChanges";
 import { claudeLoginContext, MachineLogins } from "./machineLogins";
 import { ModelHoldBook } from "./modelHolds";
-import { modelLookup } from "./modelRuntime";
 import {
   activateAddedOneActive,
   migrateOneActivePins,
@@ -79,7 +79,7 @@ import {
 import type { OpenAiVoice } from "./openAiVoiceSocket";
 import { authPathIn, enforceAuthFileMode, PiAccountBackend } from "./piAccountBackend";
 import type { AuthInteractionBridge, ResolvedProviderAuth } from "./piAuth";
-import { piReasoningCapabilities } from "./reasoning";
+import { ProviderSpendingLimits } from "./providerSpendingLimits";
 
 /**
  * The AccountVault: the one owner of the multi-account store matrix
@@ -117,7 +117,7 @@ const STATUS_TTL_MS = 30_000;
 
 export type { AccountCutOff, AccountRecord, HoldSeen, QuotaWait } from "./accountRecord";
 
-import { CUT_OFF_RANK, withReadableCutOff } from "./accountRecord";
+import { withReadableCutOff } from "./accountRecord";
 
 type Registry = {
   version: number;
@@ -149,21 +149,46 @@ export class AccountVault {
   private readonly healthInFlight = new Map<string, Promise<CredentialHealth>>();
   /** Pi accounts whose last credential read the provider refused the refresh token for. */
   private readonly lapsedRefresh = new Set<string>();
-  /** `acceptedMark`'s counts, in memory: a restart starts every account at zero. */
-  private readonly acceptedMarks = new Map<string, number>();
 
   private readonly pi: PiAccountBackend;
   private readonly now: () => number;
+  /** The registry's rows as the owners below read and write them. */
+  private readonly rows: AccountRows = {
+    row: (id) => this.registry.accounts.find((entry) => entry.id === id),
+    requireRow: (id) => this.requireRegistryAccount(id),
+    get: (id) => this.get(id),
+    save: () => this.saveRegistry(),
+    now: () => this.now(),
+  };
   /** Spent allowances held on one model of an account (`./modelHolds`). */
   readonly modelHolds = new ModelHoldBook({
-    row: (id) => this.registry.accounts.find((entry) => entry.id === id),
-    save: () => this.saveRegistry(),
-    changed: (id) => this.cutOffChanged(id),
-    now: () => this.now(),
+    ...this.rows,
+    changed: (id) => this.cutOffs.cutOffChanged(id),
   });
-  /** Who hears a cut-off recorded or cleared (`onCutOffChange`). */
-  private readonly cutOffListeners = new Set<(accountId: string) => void>();
-  private readonly loginListeners = new Set<(accountId: string) => void>();
+  /** Limits set at a provider on an account's own key (`./providerSpendingLimits`). */
+  readonly spendingLimits = new ProviderSpendingLimits({
+    vault: this,
+    custom: () => this.pi.custom,
+    replace: (id, cutOff) => {
+      this.requireLiveAccount(id).cutOff = cutOff;
+      this.saveRegistry();
+      this.cutOffs.cutOffChanged(id);
+    },
+    clear: (id) => this.cutOffs.clearCutOff(id),
+  });
+  private readonly cutOffs = new AccountVaultCutOffs(this.rows, {
+    modelHolds: this.modelHolds,
+    spendingLimits: this.spendingLimits,
+    keepsGoingOnCredits: (id) => this.keepsGoingOnCredits(id),
+    reproject: (id) => this.reproject(id),
+    health: (id, healthOptions) => this.health(id, healthOptions),
+    forgetHealthRead: (id) => this.healthReadAt.delete(id),
+  });
+  private readonly settings = new AccountVaultSettings(this.rows, {
+    cutOffs: this.cutOffs,
+    customAllowanceReader: (id) => this.pi.custom.allowanceReader(id),
+  });
+  private readonly modelPool: AccountVaultModelPool;
   private readonly readerListeners = new Set<(accountId: string) => void>();
   /** A failed sign-in's second sweep, once its backend's own work settles. */
   private readonly sweeping = new Set<Promise<void>>();
@@ -188,6 +213,13 @@ export class AccountVault {
     for (const backend of [this.pi, ...(options.backends ?? [])]) {
       this.backends.set(backend.id, backend);
     }
+    this.modelPool = new AccountVaultModelPool(this.pi, options, {
+      liveAccounts: () => this.liveAccounts(),
+      get: (accountId) => this.get(accountId),
+      refFor: (account) => this.refFor(account),
+      lastStatus: (accountId) => this.lastStatus.get(accountId),
+      withheldReason: (accountId) => this.withheldReason(accountId),
+    });
     this.customConnections = new AccountVaultCustom(this.pi.custom, {
       registry: () => this.registry,
       accountsDir: paths.accountsDir,
@@ -294,16 +326,7 @@ export class AccountVault {
       ...(account.lastConnectedAt ? { lastConnectedAt: account.lastConnectedAt } : {}),
       ...(status ? accountViewStatusFields(status) : {}),
       ...(status?.detail && isClientIssueReason(status.reason) ? { detail: status.detail } : {}),
-      ...(cutOff
-        ? {
-            cutOff: {
-              class: cutOff.class,
-              since: cutOff.since,
-              ...(cutOff.resetsAt !== undefined ? { resetsAt: cutOff.resetsAt } : {}),
-              ...(cutOff.credits === true ? { credits: true as const } : {}),
-            },
-          }
-        : {}),
+      ...(cutOff ? { cutOff: shownCutOff(cutOff) } : {}),
       ...(modelHolds.length > 0 ? { modelHolds } : {}),
     };
   }
@@ -542,7 +565,8 @@ export class AccountVault {
           ? {
               onRelatedRechecked: async (siblingId: string) => {
                 if (!this.get(siblingId)) return;
-                if (this.cutOff(siblingId)?.class === "signed_out") this.clearCutOff(siblingId);
+                if (this.cutOff(siblingId)?.class === "signed_out")
+                  this.cutOffs.clearCutOff(siblingId);
                 await this.status(siblingId, { refresh: true });
               },
               relatedAccounts: this.liveAccounts()
@@ -561,7 +585,7 @@ export class AccountVault {
       // A sign-out waiting on a new write time may not see one: a store the
       // app cannot read now has none to compare. The captain's Sign in is
       // itself the way back. A refusal is not.
-      if (this.cutOff(accountId)?.class === "signed_out") this.clearCutOff(accountId);
+      if (this.cutOff(accountId)?.class === "signed_out") this.cutOffs.clearCutOff(accountId);
       // The next read must see the fresh credential, not the cached rejection.
       await this.status(accountId, { refresh: true });
     } finally {
@@ -630,7 +654,7 @@ export class AccountVault {
     const status = this.lastStatus.get(accountId);
     if (status) return servesModels(status);
     // Nothing read yet (a restart): the durable fact still withholds.
-    return this.withholdingReason(accountId) ? false : undefined;
+    return this.cutOffs.withholdingReason(accountId) ? false : undefined;
   }
 
   /**
@@ -640,7 +664,7 @@ export class AccountVault {
    */
   withheldReason(accountId: string): string | undefined {
     const status = this.lastStatus.get(accountId);
-    if (!status) return this.withholdingReason(accountId);
+    if (!status) return this.cutOffs.withholdingReason(accountId);
     return status.connected && isWithheldReason(status.reason) ? status.reason : undefined;
   }
 
@@ -653,107 +677,57 @@ export class AccountVault {
     return status?.connected && isClientIssueReason(status.reason) ? status.detail : undefined;
   }
 
-  /**
-   * Record a typed cut-off a session observed on this account (crew
-   * transport, the seat): a durable fact that survives a restart and clears
-   * only when a fact changes (`AccountCutOff`). `signed_out` and `refused`
-   * withhold the account at once - it stays connected, since only proof
-   * shows "sign in again" (docs/quota.md), but it serves no model. A spent
-   * allowance withholds nothing here: the quota reading carries it until
-   * its reset; one that names a model is held on that model alone. One with
-   * no known reset, or a reset already past, has nothing to clear it.
-   */
+  // What an account was refused and what its answers say since (`./accountVaultCutOffs`).
   noteCutOff(accountId: string, cutOff: CutOff, seen?: HoldSeen): void {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    if (!account || !this.get(accountId)) return;
-    const now = this.now();
-    // The provider refused the allowance again, with or without a reset:
-    // what the captain tried is answered.
-    if (cutOff.class === "no_headroom" && account.goesByAnswers) {
-      delete account.goesByAnswers;
-      this.saveRegistry();
-    }
-    if (cutOff.class === "no_headroom") this.forgetServedOnCredits(account);
-    if (
-      cutOff.class === "no_headroom" &&
-      (cutOff.resetsAt === undefined || cutOff.resetsAt <= now)
-    ) {
-      return;
-    }
-    if (cutOff.class === "no_headroom" && cutOff.model && cutOff.resetsAt !== undefined) {
-      this.modelHolds.hold(accountId, cutOff.model, {
-        ...seen,
-        resetsAt: cutOff.resetsAt,
-        ...(cutOff.limit !== undefined ? { limit: cutOff.limit } : {}),
-      });
-      return;
-    }
-    // A cut-off with a looser way back never replaces a stricter one that
-    // stands: a refusal outlives a later lost sign-in or spent allowance
-    // (a turn already in flight settling after it), or a clock or a routine
-    // rewrite would clear it.
-    const standing = this.cutOff(accountId);
-    if (standing && CUT_OFF_RANK[cutOff.class] < CUT_OFF_RANK[standing.class]) return;
-    // The same cut-off seen again is the fact that already stands; only a
-    // spent allowance learns its reset and what its credits are.
-    if (standing?.class === cutOff.class) {
-      const learned = {
-        ...(cutOff.resetsAt !== undefined ? { resetsAt: cutOff.resetsAt } : {}),
-        ...(cutOff.creditsState !== undefined ? { creditsState: cutOff.creditsState } : {}),
-      };
-      const next = { ...standing, ...learned };
-      if (
-        account.cutOff &&
-        (next.resetsAt !== standing.resetsAt || next.creditsState !== standing.creditsState)
-      ) {
-        account.cutOff = { ...account.cutOff, ...learned };
-        this.saveRegistry();
-      }
-      return;
-    }
-    // The stamp is left for the next read to adopt: the last one may predate
-    // a renewal, and a stale stamp would clear the fact on the next read.
-    account.cutOff = {
-      class: cutOff.class,
-      since: now,
-      ...(cutOff.class === "no_headroom" && cutOff.resetsAt !== undefined
-        ? { resetsAt: cutOff.resetsAt }
-        : {}),
-      ...(cutOff.class === "no_headroom" && seen?.leftPercent !== undefined
-        ? { leftPercent: seen.leftPercent }
-        : {}),
-      ...(cutOff.class === "refused" && cutOff.credits === true ? { credits: true as const } : {}),
-      ...(cutOff.class === "no_headroom" && cutOff.creditsState !== undefined
-        ? { creditsState: cutOff.creditsState }
-        : {}),
-      stamp: {},
-    };
-    this.saveRegistry();
-    this.reproject(accountId);
-    this.cutOffChanged(accountId);
-    void this.health(accountId, { refresh: true }).catch(() => undefined);
+    this.cutOffs.noteCutOff(accountId, cutOff, seen);
   }
-
-  /**
-   * Hear every cut-off recorded or cleared, on any account, once the fact
-   * is saved and after the caller's own work: crew delivery re-reads
-   * serveability at once rather than at the next tick. Returns the
-   * unsubscription.
-   */
   onCutOffChange(listener: (accountId: string) => void): () => void {
-    this.cutOffListeners.add(listener);
-    return () => this.cutOffListeners.delete(listener);
+    return this.cutOffs.onCutOffChange(listener);
   }
-
-  /**
-   * Hear an account's store name a different login than it last did (a
-   * person switched the machine's Claude login, say): every reading taken
-   * under the old login is no longer this account's. Returns the
-   * unsubscription.
-   */
   onLoginChange(listener: (accountId: string) => void): () => void {
-    this.loginListeners.add(listener);
-    return () => this.loginListeners.delete(listener);
+    return this.cutOffs.onLoginChange(listener);
+  }
+  heldSpent(accountId: string): boolean {
+    return this.cutOffs.heldSpent(accountId);
+  }
+  heldModels(accountId: string): string[] {
+    return this.cutOffs.heldModels(accountId);
+  }
+  cutOff(accountId: string): AccountCutOff | undefined {
+    return this.cutOffs.cutOff(accountId);
+  }
+  noteReading(accountId: string, leftPercent: number): boolean {
+    return this.cutOffs.noteReading(accountId, leftPercent);
+  }
+  noteAccepted(accountId: string, by: "turn" | "reading" = "turn"): boolean {
+    return this.cutOffs.noteAccepted(accountId, by);
+  }
+  noteRejected(accountId: string): void {
+    this.cutOffs.noteRejected(accountId);
+  }
+  acceptedMark(accountId: string): number {
+    return this.cutOffs.acceptedMark(accountId);
+  }
+  tryAgain(accountId: string): boolean {
+    return this.cutOffs.tryAgain(accountId);
+  }
+  tryPastSpent(accountId: string): void {
+    this.cutOffs.tryPastSpent(accountId);
+  }
+  goesByAnswers(accountId: string): boolean {
+    return this.cutOffs.goesByAnswers(accountId);
+  }
+  servesOnCredits(accountId: string): boolean {
+    return this.cutOffs.servesOnCredits(accountId);
+  }
+  noteCreditsAvailable(accountId: string): boolean {
+    return this.cutOffs.noteCreditsAvailable(accountId);
+  }
+  learnedCredits(accountId: string): QuotaCreditsView | undefined {
+    return this.cutOffs.learnedCredits(accountId);
+  }
+  noteServedOnCredits(accountId: string): boolean {
+    return this.cutOffs.noteServedOnCredits(accountId);
   }
 
   /** The login the account's store last named, when its backend can say. */
@@ -785,8 +759,8 @@ export class AccountVault {
     identity?: { label?: string },
     access?: ClaudeAccessSource,
   ): void {
-    this.settleCutOff(accountId, stamp);
-    if (this.noteLogin(accountId, stamp?.login)) {
+    this.cutOffs.settleCutOff(accountId, stamp);
+    if (this.cutOffs.noteLogin(accountId, stamp?.login)) {
       this.healthReadAt.delete(accountId);
       this.statusReadAt.delete(accountId);
     }
@@ -798,81 +772,6 @@ export class AccountVault {
       this.healthReadAt.delete(accountId);
       this.statusReadAt.delete(accountId);
     }
-  }
-
-  /**
-   * A standing spent allowance holds the whole account, whatever its
-   * reading says (`AccountPool.heldSpent`), as a computer that runs work's
-   * row holds its own: both are chosen by one rule.
-   */
-  heldSpent(accountId: string): boolean {
-    return this.cutOff(accountId)?.class === "no_headroom";
-  }
-
-  /** The models of the account a spent allowance holds now (`AccountPool.heldModels`). */
-  heldModels(accountId: string): string[] {
-    return this.modelHolds.standing(accountId).map((hold) => hold.model);
-  }
-
-  cutOff(accountId: string): AccountCutOff | undefined {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    const standing = account?.cutOff;
-    if (!account || !standing) return undefined;
-    if (standing.class === "no_headroom" && (standing.resetsAt ?? 0) <= this.now()) {
-      this.clearCutOff(accountId);
-      return undefined;
-    }
-    return { ...standing, stamp: { ...standing.stamp } };
-  }
-
-  /**
-   * A fresh allowance reading showed this much left. A spent allowance that
-   * was observed against a lower reading ends: credits were added, or the
-   * vendor reset the allowance, before the reset it named. A reading lower
-   * than the one observed, or the first one for a hold observed before any,
-   * is the sensor catching up with the refusal, so the hold keeps it.
-   * Answers whether a hold ended.
-   */
-  noteReading(accountId: string, leftPercent: number): boolean {
-    if (leftPercent > 0)
-      this.forgetServedOnCredits(this.registry.accounts.find((entry) => entry.id === accountId));
-    const standing = this.cutOff(accountId);
-    if (standing?.class !== "no_headroom") return false;
-    if (standing.leftPercent === undefined || leftPercent < standing.leftPercent) {
-      const account = this.registry.accounts.find((entry) => entry.id === accountId);
-      if (account?.cutOff) {
-        account.cutOff = { ...account.cutOff, leftPercent };
-        this.saveRegistry();
-      }
-      return false;
-    }
-    if (leftPercent === standing.leftPercent) return false;
-    this.clearCutOff(accountId);
-    return true;
-  }
-
-  /**
-   * The provider accepted this account's login again: a good allowance
-   * reading, or a turn that succeeded on it. A sign-out was waiting on a
-   * rewrite a still-live login never makes, so this is what lets work resume.
-   * A refusal is not a credential problem and stays. Answers whether a
-   * sign-out stood.
-   */
-  noteAccepted(accountId: string): boolean {
-    this.acceptedMarks.set(accountId, this.acceptedMark(accountId) + 1);
-    if (this.cutOff(accountId)?.class !== "signed_out") return false;
-    this.clearCutOff(accountId);
-    return true;
-  }
-
-  /**
-   * How many times this run the provider accepted the account's login
-   * (`noteAccepted`): a turn served on it, a good allowance reading or its
-   * Sign in. The quota sensor holds a rejected Claude sign-in until this
-   * moves, among other facts (docs/quota.md, "A rejected sign-in is held").
-   */
-  acceptedMark(accountId: string): number {
-    return this.acceptedMarks.get(accountId) ?? 0;
   }
 
   /** The allowance wait saved on the account's row, if one stands. */
@@ -891,38 +790,6 @@ export class AccountVault {
     if (wait) account.quotaWait = { ...wait };
     else delete account.quotaWait;
     this.saveRegistry();
-  }
-
-  /**
-   * The captain's "Try Claude again": a refusal clears on their word, and
-   * the next turn is the attempt. Answers whether a refusal stood.
-   */
-  tryAgain(accountId: string): boolean {
-    if (this.cutOff(accountId)?.class !== "refused") return false;
-    this.clearCutOff(accountId);
-    return true;
-  }
-
-  /**
-   * The captain's Try again on a spent allowance a recheck saw unchanged:
-   * the hold ends on their word, the account goes by its provider's
-   * answers rather than its reading (`goesByAnswers`), and the next turn is
-   * the attempt. A refusal of it is held again, as any other.
-   */
-  tryPastSpent(accountId: string): void {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    if (!account || !this.get(accountId)) return;
-    if (!account.goesByAnswers) {
-      account.goesByAnswers = true;
-      this.saveRegistry();
-    }
-    this.modelHolds.end(accountId);
-    if (this.cutOff(accountId)?.class === "no_headroom") this.clearCutOff(accountId);
-  }
-
-  /** Whether the account goes by its provider's answers past its reading (`tryPastSpent`). */
-  goesByAnswers(accountId: string): boolean {
-    return this.registry.accounts.find((entry) => entry.id === accountId)?.goesByAnswers === true;
   }
 
   /**
@@ -949,7 +816,7 @@ export class AccountVault {
     const readAt = this.healthReadAt.get(accountId);
     const cached = this.lastHealth.get(accountId);
     if (!options.refresh && cached && readAt !== undefined && Date.now() - readAt < STATUS_TTL_MS) {
-      return this.withCutOff(accountId, cached);
+      return this.cutOffs.withCutOff(accountId, cached);
     }
     const inFlight = this.healthInFlight.get(accountId);
     if (inFlight) return inFlight;
@@ -971,7 +838,7 @@ export class AccountVault {
           this.noteCredentialRead(accountId, health.stamp, health.identity, health.access);
         }
         this.lastHealth.set(accountId, health);
-        const reported = this.withCutOff(accountId, health);
+        const reported = this.cutOffs.withCutOff(accountId, health);
         this.lastStatus.set(accountId, statusFromHealth(reported));
         this.healthReadAt.set(accountId, Date.now());
         this.statusReadAt.set(accountId, Date.now());
@@ -1081,196 +948,30 @@ export class AccountVault {
     return this.lapsedRefresh.has(accountId);
   }
 
-  /**
-   * Models the account pool can serve right now: the union over enabled
-   * accounts' availability snapshots (deduplicated). Pi accounts report
-   * theirs from their own runtime; a Claude account reports the models
-   * its subscription serves.
-   */
+  // The models the accounts serve now (`./accountVaultModelPool`).
   availableModels(): { provider: string; id: string }[] {
-    const seen = new Set<string>();
-    const models: { provider: string; id: string }[] = [];
-    for (const account of this.availableModelsByAccount()) {
-      for (const model of account.models) {
-        const key = `${model.provider}/${model.id}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        models.push(model);
-      }
-    }
-    return models;
+    return this.modelPool.availableModels();
   }
-
-  /**
-   * Whether the pool above is read: every enabled account has said what it
-   * serves - a Pi runtime that settled, another client's status - so an
-   * empty pool is known empty, not yet unread.
-   */
   poolRead(): boolean {
-    return this.liveAccounts().every(
-      (account) =>
-        !account.enabled ||
-        (backendForProvider(account.providerId) === "pi"
-          ? this.pi.settledRuntime(account.id) !== undefined
-          : this.lastStatus.has(account.id)),
-    );
+    return this.modelPool.poolRead();
   }
-
-  /**
-   * The same pool, still attributed to the account that serves it. The union
-   * above loses that. Slots are keyed by offering (provider/model), not
-   * account; this attributed form is how Settings lists who can serve a
-   * model and how seeding sees the live pool.
-   */
-  availableModelsByAccount(): {
-    accountId: string;
-    accountLabel: string;
-    providerId: string;
-    /** `name` is the catalog's display name, where the runtime has one. */
-    models: {
-      provider: string;
-      id: string;
-      name?: string;
-      reasoningCapabilities?: ReasoningCapabilities;
-    }[];
-  }[] {
-    const rows: {
-      accountId: string;
-      accountLabel: string;
-      providerId: string;
-      models: {
-        provider: string;
-        id: string;
-        name?: string;
-        reasoningCapabilities?: ReasoningCapabilities;
-      }[];
-    }[] = [];
-    for (const account of this.liveAccounts()) {
-      if (!account.enabled) continue;
-      if (account.providerId === BEDROCK_PROVIDER_ID && this.withheldReason(account.id)) continue;
-      const models: {
-        provider: string;
-        id: string;
-        name?: string;
-        reasoningCapabilities?: ReasoningCapabilities;
-      }[] = [];
-      if (backendForProvider(account.providerId) !== "pi") {
-        // A connected credential still serves nothing when the machine has
-        // no client to run it (F14), or while a cut-off stands on it: the
-        // account stays, its models do not.
-        const status = this.lastStatus.get(account.id);
-        if (!status || !servesModels(status)) continue;
-        models.push(
-          ...(this.options.modelsForAccount?.({
-            accountId: account.id,
-            providerId: account.providerId,
-          }) ?? []),
-        );
-      } else {
-        const runtime = this.pi.settledRuntime(account.id);
-        if (!runtime) continue;
-        const filter = this.options.piModelFilter?.(account.id);
-        const defOf = modelLookup(runtime);
-        for (const model of runtime.getAvailableSnapshot()) {
-          if (model.provider === "anthropic" || isProviderOff(model.provider)) continue;
-          if (
-            isCustomApiProvider(account.providerId) &&
-            (model.provider !== account.providerId || !this.pi.custom.checked(account.id, model.id))
-          )
-            continue;
-          // The account's own list narrows only its own provider's models;
-          // a models.json provider every runtime reads is the user's list.
-          if (filter && model.provider === account.providerId && !filter.has(model.id)) continue;
-          models.push({
-            provider: model.provider,
-            id: model.id,
-            name: model.name,
-            reasoningCapabilities: piReasoningCapabilities(defOf(model.provider, model.id)),
-          });
-        }
-      }
-      rows.push({
-        accountId: account.id,
-        accountLabel: account.label,
-        providerId: account.providerId,
-        models,
-      });
-    }
-    return rows;
+  availableModelsByAccount(): PooledAccount[] {
+    return this.modelPool.availableModelsByAccount();
   }
-
-  /**
-   * The models a client-served account lists, whatever withholds it now
-   * (`AccountVaultOptions.modelsForAccount`): what a withheld account would
-   * serve, which routing names when it says why a task took a lower level.
-   */
   listedModels(account: { id: string; providerId: string }): { provider: string; id: string }[] {
-    if (backendForProvider(account.providerId) === "pi") return [];
-    return (
-      this.options.modelsForAccount?.({ accountId: account.id, providerId: account.providerId }) ??
-      []
-    );
+    return this.modelPool.listedModels(account);
   }
-
-  /**
-   * What a Pi account's runtime serves of its own provider, before any
-   * account-list filter: the ids the filter's safety rail checks an answer
-   * against. Undefined while the runtime is still being created.
-   */
   piCatalogIds(accountId: string): string[] | undefined {
-    const account = this.get(accountId);
-    if (!account || backendForProvider(account.providerId) !== "pi") return undefined;
-    const runtime = this.pi.settledRuntime(accountId);
-    if (!runtime) return undefined;
-    return runtime
-      .getAvailableSnapshot()
-      .filter((model) => model.provider === account.providerId)
-      .map((model) => model.id);
+    return this.modelPool.piCatalogIds(accountId);
   }
-
-  /**
-   * When the catalog a Pi account's runtime serves of its provider was
-   * published (`PiAccountBackend.catalogDate`); undefined for any other
-   * account, or when no date is known.
-   */
   piCatalogDate(accountId: string): Promise<number | undefined> {
-    const account = this.get(accountId);
-    if (!account || backendForProvider(account.providerId) !== "pi") {
-      return Promise.resolve(undefined);
-    }
-    return this.pi.catalogDate(this.refFor(account));
+    return this.modelPool.piCatalogDate(accountId);
   }
-
-  /**
-   * The settled runtimes of enabled Pi accounts. The live pi.dev catalog
-   * overlay lands per account (Pi only fetches it for a provider it holds a
-   * credential for), so the provider-wide catalog is assembled from these
-   * alongside the base runtime - see PiAuthService.catalogModels.
-   */
   piModelRuntimes(): ModelRuntime[] {
-    const runtimes: ModelRuntime[] = [];
-    for (const account of this.liveAccounts()) {
-      if (!account.enabled) continue;
-      if (backendForProvider(account.providerId) !== "pi") continue;
-      const runtime = this.pi.settledRuntime(account.id);
-      if (runtime) runtimes.push(runtime);
-    }
-    return runtimes;
+    return this.modelPool.piModelRuntimes();
   }
-
-  /**
-   * Asks pi.dev again for every enabled Pi account's catalog
-   * (`PiAccountBackend.refreshCatalog`), so a model its provider published
-   * since the runtime was created can land. Resolves once each has settled.
-   */
   refreshPiCatalogs(): Promise<void> {
-    return Promise.all(
-      this.liveAccounts()
-        .filter((account) => account.enabled && backendForProvider(account.providerId) === "pi")
-        .map((account) =>
-          this.pi.refreshCatalog({ accountId: account.id, providerId: account.providerId }),
-        ),
-    ).then(() => undefined);
+    return this.modelPool.refreshPiCatalogs();
   }
 
   rename(accountId: string, label: string): void {
@@ -1289,85 +990,51 @@ export class AccountVault {
     if (enabled && isCustomApiProvider(account.providerId))
       void this.runtimeFor(accountId).catch(() => undefined);
     this.saveRegistry();
+    this.cutOffs.cutOffChanged(accountId);
   }
 
-  /**
-   * Keep going on credits, on or off (docs/quota.md): only an account whose
-   * provider offers the switch (`CREDITS_SWITCH_PROVIDERS`) takes it.
-   */
+  // What the person set on an account (`./accountVaultSettings`).
   setKeepGoingOnCredits(accountId: string, on: boolean): void {
-    const account = this.requireRegistryAccount(accountId);
-    const quotaId = allowanceProviderOf(account.providerId);
-    if (on && (!quotaId || !CREDITS_SWITCH_PROVIDERS.includes(quotaId))) {
-      throw new Error("This account cannot keep going on credits.");
-    }
-    if (on) account.keepGoingOnCredits = true;
-    else {
-      delete account.keepGoingOnCredits;
-      delete account.servedOnCredits;
-    }
-    this.saveRegistry();
+    this.settings.setKeepGoingOnCredits(accountId, on);
   }
-
-  /**
-   * The account's allowance reader, saved or removed by the person's Save
-   * or Remove in Settings (docs/quota.md, "An allowance reader"): only a
-   * Claude account takes one.
-   */
+  keepsGoingOnCredits(accountId: string): boolean {
+    return this.settings.keepsGoingOnCredits(accountId);
+  }
   setAllowanceReader(accountId: string, command: string | undefined): void {
-    const account = this.requireRegistryAccount(accountId);
-    if (command !== undefined && allowanceProviderOf(account.providerId) !== "claude") {
-      throw new Error("Only a Claude account takes an allowance reader.");
-    }
-    if (command !== undefined) account.allowanceReader = command;
-    else delete account.allowanceReader;
-    this.saveRegistry();
+    this.settings.setAllowanceReader(accountId, command);
   }
-
-  /**
-   * The account's allowance reader, if the person saved one: a Claude
-   * account's on its registry row, a custom connection's with its token
-   * command in its private record (docs/custom-api.md, "An allowance reader").
-   */
   allowanceReader(accountId: string): string | undefined {
-    const account = this.get(accountId);
-    if (!account) return undefined;
-    if (isCustomApiProvider(account.providerId)) return this.pi.custom.allowanceReader(accountId);
-    return account.allowanceReader;
+    return this.settings.allowanceReader(accountId);
   }
-
-  /**
-   * The person's Save or Remove of an account's spending budget
-   * (docs/quota.md, "A spending budget"): only an account billed by use with
-   * no allowance Infinitary reads takes one (`takesBudget`).
-   */
   setBudget(accountId: string, budget: AccountBudget | undefined): void {
-    const account = this.requireRegistryAccount(accountId);
-    if (budget !== undefined && !takesBudget(account.providerId)) {
-      throw new Error("Only an account billed by use takes a spending budget.");
-    }
-    const before = this.budget(accountId);
-    if (budget !== undefined) account.budget = accountBudgetSchema.parse(budget);
-    else delete account.budget;
-    this.saveRegistry();
-    // The hold the old budget set, until its period's end, is the old
-    // budget's answer: the new one's next reading holds the account again
-    // only if it too is spent.
-    const standing = this.cutOff(accountId);
-    if (
-      before &&
-      standing?.class === "no_headroom" &&
-      standing.resetsAt === budgetPeriod(before.period, this.now()).end
-    )
-      this.clearCutOff(accountId);
+    this.settings.setBudget(accountId, budget);
   }
-
-  /** The account's spending budget, when one is saved and still reads as one. */
   budget(accountId: string): AccountBudget | undefined {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    if (!account?.budget || !this.get(accountId)) return undefined;
-    const read = accountBudgetSchema.safeParse(account.budget);
-    return read.success ? read.data : undefined;
+    return this.settings.budget(accountId);
+  }
+  setUseSavedResets(accountId: string, on: boolean): void {
+    this.settings.setUseSavedResets(accountId, on);
+  }
+  usesSavedResets(accountId: string): boolean {
+    return this.settings.usesSavedResets(accountId);
+  }
+  setUseOn(accountId: string, projects: readonly string[] | null): void {
+    this.settings.setUseOn(accountId, projects);
+  }
+  allowNewProject(accountId: string, projectId: string): void {
+    this.settings.allowNewProject(accountId, projectId);
+  }
+  limitedToSync(accountId: string): readonly string[] | undefined {
+    return this.settings.limitedToSync(accountId);
+  }
+  savedResetAttempt(accountId: string): { key: string; creditId?: string } | undefined {
+    return this.settings.savedResetAttempt(accountId);
+  }
+  setSavedResetAttempt(
+    accountId: string,
+    attempt: { key: string; creditId?: string } | undefined,
+  ): void {
+    this.settings.setSavedResetAttempt(accountId, attempt);
   }
 
   /** A custom connection's Save changed or removed its allowance reader. */
@@ -1379,49 +1046,6 @@ export class AccountVault {
   /** A turn on a custom connection was refused with a 429 (`CustomApiAccountOwner.onLimitRefused`). */
   onCustomLimitRefused(listener: (accountId: string) => void): () => void {
     return this.pi.custom.onLimitRefused(listener);
-  }
-
-  /**
-   * Use saved resets on their own, on or off (docs/quota.md "Saved resets
-   * on their own"): only a Codex account takes it.
-   */
-  setUseSavedResets(accountId: string, on: boolean): void {
-    const account = this.requireRegistryAccount(accountId);
-    if (on && allowanceProviderOf(account.providerId) !== "codex") {
-      throw new Error("Only a Codex account can use saved resets on its own.");
-    }
-    if (on) account.useSavedResets = true;
-    else delete account.useSavedResets;
-    this.saveRegistry();
-  }
-
-  /**
-   * Use on (`src/shared/accountUseOn.ts`): null puts the account on All
-   * projects, a list limits it to those projects.
-   */
-  setUseOn(accountId: string, projects: readonly string[] | null): void {
-    const account = this.requireRegistryAccount(accountId);
-    const useOn = savedUseOn(projects);
-    if (useOn) account.useOn = useOn;
-    else delete account.useOn;
-    this.saveRegistry();
-  }
-
-  allowNewProject(accountId: string, projectId: string): void {
-    const account = this.requireRegistryAccount(accountId);
-    if (account.useOn && !account.useOn.includes(projectId)) {
-      this.setUseOn(accountId, [...account.useOn, projectId]);
-    }
-  }
-
-  /** The account's Use on list; undefined is All projects. */
-  limitedToSync(accountId: string): readonly string[] | undefined {
-    return this.get(accountId)?.useOn;
-  }
-
-  /** Whether the account's Use saved resets on their own switch is on. */
-  usesSavedResets(accountId: string): boolean {
-    return this.get(accountId)?.useSavedResets === true;
   }
 
   /**
@@ -1442,84 +1066,6 @@ export class AccountVault {
     return account
       ? existsSync(join(this.codexHomeDir(account.providerId, accountId), "auth.json"))
       : false;
-  }
-
-  /** The saved-reset attempt Codex has not answered clearly yet, if any. */
-  savedResetAttempt(accountId: string): { key: string; creditId?: string } | undefined {
-    const attempt = this.get(accountId)?.savedResetAttempt;
-    return attempt ? { ...attempt } : undefined;
-  }
-
-  setSavedResetAttempt(
-    accountId: string,
-    attempt: { key: string; creditId?: string } | undefined,
-  ): void {
-    const account = this.requireRegistryAccount(accountId);
-    if (attempt) account.savedResetAttempt = { ...attempt };
-    else delete account.savedResetAttempt;
-    this.saveRegistry();
-  }
-
-  keepsGoingOnCredits(accountId: string): boolean {
-    return this.get(accountId)?.keepGoingOnCredits === true;
-  }
-
-  /**
-   * Whether the switch lets the account serve past its allowance now: it is
-   * on, and no refusal the provider gave is held as a spent allowance - a
-   * refusal with the switch on is credits not answering, until a top-up,
-   * the reset or, where only another try tells, the captain's press ends the
-   * hold (`noteCreditsAvailable`).
-   */
-  servesOnCredits(accountId: string): boolean {
-    return this.keepsGoingOnCredits(accountId) && this.cutOff(accountId)?.class !== "no_headroom";
-  }
-
-  /**
-   * Credits answer again on an account that keeps going on them (a top-up,
-   * say): a spent allowance held after a real refusal ends now, before its
-   * reset. Answers whether a hold ended.
-   */
-  noteCreditsAvailable(accountId: string): boolean {
-    if (!this.keepsGoingOnCredits(accountId)) return false;
-    if (this.cutOff(accountId)?.class !== "no_headroom") return false;
-    this.clearCutOff(accountId);
-    return true;
-  }
-
-  /**
-   * What the provider's answers say of the credits past the allowance, for
-   * a provider whose reading never names them (`LEARNED_CREDITS_PROVIDERS`):
-   * the refusal that holds the account now, or a paid request served past
-   * the spent allowance. Undefined is unknown, which it is again once the
-   * hold ends.
-   */
-  learnedCredits(accountId: string): QuotaCreditsView | undefined {
-    const standing = this.cutOff(accountId);
-    if (standing?.class === "no_headroom")
-      return standing.creditsState ? { state: standing.creditsState } : undefined;
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    return account?.keepGoingOnCredits && account.servedOnCredits
-      ? { state: "available", inUse: true }
-      : undefined;
-  }
-
-  /**
-   * The provider served a paid request past the spent allowance while the
-   * switch is on and no refusal is held. Answers whether that is news.
-   */
-  noteServedOnCredits(accountId: string): boolean {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    if (!account || account.servedOnCredits || !this.servesOnCredits(accountId)) return false;
-    account.servedOnCredits = true;
-    this.saveRegistry();
-    return true;
-  }
-
-  private forgetServedOnCredits(account: AccountRecord | undefined): void {
-    if (!account?.servedOnCredits) return;
-    delete account.servedOnCredits;
-    this.saveRegistry();
   }
 
   /** Pin one account per provider (the selection override); null clears. */
@@ -1566,101 +1112,11 @@ export class AccountVault {
     return stale;
   }
 
-  /**
-   * Clear a cut-off a fresh read shows a changed fact for, and adopt the
-   * stamp parts its note could not see.
-   */
-  private settleCutOff(accountId: string, stamp: CredentialStamp | undefined): void {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    const standing = this.cutOff(accountId);
-    if (!account?.cutOff || !standing) return;
-    const seen = stamp ?? {};
-    const changed = (part: keyof CredentialStamp) =>
-      standing.stamp[part] !== undefined &&
-      seen[part] !== undefined &&
-      seen[part] !== standing.stamp[part];
-    const cleared =
-      (standing.class === "no_headroom" && changed("login")) ||
-      (standing.class === "signed_out" && (changed("login") || changed("written"))) ||
-      (standing.class === "refused" && (changed("login") || changed("client")));
-    if (cleared) {
-      this.clearCutOff(accountId);
-      return;
-    }
-    const adopted = { ...seen, ...standing.stamp };
-    if ((Object.keys(adopted) as (keyof CredentialStamp)[]).some((part) => !standing.stamp[part])) {
-      account.cutOff = { ...account.cutOff, stamp: adopted };
-      this.saveRegistry();
-    }
-  }
-
-  /**
-   * Keep the login a fresh read saw. The first one seen is adopted; an
-   * unreadable one is no change. A different one is a changed login: what
-   * stood on the old login (any cut-off) ends, and every listener hears it.
-   * Answers whether the login changed.
-   */
-  private noteLogin(accountId: string, login: string | undefined): boolean {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    if (!account || login === undefined || account.login === login) return false;
-    const changed = account.login !== undefined;
-    account.login = login;
-    // The new login's reading is its own: nothing tried on the old one stands.
-    if (changed) {
-      delete account.goesByAnswers;
-      delete account.servedOnCredits;
-      delete account.quotaWait;
-    }
-    this.saveRegistry();
-    if (!changed) return false;
-    this.clearCutOff(accountId);
-    this.modelHolds.end(accountId);
-    for (const listener of this.loginListeners) queueMicrotask(() => listener(accountId));
-    return true;
-  }
-
-  private clearCutOff(accountId: string): void {
-    const account = this.registry.accounts.find((entry) => entry.id === accountId);
-    if (!account?.cutOff) return;
-    delete account.cutOff;
-    this.saveRegistry();
-    this.reproject(accountId);
-    this.cutOffChanged(accountId);
-  }
-
-  private cutOffChanged(accountId: string): void {
-    for (const listener of this.cutOffListeners) queueMicrotask(() => listener(accountId));
-  }
-
-  private withholdingReason(accountId: string): string | undefined {
-    const standing = this.cutOff(accountId);
-    if (standing?.class === "refused") return CUT_OFF_REFUSED;
-    if (standing?.class === "signed_out") return CUT_OFF_SIGNED_OUT;
-    return undefined;
-  }
-
   /** Re-derive the synchronous status from the last read after a cut-off moved. */
   private reproject(accountId: string): void {
     const raw = this.lastHealth.get(accountId);
-    if (raw) this.lastStatus.set(accountId, statusFromHealth(this.withCutOff(accountId, raw)));
-  }
-
-  /**
-   * The backend's health with a withholding cut-off laid over it. Proof of
-   * a sign-out still reads as one, and a missing client keeps its own
-   * sentence: both already withhold, and each says more than the cut-off.
-   */
-  private withCutOff(accountId: string, health: CredentialHealth): CredentialHealth {
-    const standing = this.cutOff(accountId);
-    if (!standing || standing.class === "no_headroom") return health;
-    if (health.state === "unsigned" || health.state === "needs_reauth") return health;
-    if (isClientIssueReason(health.reason)) return health;
-    const { detail: _detail, ...rest } = health;
-    return {
-      ...rest,
-      state: "degraded",
-      reason: standing.class === "refused" ? CUT_OFF_REFUSED : CUT_OFF_SIGNED_OUT,
-    };
+    if (raw)
+      this.lastStatus.set(accountId, statusFromHealth(this.cutOffs.withCutOff(accountId, raw)));
   }
 
   /** Coming-soon providers with a saved sign-in here, which no live read lists until on again. */

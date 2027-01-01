@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page, test } from "@playwright/test";
 import { ANNOTATE, POINT_AT } from "../../src/shared/cardNotes";
 import * as m from "../../src/shared/i18n/messages.generated";
+import { keepNames } from "../helpers/keptNames";
 import { cardBody, cardBodyElement } from "./frames";
 import { launchApp } from "./launch";
 import { atRest } from "./layout";
@@ -68,10 +69,9 @@ test("selected words copy with the pointer: Copy beside Annotate and the window'
     });
     await paragraph.dispatchEvent("pointerup");
     const copy = a.page.getByRole("button", { name: new RegExp(`^${m.cardNoteCopy()}`) });
+    const names = await keepNames(copy);
     await copy.click();
-    await expect(
-      a.page.getByRole("button", { name: new RegExp(`^${m.cardNoteCopied()}`) }),
-    ).toBeVisible();
+    await expect.poll(names).toContain(m.cardNoteCopied());
     await expect.poll(() => clipboardWords(a.app)).toBe(POINTER_COPY_PARAGRAPH);
     // The words stay selected, and Annotate still opens the note on them.
     const stillSelected = await frame.locator("body").evaluate(() => getSelection()?.toString());

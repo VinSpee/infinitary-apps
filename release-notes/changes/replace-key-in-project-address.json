@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "replace-key-in-project-address",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "Replace a key that stood in a project's address",
+      "body": "If a folder you added had a password or access token in its address, replace that key at your code host. Before version 0.8.25, the key was saved with the project, and copies can remain in past conversations with models and in older backups. Once you replace it, they are harmless.",
+      "picture": {
+        "dark": "replace-key-in-project-address-dark.webp",
+        "light": "replace-key-in-project-address-light.webp",
+        "alt": "A note titled Replace the key in bakery's address, which says where to replace it"
+      },
+      "noDocsSite": "The projects page says how to add a folder and where its work goes; no page describes how the address is saved.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

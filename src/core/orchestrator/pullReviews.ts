@@ -8,7 +8,8 @@ import {
   reviewHolds,
   reviewWho,
 } from "@shared/pullReview";
-import type { ForgePull } from "../forge";
+import type { ForgeChange, ForgePull } from "../forge";
+import { READY_SETTLES_MS } from "../forge/awaitedWorkflows";
 import type { TaskService } from "../tasks/taskService";
 
 function sameReview(a: KeptPullReview | undefined, b: KeptPullReview | undefined): boolean {
@@ -21,6 +22,7 @@ function sameReview(a: KeptPullReview | undefined, b: KeptPullReview | undefined
     reviewerHandles(a.changesBy) === reviewerHandles(b.changesBy) &&
     codeOwners(a) === codeOwners(b) &&
     a.signInMaySkip === b.signInMaySkip &&
+    a.projectRule === b.projectRule &&
     (a.asks === undefined) === (b.asks === undefined) &&
     reviewerHandles(a.asks) === reviewerHandles(b.asks) &&
     codeOwnerHandles(a.asks) === codeOwnerHandles(b.asks) &&
@@ -37,23 +39,92 @@ function codeOwners(review: PullReview): string {
 }
 
 /**
- * Whether pull request `number` is the task's own: with another pull
- * request selected, its own change's number; otherwise the number its
- * delivery holds, or any before one is recorded (`changeContext.ts`).
+ * A pull request read with its approvals, its review fact as the project's
+ * own rule reads it (docs/forge.md, "A project whose merges need a review"):
+ * it waits for an approval its host lists, whatever the host requires. A
+ * review the host itself holds it for stays the host's. A host that did not
+ * list the approvals leaves it unknown, which holds the merge too.
+ */
+export function projectReviewed(pull: ForgePull): ForgePull {
+  if (pull.state !== "open" || pull.merged || reviewHolds(pull.review)) return pull;
+  const { state: _state, changesBy: _changes, waitsOn: _waits, ...rest } = pull.review ?? {};
+  const given = pull.approvals;
+  const state = !given
+    ? "unknown"
+    : given.changesBy.length > 0
+      ? "changes-requested"
+      : given.by.length > 0
+        ? "approved"
+        : "required";
+  return {
+    ...pull,
+    review: {
+      ...rest,
+      state,
+      ...(state === "required" && given?.asked?.length ? { waitsOn: given.asked } : {}),
+      ...(state === "changes-requested" ? { changesBy: given?.changesBy } : {}),
+      projectRule: true,
+    },
+  };
+}
+
+/** What the project's own rule still asks of the change a merge card offers. */
+export type OwedReview = {
+  /** The review kept for the version on offer, when one was read. */
+  kept?: KeptPullReview;
+  /** The host itself holds it for a review, so the app cannot merge it without one. */
+  hostHolds: boolean;
+};
+
+/**
+ * The approval the project's Merges need a review still asks for on the
+ * task's own pull request at the version on offer: the one reading the merge
+ * button, Merge without an approval and the Approval state share. Undefined
+ * while the switch is off, for a pull request the crew did not open as its
+ * review draft, and once an approval was read.
+ */
+export function owedProjectReview(
+  delivery:
+    | {
+        pullReview?: KeptPullReview;
+        reviewDraft?: ReviewDraft;
+        prNumber?: number;
+        headSha?: string;
+      }
+    | null
+    | undefined,
+  gateOn: boolean,
+): OwedReview | undefined {
+  if (!gateOn || !delivery?.reviewDraft || delivery.reviewDraft.number !== delivery.prNumber)
+    return undefined;
+  const kept =
+    delivery.pullReview?.number === delivery.prNumber &&
+    delivery.pullReview?.head === delivery.headSha
+      ? delivery.pullReview
+      : undefined;
+  if (kept?.projectRule && kept.state === "approved") return undefined;
+  return { ...(kept ? { kept } : {}), hostHolds: reviewHolds(kept) && !kept?.projectRule };
+}
+
+/**
+ * Whether pull request `number` is the task's own: with another pull request
+ * selected, its own change's number; otherwise the number its delivery holds,
+ * or any before one is recorded (`changeContext.ts`). A draft it opened also
+ * counts, since a renamed branch's request is not its task's own change.
  */
 function ownPull(tasks: TaskService, taskId: string, number: number): boolean {
   const delivery = tasks.get(taskId)?.delivery;
   const own = delivery?.checkTarget
     ? tasks.changeFor(taskId)?.handle?.number
     : (delivery?.prNumber ?? number);
-  return own === number;
+  return own === number || delivery?.reviewDraft?.number === number;
 }
 
 /**
  * Keep the review fact a reading of the task's own pull request carries on
  * its delivery (docs/forge.md, "A review the host requires"): the merge
  * card's words, its Approval state and a kept merge's review wait read it.
- * A pull request its host reads clean is held by no review, so the fact
+ * A pull request read clean with no review fact is held by none, so the fact
  * goes; one read without a review fact, or with an unknown one at the
  * version already kept, keeps the last, with a draft's fresh list of who
  * its readying would reach. A reading that changes nothing
@@ -98,7 +169,7 @@ export function observePullReview(
       : open && pull.readiness === "clean"
         ? undefined
         : refreshed;
-  observeReviewDraft(tasks, taskId, pull);
+  observeReviewDraft(tasks, taskId, pull, at);
   if (sameReview(before, next)) return;
   tasks.delivery.recordChangeEvidence(taskId, { pullReview: next });
   if (next?.state !== "changes-requested" || commentsWatched) return;
@@ -122,14 +193,45 @@ export function observePullReview(
 /**
  * Keep whether the crew's review draft is still a draft, as its host read it
  * just now (docs/forge.md, "A project whose merges need a review"): a person
- * may mark it ready, or return it to a draft, where the project lives.
+ * may mark it ready, or return it to a draft, where the project lives. A
+ * return after the click's own send stays on that send, except in its first
+ * minute, when a read may only trail the ready request.
  */
-function observeReviewDraft(tasks: TaskService, taskId: string, pull: ForgePull): void {
+function observeReviewDraft(tasks: TaskService, taskId: string, pull: ForgePull, at: number): void {
   const kept = tasks.get(taskId)?.delivery?.reviewDraft;
   if (!kept || kept.number !== pull.number) return;
   const draft = pull.state === "open" && !pull.merged && pull.readiness === "draft";
-  if (kept.draft === draft) return;
-  tasks.delivery.recordChangeEvidence(taskId, { reviewDraft: { ...kept, draft } });
+  const sent = draft ? sentReadAsDraft(kept.sent, at) : kept.sent;
+  if (kept.draft === draft && kept.sent === sent) return;
+  tasks.delivery.recordChangeEvidence(taskId, {
+    reviewDraft: { ...kept, draft, ...(sent ? { sent } : {}) },
+  });
+}
+
+/** The click's own send once its pull request reads as a draft at `at`. */
+function sentReadAsDraft(sent: ReviewDraft["sent"], at: number): ReviewDraft["sent"] {
+  return sent && !sent.returned && at - sent.at >= READY_SETTLES_MS
+    ? { ...sent, returned: true }
+    : sent;
+}
+
+/**
+ * Keep the same return from a reading of only the change, which a check
+ * watch's round makes while checks run and no one reads the whole pull
+ * request. Whether it is a draft now stays with the whole readings: a round
+ * that trails the ready request would put the draft back on its card.
+ */
+export function observeChangeDraft(
+  tasks: TaskService,
+  taskId: string,
+  change: Pick<ForgeChange, "number" | "draft">,
+  at: number,
+): void {
+  const kept = tasks.get(taskId)?.delivery?.reviewDraft;
+  if (!change.draft || !kept || kept.number !== change.number) return;
+  const sent = sentReadAsDraft(kept.sent, at);
+  if (sent && sent !== kept.sent)
+    tasks.delivery.recordChangeEvidence(taskId, { reviewDraft: { ...kept, sent } });
 }
 
 /** The kept review of the task's pull request `number` at `head` while it holds the merge. */

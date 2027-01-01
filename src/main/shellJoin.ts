@@ -45,6 +45,8 @@ export type ShellJoinsHost = {
     rawArgs: unknown[],
   ) => Promise<InvokeResponse<C>>;
   showsAnother: () => boolean;
+  /** The first mate this computer keeps whose home has this public pin, or its own, by name; null for one it does not keep. */
+  nameOfHome: (pin: string, own: boolean) => string | null;
   switchToView: (owned?: OwnedRun | null) => Promise<void>;
   showNow: (id: string) => Promise<void>;
 };
@@ -292,14 +294,15 @@ export class ShellJoins {
     const mode = this.host.mode;
     if (!mode || this.host.switching || this.signingIn) return { refused: "failed" };
     const signIn = mode.kind === "view" ? (this.options.signIn?.() ?? null) : null;
+    const asks: JoinAtOptions = { ...options, reach: true, finds: true };
     const ask =
       mode.kind === "home" && this.joinable()
-        ? () => mode.core.services.remoteLogin.linkAt(address, { ...options, reach: true })
+        ? () => mode.core.services.remoteLogin.linkAt(address, asks)
         : mode.kind === "beside" && this.joinable()
           ? () => mode.beside.linkAt(address, options)
           : signIn
             ? // With no first mate here, no link this computer made can come back.
-              () => signIn.linkAt(address, { ...options, reach: true }, null)
+              () => signIn.linkAt(address, asks, null)
             : null;
     if (!ask) return { refused: "failed" };
     this.signingIn = true;
@@ -307,6 +310,11 @@ export class ShellJoins {
       this.signingIn = false;
     });
     if (signal?.aborted) return { refused: "failed" };
+    if ("refused" in answer) {
+      const { home, own, ...refused } = answer;
+      const worksFor = home ? this.host.nameOfHome(home, own === true) : null;
+      return { ...refused, ...(worksFor ? { worksFor } : {}) };
+    }
     if (!("link" in answer)) return answer;
     const link = parsePairingLink(answer.link);
     // A link for another user there is not for Firstmate here.

@@ -51,8 +51,9 @@ if (values["decision-model"] && values["decision-model"] !== "jev") throw new Er
 const nativeKey = values["decision-model"] ? process.env.TYPESAFE_API_KEY : undefined;
 if (values["decision-model"] && !nativeKey) throw new Error("TYPESAFE_API_KEY is not set in the environment.");
 type ReadingCase = { id: string; split: string; text: string; expected: string; accept?: string[] };
-// Rows recorded before the question read the account: a merge in the app always serves one.
+// Rows recorded before the question read the account and the branch: a merge in the app always serves both.
 const SIGN_IN: MergingSignIn = { host: "github.com", login: "mlopez-dev" };
+const MAIN_LINE = "main";
 const casesFile = values.cases ?? join(REPO_ROOT, `tests/fixtures/merge/${fixture}.jsonl`);
 const all = readFileSync(casesFile, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { id: string; split: string });
 const chosen = all.filter((row) => values.split === "all" || row.split === values.split);
@@ -60,7 +61,7 @@ if (!chosen.length || new Set(all.map((row) => row.id)).size !== all.length) thr
 const runner = await openModuleRunner();
 const home = mkdtempSync(join(tmpdir(), "merge-score-"));
 try {
-  const { mergeQuestion, readMergeQuestion, readingState, MERGE_DECISION_DEADLINE_MS } = await runner.import<typeof import("../src/core/decisions/mergeQuestion.ts")>("/src/core/decisions/mergeQuestion.ts");
+  const { mergeQuestion, readMergeQuestion, readingState, startHold, MERGE_DECISION_DEADLINE_MS } = await runner.import<typeof import("../src/core/decisions/mergeQuestion.ts")>("/src/core/decisions/mergeQuestion.ts");
   const { MergeReadings, RADAR_READING, WORDS_READING } = await runner.import<typeof import("../src/core/decisions/mergeReadings.ts")>("/src/core/decisions/mergeReadings.ts");
   const { heldByBan, permitsMerging } = await runner.import<typeof import("../src/core/decisions/mergeWords.ts")>("/src/core/decisions/mergeWords.ts");
   const { AdaptedDecisionModel, DecisionModels } = await runner.import<typeof import("../src/core/decisions/decisionModel.ts")>("/src/core/decisions/decisionModel.ts");
@@ -199,6 +200,7 @@ try {
     const cases = chosen as MergeCase[];
     for (const row of cases) {
       if (row.input.mergesWith === undefined) row.input.mergesWith = SIGN_IN;
+      if (row.input.goesInto === undefined) row.input.goesInto = MAIN_LINE;
       const question = mergeQuestion(row.input.directions);
       for (const label of [row.expected, ...(row.accept ?? [])])
         if (!Object.hasOwn(question.criteria, label)) throw new Error(`Invalid label for ${row.id}`);
@@ -209,8 +211,13 @@ try {
       const { readings, words } = read;
       // A ban on every merge settles the case before the merge question is asked.
       const merge = "answer" in read ? read.answer : undefined;
-      // As the offer settles it: a ban that may cover the change stops a merge the project's setting would make.
-      const { choice } = heldByBan(read, row.input.directions, words, row.input.projectMerges);
+      const { directions, start, projectMerges, risk } = row.input;
+      // As the offer settles it: a ban that may cover the change stops a merge a setting would make.
+      const { choice: settled, banned } = heldByBan(read, directions, words, projectMerges || start !== undefined);
+      const cited = start && directions.find((d) => d.id === start.id);
+      // A task set at its start to merge by itself merges on any answer that does not hold it.
+      const hold = start && startHold(start, cited, { radar: readings[start.id], words: words[start.id] }, merge, risk, banned);
+      const choice = hold ? (`ask:d:${start.id}` as const) : settled;
       const result = disposition(row, choice, read.outcome);
       return {
         id: row.id, expected: row.expected, choice, answered: merge?.value, detail: merge?.detail, readings, words, reason: merge?.reason, version: merge?.version, source: merge?.source,

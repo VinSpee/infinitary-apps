@@ -57,6 +57,7 @@ import {
 } from "./standbyPeers";
 import { COMPUTER_TAILNET_CHANGE, TAILSCALE_ORDER_CHANNELS, tailscaleOrders } from "./tailscale";
 import { terminalStepOrders } from "./terminalStep";
+import { terminalOrders } from "./terminals";
 import { WORK_ORDER_CHANNELS, workOrders } from "./work";
 import { BROWSER_ORDER_CHANNELS, browserOrders } from "./workBrowsers";
 import {
@@ -417,6 +418,15 @@ export function publishedContract() {
             response: sent(`The ${channel} answer`, declared.response),
           },
         ]),
+      ),
+    },
+    // A home runs a step in a terminal a computer's own service holds, and its
+    // windows read and type in it, from `step-terminal-here` on (docs/terminals.md).
+    terminalOrders: {
+      change: "step-terminal-here",
+      requests: orderRequests(
+        Object.keys(terminalOrders) as (keyof typeof terminalOrders)[],
+        terminalOrders,
       ),
     },
     // The order a home asks a computer that runs work about the task folders

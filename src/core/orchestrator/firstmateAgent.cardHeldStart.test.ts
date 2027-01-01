@@ -29,8 +29,13 @@ describe("FirstmateAgent start held by its own open card", () => {
     title: "Each alpha leaves your App Store Connect key on the Mac",
     body: "<p>Every alpha cut leaves the notarization key in the Mac's home folder.</p>",
     actions: [
-      { id: "start-fix", label: "Start the fix now", default: true },
-      { id: "leave", label: "Leave it in the backlog" },
+      {
+        id: "start-fix",
+        label: "Start the fix now",
+        follows: "Its author takes it from here.",
+        default: true,
+      },
+      { id: "leave", label: "Leave it in the backlog", follows: "Its author takes it from here." },
     ],
   };
 
@@ -64,9 +69,15 @@ describe("FirstmateAgent start held by its own open card", () => {
     return { ...f, tools, task, card };
   }
 
-  const startNow = async (f: Awaited<ReturnType<typeof cardUp>>) =>
-    (await f.tools.get("update_task")?.execute("start", { task: f.task.key, start_now: true }))
-      ?.content[0]?.text;
+  const startNow = async (f: Awaited<ReturnType<typeof cardUp>>, quote?: string, from?: string) =>
+    (
+      await f.tools.get("update_task")?.execute("start", {
+        task: f.task.key,
+        start_now: true,
+        ...(quote ? { quote } : {}),
+        ...(from ? { from } : {}),
+      })
+    )?.content[0]?.text;
 
   /** The Nov 21 turn: an operational wake carrying none of the captain's words. */
   const reportWake = async (f: Awaited<ReturnType<typeof cardUp>>) => {
@@ -135,6 +146,7 @@ describe("FirstmateAgent start held by its own open card", () => {
       task: f.task.key,
       start_policy: "when-ready",
       blocked_by: ["origin"],
+      quote: "let the key fix wait for the alpha cut work",
     });
     f.session.emitTurnEnd("It waits.");
     f.session.resolveNextPrompt();
@@ -175,6 +187,7 @@ describe("FirstmateAgent start held by its own open card", () => {
       moment: "tag",
       start_policy: "when-ready",
       blocked_by: ["export", "writer"],
+      quote: "tell the issue once a tag holds the export rework",
     });
     f.session.emitTurnEnd("It waits for the tag.");
     f.session.resolveNextPrompt();
@@ -314,9 +327,9 @@ describe("FirstmateAgent start held by its own open card", () => {
     const asked = f.tasks.capture
       .listAsks()
       .find((ask) => ask.text === "the key fix only needs the signing code, start it");
-    expect(await edit(keyFix.id, { needs_merge: [], ask_id: asked?.id })).toContain(
-      `Updated ${keyFix.key}`,
-    );
+    expect(
+      await edit(keyFix.id, { needs_merge: [], ask_id: asked?.id, quote: asked?.text }),
+    ).toContain(`Updated ${keyFix.key}`);
     expect(waits(keyFix.id)).toEqual([]);
     // The ready sweep's start still waits while the card asks, asking the first mate
     // nothing (the captain's pick on INF-9572's review, "Keep it queued until your
@@ -340,8 +353,13 @@ describe("FirstmateAgent start held by its own open card", () => {
       title: "Your panel layout has two options",
       body: "<p>The panel can sit on the left or the right.</p>",
       actions: [
-        { id: "left", label: "Keep it on the left", default: true },
-        { id: "right", label: "Move it to the right" },
+        {
+          id: "left",
+          label: "Keep it on the left",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        { id: "right", label: "Move it to the right", follows: "Its author takes it from here." },
       ],
     });
     const other = f.supervisor.cards.snapshot().find((shown) => shown.id !== f.card.id);
@@ -391,8 +409,22 @@ describe("FirstmateAgent start held by its own open card", () => {
 
   it("starts on the captain's own words while the card is still up", async () => {
     const f = await cardUp();
-    await f.agent.converse("go ahead and start the key fix");
-    expect(await startNow(f)).not.toContain("Not started");
+    await f.agent.converse("The report reads well.\ngo ahead and start the key fix");
+    expect(await startNow(f)).toContain(`Not started: your open card "${decision.title}"`);
+    expect(await startNow(f, "start it all")).toContain(
+      "is not in the captain's words in this turn's messages",
+    );
+    expect(await startNow(f)).not.toContain("Override refused");
+    // Words recorded earlier on the task answer no question asked since.
+    seedDelivery(f.tasks, f.task.id, {
+      override: { words: "Skip its checks.", holds: ["checks"], until: "task", at: 1 },
+    });
+    expect(await startNow(f, "Skip its checks.", "standing")).toContain("Not started");
+    expect(f.tasks.get(f.task.id)?.status).toBe("open");
+    expect(await startNow(f, "go ahead and start the key fix")).not.toContain("Not started");
+    expect(f.tasks.timeline(f.task.id).map((event) => event.text)).toContain(
+      "Your words let this task start while a question to you about it was open: “go ahead and start the key fix”",
+    );
     expect(f.tasks.get(f.task.id)?.status).toBe("active");
   });
 });

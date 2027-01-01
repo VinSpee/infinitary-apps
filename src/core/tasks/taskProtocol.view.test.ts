@@ -1,3 +1,4 @@
+import type { TaskSandbox } from "@shared/cloudSandboxes";
 import { recordAttentionOf } from "@shared/recordAttention";
 import { type TaskPlace, taskDetailSchema } from "@shared/tasks";
 import type { WorkPosture } from "@shared/workPosture";
@@ -126,6 +127,30 @@ describe("the task protocol (task-system P3)", () => {
       taskId: "placed",
       executionDeviceId: null,
     });
+  });
+
+  // The approved plan for the crew animation's provider groups (INF-24136): the provider goes out on
+  // the row and its change together, and "executionDeviceId stays null, so older windows and phones
+  // keep today's picture", which a place would change.
+  it("publishes a task's cloud sandbox provider on the board and its change, naming no computer or place", () => {
+    let sandbox: TaskSandbox | undefined;
+    const { tasks, protocol, events } = taskProtocolFixture({ sandbox: () => sandbox });
+    tasks.create({ id: "cloudy", title: "Cloud crew", prompt: "p", repoId: "r1" });
+    const row = () => protocol.board().tasks.find((task) => task.id === "cloudy");
+    const change = () => events.findLast((event) => event.type === "task_changed");
+    expect(row()).not.toHaveProperty("sandbox");
+    expect(change()).toMatchObject({ taskId: "cloudy", sandbox: null });
+    for (const next of [{ provider: "e2b" }, { provider: "e2b", stopped: true as const }]) {
+      sandbox = next;
+      tasks.refreshPresentation(["cloudy"]);
+      expect(row()).toMatchObject({ sandbox: next, executionDeviceId: null });
+      expect(row()).not.toHaveProperty("place");
+      expect(change()).toMatchObject({ sandbox: next, executionDeviceId: null });
+    }
+    sandbox = undefined;
+    tasks.refreshPresentation(["cloudy"]);
+    expect(row()).not.toHaveProperty("sandbox");
+    expect(change()).toMatchObject({ sandbox: null });
   });
 
   it("shows a crew filing as found on its origin, new until the captain opens it", () => {

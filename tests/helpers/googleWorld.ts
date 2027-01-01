@@ -14,6 +14,7 @@ import {
   mcpIntegration,
   OutsideReads,
 } from "../../src/core/integrations";
+import { CHAT_PROBE_SCOPE } from "../../src/core/integrations/providers/google/chat";
 import { DRIVE_SCOPE } from "../../src/core/integrations/providers/google/client";
 import { handoverFileName } from "../../src/core/tasks/handoverFiles";
 import { seedTask } from "../../src/core/tasks/seedTask";
@@ -213,8 +214,8 @@ export async function googleWorld(
           allowsUse: () => false,
           switchMark: () => 0,
         }),
-        note: (taskId, text) =>
-          tasks.note(taskId, text, { news: false, feed: true, actor: "host" }),
+        note: (taskId, text, as) =>
+          tasks.note(taskId, text, { news: as?.news ?? false, feed: true, actor: "host" }),
       },
       now: () => clock.now,
       push: (view) => pushed.push(JSON.stringify(view)),
@@ -259,14 +260,16 @@ export type GoogleWorldOptions =
 
 /**
  * The tools the Google binding's sign-in probe calls (`probe` in
- * googleIntegration.ts): Drive, Docs and Sheets only when Drive was granted.
+ * googleIntegration.ts): Drive, Docs and Sheets only when Drive was granted,
+ * and Chat only with the permission its read takes.
  * The probe test in googleIntegration.test.ts holds this list to the probe.
  */
-export function signInProbe(drive: boolean): string[] {
+export function signInProbe(granted: readonly string[]): string[] {
   return [
     "list_labels",
     "list_calendars",
-    ...(drive ? ["search_files", "read_doc", "get_spreadsheet"] : []),
+    ...(granted.includes(DRIVE_SCOPE) ? ["search_files", "read_doc", "get_spreadsheet"] : []),
+    ...(granted.includes(CHAT_PROBE_SCOPE) ? ["search_conversations"] : []),
   ];
 }
 
@@ -276,7 +279,7 @@ export function signInProbe(drive: boolean): string[] {
  * last of them arrives, answers the probe instead of the test's own call.
  */
 export async function probeArrived(world: GoogleWorld): Promise<void> {
-  const tools = signInProbe(world.google.knobs.consent.grant.includes(DRIVE_SCOPE));
+  const tools = signInProbe(world.google.knobs.consent.grant);
   await vi.waitFor(() =>
     expect(world.google.calls().map((call) => call.tool)).toEqual(expect.arrayContaining(tools)),
   );

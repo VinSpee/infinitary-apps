@@ -231,8 +231,15 @@ class CardsSwipeJourney : CardBodyJourney() {
         waitForAction("order-last", "sign")
         assertNull("The diagram card stays unanswered", swipeState().past["order-diagram"])
 
-        // 13. A tapped choice takes its card off the deck, brings up the card drawn under it, and goes once.
+        // 13. A tapped choice takes its card off the deck, brings up the card drawn under it and waits as a throw does: Undo
+        //     brings the card back, and tapped again it goes once.
         reveal(By.res("card-action-confirm-plan"), "the diagram card's main choice").tapWhenStill()
+        requireVisible(By.res("card-title").text(fourth), "the card drawn under the tapped card")
+        tap(UNDO)
+        requireVisible(By.res("card-title").text(diagram), "the tapped card, brought back by Undo")
+        CardNodes.staysTrue(HOLD_PAST_MS, "The tapped choice Undo took back reached the computer") { swipeState().past["order-diagram"] == null }
+        waitForShownBodyRevealed()
+        reveal(By.res("card-action-confirm-plan"), "the diagram card's main choice again").tapWhenStill()
         requireVisible(By.res("card-title").text(fourth), "the card drawn under the tapped card")
         requireAbsent(By.res("card-title").text(diagram), "A tapped choice takes its card off the deck")
         waitForAction("order-diagram", "confirm-plan")

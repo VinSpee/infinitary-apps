@@ -105,7 +105,7 @@ The card cannot be held back the same way: it runs apart from the page, which he
 The page draws the card as a card with a thread is drawn in the app (the design skill's `components/cards/CardThread.prompt.md`).
 Before the first note there are no notes; from 760 px they then sit beside the card's body in the same box, as its thread, with the note box and the card's buttons moved under them.
 Collapse folds them back into the card: the note box returns to the card's foot with the newest note's line above it, which opens them again, and so does any new note.
-Below 760 px the card's head switches its body for its notes in place (Card, Notes · N), and the note box stays at the card's foot; only the viewer's own note turns the card to its notes.
+Below 760 px the card's head switches its body for its notes in place (Card, Notes N), and the note box stays at the card's foot; only the viewer's own note turns the card to its notes.
 A note points at selected words, a part picked with Point at, or a place marked on a picture, through the same targets the app's own notes use (`frameAnnotationScript`); the card lights each note's place.
 Point at is the outline pointer button in the card's head, as in the app; it turns a card showing its notes back to its body.
 Selected words offer Copy and Annotate under them, as in the app, and Enter or Tab in the card annotates too; Copy shows only for words under 240 characters, since the frame sends no more of a selection.
@@ -221,6 +221,13 @@ The panel shows, top to bottom:
 
 Each choice builds the preview again; none sends.
 The preview carries the card's version it was built from, and each press sends it back: a card revised while the panel was open is refused as changed, sending nothing, and the panel draws the page again.
+A switch of a link already made,
+Show what I decide or a social preview,
+turns at the press,
+and a refused one goes back with why under it;
+making,
+updating and ending the link work until the share service answers (`primitives/predicted-changes.md`).
+A note removed from the notes that came in leaves at the press too, while the card's own count of votes and notes follows once the first mate's computer has said it.
 After Create link the panel offers Copy link, End link, Show what I decide, and Update link once the card was revised, a choice changed or the link's preview is not the one the switch asks for.
 
 ### The copy

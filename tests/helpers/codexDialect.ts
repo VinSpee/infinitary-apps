@@ -31,7 +31,8 @@ export type CodexRequest = {
  * stops it for length as the service does when it reaches the allowance,
  * reporting `output` tokens written; `silent` sends nothing at all, as a
  * service still reading a long request does, until the client gives up;
- * `refused` fails it with the service's HTTP status and error message;
+ * `refused` fails it with the service's HTTP status, error message and code;
+ * `broken` starts the reply, then ends it with that error event;
  * `call` ends it with one call of the named tool, as the model asks for one.
  */
 export type CodexAnswer =
@@ -39,7 +40,8 @@ export type CodexAnswer =
   | { call: { name: string; arguments: object } }
   | { text: string; stop: "length"; output: number }
   | { silent: true }
-  | { refused: { status: number; message: string } };
+  | { refused: { status: number; message: string; code?: string } }
+  | { broken: { status?: number; message: string; code?: string } };
 
 export type CodexStandIn = {
   url: string;
@@ -92,7 +94,18 @@ function writeAnswer(res: ServerResponse, answer: CodexAnswer, inputTokens: numb
   }
   if ("refused" in answer) {
     res.writeHead(answer.refused.status, { "content-type": "application/json" });
-    res.end(JSON.stringify({ error: { message: answer.refused.message } }));
+    const { message, code } = answer.refused;
+    res.end(JSON.stringify({ error: { message, code } }));
+    return;
+  }
+  if ("broken" in answer) {
+    const { status, message, code } = answer.broken;
+    const events = [
+      { type: "response.created", response: { id: "resp_1", status: "in_progress" } },
+      { type: "error", status, error: { message, code } },
+    ];
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(events.map(frame).join(""));
     return;
   }
   const cut = answer.stop === "length";
@@ -181,7 +194,7 @@ export async function startCodexStandIn(
   };
 }
 
-function madeUpToken(): string {
+export function madeUpToken(): string {
   const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64");
   return `${part({ alg: "none" })}.${part({ "https://api.openai.com/auth": { chatgpt_account_id: "acct-standin" } })}.sig`;
 }

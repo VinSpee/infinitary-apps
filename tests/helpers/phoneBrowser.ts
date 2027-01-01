@@ -1,6 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import type { HostCapabilities, HostTaskBrowser } from "@core/host";
 import type { Core } from "@core/index";
@@ -8,12 +7,17 @@ import { BROWSER_RETURNED_OPENING } from "@core/orchestrator/captainWakes";
 import { BROWSER_SIGN_IN_STEP } from "@core/pi/cardTool";
 import { forkChildProcess } from "@core/sql/forkChildProcess";
 import { seedTask } from "@core/tasks/seedTask";
+import {
+  installedBrowser,
+  installedBrowserRefusal,
+  requireInstalledBrowsers,
+} from "../../scripts/installed-browser";
 import { type ChromeEngine, createChromeEngine } from "../../src/main/host/chrome/chromeEngine";
-import { findChrome } from "../../src/main/host/chrome/findChrome";
 import type { Scenario, ScenarioAnswer } from "../e2e/mockProvider";
 import { providerMessages } from "../e2e/providerRequest";
 import { hangsOnce } from "../e2e/scenarios/interruptFirstmate";
 import { buildAxiProcess } from "./axiProcessBuild";
+import { phoneBuildPlanScenarios } from "./phoneBuildPlan";
 import { BEFORE_CALLS, callAsks } from "./phoneCall";
 import { clearPhoneCards } from "./phoneCrewCards";
 import { scratchDir } from "./scratchDirs";
@@ -121,7 +125,8 @@ function chromeHost(root: string) {
   const engine = (name: string, kept?: { kept: true }): ChromeEngine =>
     createChromeEngine({
       ...kept,
-      executable: () => findChrome(process.platform, process.env, homedir()),
+      // The other parts' homes ask too, as they forget a kept profile, and need no browser for it.
+      executable: () => (installedBrowserRefusal() ? undefined : installedBrowser("chrome")),
       platform: process.platform,
       profileDir: join(root, name),
       downloadsDir: join(root, `${name}-downloads`),
@@ -342,6 +347,7 @@ function browserControls(
  * the home's own process.
  */
 export async function phoneBrowser(root: string, { browser }: { browser?: boolean }) {
+  if (browser) requireInstalledBrowsers("The phone check's browser part");
   const host = chromeHost(root);
   return {
     capabilities: {
@@ -367,9 +373,10 @@ export const olderHome = (command = ""): readonly string[] => {
   return without;
 };
 
-/** The scripted answers the browser, call and talk-compose parts ask for. */
+/** The scripted answers the browser, call, talk-compose and cards-build parts ask for. */
 export const crewAsks = (options: { call?: boolean }) => [
   phoneBrowserCrew,
   hangsOnce,
+  ...phoneBuildPlanScenarios,
   ...callAsks(options),
 ];

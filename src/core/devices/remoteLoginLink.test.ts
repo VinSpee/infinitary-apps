@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { parsePairingLink } from "@shared/devices";
@@ -139,6 +139,33 @@ describe.runIf(SSH_SERVER_AVAILABLE)("asking a computer for a link by its addres
     if (!("asks" in line) || line.asks !== "confirm") throw new Error("No key line.");
     expect(await self.remote.linkAt(sshd.address, { confirm: line.line })).toEqual({
       refused: "self",
+    });
+  });
+
+  it("says which first mate the account there works for, only to a program that asks for it", async () => {
+    const sshd = await server();
+    const data = join(scratchDir("infinitary-far-work-"), "data");
+    const ssh = sshd.ssh({ remote: { INFINITARY_USER_DATA_DIR: data, HOME: dirname(data) } });
+    const at = await home({ ssh, bundle: null });
+    const works = (homeKey: string) => {
+      mkdirSync(join(data, "work"), { recursive: true });
+      writeFileSync(join(data, "work", "home.json"), JSON.stringify({ homeKey }));
+    };
+    works("another-home");
+    const asked = await at.remote.linkAt(sshd.address);
+    if (!("asks" in asked) || asked.asks !== "confirm") throw new Error("No key line.");
+    expect(await at.remote.linkAt(sshd.address, { confirm: asked.line, finds: true })).toEqual({
+      refused: "works-for",
+      home: "another-home",
+    });
+    expect(await at.remote.linkAt(sshd.address)).toEqual({ refused: "not-open" });
+    // That computer already runs work for this very first mate.
+    const own = at.pairing.identity().pin;
+    works(own);
+    expect(await at.remote.linkAt(sshd.address, { finds: true })).toEqual({
+      refused: "works-for",
+      home: own,
+      own: true,
     });
   });
 

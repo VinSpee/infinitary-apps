@@ -44,9 +44,9 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   return { ...actual, ...held };
 });
 
-afterEach(() => {
+afterEach(async () => {
   files.before = null;
-  disposeRuntimes();
+  await disposeRuntimes();
 });
 
 /** Holds the first file operation `at` names; `reached` is null when the rebuild ends without one. */

@@ -1,8 +1,10 @@
 import { readerSheetAccount } from "@shared/allowanceReader";
 import type { AllowKind } from "@shared/allowMenu";
 import type { AttachedFile } from "@shared/attachments";
+import { hasBuildMenu } from "@shared/buildMenu";
+import type { StoredBuildSettings } from "@shared/buildSettings";
 import { broughtOverCleared } from "@shared/cardDrafts";
-import { NOTE_DONE_ACTION_ID } from "@shared/cardLeave";
+import { NOTE_DONE_ACTION_ID, wordedNoteDone } from "@shared/cardLeave";
 import type { CardNote } from "@shared/cardNotes";
 import type {
   Card,
@@ -22,6 +24,7 @@ import {
   cardQuestionsBytes,
   withAnythingElse,
 } from "@shared/cards";
+import type { ChangePress } from "@shared/changePresses";
 import {
   COMPOSER_NOTICE_WORDS,
   type ComposerNotice,
@@ -31,6 +34,7 @@ import {
 } from "@shared/composer";
 import { deviceArrival } from "@shared/deviceArrival";
 import * as m from "@shared/i18n/messages.generated";
+import { wordedCardText } from "@shared/i18n/said";
 import { integrationSignIn, openedSection } from "@shared/integrations";
 import {
   messagePicturesGo,
@@ -39,6 +43,7 @@ import {
   toTurnFile,
 } from "@shared/pictureSets";
 import type { FrameAnswers, FrameBox } from "@shared/plugins/bridge";
+import { TERMINAL_HERE_OP } from "@shared/terminalStep";
 import { isPreparing } from "../attachments/intake";
 import { fillShownBodies } from "../cards/draftFill";
 import { forgetMarked, markedPictureCount, markedPictures } from "../cards/markedPictures";
@@ -57,16 +62,20 @@ import { openReaderSheet } from "../settings/AllowanceReaderSheet";
 import { arrivalOf } from "../settings/accountArrival";
 import { landingOf } from "../settings/settingsLanding";
 import { askWrapped } from "../settings/wrappedAsk";
+import { openStepTerminal } from "../terminals/stepTerminals";
 import { askThread } from "./askThread";
+import { homeTakesBuildMenu } from "./buildSettings";
 import { endedUnsent, onceDraftsSettle } from "./cardDrafts";
 import { readCardsAgain } from "./cardsReadAgain";
 import { picturesRefusal, takePictures, takesAnyFiles, takesPictureSets } from "./composer";
 import { withDraftAnswers } from "./draftSync";
-import { sendPress } from "./predictedCards";
+import { homeCardsOf, type PressAnswer, type PressHold, sendPress } from "./predictedCards";
 import { pressesSoFar } from "./presses";
 import type { ThreadLine } from "./pressLedger";
+import { choiceWaits, type WaitCard } from "./pressWait";
 import { messageProjectFilter } from "./projectFocus";
 import { pickProjectFolder } from "./projectFolder";
+import { backInMessageBox, type CarriedPress } from "./refusedPress";
 import {
   homeTakesReviewModels,
   type StoredReviewModelPick,
@@ -75,15 +84,18 @@ import {
 import { savedCardAnswers } from "./savedCardAnswers";
 import { withoutKey } from "./stack";
 import { noteCardPress } from "./stageCleared";
-import type { ShellGet, ShellSet } from "./store";
+import type { ShellGet, ShellSet, ShellState } from "./store";
 
 /** What the captain does on a card: its actions, its answers, its close, and its thread with the replies under it. */
 export type CardSlice = {
+  /** Set before invoking IPC: footer and embedded actions share one guard. */
+  pendingCardActions: Record<string, { actionId: string }>;
   /**
-   * Set before invoking IPC: footer and embedded actions share one guard.
-   * `carries` while the press holds what it took from the card's field.
+   * The choices and notes' buttons whose answer is not dealt with yet, and whether each holds
+   * what was in its card's field. Unlike `pendingCardActions`, one outlives its card: a refusal
+   * that comes after the card has gone gives that back in the message box (./refusedPress.ts).
    */
-  pendingCardActions: Record<string, { actionId: string; carries?: true }>;
+  awaitedPresses: readonly { carries: boolean }[];
   cardActionErrors: Record<string, string>;
   /**
    * The latest reading of each card body's own form (inline decisions,
@@ -111,6 +123,13 @@ export type CardSlice = {
   clearBroughtOver: (cardId: string) => void;
   /** Sets a card's review model pick, or clears it back to Auto. */
   setReviewModelPick: (cardId: string, pick: StoredReviewModelPick | null) => void;
+  /**
+   * The settings picked on each plan card's approval menu, one part of the
+   * card's unsent draft (./cardDrafts.ts), which brings them back after a restart.
+   */
+  buildSettings: Record<string, StoredBuildSettings>;
+  /** Sets a card's picked settings, or clears them back to the usual ones. */
+  setBuildSettings: (cardId: string, picks: StoredBuildSettings | null) => void;
   /**
    * The kind of yes picked on each card's Allow button menu, one part of the
    * card's unsent draft (./cardDrafts.ts), which brings it back after a restart.
@@ -255,6 +274,40 @@ export function leaveCard(
     : window.infinitary.cards.minimize(cardId, true);
 }
 
+/** The version of a card a press stood on, which the wait before its send holds it to (./pressWait.ts). */
+const pressedCard = (card: Card, mounted: CardMount | undefined): WaitCard => {
+  const { lifecycleId, offerId } = mounted ?? card;
+  return {
+    id: card.id,
+    lifecycle: lifecycleId,
+    offer: offerId,
+    ...(card.ended ? { ended: true } : {}),
+  };
+};
+
+/**
+ * Holds a press for Undo and answers with its request once that has left, or, once it was taken
+ * back or dropped, with why it was not sent where no card is left to say so. A press the window
+ * draws nothing of leaves at once. The request is handed over inside an object, since a promise
+ * answered with a promise would wait for it.
+ */
+function onceSent<T>(
+  get: ShellGet,
+  press: Omit<PressHold, "send" | "ended">,
+  send: () => Promise<T>,
+): Promise<{ sending: Promise<T> } | { sending?: never; gone: string | undefined }> {
+  return new Promise((resolve) => {
+    const go = () => {
+      const sending = send();
+      resolve({ sending });
+      return sending;
+    };
+    if (get().holdPress({ ...press, send: go, ended: (gone) => resolve({ gone }) })) return;
+    get().pressGoesNow(press.card.id);
+    void go();
+  });
+}
+
 /** Sends a card's leave, whose refusal the card says once it is back in its place. */
 export async function leaveSaying(
   set: ShellSet,
@@ -270,12 +323,45 @@ export async function leaveSaying(
 }
 
 /** What waits in a card's field besides its words: its queued notes, pasted files, attached files and pictures. */
-type FieldHeld = {
+export type FieldHeld = {
   notes: CardNote[];
   pastes: PastedText[];
   files: AttachedFile[];
   images: ImageAttachment[];
 };
+
+/** A message box as its message leaves it: empty, and sending. */
+export function takenFromBox(s: ShellState, key: string): Partial<ShellState> {
+  return {
+    replyDrafts: withoutKey(s.replyDrafts, key),
+    replyNotes: withoutKey(s.replyNotes, key),
+    replyPastes: withoutKey(s.replyPastes, key),
+    replyFiles: withoutKey(s.replyFiles, key),
+    replyImages: withoutKey(s.replyImages, key),
+    replyNotices: withoutKey(s.replyNotices, key),
+    sendingReplies: { ...s.sendingReplies, [key]: true },
+    replyErrors: withoutKey(s.replyErrors, key),
+  };
+}
+
+/** The box with a message that did not arrive back in it, ahead of what it holds by now. */
+export function backInBox(
+  s: ShellState,
+  key: string,
+  draft: string,
+  held: FieldHeld,
+): Partial<ShellState> {
+  return {
+    replyDrafts: {
+      ...s.replyDrafts,
+      [key]: [draft, s.replyDrafts[key] ?? ""].filter(Boolean).join("\n\n"),
+    },
+    replyNotes: { ...s.replyNotes, [key]: [...held.notes, ...(s.replyNotes[key] ?? [])] },
+    replyPastes: { ...s.replyPastes, [key]: [...held.pastes, ...(s.replyPastes[key] ?? [])] },
+    replyFiles: { ...s.replyFiles, [key]: [...held.files, ...(s.replyFiles[key] ?? [])] },
+    replyImages: { ...s.replyImages, [key]: [...held.images, ...(s.replyImages[key] ?? [])] },
+  };
+}
 
 export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
   /**
@@ -336,6 +422,59 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       replyFiles: { ...s.replyFiles, [cardId]: held.files },
       replyImages: { ...s.replyImages, [cardId]: held.images },
     }));
+  /** Counts a press as awaited until the answer's own work calls what this returns. */
+  const awaitPress = (carries: boolean): (() => void) => {
+    const press = { carries };
+    set((s) => ({ awaitedPresses: [...s.awaitedPresses, press] }));
+    return () => set((s) => ({ awaitedPresses: s.awaitedPresses.filter((one) => one !== press) }));
+  };
+  /**
+   * Whether a refused press gave back what it carried away from its card, since the opening it was
+   * made on no longer stands in the home's list: the card's field left with it, or is now another
+   * question's. Otherwise the card and its own field take the refusal.
+   */
+  const refusedAway = async (
+    cardId: string,
+    opening: string | undefined,
+    press: CarriedPress & { marked?: Promise<TurnImage[]> | undefined },
+    why: string,
+  ): Promise<boolean> => {
+    // A note's mark on a picture shows only in the picture drawn with it.
+    const drawn = ((await press.marked) ?? []).map((image) => ({
+      ...image,
+      id: gestureId(),
+      preview: `data:${image.mimeType};base64,${image.data}`,
+    }));
+    const held = press.held && { ...press.held, images: [...press.held.images, ...drawn] };
+    // The home sends its newest list before it refuses, but an answer can reach the window ahead of
+    // a push main sent before it (docs/architecture.md, section 17).
+    await window.infinitary.app.fence();
+    if (homeCardsOf(get()).some((card) => card.id === cardId && card.lifecycleId === opening))
+      return false;
+    set((s) => ({
+      ...backInMessageBox(s, { ...press, held }, why),
+      // Words typed since are the standing question's and stay in its field.
+      ...(s.replyDrafts[cardId] === press.words
+        ? { replyDrafts: withoutKey(s.replyDrafts, cardId) }
+        : {}),
+    }));
+    if (held) forgetMarked(cardId, []);
+    return true;
+  };
+  /**
+   * Gives back what a press dropped before its send carried, as a refusal gives it back. Its card's
+   * field still holds that, and would hand it to the question asked since.
+   */
+  const droppedAway = async (
+    cardId: string,
+    opening: string | undefined,
+    press: Parameters<typeof refusedAway>[2],
+    why: string,
+  ): Promise<void> => {
+    if (press.held) takeHeld(cardId);
+    const away = await refusedAway(cardId, opening, press, why);
+    if (press.held && !away) restoreHeld(cardId, press.held);
+  };
   /**
    * A marked picture weighs what it is drawn to, known only once drawn, and the home may have
    * changed while it drew: the send is checked again by the rule the home takes now, refused
@@ -406,6 +545,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
     pass: string,
     send: () => Promise<string | undefined>,
   ): Promise<void> => {
+    get().pressGoesNow(cardId);
     const request = { actionId: pass };
     set((s) => ({
       pendingCardActions: { ...s.pendingCardActions, [cardId]: request },
@@ -425,6 +565,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
   };
   return {
     pendingCardActions: {},
+    awaitedPresses: [],
     cardActionErrors: {},
     cardAnswers: savedCardAnswers(),
     reviewModelPicks: savedReviewModelPicks(),
@@ -447,6 +588,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         },
       }));
     },
+    buildSettings: {},
     allowPicks: {},
     threads: {},
     threadsLoaded: {},
@@ -515,22 +657,42 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         await bringSecrets(cardId, actionId);
         return;
       }
+      if (chosen?.effect?.kind === "host" && chosen.effect.op === TERMINAL_HERE_OP) {
+        // Run here opens the card's own terminal and sends nothing: the step
+        // starts at the person's Return there (docs/terminals.md, "A step in
+        // its card"). The card overlay closes too easily to hold one.
+        if (source !== "chrome") return;
+        if (isCardOverlayPage())
+          set((s) => ({
+            cardActionErrors: { ...s.cardActionErrors, [cardId]: m.cardOverlayOpensWindow() },
+          }));
+        else openStepTerminal(offered);
+        return;
+      }
       // A footer press carries what waits in the card's field (`choice-attachments.md`). A
       // request's open-browser click that docks the card answers nothing, so what it took comes
       // back below; one whose browser is gone answers the card, and it goes with that answer.
       let held = source === "chrome" && collect ? heldIn(cardId) : undefined;
       if (held && !heldCanGo(cardId, held)) return;
       if (held && !homeCarries()) held = undefined;
-      const request = { actionId, ...(held ? { carries: true as const } : {}) };
+      const request = { actionId };
+      // One that waits leaves the field as it stands until it is sent, so Undo shows it unchanged.
+      const waits = choiceWaits(offered, chosen, source);
       const submission = submissionFor(mounted, input);
+      const opening = (mounted ?? offered).lifecycleId;
+      // Read at the press: a new opening of the card's id clears its field before the refusal lands.
+      const words = collect ? (get().replyDrafts[cardId] ?? "") : "";
+      let sentAnswers: CardAnswer[] | undefined;
       set((s) => ({
         pendingCardActions: { ...s.pendingCardActions, [cardId]: request },
         cardActionErrors: withoutKey(s.cardActionErrors, cardId),
       }));
+      const answered = awaitPress(held !== undefined || words.trim() !== "");
       const marked = held ? markedPictures(cardId, held.notes) : undefined;
-      if (held) takeHeld(cardId);
+      if (held && !waits) takeHeld(cardId);
       const putBack = held && restoreHeld.bind(null, cardId, held);
-      let sentHeld = false;
+      let taken = held !== undefined && !waits;
+      let went = false;
       /** The press took its card off the stage, so only the card itself can say it was refused. */
       let left = false;
       try {
@@ -545,7 +707,6 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
           chosen.effect.folder === true &&
           !isView(thisMac);
         let sent = value;
-        let sentAnswers: CardAnswer[] | undefined;
         if (collect) {
           // The footer is the one send (contract 4.22): it carries every
           // named field, read fresh, and a closing choice only once every
@@ -588,6 +749,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
           if (picked?.actionId === actionId && homeTakesReviewModels(thisMac)) {
             sent = { answers: sentAnswers ?? [], ...carried, reviewModel: picked.pick };
           }
+          // An approval's settings ride its own press only (docs/task-graph.md,
+          // "Settings picked at approval").
+          const settings = get().buildSettings[cardId];
+          const builds = settings?.actionId === actionId && homeTakesBuildMenu(thisMac);
+          if (builds && offered.actions.some((each) => each.id === actionId && hasBuildMenu(each)))
+            sent = { answers: sentAnswers ?? [], ...carried, buildSettings: settings.settings };
         }
         if (folderButton) {
           const pick = await pickProjectFolder();
@@ -597,25 +764,60 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
           }
           if (pick.kind === "refused") throw new Error(pick.text);
         }
-        const sending = sendPress(
-          () => window.infinitary.cards.act(cardId, actionId, source, sent, submission),
-          putBack,
-        );
+        const send = (): Promise<
+          PressAnswer<Awaited<ReturnType<typeof window.infinitary.cards.act>>>
+        > =>
+          sendPress(
+            () => window.infinitary.cards.act(cardId, actionId, source, sent, submission),
+            putBack,
+          );
+        let sending: ReturnType<typeof send>;
+        if (waits && chosen) {
+          const outcome = await onceSent(
+            get,
+            {
+              card: pressedCard(offered, mounted),
+              change: { kind: "choose", card: cardId, action: actionId },
+              label: wordedCardText(chosen.label, offered.body, chosen.labelSaid),
+            },
+            () => {
+              if (held) takeHeld(cardId);
+              taken = held !== undefined;
+              return send();
+            },
+          );
+          if (!outcome.sending) {
+            if (outcome.gone !== undefined) {
+              const carried = { words, held, marked, answers: sentAnswers };
+              await droppedAway(
+                cardId,
+                opening,
+                { ...carried, questions: submission.questions },
+                outcome.gone,
+              );
+            }
+            return;
+          }
+          sending = outcome.sending;
+        } else {
+          get().pressGoesNow(cardId);
+          sending = send();
+        }
         left = !get().cards.some((card) => card.id === cardId);
         const pressed = await sending;
         if ("lost" in pressed) {
-          sentHeld = true;
+          went = true;
           // The body that asked still stands behind the press, so it hears no yes before a list shows one.
           if (source === "frame")
-            return pressed.made.then((made) => {
-              if (!made) throw new Error(m.phoneJoinUnconfirmed());
+            return pressed.ended.then((end) => {
+              if (end !== "held") throw new Error(m.phoneJoinUnconfirmed());
             });
           return;
         }
         const { effect, refusal } = pressed.answer;
         if (refusal) throw new Error(refusal);
+        went = true;
         if (held) {
-          sentHeld = true;
           // A docked request answered nothing: the field keeps what it held for Return
           // control's reply. Otherwise the press left with its marked pictures.
           if (effect?.kind === "open" && effect.browser?.docked) restoreHeld(cardId, held);
@@ -703,11 +905,19 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
           });
         }
       } catch (caught) {
-        if (held && !sentHeld) restoreHeld(cardId, held);
+        const message = caught instanceof Error ? caught.message : String(caught);
+        const carried = {
+          words,
+          held,
+          marked,
+          answers: sentAnswers,
+          questions: submission.questions,
+        };
+        const away = !went && (await refusedAway(cardId, opening, carried, message));
+        if (held && taken && !went && !away) restoreHeld(cardId, held);
         // A body's own button hears its refusal, but a body may show nothing of it, and a card that
         // left and came back would then not say why: the card says it too.
-        if (get().pendingCardActions[cardId] === request && (source !== "frame" || left)) {
-          const message = caught instanceof Error ? caught.message : String(caught);
+        if (!away && get().pendingCardActions[cardId] === request && (source !== "frame" || left)) {
           set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [cardId]: message } }));
         }
         if (source === "frame") throw caught;
@@ -716,6 +926,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         if (get().pendingCardActions[cardId] === request) {
           set((s) => ({ pendingCardActions: withoutKey(s.pendingCardActions, cardId) }));
         }
+        answered();
       }
     },
     setCardAnswers: (cardId, answers) =>
@@ -725,6 +936,12 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         reviewModelPicks: pick
           ? { ...s.reviewModelPicks, [cardId]: pick }
           : withoutKey(s.reviewModelPicks, cardId),
+      })),
+    setBuildSettings: (cardId, picks) =>
+      set((s) => ({
+        buildSettings: picks
+          ? { ...s.buildSettings, [cardId]: picks }
+          : withoutKey(s.buildSettings, cardId),
       })),
     setAllowPick: (cardId, kind) =>
       set((s) => ({
@@ -742,18 +959,34 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       noteCardPress([cardId]);
       const card = get().cards.find((entry) => entry.id === cardId);
       if (!card?.ended) {
+        get().pressGoesNow(cardId);
         void leaveSaying(set, cardId, () => leaveCard(card, cardId, mounted));
         return;
       }
       void onceDraftsSettle(async () => {
-        if (endedUnsent(get(), card))
+        if (endedUnsent(get(), card)) {
+          get().pressGoesNow(cardId);
           return leaveSaying(set, cardId, () => window.infinitary.cards.minimize(cardId, true));
+        }
         // Otherwise its minus is Close, like its button: what only this window holds,
         // words an older home counts as nothing included, goes through the same press.
         // Only a home that takes the field's notes, files and pictures gets them as a press.
         const words = withAnythingElse([], get().replyDrafts[cardId] ?? "").length > 0;
-        if (words || (heldIn(cardId) && homeCarries())) await get().pressNote(cardId, mounted);
-        else await leaveSaying(set, cardId, () => leaveCard(card, cardId, mounted));
+        if (words || (heldIn(cardId) && homeCarries())) {
+          await get().pressNote(cardId, mounted);
+          return;
+        }
+        // An older home's minus does not say it closes, so it goes at once, as a put aside does.
+        if (card.corner?.operation !== "read") {
+          get().pressGoesNow(cardId);
+          await leaveSaying(set, cardId, () => leaveCard(card, cardId, mounted));
+          return;
+        }
+        const change: ChangePress = { kind: "close", card: cardId, corner: true };
+        const hold = { card: pressedCard(card, mounted), change, label: m.cardEndedClose() };
+        await onceSent(get, hold, () =>
+          leaveSaying(set, cardId, () => leaveCard(card, cardId, mounted)),
+        );
       });
     },
     pressNote: async (cardId, mounted, input) => {
@@ -765,50 +998,83 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         return;
       }
       noteCardPress([cardId]);
+      const card = get().cards.find((entry) => entry.id === cardId);
       // What else waits in the field goes too, as the reply under the note, to a home that takes it.
       let held = heldIn(cardId);
       if (held && !heldCanGo(cardId, held)) return;
       if (held && !homeCarries()) held = undefined;
-      const request = {
-        actionId: NOTE_DONE_ACTION_ID,
-        ...(held ? { carries: true as const } : {}),
-      };
+      const request = { actionId: NOTE_DONE_ACTION_ID };
       set((s) => ({
         pendingCardActions: { ...s.pendingCardActions, [cardId]: request },
         cardActionErrors: withoutKey(s.cardActionErrors, cardId),
       }));
       const marked = held ? markedPictures(cardId, held.notes) : undefined;
-      if (held) takeHeld(cardId);
+      const opening = (mounted ?? card)?.lifecycleId;
+      const typed = get().replyDrafts[cardId] ?? "";
+      const answered = awaitPress(held !== undefined || typed.trim() !== "");
+      let taken = false;
       try {
         // The words in the card's one field ride the note's own button as they
         // ride any choice (INF-924), and leave the field once the press went.
-        const answers = withAnythingElse([], get().replyDrafts[cardId] ?? "");
+        const answers = withAnythingElse([], typed);
         if (cardAnswersBytes(answers) > CARD_ANSWERS_MAX_BYTES) {
           throw new Error(CARD_ANSWERS_TOO_LONG);
         }
         const carried = held && marked ? await carriedOf(marked, held) : undefined;
         const words = answers.length > 0 || carried ? { answers, ...carried } : undefined;
-        const pressed = await sendPress(
-          () => window.infinitary.cards.noteDone(cardId, submissionFor(mounted, input), words),
-          held && restoreHeld.bind(null, cardId, held),
+        const submission = submissionFor(mounted, input);
+        const outcome = await onceSent(
+          get,
+          {
+            card: card ? pressedCard(card, mounted) : { id: cardId },
+            change: { kind: "close", card: cardId },
+            label: card?.noteDone ? wordedNoteDone(card.noteDone).label : m.cardGotIt(),
+          },
+          () => {
+            if (held) {
+              takeHeld(cardId);
+              taken = true;
+            }
+            return sendPress(
+              () => window.infinitary.cards.noteDone(cardId, submission, words),
+              held && restoreHeld.bind(null, cardId, held),
+            );
+          },
         );
+        if (!outcome.sending) {
+          if (outcome.gone !== undefined)
+            await droppedAway(cardId, opening, { words: typed, held, marked }, outcome.gone);
+          return;
+        }
+        const pressed = await outcome.sending;
         if ("lost" in pressed) return;
         if (held) forgetMarked(cardId, []);
         if (answers.length > 0) set((s) => ({ replyDrafts: withoutKey(s.replyDrafts, cardId) }));
       } catch (caught) {
-        if (held) restoreHeld(cardId, held);
         const message = caught instanceof Error ? caught.message : String(caught);
+        if (await refusedAway(cardId, opening, { words: typed, held, marked }, message)) return;
+        if (held && taken) restoreHeld(cardId, held);
         set((s) => ({ cardActionErrors: { ...s.cardActionErrors, [cardId]: message } }));
       } finally {
         if (get().pendingCardActions[cardId] === request)
           set((s) => ({ pendingCardActions: withoutKey(s.pendingCardActions, cardId) }));
+        answered();
       }
     },
     loadThread: (cardId) => {
       if (get().threads[cardId]) return;
+      // A card the home listed with no thread is drawn at once, never held
+      // blank behind a long list on a slow link (docs/renderer.md); the read
+      // still goes, so a line the list came too early for opens the thread.
+      const none = homeCardsOf(get()).some(
+        (card) => card.id === cardId && card.hasThread === false,
+      );
       // Claim the slot before the round trip so a re-render mid-flight does
       // not fire a second read for the same card.
-      set((s) => ({ threads: { ...s.threads, [cardId]: [] } }));
+      set((s) => ({
+        threads: { ...s.threads, [cardId]: [] },
+        ...(none ? { threadsLoaded: { ...s.threadsLoaded, [cardId]: true as const } } : {}),
+      }));
       void askThread(get, cardId, () => window.infinitary.cards.thread(cardId)).catch(() => {
         // An unreadable thread still releases the current card body.
         set((s) => ({ threadsLoaded: { ...s.threadsLoaded, [cardId]: true } }));
@@ -945,36 +1211,9 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
       // A reply that never arrived goes back whole, ahead of what was typed since
       // its answer was lost; the field is held until then, so a refusal restores it exactly.
       const putBack = () =>
-        set((s) => ({
-          replyDrafts: {
-            ...s.replyDrafts,
-            [cardId]: [draft, s.replyDrafts[cardId] ?? ""].filter(Boolean).join("\n\n"),
-          },
-          replyNotes: { ...s.replyNotes, [cardId]: [...notes, ...(s.replyNotes[cardId] ?? [])] },
-          replyPastes: {
-            ...s.replyPastes,
-            [cardId]: [...pastes, ...(s.replyPastes[cardId] ?? [])],
-          },
-          replyFiles: {
-            ...s.replyFiles,
-            [cardId]: [...attachedFiles, ...(s.replyFiles[cardId] ?? [])],
-          },
-          replyImages: {
-            ...s.replyImages,
-            [cardId]: [...images, ...(s.replyImages[cardId] ?? [])],
-          },
-        }));
-      set((s) => ({
-        // Clear before collecting settings or crossing the core boundary.
-        replyDrafts: withoutKey(s.replyDrafts, cardId),
-        replyNotes: withoutKey(s.replyNotes, cardId),
-        replyPastes: withoutKey(s.replyPastes, cardId),
-        replyFiles: withoutKey(s.replyFiles, cardId),
-        replyImages: withoutKey(s.replyImages, cardId),
-        replyNotices: withoutKey(s.replyNotices, cardId),
-        sendingReplies: { ...s.sendingReplies, [cardId]: true },
-        replyErrors: withoutKey(s.replyErrors, cardId),
-      }));
+        set((s) => backInBox(s, cardId, draft, { notes, pastes, files: attachedFiles, images }));
+      // Clear before collecting settings or crossing the core boundary.
+      set((s) => takenFromBox(s, cardId));
       try {
         const fresh = collect ? await collect() : undefined;
         const reading = fresh ?? get().cardAnswers[cardId];
@@ -988,6 +1227,8 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         if (empty && (!answers?.length || !(reading?.picked || get().unsentPicks[cardId]))) return;
         const drawn = await marked;
         drawnFit([...images, ...drawn]);
+        // Send my answers is a press, so one that waits goes first; a plain reply ends no wait.
+        if (answersAlone) get().pressGoesNow(cardId);
         // The window's project filter rides a reply too: the first mate hears
         // it under its own card, a crewmate's ignores it (docs/project-focus.md).
         const filter = messageProjectFilter();
@@ -1077,6 +1318,7 @@ export function cardSlice(set: ShellSet, get: ShellGet): CardSlice {
         return;
       }
       noteCardPress([cardId]);
+      get().pressGoesNow(cardId);
       await leaveSaying(set, cardId, () => window.infinitary.cards.minimize(cardId, true));
     },
   };

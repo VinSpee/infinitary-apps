@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-first-reply-one-side",
+      "reason": "Changes only how this project answers outside issues: the maintainer's local rounds no longer read or draft a new issue's first reply, which GitHub's side writes. Nothing in the app changes."
+    }
+  ]
+}

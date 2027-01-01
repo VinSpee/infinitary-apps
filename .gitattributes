@@ -37,6 +37,9 @@ scripts/wsl-computer.sh text eol=lf
 resources/axi-bin/infinitary-win-launch text eol=lf
 resources/axi-bin/*.cmd text eol=crlf
 
+# The standard's drivers and kit copy scripts from a Windows checkout into Linux as they are.
+worker-environments/** text eol=lf
+
 # pnpm and the postinstall's scripts/apply-skipped-patches.ts read each
 # dependency patch as committed. A Windows checkout would write it with CRLF
 # line endings, and git apply then reads every line as differing from the LF

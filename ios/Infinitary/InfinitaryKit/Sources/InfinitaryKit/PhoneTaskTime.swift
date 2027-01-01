@@ -95,13 +95,13 @@ public struct PhoneTaskTime: Equatable, Sendable {
         PhoneMessages.taskTimeLaneRead(duration: length(lane.totalMs), lane: lane.lane.words)
     }
 
-    /// A lane's stretches, as the Mac lists them under the clock: `9:00 AM to 9:25 AM, 25m · …`.
+    /// A lane's stretches, as the Mac lists them under the clock: `9:00 AM to 9:25 AM, 25m`, a gap, the next.
     public func stretches(_ lane: LaneRead, locale: Locale = PhoneFormats.locale) -> String {
         lane.spans.map { span in
             PhoneMessages.taskTimeSpanRead(
                 duration: Self.length(span.to - span.from), from: moment(span.from, locale: locale),
                 to: open && span.to == to ? PhoneMessages.taskTimeNow() : moment(span.to, locale: locale))
-        }.joined(separator: " · ")
+        }.joined(separator: PhoneWords.factGap)
     }
 
     /// Where a stretch sits on the track, as fractions of the whole: its leading edge and its width.

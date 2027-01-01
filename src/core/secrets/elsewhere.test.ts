@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { closeHere, openEnvironmentHere } from "../../../tests/helpers/containersHere";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
 import { earlierAllow } from "../../../tests/helpers/earlierDecision";
-import { waitCap } from "../../../tests/helpers/loadClock";
+import { untilReleased } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { stalledReads } from "../../../tests/helpers/stalledReads";
 import { CONTRACT_CHANGES } from "../connection/contractChanges";
@@ -349,17 +349,7 @@ describe("Secrets used from a computer that runs work", () => {
       const stop = join(cwd, "stop");
       const started = join(cwd, "started");
       const script = join(cwd, "wait.sh");
-      // Only this test's last lines write `stop`. After a failed test the folder is removed, which
-      // ends the loop. Nothing removes it once a run's worker is killed too, so the loop also
-      // counts down, for longer than the load clock ever lets this test run.
-      const polls = waitCap(BUDGET.timeout) / 50;
-      await writeFile(
-        script,
-        `: > '${started}'
-left=${polls}
-while [ ! -f '${stop}' ] && [ -d '${cwd}' ] && [ $left -gt 0 ]; do sleep 0.05; left=$((left - 1)); done
-`,
-      );
+      await writeFile(script, `: > '${started}'\n${untilReleased(stop, BUDGET.timeout)}\n`);
       const asked = await there.inject({
         id: "deploy-gone",
         reason: "Deploy the site",

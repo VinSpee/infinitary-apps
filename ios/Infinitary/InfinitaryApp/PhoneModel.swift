@@ -464,6 +464,8 @@ struct AddressJoin: Equatable {
         leavingSession = session
         defer { leavingSession = nil }
         do {
+            // A choice still held for Undo goes while this phone is still paired.
+            await session.sendsHeld?()?.value
             try await session.leave()
             forgetMac(session.mac.pin)
         } catch { problem = error.localizedDescription }
@@ -514,8 +516,19 @@ struct AddressJoin: Equatable {
     }
 
     private func close() {
-        connection?.stop(); connection = nil; secrets = nil; google = nil; settings = nil; tailscaleReport.stop()
+        if let connection { letGo(connection) }
+        connection = nil; secrets = nil; google = nil; settings = nil; tailscaleReport.stop()
         pushes?.left()
+    }
+
+    /// Stops the session of a computer the phone turns from, once the choice Undo still held there went, as the desktop's
+    /// windows do (primitives/predicted-changes.md, "The wait before a send"): the computer has 2 seconds to answer.
+    private func letGo(_ session: ReadOnlySession) {
+        let sending = session.sendsHeld?()
+        session.sendsHeld = nil
+        guard let sending else { session.stop(); return }
+        Task { @MainActor in await sending.value; session.stop() }
+        Task { @MainActor in try? await Task.sleep(for: .seconds(2)); session.stop() }
     }
 
     private func showKept() {

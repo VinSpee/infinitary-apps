@@ -6,11 +6,13 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
 import { describe, expect, it } from "vitest";
+import { DISPOSABLE_VM_MARK } from "../scripts/installed-browser.ts";
 import { hostEnv } from "../src/core/hostEnv";
 import { pathWithOwnPython } from "./helpers/ownPython";
 import { scratchDir } from "./helpers/scratchDirs";
@@ -85,13 +87,23 @@ case "$1" in
       while IFS=$'\\t' read -r share path; do arg="\${arg//\\/Volumes\\/My Shared Files\\/$share/$path}"; done < "$vm/shares"
       args+=("$arg")
     done
-    HOME="$vm/home" exec "\${args[@]}" ;;
+    export HOME="$vm/home" GUEST_ROOT="$vm" PATH="$state/guest-bin:$PATH"
+    exec "\${args[@]}" ;;
   stop) [ -e "$vm/running" ] || exit 1; rm "$vm/running" ;;
   delete) [ -d "$vm" ] && [ ! -e "$vm/running" ] || exit 1; rm -rf "$vm" ;;
   list) ls "$state/vms" ;;
   *) exit 64 ;;
 esac
 `;
+
+// The guest's administrator, never this computer's: it only touches a file, inside the clone's own folder.
+const SUDO = `#!/bin/bash
+[ "$#" = 3 ] && [ "$1 $2" = "-n /usr/bin/touch" ] || exit 64
+mkdir -p "$GUEST_ROOT$(dirname "$3")" && touch "$GUEST_ROOT$3"
+`;
+
+/** When this computer's own mark was last written, or undefined where it has none. */
+const ownMark = () => statSync(DISPOSABLE_VM_MARK, { throwIfNoEntry: false })?.mtimeMs;
 
 // scripts/test-phone.ts inside the guest: records how it was run, writes a result where
 // --evidence points, or with --both one per device beneath it as the real one does, marking
@@ -134,6 +146,8 @@ function fixture(recording = false, placement: "absent" | "borrow" | "ci" = "abs
   mkdirSync(bin, { recursive: true });
   writeFileSync(join(bin, "node"), NODE, { mode: 0o755 });
   writeFileSync(join(bin, "pnpm"), PNPM, { mode: 0o755 });
+  mkdirSync(join(state, "guest-bin"));
+  writeFileSync(join(state, "guest-bin", "sudo"), SUDO, { mode: 0o755 });
   writeFileSync(join(root, "tart.sh"), TART, { mode: 0o755 });
   // A committed working copy holding the lane's scripts, and an edit not yet committed.
   const repo = join(root, "Application Support", "firstmate");
@@ -218,6 +232,7 @@ exit "$status"
     calls: () => readFileSync(join(state, "calls"), "utf8").trim().split("\n"),
     read: (file: string) => readFileSync(join(state, file), "utf8"),
     vms: () => readdirSync(join(state, "vms")).sort(),
+    marked: (vm: string) => existsSync(join(state, "vms", vm, DISPOSABLE_VM_MARK)),
     // Stops any stand-in virtual Mac a failed case left running.
     close: () => {
       for (const vm of readdirSync(join(state, "vms")))
@@ -268,9 +283,11 @@ describe.skipIf(process.platform === "win32")("local virtual Mac borrowing", () 
     "journeys return their result and delete the clone with placement=%s",
     async (placement) => {
       const f = fixture(false, placement);
+      const before = ownMark();
+      // The clone is gone once the run ends, so the journeys' job says whether it was marked by then.
       writeFileSync(
         join(f.repo, "scripts/virtual-mac/job.sh"),
-        '#!/bin/bash\nprintf 7 > "$OUT/exit"\necho "journey completed"\n',
+        `#!/bin/bash\nprintf 7 > "$OUT/exit"\n[ -e "$GUEST_ROOT${DISPOSABLE_VM_MARK}" ] && touch "$OUT/marked"\necho "journey completed"\n`,
       );
       try {
         await f.commit();
@@ -280,6 +297,9 @@ describe.skipIf(process.platform === "win32")("local virtual Mac borrowing", () 
           }),
         ).rejects.toMatchObject({ code: 7, stdout: expect.stringContaining("journey completed") });
         expect(readFileSync(join(f.results, "exit"), "utf8")).toBe("7");
+        expect(existsSync(join(f.results, "marked"))).toBe(true);
+        expect(f.marked(IMAGE)).toBe(false);
+        expect(ownMark()).toBe(before);
         expect(f.vms()).toEqual([IMAGE]);
         const name =
           placement === "borrow"
@@ -334,6 +354,7 @@ describe.skipIf(process.platform === "win32")("the phone check in a virtual Mac"
   });
   it("runs each device in a fresh clone of the lane's image, returns its results and deletes the clone", async () => {
     const f = fixture();
+    const before = ownMark();
     try {
       await f.commit();
       // A clone an earlier check left behind, which a fresh start must not reuse.
@@ -343,6 +364,9 @@ describe.skipIf(process.platform === "win32")("the phone check in a virtual Mac"
       expect(start.code, start.stdout).toBe(0);
       expect(existsSync(join(f.state, "vms", CLONE, "left-behind"))).toBe(false);
       expect(f.calls()).toContain(`clone ${IMAGE} ${CLONE}`);
+      // The clone alone is marked as disposable: a person may use the image or this computer.
+      expect([f.marked(CLONE), f.marked(IMAGE)]).toEqual([true, false]);
+      expect(ownMark()).toBe(before);
       const run = f.calls().find((call) => call.startsWith(`run ${CLONE} `)) ?? "";
       expect(run).toContain("--no-graphics");
       expect(run).toContain(`--dir=out:${f.results}`);

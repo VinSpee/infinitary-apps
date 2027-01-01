@@ -230,6 +230,7 @@ function repoView(
                 ...(open.hold.firstFailed ? { firstFailed: open.hold.firstFailed } : {}),
                 detail: open.hold.detail ?? null,
                 ...(open.hold.unconfirmed ? { unconfirmed: true as const } : {}),
+                ...(open.hold.mergedUnknown ? { mergedUnknown: true as const } : {}),
               }
             : null,
           queued: open.queued === open.head,

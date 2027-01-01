@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "phone-request-gap-check",
+      "reason": "The phone request inventory and its quick check are repository rules and change no app behavior."
+    }
+  ]
+}

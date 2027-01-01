@@ -181,18 +181,18 @@ private fun PanelHeader(model: PanelsModel, panel: PhonePanel, summary: PhonePan
             {
                 val header = Modifier.testTag("panel-header-${panel.id}").semantics {
                     stateDescription = if (folded) "folded" else "open"
-                    if (line != null) contentDescription = panel.shownTitle.uppercase()
+                    if (line != null) contentDescription = panel.shownTitle
                 }
                 if (line != null) Box(Modifier.heightIn(min = 48.dp).clickable(onClick = fold).then(header), contentAlignment = Alignment.CenterStart) { PanelSaidLine(line) }
                 else Text(
-                    panel.shownTitle.uppercase(), style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    panel.shownTitle, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.heightIn(min = 48.dp).clickable(onClick = fold).padding(vertical = 16.dp).then(header),
                 )
             },
             { if (panel.statusSections.isNotEmpty()) PanelStatusMark(model, panel) },
             {
                 Row(Modifier.heightIn(min = 48.dp).clickable(onClick = fold).padding(start = PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
-                    panel.owner?.let { Text(it, style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                    panel.owner?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             },
             {
@@ -220,7 +220,6 @@ private fun PanelHeader(model: PanelsModel, panel: PhonePanel, summary: PhonePan
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.clearAndSetSemantics {},
                 )
             },
-            { for (dot in 1 until parts.size) Text("·", style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.padding(horizontal = 4.dp).clearAndSetSemantics {}) },
             { if (summary != null) Spacer(Modifier.testTag("panel-summary-${panel.id}").semantics { contentDescription = summary.spoken(now) }) },
         ),
         // Parts on a line of their own fold it too; what is pressed in the row takes its own press first.
@@ -238,19 +237,18 @@ private fun PanelHeader(model: PanelsModel, panel: PhonePanel, summary: PhonePan
         // The owner word gives way before the title does.
         val leadingNeeds = minOf(ideal(leading), if (line != null) room / 2 else room)
         val widths = slots[4].map(::ideal)
-        val dotWidth = slots[5].firstOrNull()?.let(::ideal) ?: 0
+        val partGap = PhoneTheme.space3.roundToPx()
         val fit = PhonePanelPartsFit(
-            parts.mapIndexed { index, part -> if (part.onRest) null else widths[index].toDouble() }, dotWidth.toDouble(),
+            parts.mapIndexed { index, part -> if (part.onRest) null else widths[index].toDouble() }, partGap.toDouble(),
             beside = maxOf(0, room - leadingNeeds - ownerNeeds - gap).toDouble(), below = width.toDouble(),
         )
         val shown = parts.indices.filter { fit.shown[it] }
-        val partsWidth = minOf(width, shown.sumOf { widths[it] } + dotWidth * maxOf(0, shown.size - 1))
+        val partsWidth = minOf(width, shown.sumOf { widths[it] } + partGap * maxOf(0, shown.size - 1))
         val beside = if (fit.below || shown.isEmpty()) 0 else partsWidth + gap
         val title = leading.measure(Constraints(maxWidth = maxOf(0, room - beside - if (line != null) ownerNeeds else 0)))
         val foldStart = title.width + (mark?.width ?: 0)
         val foldRoom = owner.measure(Constraints.fixedWidth(maxOf(0, width - buttons.width - foldStart)))
         val drawn = shown.map { slots[4][it].measure(Constraints(maxWidth = width)) }
-        val dots = shown.drop(1).mapIndexed { index, _ -> slots[5][index].measure(Constraints()) }
         val row = maxOf(48.dp.roundToPx(), title.height, buttons.height)
         val partsHeight = drawn.maxOfOrNull { it.height } ?: 0
         val partsStart = if (fit.below) 0 else width - buttons.width - partsWidth
@@ -261,7 +259,7 @@ private fun PanelHeader(model: PanelsModel, panel: PhonePanel, summary: PhonePan
             else -> (row - partsHeight) / 2
         }
         // With nothing drawn, as for a line alone, the words are read from the fold's room.
-        val spoken = slots[6].firstOrNull()?.measure(
+        val spoken = slots[5].firstOrNull()?.measure(
             if (shown.isEmpty()) Constraints.fixed(foldRoom.width, row) else Constraints.fixed(partsWidth, partsHeight),
         )
         layout(width, if (fit.below) row + partsHeight + gap else row) {
@@ -272,7 +270,7 @@ private fun PanelHeader(model: PanelsModel, panel: PhonePanel, summary: PhonePan
             buttons.middle(width - buttons.width)
             var x = partsStart
             drawn.forEachIndexed { index, part ->
-                if (index > 0) dots[index - 1].let { it.placeRelative(x, partsTop); x += it.width }
+                if (index > 0) x += partGap
                 part.placeRelative(x, partsTop)
                 x += part.width
             }
@@ -507,7 +505,7 @@ fun PanelFileStrip(opening: PhoneCardFileOpening, computer: String) {
     val file = state.kept
     Column(Modifier.fillMaxWidth().padding(bottom = PhoneTheme.space3).testTag("panel-file"), verticalArrangement = Arrangement.spacedBy(PhoneTheme.space2)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space3)) {
-            Text(PhoneMessages.`cardFileLabel`().uppercase(), style = PhoneFonts.micro, color = palette.secondary, maxLines = 1)
+            Text(PhoneMessages.`cardFileLabel`(), style = PhoneFonts.caption, color = palette.secondary, maxLines = 1)
             if (file != null) {
                 val size = received?.let { PhoneMessages.`phoneCardFileProgress`(PhoneFileSize.words(it), PhoneFileSize.words(file.bytes)) }
                     ?: PhoneFileSize.words(file.bytes)
@@ -558,7 +556,7 @@ fun PanelCardPage(model: PanelsModel, entryId: String, shown: Boolean) {
             Row(Modifier.fillMaxWidth().padding(start = PhoneTheme.space4, end = PhoneTheme.space2, top = PhoneTheme.space2), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(entry.title, style = PhoneFonts.headline.ownDirectionFromLeading(), color = palette.text, maxLines = 2, modifier = Modifier.testTag("panel-card-title"))
-                    model.panelOf(entryId)?.owner?.let { Text(it, style = PhoneFonts.micro.ownDirectionFromLeading(), color = palette.muted, maxLines = 1) }
+                    model.panelOf(entryId)?.owner?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.muted, maxLines = 1) }
                 }
                 CardAsideKeys.Register(active = true, inPanel = true) { model.hide(entryId) }
                 IconButton(

@@ -71,7 +71,7 @@ export const requestWriteEffectSchema = z.object({
   pick: z.string().min(1).max(256).optional(),
   /**
    * The project direction's words the click also asks the first mate to
-   * keep, heard from this card: only the host's Yes, and make it standing
+   * keep, which the click confirms: only the host's Yes, and make it standing
    * beside a crewmate's kept write carries it (docs/forge.md, "A yes that
    * still stands").
    */
@@ -118,7 +118,7 @@ export type ForgeSignInOn = z.infer<typeof forgeSignInOnSchema>;
  * Integrations), `item` what that section shows on arrival, as a panel's
  * `point.openSettings` names it (a project's id in Projects, a computer's in
  * Devices, a page in Secrets, `kept:<id>` in Automation, `inbox` in
- * Integrations), and `phone` asks Devices to make a phone's link on
+ * Integrations, `budget:<account id>` for its budget sheet in Intelligence), and `phone` asks Devices to make a phone's link on
  * arrival. `fromHome` keeps an act on the first mate's own
  * computer until both ends support its Settings controls in a view. Each is optional, so a
  * view from before opens the target's section as it did. An agent's card

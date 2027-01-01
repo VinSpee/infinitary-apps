@@ -44,6 +44,9 @@ only a finger's drag and its fling count as travel (`rememberReaderMoves`),
 so that scroll and the app's own,
 such as keeping the words' place through a turn,
 never hide or show anything;
+only the card the chrome stepped aside for moves,
+its face or its back,
+so the next card a swipe reveals stands at its top;
 near the top,
 hiding waits until that move still leaves the words past the top's 8 dp.
 Panels' column scrolls by the bar's move too (`HomeChrome.holdWords`),
@@ -54,7 +57,10 @@ Near the end of the words the card runs on by the row's height and the navigatio
 and the row rides back in with the scroll while the card's bottom edge rises with it (`RisenCardShape`);
 while a finger or a fling still moves the words there only that ride moves,
 and the top bar waits for them to rest (`PhoneChrome.rested`);
-words that rest part way through the ride scroll on to their end first (`TellsChromeScroll`);
+words that rest part way through the ride,
+judged once the edges stand still (`HomeChrome.edgesStill`),
+scroll on to their end first (`TellsChromeScroll`),
+and words that reached their end while the edges still moved stay at it until the reader scrolls away;
 as the chrome shows,
 that room gives way with the row's own room,
 one animated fraction (`HomeChrome.fold`),

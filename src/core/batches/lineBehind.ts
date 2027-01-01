@@ -89,8 +89,9 @@ export type LineBehind = { taskId: string; via?: string[]; wait?: MergeWait };
  * is carried or that task closed, so a built-on task with no change in the line or the open batch holds
  * it, and every change behind it, until that task's change comes back. Undefined while the
  * walk reaches a closed task, the open batch, a task a batch merged, or a loop (`lineLoops`
- * names that). A merged task's receipt stands until its kept merge reads it and closes the task
- * (INF-14929): that close releases the change, so the task is not out of the line meanwhile.
+ * names that). A merged task's receipt stands at least until its kept merge reads it and closes
+ * the task (INF-14929): that close releases the change, so the task is not out of the line
+ * meanwhile.
  */
 export function lineBehind(
   record: BatchRecord,

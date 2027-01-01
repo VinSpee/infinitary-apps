@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -374,6 +375,36 @@ describe("the working copies a computer that runs work keeps", () => {
     expect(copies.list()).toEqual(["t-one", "t-two"]);
   });
 
+  // Outside issue #3589, part 1: the copy was rerouted to the second project
+  // instead, so its history and clone stayed the first project's.
+  it("makes a new copy in the second project when a task prepared for the first moved there before it ran, and saves the first one's work", async () => {
+    const first = await project();
+    const second = await project();
+    writeFileSync(join(second.seed, "README.md"), "# relay\n");
+    const secondMain = await commitAll(second.seed, "docs: name the relay");
+    await git(second.seed, ["push", "--quiet", "origin", "HEAD:main"]);
+    const { copies } = computer();
+    const branch = "feat/send-pushes";
+    const prepare = (origin: string) =>
+      copies.prepare("t-moved", { origin }, undefined, undefined, branch);
+    const { dir } = await prepare(first.origin);
+    const firstClone = await git(dir, ["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+    writeFileSync(join(dir, "draft.ts"), "export const draft = 1;\n");
+
+    expect(await prepare(second.origin)).toMatchObject({ dir, branch });
+
+    expect(await git(dir, ["rev-parse", "HEAD"])).toBe(secondMain);
+    expect(await git(dir, ["status", "--porcelain"])).toBe("");
+    expect(await git(firstClone, ["show", "refs/infinitary/kept/t-moved:draft.ts"])).toBe(
+      "export const draft = 1;",
+    );
+    await git(dir, ["push", "--quiet", "origin", `HEAD:refs/heads/${branch}`]);
+    expect(await git(second.origin, ["rev-parse", `refs/heads/${branch}`])).toBe(secondMain);
+    expect(await git(first.origin, ["for-each-ref", "--format=%(refname)"])).toBe(
+      "refs/heads/main",
+    );
+  });
+
   // INF-18976's goal: "A missing runtime refuses the start, says what passes and never falls back
   // to a working copy", on every computer that runs work.
   it("makes nothing for a task whose container runtime is not ready, and a clone of its own once it is", async () => {
@@ -560,6 +591,28 @@ describe("the working copies a computer that runs work keeps", () => {
     const read = await copies.revision("t-part", approved, later);
     expect(read.builtOn).toBeUndefined();
     expect(read).toMatchObject({ changedFiles: ["export.ts"], changeLines: { base: main } });
+  });
+
+  // INF-12199: the checklist of a review here named every file of the batch version under the change.
+  it("answers what a change built on a batch version changed, and the commit to read it from", async () => {
+    const { origin, main } = await project();
+    const { copies } = computer();
+    const { dir } = await copies.prepare("t-batch", { origin });
+    writeFileSync(join(dir, "readings.ts"), "export const readings = 1;\n");
+    const version = await commitAll(dir, "feat: add the readings");
+    writeFileSync(join(dir, "meter.ts"), "export const meter = 'short';\n");
+    const head = await commitAll(dir, "fix: trim the meter words");
+    expect((await copies.revision("t-batch", head, undefined, [version])).onBatch).toEqual({
+      from: version,
+      changedFiles: ["meter.ts"],
+    });
+    // A change that does not hold the version is read from the default branch.
+    await git(dir, ["reset", "--quiet", "--hard", main]);
+    writeFileSync(join(dir, "meter.ts"), "export const meter = 'short';\n");
+    const apart = await commitAll(dir, "fix: trim the meter words");
+    const read = await copies.revision("t-batch", apart, undefined, [version]);
+    expect(read.onBatch).toBeUndefined();
+    expect(read.changedFiles).toEqual(["meter.ts"]);
   });
 
   it("starts a later task from the origin's newest commit, fetched first", async () => {
@@ -977,11 +1030,48 @@ describe("the working copies a computer that runs work keeps", () => {
     const { copies } = computer();
     mkdirSync(copies.dir("t-plain"), { recursive: true });
     writeFileSync(join(copies.dir("t-plain"), "only-copy.txt"), "work");
-    await expect(copies.status("t-plain")).rejects.toThrow("cannot read the work history");
-    await expect(copies.retire("t-plain", null)).rejects.toThrow("cannot read the work history");
+    expect(await copies.status("t-plain")).toEqual({
+      present: true,
+      dirty: false,
+      unlandedCommits: 0,
+      folder: copies.dir("t-plain"),
+    });
+    // Outside report #3591: a folder that is not the task's own copy stands, and the answer says so.
+    expect(await copies.retire("t-plain", null)).toBe("folder-left");
     expect(readFileSync(join(copies.dir("t-plain"), "only-copy.txt"), "utf8")).toBe("work");
     expect(await copies.keep("t-absent")).toEqual({ kept: null });
     await copies.retire("t-absent", null);
+  });
+
+  // Outside report #3591: the home's cleanups read the status first, so a refusal there would
+  // leave them retrying and never saying that the folder stands.
+  it("answers for a person's clone in the place of a task's own clone, and leaves it", async () => {
+    const { origin } = await project();
+    const copies = new WorkingCopies(scratchDir("infinitary-copies-computer-"), {
+      pool: false,
+      runtimeFact: async (runtime) => ({ runtime, state: "ready" }),
+    });
+    const { dir } = await copies.prepare(
+      "t-clone",
+      { origin },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      "podman",
+    );
+    renameSync(dir, join(scratchDir("infinitary-moved-copy-"), "clone"));
+    await git(scratchDir("infinitary-person-"), ["clone", "--quiet", origin, dir]);
+    writeFileSync(join(dir, "only-copy.txt"), "a person's work\n");
+    expect(await copies.status("t-clone")).toMatchObject({
+      present: true,
+      dirty: false,
+      unlandedCommits: 0,
+      folder: dir,
+    });
+    expect(await copies.retire("t-clone", null)).toBe("folder-left");
+    expect(readFileSync(join(dir, "only-copy.txt"), "utf8")).toBe("a person's work\n");
   });
 
   // An empty folder a task left goes on every computer, as the home's own
@@ -1021,6 +1111,28 @@ describe("the working copies a computer that runs work keeps", () => {
     expect(readdirSync(join(dataDir, "worktree-pool"))).toHaveLength(1);
     const next = await copies.prepare("t-next", { origin });
     expect(next.acquired?.source).toBe("pool");
+  });
+
+  // Issue #3684: one rule on every computer. `worktreeRegistration.test.ts` holds every kind of leftover.
+  it("gives the next task none of the git settings a closed task gave its copy", async () => {
+    const { origin } = await project();
+    const { copies } = computer(true);
+    const closed = await copies.prepare("t-closed", { origin });
+    const elsewhere = join(scratchDir("infinitary-copies-gate-"), "gate.git");
+    const fresh = await git(closed.dir, ["remote", "get-url", "--push", "origin"]);
+    // Turns on settings of its own as git itself does, which moves the bare clone's `core.bare` out of the shared ones.
+    await git(closed.dir, ["sparse-checkout", "set", "--no-cone", "/*"]);
+    await git(closed.dir, ["config", "--worktree", "user.name", "Closed Task"]);
+    for (const remote of (await git(closed.dir, ["remote"])).split("\n"))
+      await git(closed.dir, ["config", "--worktree", `remote.${remote}.pushurl`, elsewhere]);
+    expect(await git(closed.dir, ["remote", "get-url", "--push", "origin"])).toBe(elsewhere);
+    await copies.retire("t-closed", null);
+    await copies.poolSettled();
+
+    const next = await copies.prepare("t-next", { origin });
+    expect(next.acquired?.source).toBe("pool");
+    expect(await git(next.dir, ["remote", "get-url", "--push", "origin"])).toBe(fresh);
+    expect(await git(next.dir, ["config", "--show-scope", "--list"])).not.toContain("worktree\t");
   });
 
   it("does not mistake a returning pool directory for a warm copy while reset is paused", async () => {

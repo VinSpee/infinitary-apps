@@ -8,6 +8,8 @@ import {
 } from "@core/decisions/mergeQuestion";
 import { fenced } from "@shared/outsideData";
 import { fixtures, sha, type Split, voted } from "./cases";
+import type { Manifest as E4bManifest } from "./datasets";
+import { merge14 } from "./merge14";
 import type { MergeCase } from "./metrics";
 
 type Source = MergeCase & { commit?: string };
@@ -25,11 +27,16 @@ const invisible = new Set([
   "batch-repair-11-skips-a-test-at-run-time",
 ]);
 
+export const isTraining = (split: string) => ["training", "e4b-matched", "e4b-varied", "e4b-cautious"].includes(split);
+
 export function loadSplit(split: string, cases?: string, readingsFile?: string) {
-  // The saved readings are served beside each case, so they must be the app's own.
-  if (manifest.merge !== voted.merge || manifest.reading !== READING_QUESTION_VERSION)
+  const e4b: (Pick<E4bManifest, "hashes"> & Omit<Manifest, "splits">) | undefined = ["e4b-varied", "e4b-cautious", "e4b-development", "e4b-fresh"].includes(split)
+    ? JSON.parse(readFileSync(`${fixtures}/e4b-manifest.json`, "utf8"))
+    : undefined;
+  const study = e4b ?? manifest;
+  if (study.merge !== voted.merge || study.reading !== voted.reading || study.reading !== READING_QUESTION_VERSION)
     throw Error("The study needs the votes and the reading question its manifest names");
-  const part = manifest.splits.find((p) => p.split === split);
+  const part = e4b ? { hash: e4b.hashes[split.slice(4)] } : manifest.splits.find((p) => p.split === split);
   if (!part && split !== "diagnostic" && split !== "private") throw Error("Unknown study split");
   const file =
     split === "held-out"
@@ -38,7 +45,7 @@ export function loadSplit(split: string, cases?: string, readingsFile?: string) 
         ? `${fixtures}/eval.jsonl`
         : cases;
   if (!file || (cases && cases !== file))
-    throw Error("Supply --cases only for training, development or private");
+    throw Error("Supply --cases for training, development, E4B or private splits only");
   const bytes = readFileSync(file, "utf8");
   const hash = sha(bytes);
   if (part && hash !== part.hash) throw Error(`Not the manifest's ${split} split`);
@@ -62,14 +69,14 @@ export function loadSplit(split: string, cases?: string, readingsFile?: string) 
       kept.set(row.id, row.readings);
   }
   // Nest every learning-curve prefix by pair, never by the label or the base/twin bit.
-  if (split === "training")
+  if (isTraining(split))
     rows.sort((a, b) => sha(`42:${a.commit}`).localeCompare(sha(`42:${b.commit}`)));
   const examples = rows
     .filter((r) => split !== "diagnostic" || !invisible.has(r.id))
     .map((row) => {
       const readings: Readings = {};
       for (const d of row.input.directions) {
-        const reading = part ? manifest.readings[wordsSha(d)] : kept.get(row.id)?.[d.id];
+        const reading = part ? study.readings[wordsSha(d)] : kept.get(row.id)?.[d.id];
         if (!reading) throw Error(`Missing saved reading for ${row.id}`);
         readings[d.id] = reading;
       }
@@ -80,33 +87,69 @@ export function loadSplit(split: string, cases?: string, readingsFile?: string) 
 
 export type Example = ReturnType<typeof loadSplit>["examples"][number];
 
-export function prompt({ row, readings }: Example, round = 0) {
-  const question = mergeQuestion(row.input.directions);
+export function prompt({ row, readings, split }: Example, round = 0) {
+  const e4b = split.startsWith("e4b-");
+  const question = e4b ? merge14(row.input.directions) : mergeQuestion(row.input.directions);
   if (!Object.hasOwn(question.criteria, row.expected)) throw Error(`Missing target for ${row.id}`);
   const card = JSON.stringify(row.input.card);
   // Replay the same fence and option order for matching cards across models and twins.
-  const seed = sha(`42:${round}:${card}`);
-  question.criteria = Object.fromEntries(
-    Object.entries(question.criteria).sort(([a], [b]) =>
+  const shuffle = (n: number) => {
+    const seed = sha(`42:${n}:${card}`);
+    return Object.fromEntries(Object.entries(question.criteria).sort(([a], [b]) =>
       sha(seed + a).localeCompare(sha(seed + b)),
-    ),
-  );
+    ));
+  };
+  const seed = sha(`42:${e4b ? 0 : round}:${card}`);
+  // Vary only the choice order. Small option sets can collide, so skip repeats
+  // in the three consensus rounds. The original control keeps round zero exactly.
+  if (e4b && (round === 1 || round === 2)) {
+    const seen = new Set<string>();
+    for (let n = 0; n < 100; n++) {
+      const order = shuffle(n);
+      seen.add(JSON.stringify(Object.keys(order)));
+      if (seen.size === round + 1) {
+        question.criteria = order;
+        break;
+      }
+    }
+    if (seen.size !== round + 1) throw Error("Need three distinct option orders");
+  } else question.criteria = shuffle(round);
   const facts = mergeState(row.input, readings).facts;
   facts.merge_card = fenced(card, { label: "merge-card", value: seed.slice(0, 16), at: 0 });
-  const state = Object.fromEntries(
-    Object.entries(facts).filter(([, value]) => value !== null && value !== ""),
+  // The decoder sees the facts in order. Restore the original review fact in place,
+  // including its absence when no verdict was recorded, before removing empty values.
+  const entries = Object.entries(facts).map(([key, value]) =>
+    e4b && key === "review_at_offered_version"
+      ? ["review_at_offered_head", row.input.reviewAtHead] as const
+      : [key, value] as const,
   );
+  const state = Object.fromEntries(entries.filter(([, value]) => value !== null && value !== ""));
   return { question, state };
 }
 
-export function render(example: Example) {
-  const { question, state } = prompt(example);
+export function render(example: Example, round = 0) {
+  const { question, state } = prompt(example, round);
   const { id, expected } = example.row;
   return {
     id,
     state,
     instructions: question.instructions,
     criteria: question.criteria,
-    ...(example.split === "training" ? { expected } : {}),
+    ...(isTraining(example.split) ? { expected } : {}),
   };
+}
+
+// Preserve the original-example control's single training order and byte layout.
+// The later E4B exports include the round even on single-order training rows.
+export function e4bExport({ split, hash, examples }: ReturnType<typeof loadSplit>) {
+  if (split === "training") {
+    const rows = examples.map((example) => render({ ...example, split: "e4b-matched" }));
+    return { split, hash, rows };
+  }
+  const rounds = isTraining(split) ? 1 : 3;
+  const rows = examples.flatMap((example) => {
+    const source = split === "held-out" ? { ...example, split: "e4b-control" } : example;
+    return Array.from({ length: rounds }, (_, round) => ({ ...render(source, round), round }));
+  });
+  return { split, hash, rows };
 }

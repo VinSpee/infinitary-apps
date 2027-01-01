@@ -60,6 +60,8 @@ Xem [Các máy tính khác của bạn](/vi/your-other-computers/).
   Ban đầu mục này tắt; khi bật, nó liệt kê từng hook trong cài đặt người dùng Claude Code của bạn, trong cài đặt `.claude` của các dự án và những hook bạn thêm ở đó, kèm lệnh chính xác và các tệp mà hook chạy.
   Không hook nào chạy cho đến khi bạn nhấn **Bật** của nó, và một hook có thể dừng lệnh gọi hoặc đánh dấu kết quả của nó là thất bại.
   Nếu sau đó lệnh hoặc các tệp của một hook thay đổi, nó hiện **Đã thay đổi**, và phiên bản bạn đã bật vẫn tiếp tục chạy cho đến khi bạn nhấn **Bật lại**.
+  Chương trình trong thư mục chính hoặc thư mục dự án của bạn, chẳng hạn Python, chạy tại nơi nó được cài đặt thay vì từ bản sao; nếu chương trình thay đổi, hook dừng mọi lệnh gọi thuộc phạm vi của nó cho đến khi bạn nhấn **Bật lại**.
+  Trên các máy tính khác của bạn, cùng phiên bản đó phải được cài đặt ở cùng vị trí, nếu không hook sẽ dừng mọi lệnh gọi thuộc phạm vi của nó ở đó.
   Mỗi tệp mà lệnh chạy có nút **Đọc** để hiện nội dung của tệp, và dòng này cho biết hook chạy trên máy tính chạy thủy thủ, trong bản sao làm việc của thủy thủ đó.
   Trên máy tính do tổ chức của bạn quản lý, hook của tổ chức hiện trước trong **Do tổ chức của bạn đặt**, kèm nơi đặt từng hook; chúng chạy trước hook của bạn trên mọi mô hình, dù Hook có bật hay không, và bạn không thể thay đổi chúng.
   Với thủy thủ chạy Claude, hook mà cài đặt được quản lý của chính Claude Code cũng có sẽ được để cho Claude Code, nó trả lời theo quy tắc riêng và chạy song song với hook của bạn.
@@ -112,8 +114,9 @@ Không có gì ở đó có thể thay đổi trong ứng dụng; xem [Quản l�
 - **Nhãn thủy thủ đoàn** chọn nội dung nhãn của mỗi thủy thủ trong hình động thủy thủ đoàn: **Mô hình**, **Mã tác vụ**, **Tiêu đề ngắn** (mặc định) gồm vài chữ gọi tên tác vụ, hoặc **Tắt**.
   Nhãn hiện khi một quỹ đạo có từ 12 thủy thủ trở xuống, và trỏ vào một thủy thủ vẫn mở phần tóm tắt của thủy thủ đó.
 - **Nhóm hình động thủy thủ đoàn** xếp thủy thủ đoàn trong hoạt ảnh **Theo máy tính**, mặc định, **Theo dự án**, thủy thủ đoàn của mỗi dự án ngồi cùng nhau dù máy tính nào đang chạy họ, hoặc **Không nhóm**, mọi thành viên ngồi quanh thuyền phó.
+  **Theo máy tính** cũng xếp thủy thủ đoàn trong [sandbox đám mây](/vi/projects/#cloud-sandboxes) thành một nhóm cho mỗi nhà cung cấp, chẳng hạn **E2B**.
   Nó chỉ áp dụng trên máy tính này, nên các máy tính và điện thoại khác của bạn giữ lựa chọn riêng.
-  Nó hiện khi bạn có từ hai dự án trở lên hoặc một máy tính thứ hai chạy công việc, và tìm kiếm lệnh cùng thuyền phó cũng có thể đổi nó.
+  Nó hiện khi bạn có từ hai dự án trở lên, một máy tính thứ hai chạy công việc hoặc thành viên trong sandbox đám mây, và tìm kiếm lệnh cùng thuyền phó cũng có thể đổi nó.
 - **Lớp phủ cửa sổ**, trên máy Mac, đặt mức màu chủ đề phủ lên nền mờ.
   Mặc định là 40%, giúp chữ vẫn dễ đọc trên một màn hình nền sáng.
 - **Chủ đề** là **Tối**, **Sáng**, hoặc một trong mười ba chủ đề mang tên người tạo, chẳng hạn **Dracula**, **Catppuccin Mocha** hoặc **Rosé Pine Dawn**.
@@ -152,7 +155,7 @@ Nhạc tắt cho đến khi bạn bật lên.
   Ban đầu là **Infinitary**.
 - **Nhạc của riêng bạn** có **Mô tả phong cách riêng**, để bắt đầu một tin nhắn gửi thuyền phó.
   Hãy mô tả loại nhạc bạn muốn, và thuyền phó viết nó thành một phong cách, được liệt kê dưới **Của bạn** trong **Phong cách**.
-  **Gỡ bỏ** hiện khi một trong các phong cách của riêng bạn đang được chọn, và gỡ nó khỏi danh sách.
+  **Gỡ bỏ** hiện khi một trong các phong cách của riêng bạn đang được chọn. Nút này hỏi lại ngay trên cùng hàng trước: chỉ **Gỡ bỏ** bên cạnh **Hủy** mới gỡ phong cách khỏi danh sách.
   Các phong cách của bạn cũng có trên mọi máy tính, nên **Gỡ bỏ** gỡ một phong cách khỏi tất cả máy tính, và một máy tính đang phát nó sẽ phát **Infinitary**.
 - **Âm lượng** đặt độ lớn của nhạc.
 - **Tạm dừng khi bạn vắng mặt**, trên máy Mac hoặc máy tính Windows, tạm dừng nhạc khi màn hình tắt hoặc khóa, để nhạc không giữ máy tính của bạn thức.
@@ -190,8 +193,15 @@ Cộng đồng có bốn thẻ mục và mở ở thẻ mục bạn dùng gần 
   Trang còn có các phiên bản, giấy phép, kho mã, **Báo cáo** và các mục khác của cùng người đó; nút quay lại hoặc Esc đưa bạn về đúng chỗ trong danh sách.
   **Thêm** mở cùng một thẻ như khi bạn nhờ thuyền phó, và không có gì được thêm cho đến khi bạn nhấn **Thêm** trên thẻ đó.
 - **Đã thêm** liệt kê mọi quy trình và bảng bạn đã thêm từ nơi khác, kèm **Gỡ bỏ**, và **Cập nhật** khi danh sách có phiên bản mới hơn.
+  Phiên bản mới mang lại điều gì, theo lời người làm ra nó, hiện cạnh **Cập nhật** và trên trang của mục.
 - **Của tôi** liệt kê mọi quy trình và bảng bạn đã tạo, và cho biết mục nào đang được chia sẻ.
+  Mục đã chia sẻ cho biết bản nào đã thay đổi kể từ lần chia sẻ gần nhất: bản của bạn, bản trên GitHub hoặc cả hai.
+  **Có gì thay đổi** kể lại bằng lời trong báo cáo của thủy thủ đoàn và trong các thay đổi trên GitHub, còn **Giữ cho riêng tôi** để thay đổi của bạn nằm ngoài các phiên bản sau.
   **Chia sẻ**, **Chia sẻ phiên bản mới** và **Rút lại** đều giao việc cho một thủy thủ, và không có gì được công khai hay rút lại trước khi bạn nhấn nút trên thẻ của thủy thủ đó.
+  Khi một thành viên thủy thủ đoàn hoàn tất thay đổi cho thứ bạn đã chia sẻ, thẻ báo cho bạn cũng có **Chia sẻ phiên bản mới**; nút **Đã hiểu** vẫn hoạt động như trước.
+  Phiên bản mới bắt đầu từ bản trên GitHub như hiện tại rồi thêm những gì đã thay đổi trong bản của bạn, nên không hủy thay đổi của ai ở đó; thẻ của nó nói bằng lời điều gì đã thay đổi, điều gì được giữ lại từ GitHub và điều gì bị để ra ngoài.
+  **Đưa vào** thêm những gì đã thay đổi trên GitHub vào bản của bạn, còn **Gộp hai bản** làm việc đó khi cả hai bản đều đã thay đổi.
+  Thẻ của một thủy thủ nói bằng lời các thay đổi đó làm gì và chúng có đọc hay thay đổi nhiều hơn trước không, và bản của bạn giữ nguyên cho đến khi bạn chọn ở đó đưa chúng vào, hoặc đưa vào rồi chia sẻ kết quả thành phiên bản mới.
 - **GitHub, Discord và X** có những nơi mà người dùng Infinitary gặp nhau.
 
 Mỗi nút trong thẻ mục cuối đó mở một trang trong trình duyệt của bạn.

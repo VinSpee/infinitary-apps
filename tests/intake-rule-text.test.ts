@@ -35,6 +35,7 @@ describe("rule-text.mjs, the intake prompts' one home", () => {
     for (const [rule, first] of [
       ["round", "Outside intake round."],
       ["thank-yous", "Outside intake thank-yous."],
+      ["conflicts", "Outside intake conflicts."],
     ] as const) {
       const lines = printed(rule);
       expect(lines[0]).toBe(first);
@@ -65,7 +66,7 @@ describe("rule-text.mjs, the intake prompts' one home", () => {
   });
 
   it("answers whether a saved prompt's Rule text line is main's, for each rule", () => {
-    for (const rule of ["round", "thank-yous"]) {
+    for (const rule of ["round", "thank-yous", "conflicts"]) {
       const hash = printed(rule).at(-1)?.match(RULE_LINE)?.[1] ?? "";
       const stale = spawnSync(
         process.execPath,

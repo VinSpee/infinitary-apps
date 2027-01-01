@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "如果你的 Tailscale 网络要求管理员批准新设备，请在那里批准这台电脑。",
+  "tailscaleCodeNotAway": "其他网络中的手机还无法连接这台电脑。要让它能连接，请先运行以下命令，再生成新的二维码：",
+  "tailscaleCodeNowhere": "还没有手机能连接这台电脑，因为它在专用网络上没有地址。请先运行以下命令，再生成新的二维码：",
+  "tailscaleCommandHelp": "让手机通过你的 Tailscale 网络，从任何地方连接这台电脑。",
+  "tailscaleControls": "请改为在那台电脑上运行此命令。",
+  "tailscaleGetApp": "请改为在这台电脑上安装 Tailscale 应用，并在其中登录：",
+  "tailscaleIsOff": "这台电脑上的内置 Tailscale 已关闭。",
+  "tailscaleIsOn": "这台电脑已加入你的 Tailscale 网络，名称为 {name}。",
+  "tailscaleNoAccount": "需要一个免费的 Tailscale 账号。",
+  "tailscalePhoneNext": "在手机上，用同一个账号开启 Infinitary 里的 Tailscale，或使用 Tailscale 应用。要获取供手机扫描的二维码，请运行：",
+  "tailscaleSignInLeft": "内置 Tailscale 已开启，但这台电脑尚未登录。要完成登录，请运行：",
+  "tailscaleSignInPage": "要将这台电脑加入你的 Tailscale 网络，请在任意设备上打开这个页面，或扫描它的二维码，然后登录：",
+  "tailscaleStillWaits": "这台电脑尚未加入网络。要继续，请再运行一次此命令。",
+  "tailscaleToTurnOn": "要让手机从其他网络连接它，请运行：",
+  "tailscaleUsageHelp": "on 将这台电脑加入你的 Tailscale 网络，手机就能从任何地方连接它。off 让它退出，status 说明当前状态。",
+  "tailscaleWaits": "正在等待你登录。这台电脑加入网络后，此命令会自行结束。"
+}

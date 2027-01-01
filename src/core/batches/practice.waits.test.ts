@@ -63,9 +63,9 @@ describe("which changes one practice of the waiting line holds back", () => {
       const slow = edit(
         "task-slow",
         { "src/parser.ts": "export const parse = Date.parse;\n", [built]: "slow\n" },
-        500,
+        600,
       );
-      const first = report(at, "task-first", "'date', 'total', 'tax'", 600);
+      const first = report(at, "task-first", "'date', 'total', 'tax'", 500);
       const plain = edit("task-plain", { "src/title.ts": "export const title = 1;\n" }, 700);
       const practiced = await version([plain], "practiced", batch.head);
       const files = { [SHARED]: "export const rows = ['fee'];\n", [built]: "rebuilt\n" };
@@ -78,7 +78,7 @@ describe("which changes one practice of the waiting line holds back", () => {
       };
       const home = practiceAt(at, {
         ...open,
-        line: [slow, first, plain, rebuilt],
+        line: [first, slow, plain, rebuilt],
         ...(regenerating ? { regenerated: AT } : {}),
       });
       await home.run();
@@ -285,6 +285,102 @@ describe("which changes one practice of the waiting line holds back", () => {
 // them fit into the batch?", as INF-19268's approved plan answers it in "Fit before checks": "A
 // change you approve while its own checks still run is tried at once, and so is a rebuilt version.
 // It joins the tip only once its checks pass."
+describe("a change whose kept mark names a version the default branch already holds", () => {
+  // Intent: INF-24764's reproduction of a line that never settled: a batch merged, one waiting
+  // change's mark still named that batch's version while its branch stood on a later practice
+  // version, told to its neighbour, and it joined the waiting batch and left it again without end.
+  async function merged() {
+    const at = host();
+    const page = (name: string, approvedAt: number, from?: string) =>
+      change(at, {
+        taskId: `task-${name}`,
+        title: `feat(${name}): a ${name} page`,
+        files: { [`src/${name}.ts`]: `export const ${name} = "${name}";\n` },
+        approvedAt,
+        ...(from ? { from } : {}),
+      });
+    const version = async (made: BatchChange, onto?: string) => {
+      const into = { repoDir: at.home, defaultBranch: "main", at: AT };
+      const { head } = await combine({ ...into, changes: [made], ...(onto ? { onto } : {}) });
+      run(at.home, "push", "--quiet", "origin", `${head}:refs/heads/holds-${made.taskId}`);
+      return head;
+    };
+    const names = (...all: BatchChange[]) => all.map(({ taskId, head }) => ({ taskId, head }));
+    const title = page("title", 100);
+    const batch = await version(title);
+    const legend = page("legend", 200);
+    const practiced = await version(legend, batch);
+    const rebuilt: BatchChange = {
+      ...page("rebuilt", 2_000, practiced),
+      onBatch: { head: batch, members: names(title) },
+    };
+    run(at.work, "checkout", "--quiet", "-B", "main", "origin/main");
+    run(at.work, "merge", "--quiet", "--no-ff", "-m", "merge 1 approved change", batch);
+    run(at.work, "push", "--quiet", "origin", "HEAD:refs/heads/main");
+    // Its branch moved past the approved version, so it stays out until something ahead leaves.
+    const moved = page("moved", 1_000);
+    write(at.work, "src/moved.ts", "export const moved = 2;\n");
+    run(at.work, "commit", "--quiet", "-am", "wip: again");
+    run(at.work, "push", "--quiet", "--force", "origin", `HEAD:refs/heads/${moved.branch}`);
+    const start: Partial<BatchRecord> = {
+      line: [legend, moved, rebuilt, page("last", 3_000)],
+      rebuilds: [
+        {
+          taskId: "task-neighbour",
+          head: "a".repeat(40),
+          on: practiced,
+          branch: "refs/infinitary/practice/0a0a0a0a",
+          members: names(title, legend),
+          at: AT,
+          practice: true,
+        },
+      ],
+      receipts: [{ taskId: title.taskId, head: title.head, number: 41, at: AT }],
+    };
+    return { at, start };
+  }
+  const tries = (reads: CombineInput[]) =>
+    reads.map(({ changes }) => changes.map(({ taskId }) => taskId).join("+"));
+  /** Ends a practice that would go on for good. */
+  const most = (reads: CombineInput[]) => {
+    if (reads.length >= 12) throw new Error(`still trying: ${tries(reads).join(", ")}`);
+  };
+
+  it("is tried once, stays on the waiting batch, and every change behind it is tried", async () => {
+    const { at, start } = await merged();
+    const reads: CombineInput[] = [];
+    const home = practiceAt(at, start, reads, undefined, undefined, undefined, () => most(reads));
+    await home.run();
+    expect(tries(reads)).toEqual(["task-legend", "task-moved", "task-rebuilt", "task-last"]);
+    expect(home.snapshot()?.entries.map(({ taskId, state }) => [taskId, state])).toEqual([
+      ["task-legend", "fits"],
+      ["task-moved", "moved"],
+      ["task-rebuilt", "fits"],
+      ["task-last", "fits"],
+    ]);
+  });
+
+  it("goes in the batch that comes due meanwhile, as soon as the line was tried", async () => {
+    const { at, start } = await merged();
+    const reads: CombineInput[] = [];
+    let asked = false;
+    const pass = async () => {
+      asked = true;
+      return (await home.form(true))?.members.map(({ taskId }) => taskId);
+    };
+    let early: string[] | undefined;
+    const home = practiceAt(at, start, reads, undefined, undefined, undefined, async () => {
+      most(reads);
+      // Due once the first change is on the waiting batch: with none there, the pass tries all.
+      if (!asked && reads.length === 2) early = await pass();
+    });
+    await home.run();
+    expect(asked).toBe(true);
+    expect(early).toBeUndefined();
+    expect(await pass()).toEqual(["task-legend", "task-rebuilt", "task-last"]);
+  });
+});
+
 describe("a change approved while its own checks still run", () => {
   const early = (
     at: ReturnType<typeof host>,

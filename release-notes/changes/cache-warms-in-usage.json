@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "cache-warms-in-usage",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Usage now counts the requests that keep a conversation's cache warm",
+      "body": "To keep a long conversation cheap, the agent engine repeats its last request with a one-token reply before the provider's prompt cache runs out, while a long command runs or while the first mate or a crewmate waits. Settings, Usage left those requests out, so it showed less than was spent. They are now counted there and in each task's cost limit, GitHub Copilot's included.",
+      "noPicture": "Settings, Usage looks the same; its totals now include these requests.",
+      "noDocsSite": "No page describes how the usage totals are counted request by request.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

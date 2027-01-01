@@ -1,0 +1,11 @@
+reviewed ar/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed de/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed es/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed fr/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed ja/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed ko/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed pt-br/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed ru/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed vi/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed zh-hans/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87
+reviewed zh-hant/cards-and-decisions.md #taking-back-a-choice read=da46332b5ae30bed lines=6f9a1b98,a3a5dae9,7479bb9c,99683465,ed9654a7,6d0d87ac,fd8e5077,57e8b89a,1a8ed606,192e7a87

@@ -15,7 +15,11 @@ export type VersionReading = {
   stands: (carried: BatchBranchVersion["members"][number]) => boolean;
 };
 
-/** The recorded versions the branch holds and neither `without` nor `start` does, nearest first. */
+/**
+ * The recorded versions the branch holds and neither `without` nor `start` does, nearest first.
+ * One whose changes the record cannot say is left out where another such version holds it that
+ * says its own or landed whole: a version carries what every version under it carried.
+ */
 async function versionsBeyond(
   { repoDir, head, versions, without }: VersionReading,
   start?: string,
@@ -23,20 +27,29 @@ async function versionsBeyond(
   if (versions.length === 0) return [];
   const named = new Map(versions.map((version) => [version.head, version]));
   // Every descendant comes before what it holds, so the first match holds the others on its line.
-  const commits = await git(repoDir, [
-    "rev-list",
-    "--topo-order",
-    head,
-    ...[...without, start].flatMap((version) => (version ? [`^${version}`] : [])),
-  ]);
-  return commits.split("\n").flatMap((commit) => named.get(commit) ?? []);
+  const past = async (...held: string[]) =>
+    (
+      await git(repoDir, [
+        "rev-list",
+        "--topo-order",
+        head,
+        ...[...without, start, ...held].flatMap((version) => (version ? [`^${version}`] : [])),
+      ])
+    ).split("\n");
+  const under = (await past()).flatMap((commit) => named.get(commit) ?? []);
+  const says = (version: BatchBranchVersion) => version.landed || version.members.length > 0;
+  const said = under.filter(says);
+  if (!said.length || said.length === under.length) return under;
+  const beyondSaid = new Set(await past(...said.map((version) => version.head)));
+  return under.filter((version) => says(version) || beyondSaid.has(version.head));
 }
 
 /**
  * Where a change no mark covers is read from. `on`: the nearest version its
  * branch holds that carried another change, or whose changes the record
- * cannot say; carried whole, the change would bring back the work of every
- * change that left since. Without one, its parent stays the start where there
+ * cannot say, or whose every change merged (`landed`). Carried whole, the
+ * change would bring back the work of every change that left since, and what
+ * the default branch dropped of a merged one. Without one, its parent stays the start where there
  * is one, and `own` is the version under it that carried this change's own
  * earlier version, whose files the parent holds and a difference read from it
  * leaves out (`ownWork`). A parent since replaced by a newer version
@@ -50,7 +63,8 @@ export async function readFrom(
   const { taskId, parent } = reading;
   const beyond = await versionsBeyond(reading, parent?.head);
   const on = beyond.find(
-    ({ members }) => members.length === 0 || members.some((member) => member.taskId !== taskId),
+    ({ landed, members }) =>
+      landed || members.length === 0 || members.some((member) => member.taskId !== taskId),
   );
   if (on && !replaced) return { on };
   if (!parent) return {};
@@ -81,13 +95,14 @@ export async function departedBeyond(
   const besideParent = parent && beyond.length ? await versionsBeyond(reading, parent.head) : [];
   return beyond.find(
     (version) =>
-      version.members.length === 0 ||
-      version.members.some(
-        (carried) =>
-          carried.taskId !== reading.taskId &&
-          (carried.taskId !== parent?.taskId || besideParent.includes(version)) &&
-          !reading.stands(carried) &&
-          !at.has(`${carried.taskId} ${carried.head}`),
-      ),
+      !version.landed &&
+      (version.members.length === 0 ||
+        version.members.some(
+          (carried) =>
+            carried.taskId !== reading.taskId &&
+            (carried.taskId !== parent?.taskId || besideParent.includes(version)) &&
+            !reading.stands(carried) &&
+            !at.has(`${carried.taskId} ${carried.head}`),
+        )),
   );
 }

@@ -26,7 +26,7 @@
     "other": "{count} kept"
   },
   "automationPanelKeptHeading": "Kept running",
-  "automationPanelKeptRow": "{label} · {computer} · Open in Settings",
+  "automationPanelKeptRow": "{label}, {computer}, Open in Settings",
   "automationPanelListLabel": "Automations",
   "automationPanelPausedCount": {
     "plural": "count",

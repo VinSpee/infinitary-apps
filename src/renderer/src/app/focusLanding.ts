@@ -4,7 +4,7 @@ import { isCardOverlayPage } from "../overlay/overlayPage";
 import { phoneLayoutNow } from "../phone/phoneLayout";
 import { available, type Landing } from "./focusRecovery";
 import { typingTarget } from "./notTypingKeys";
-import { pressedAway } from "./pressLedger";
+import { pressUnderWay } from "./pressLedger";
 import { enterCard } from "./regions";
 import { useShellStore } from "./store";
 
@@ -124,9 +124,9 @@ export function landLostFocus(): void {
     return;
   }
   // The shown card is drawn but not ready, or the overlay's last card waits on
-  // its press, which may bring it back: hold focus on the stage, out of every
+  // its press, which a refusal may still answer here: hold focus on the stage, out of every
   // field, and land when that is over (`waiting`).
-  const pressed = overlay && pressedAway(useShellStore.getState().presses).length > 0;
+  const pressed = overlay && pressUnderWay(useShellStore.getState());
   if ((card || pressed) && area) {
     if (document.activeElement !== area) area.focus({ preventScroll: true });
     waitingForCard = true;

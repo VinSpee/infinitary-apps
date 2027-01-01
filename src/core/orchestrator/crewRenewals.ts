@@ -1,5 +1,6 @@
 import type { ReplyRefused } from "@shared/customReplyRules";
 import { englishOf, said } from "@shared/i18n/said";
+import { failureSaid } from "@shared/i18n/saidError";
 import { seatTool } from "../axi/appToolWords";
 import { capWithOverflow } from "../overflow";
 import { LOCAL_MACHINE_ID } from "../session/session";
@@ -23,8 +24,9 @@ function unstickElse(): string {
   return `unstick restart takes only a task stuck at its provider or whose conversation is full; ${seatTool("steer_crewmate")} reaches this one, and starts its next turn if it is stopped; on the captain's words, override_model_id moves it to the model they name.`;
 }
 
-/** The task's timeline line when a new conversation replaces one over the model's context limit. */
-const CONTEXT_RENEWED_NOTE = said("recordNoteCrewContextRenewed");
+/** The task's timeline line when a new conversation replaces a full one, or one its provider refused to summarize. */
+const renewedNote = (summaryRefused: boolean) =>
+  said(summaryRefused ? "recordNoteCrewConversationUnsummarized" : "recordNoteCrewContextRenewed");
 
 /**
  * A crewmate's conversation let go for a fresh one (docs/inbox.md, "Stuck at
@@ -214,6 +216,11 @@ export class CrewRenewals {
     return this.core.options.tasks.turns.conversationFull(taskId);
   }
 
+  /** The full conversation ended because its provider refused to summarize it, as its failed turn recorded. */
+  private summaryRefused(taskId: string): boolean {
+    return this.core.options.tasks.turns.lastFailure(taskId)?.typed?.summaryRefused === true;
+  }
+
   /**
    * The first mate's answer to a task stuck at its provider (update_task
    * unstick): `restart` lets the conversation go and opens a fresh one told
@@ -258,12 +265,13 @@ export class CrewRenewals {
         ...(move === "off-refused" ? { offRefused: true as const } : {}),
       });
     }
+    const spent = this.core.facts.spentHold(taskId);
     if (!full && !this.core.options.inbox.holds.stuck(taskId))
       return {
         ok: false,
         // i18n-exempt: a tool answer served to the agent, not shown to a person
-        text: this.core.facts.spentHold(taskId)
-          ? `${handle} is held by a spent allowance, which a new conversation would meet too, so nothing changed. unstick move carries it on at its level.`
+        text: spent
+          ? `${handle} is held by a spent ${spent.budget ? "spending budget" : "allowance"}, which a new conversation would meet too, so nothing changed. unstick move carries it on at its level.`
           : `${handle} is not stuck at its provider, so nothing changed. ${unstickElse()}`,
       };
     const task = this.core.tasks.get(taskId);
@@ -276,11 +284,12 @@ export class CrewRenewals {
         text: `${handle} has no earlier conversation on its record to restart from.`,
       };
     const crashed = !full && this.core.options.inbox.holds.stuck(taskId)?.crashes !== undefined;
+    const summaryRefused = full && this.summaryRefused(taskId);
     this.core.options.inbox.holds.unstick(taskId);
     this.core.options.tasks.note(
       taskId,
       full
-        ? CONTEXT_RENEWED_NOTE
+        ? renewedNote(summaryRefused)
         : crashed
           ? said("recordNoteCrewRestartedAfterCrashes")
           : said("recordNoteCrewRestartedAfterRefusals"),
@@ -293,7 +302,9 @@ export class CrewRenewals {
     try {
       const resumed = await this.core.sessions.resumeTask(taskId, "renewal", undefined, {
         from,
-        changed: full ? "context" : crashed ? "crashed" : "refused",
+        ...(full
+          ? { changed: "context", ...(summaryRefused ? { summaryRefused } : {}) }
+          : { changed: crashed ? "crashed" : "refused" }),
       });
       // The full conversation's last words were acknowledged as it failed,
       // so with nothing waiting the new one still takes its turn, on the
@@ -323,7 +334,7 @@ export class CrewRenewals {
         };
       this.core.options.tasks.note(
         taskId,
-        said("recordNoteCrewNewConversationFailed", { message }),
+        said("recordNoteCrewNewConversationFailed", { message: failureSaid(caught) }),
         {
           news: true,
         },
@@ -435,7 +446,8 @@ export class CrewRenewals {
   async recoverContext(task: TaskRuntime): Promise<void> {
     if (this.core.tasks.get(task.id) !== task) return;
     const from = this.core.options.tasks.get(task.id)?.sessionFile;
-    this.core.options.tasks.note(task.id, CONTEXT_RENEWED_NOTE, { news: false });
+    const summaryRefused = this.summaryRefused(task.id);
+    this.core.options.tasks.note(task.id, renewedNote(summaryRefused), { news: false });
     this.core.sessions.releaseSession(task);
     this.core.tasks.delete(task.id);
     try {
@@ -443,6 +455,7 @@ export class CrewRenewals {
       const resumed = await this.core.sessions.resumeTask(task.id, "renewal", undefined, {
         from,
         changed: "context",
+        ...(summaryRefused ? { summaryRefused } : {}),
       });
       resumed.contextRecovered = true;
       // The failed turn held only the brief, which the restart serves: the
@@ -460,7 +473,7 @@ export class CrewRenewals {
       const message = caught instanceof Error ? caught.message : String(caught);
       this.core.options.tasks.note(
         task.id,
-        said("recordNoteCrewNewConversationFailed", { message }),
+        said("recordNoteCrewNewConversationFailed", { message: failureSaid(caught) }),
         {
           news: true,
         },
@@ -472,8 +485,9 @@ export class CrewRenewals {
             kind: "turn-failed",
             task: { id: task.id, title: task.title },
             crewmate: task.crewmate,
+            // i18n-exempt: a wake served to the first mate, not shown to a person
             error: capWithOverflow(
-              `its conversation reached the model's context limit, and a new one could not open: ${message}`,
+              `${summaryRefused ? "the provider refused to summarize its conversation" : "its conversation reached the model's context limit"}, and a new one could not open: ${message}`,
               "turn-error",
             ),
           },

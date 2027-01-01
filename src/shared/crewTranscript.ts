@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { sentLineFields, sentPicturesSchema } from "./attachments.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { secretMarksSchema } from "./hiddenSecrets";
 import * as m from "./i18n/messages.generated.ts";
 import { planItemStateSchema } from "./taskPlan";
@@ -407,7 +408,7 @@ export const CREWMATE_WORDS = {
 /** A result's fold, as the line under its call reads it. */
 export function resultCountWords(result: CrewResult): string {
   const lines = `${result.lines} ${result.lines === 1 ? "line" : "lines"}`;
-  return result.error ? `Error · ${lines}` : lines;
+  return result.error ? `Error${FACT_GAP}${lines}` : lines;
 }
 
 /** A diff's summary, as the line under an edit reads it. */

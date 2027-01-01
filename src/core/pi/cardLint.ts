@@ -17,14 +17,17 @@ import {
   optionValue,
   questionForms,
   selectOptions,
+  wordFields,
 } from "@shared/cardQuestions";
 import { ANYTHING_ELSE_ANSWER, type CardAnswer } from "@shared/cards";
 import { hasHook } from "@shared/codeNames";
 import { asksSecondRead } from "@shared/reviewAdvice";
 import type { Rigor } from "@shared/rigor";
+import { cutText } from "@shared/textCut";
 import { tradeoffProblem } from "@shared/tradeoffChart";
 import { ElementType, parseDocument } from "htmlparser2";
 import { inSeatCommands, seatTool } from "../axi/appToolWords";
+import { directionMarksProblem } from "../orchestrator/directionClicks";
 import { languageCompletionHeadings } from "../prompts/captainLanguage";
 import type { EmittedCard } from "./cardTool";
 
@@ -47,6 +50,8 @@ import type { EmittedCard } from "./cardTool";
  * - product fact (D-9): a card with actions (a decision) gives 2 or 3 of
  *   them and marks exactly one `default`, the step the emitter would take;
  * - product fact: figure text draws at 11 px or more in the usual card;
+ * - product fact: a text field carries a name, by which alone its words are
+ *   sent and kept (`unnamedFieldRefusal`);
  * - typed fact: a body that arrived entity-escaped (`&lt;p&gt;` for `<p>`)
  *   is named as such, because it would render as literal tags - the Sep 15
  *   Claude crewmates that sent one were told they had "3 sentences" instead
@@ -791,6 +796,23 @@ function anythingElseRefusal(body: string): string | undefined {
   return `the name "${ANYTHING_ELSE_ANSWER}" ${ANYTHING_ELSE_TAKEN_WORDS}, which the app draws above the buttons and sends with the button the captain clicks; rename your control or setting, or drop it if it only asked for further comments.`;
 }
 
+/** A refusal's words for a text field no answer can come from. */
+// i18n-exempt: served to the authoring model alone
+export const UNNAMED_FIELD_WORDS = "is a text field with no name";
+
+/**
+ * A product fact (outside request #3711): the app sends and follows a
+ * field's words by its name alone, so what the person types in a field with
+ * none reaches no one.
+ */
+function unnamedFieldRefusal(body: string): string | undefined {
+  const { unnamed, settings } = wordFields(body);
+  const field = unnamed[0];
+  if (!field || settings) return undefined;
+  // i18n-exempt: a refusal served to the authoring model alone, which stays English
+  return `${cutText(field, 120)} ${UNNAMED_FIELD_WORDS}, so what the captain types there never reaches you; give it a name of its own, keep that name when you revise the card, or mark it readonly when nothing is to be typed there. A preview's own control stays unnamed when its setting rides a named hidden field or inf.stage.`;
+}
+
 /**
  * A product fact: the bridge draws a `figure[data-inf-compare]` as one Before
  * and After picture only when it holds exactly two pictures and no
@@ -900,6 +922,10 @@ export function lintCardShape(card: ShapedCard): string | undefined {
   // A product fact: no figure text under 11 px, in a preview too.
   const figureRefusal = figureTypeRefusal(card.body);
   if (figureRefusal) return figureRefusal;
+  // A product fact: a figure whose words a click makes the captain's standing
+  // direction is drawn with the app's line only from its structure.
+  const direction = directionMarksProblem(card.body, card.actions);
+  if (direction) return direction;
   const unpaired = unpairedCompare(card.body);
   if (unpaired !== undefined) return unpairedCompareRefusal(unpaired);
   // A named control is a question on every card, whatever its shape
@@ -908,6 +934,8 @@ export function lintCardShape(card: ShapedCard): string | undefined {
   // carrying them in a hidden field, which no rule below reads.
   const escaped = escapedBodyRefusal(card.body);
   if (escaped) return escaped;
+  const unnamed = unnamedFieldRefusal(card.body);
+  if (unnamed) return unnamed;
 
   if (decision) {
     const preanswered = preansweredRefusal(card.body);

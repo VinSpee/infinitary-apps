@@ -6,6 +6,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.doubleOrNull
 
+/** What stands between separate facts in one line of text: an em space, as the desktop's `FACT_GAP`. */
+const val FACT_GAP: String = "\u2003"
+
 /**
  * A line the Mac saved as a fact (docs/i18n.md, "Saved facts"): a catalog message by name and what fills its blanks, so
  * the phone words it in its own language when it shows it. The Mac's `said.ts` owns the shape.
@@ -151,7 +154,7 @@ object PhoneWords {
      * is set apart, so a text that takes its direction from its first letter lays the parts in the language's order
      * and a Latin name keeps its own. A row all in Latin letters stays as it is, reading left to right as on the desktop.
      */
-    fun row(parts: List<String>, between: String = " · "): List<String> {
+    fun row(parts: List<String>, between: String = FACT_GAP): List<String> {
         val turns = words().rightToLeft && parts.any { part -> part.any { readsRightToLeft(it.code) == true } }
         return parts.mapIndexed { at, part ->
             (if (at == 0) (if (turns) "\u200F" else "") else between) + (if (turns) apart(part) else part)
@@ -243,7 +246,7 @@ object PhoneWords {
         val given = part.a.orEmpty()
         val items = mutableListOf<String>()
         while (given[items.size.toString()] != null) items += numbered(part, items.size) ?: return null
-        return if (items.isEmpty()) null else items.joinToString(" · ")
+        return if (items.isEmpty()) null else items.joinToString(FACT_GAP)
     }
 
     /**

@@ -1,25 +1,41 @@
 import { randomUUID } from "node:crypto";
 import { createWriteStream } from "node:fs";
-import { mkdir, readFile, rename, rm, rmdir, stat, writeFile } from "node:fs/promises";
-import { dirname, extname, isAbsolute, join, normalize, relative, resolve, sep } from "node:path";
+import {
+  chmod,
+  mkdir,
+  readFile,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
+import { dirname, extname, join, posix, relative, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
   listFilesInside,
   markFilesInside,
   readFilesInside,
+  ScriptFailed,
   type Start,
+  scriptInside,
   writeFileInside,
 } from "../../../worker-environments/lib/files.ts";
 import { kindAt, plainFiles } from "../files/noFollow";
 import { KeyedTurns } from "../keyedTurns";
+import { hostPlatform } from "../platform";
+import { UnsupportedWork } from "../workspace/workMove";
+import { insidePath, PathsInText, pathHere } from "./insidePaths";
 
 /**
  * The files of a task whose working copy is inside its environment
  * (docs/worker-environments.md, "The copy inside"). A command's files are
  * inside, and the app's own commands read and write files here, at the same
- * paths. So a file one of them names is brought here before it runs, and what
- * it wrote is given to the inside after.
+ * paths, or on Windows at the ones `insidePaths.ts` pairs with them. So a file
+ * one of them names is brought here before it runs, and what it wrote is given
+ * to the inside after.
  *
  * Evidence, card bodies and the other folders the app keeps come here whole.
  * Of the temporary folder, and of files git ignores in the working copy, only
@@ -52,15 +68,44 @@ const LEVELS_OF_NAMES = 3;
 const MOST_NAMES = 2_000;
 const SENT_AT_ONCE = 4;
 
+/** Ends with this when a path named is not in the copy. */
+const NOT_THERE = 66;
+/**
+ * The files git ignores at and below the paths named, three words each: a
+ * kind (`l` a link, `x` a file that runs, `f` any other), the path in the
+ * copy, and where a link leads.
+ */
+// i18n-exempt: a shell script
+const IGNORED = `
+cd -- "$1" || exit 1
+shift
+for path do
+  [ -e "$path" ] || [ -L "$path" ] || { printf %s "$path" >&2; exit ${NOT_THERE}; }
+done
+list=$(mktemp) || exit 1
+trap 'rm -f "$list"' EXIT
+git -c 'safe.directory=*' ls-files -z --others --ignored --exclude-standard -- "$@" >"$list" || exit 1
+[ -s "$list" ] || exit 0
+xargs -0 sh -c 'for path do
+  if [ -L "$path" ]; then printf "l\\0%s\\0%s\\0" "$path" "$(readlink "$path")"
+  elif [ -x "$path" ]; then printf "x\\0%s\\0\\0" "$path"
+  else printf "f\\0%s\\0\\0" "$path"
+  fi
+done' sh <"$list"
+`;
+
 export class TaskFiles {
   readonly #at: FilesPlace;
   readonly #roots: readonly string[];
+  readonly #paths: PathsInText;
   readonly #turns = new KeyedTurns();
   #files: Map<string, Crossed> | undefined;
 
   constructor(at: FilesPlace) {
     this.#at = at;
-    this.#roots = [at.cwd, ...at.kept, ...at.lent].map((folder) => resolve(folder));
+    const folders = [at.cwd, ...at.kept, ...at.lent].map((folder) => resolve(folder));
+    this.#roots = folders;
+    this.#paths = new PathsInText(folders);
   }
 
   #inTurn<T>(work: (files: Map<string, Crossed>) => Promise<T>): Promise<T> {
@@ -78,6 +123,62 @@ export class TaskFiles {
   /** Brings the folders the app keeps, as they stand inside; a file deleted there goes here too. */
   bringKept(): Promise<void> {
     return this.#inTurn((files) => this.#bringKept(files));
+  }
+
+  /**
+   * Brings the files git ignores at and below each path of `named`, relative
+   * to the working copy, as a move that keeps them does (`packWork`): each
+   * whole, with its right to run and a link as a link. Any that does not
+   * arrive throws.
+   */
+  bringIgnored(named: readonly string[]): Promise<void> {
+    return this.#inTurn(async (files) => {
+      const { cwd, start } = this.#at;
+      for (const path of named)
+        if (!isWithin(cwd, resolve(cwd, path)) && resolve(cwd, path) !== resolve(cwd))
+          // i18n-exempt: why a move stopped, quoted in its own words as every other cause is (`workMove.ts`)
+          throw new UnsupportedWork(
+            `${path}, named to move with it, is not inside its working copy`,
+          );
+      const said = await scriptInside(start, IGNORED, [insidePath(cwd), ...named]).catch(
+        (caught: unknown) => {
+          if (caught instanceof ScriptFailed && caught.code === NOT_THERE)
+            // i18n-exempt: why a move stopped, quoted in its own words as every other cause is
+            throw new UnsupportedWork(
+              `${caught.message}, named to move with it, is not in its working copy`,
+            );
+          throw caught;
+        },
+      );
+      const words = said.split("\0");
+      const plain: string[] = [];
+      const runs: string[] = [];
+      const links: { path: string; to: string }[] = [];
+      for (let at = 0; at + 2 < words.length; at += 3) {
+        const [kind, name = "", to = ""] = words.slice(at, at + 3);
+        const path = resolve(cwd, name);
+        if (kind === "l") links.push({ path, to });
+        else plain.push(path);
+        if (kind === "x") runs.push(path);
+      }
+      // i18n-exempt: why a move stopped, quoted in its own words as every other cause is
+      const didNot = (path: string) =>
+        new UnsupportedWork(`${relative(cwd, path)}, named to move with it, could not be brought`);
+      const marks = marksHere(await markFilesInside(start, plain.map(asInside)));
+      await this.#bring(files, marks);
+      for (const path of plain) {
+        const here = files.get(path)?.here;
+        if (!marks.has(path) || !here || (await stampOf(path)) !== here) throw didNot(path);
+      }
+      for (const path of runs) await chmod(path, 0o700);
+      for (const { path, to } of links) {
+        if (!to || !(await this.#mayCross(path, true))) throw didNot(path);
+        if ((await kindAt(path)) === "folder") throw didNot(path);
+        await mkdir(dirname(path), { recursive: true, mode: 0o700 });
+        await rm(path, { force: true });
+        await symlink(to, path);
+      }
+    });
   }
 
   /** Gives the inside every file the app wrote in the task's folders since it last did. */
@@ -117,7 +218,7 @@ export class TaskFiles {
 
   async #bringKept(files: Map<string, Crossed>): Promise<void> {
     const { start, kept } = this.#at;
-    const inside = await listFilesInside(start, kept);
+    const inside = marksHere(await listFilesInside(start, kept.map(asInside)));
     for (const [path, crossed] of files) {
       if (inside.has(path) || !kept.some((folder) => isWithin(folder, path))) continue;
       files.delete(path);
@@ -136,7 +237,8 @@ export class TaskFiles {
         .filter((path) => !seen.has(path))
         .slice(0, MOST_NAMES);
       for (const path of names) seen.add(path);
-      const found = await markFilesInside(this.#at.start, [...new Set(names)]);
+      const named = [...new Set(names)].map(asInside);
+      const found = marksHere(await markFilesInside(this.#at.start, named));
       texts = [];
       for (const path of await this.#bring(files, found))
         if (
@@ -160,7 +262,9 @@ export class TaskFiles {
       const crossed = files.get(path);
       if (crossed?.inside !== mark || (await stampOf(path)) !== crossed.here) changed.push(path);
     }
-    await readFilesInside(this.#at.start, changed, async (path, file) => {
+    const wanted = new Map(changed.map((path) => [insidePath(path), path]));
+    await readFilesInside(this.#at.start, [...wanted.keys()], async (from, file) => {
+      const path = wanted.get(from) as string;
       // Gone since it was listed, or never a plain file.
       if (typeof file === "string") return;
       await mkdir(dirname(path), { recursive: true, mode: 0o700 });
@@ -194,10 +298,11 @@ export class TaskFiles {
       await this.#give(files);
       const written: string[] = [];
       for (const path of new Set(this.#namedIn(said))) {
-        if (!isWithin(this.#at.cwd, path) || !(await this.#mayCross(path))) continue;
+        if (!isWithin(this.#at.cwd, path)) continue;
+        // First, since most are words of a sentence, and one too long for a file's name fails the walk.
         const found = await stat(path).catch(() => undefined);
         // A program can keep a file's own time of writing, but not its time of change.
-        if (!found?.isFile() || found.ctimeMs < began) continue;
+        if (!found?.isFile() || found.ctimeMs < began || !(await this.#mayCross(path))) continue;
         if ((await stampOf(path)) !== files.get(path)?.here) written.push(path);
       }
       await this.#send(files, written);
@@ -230,7 +335,8 @@ export class TaskFiles {
         const here = await stampOf(path);
         const bytes = await readFile(path).catch(() => undefined);
         if (!here || !bytes) continue;
-        files.set(path, { inside: await writeFileInside(this.#at.start, path, bytes), here });
+        const inside = await writeFileInside(this.#at.start, insidePath(path), bytes);
+        files.set(path, { inside, here });
       }
     };
     await Promise.all(Array.from({ length: SENT_AT_ONCE }, sender));
@@ -239,13 +345,15 @@ export class TaskFiles {
   /** Every path in `text` that lies in the task's folders, whether or not a file is there. */
   #namedIn(text: string): string[] {
     // A path inside a quoted JSON text has its quotes escaped.
-    const plain = text.replaceAll('\\"', '"').replaceAll("\\/", "/");
+    const plain = this.#paths.inside(text.replaceAll('\\"', '"').replaceAll("\\/", "/"));
+    const cwd = insidePath(this.#at.cwd);
+    const roots = this.#roots.map(asInside);
     const words = new Set<string>();
     for (const quote of [/"([^"\n]+)"/g, /'([^'\n]+)'/g])
       for (const [, word = ""] of plain.matchAll(quote)) words.add(word);
     for (const word of plain.split(/[\s"'`<>()=,;]+/)) words.add(word);
     // A folder's own name can hold a space, and an answer writes a path with no quotes.
-    for (const root of this.#roots)
+    for (const root of roots)
       for (let at = plain.indexOf(root); at >= 0; at = plain.indexOf(root, at + root.length)) {
         const rest = /^[^"'`<>\n]*/.exec(plain.slice(at + root.length))?.[0] ?? "";
         words.add(root + rest);
@@ -259,23 +367,23 @@ export class TaskFiles {
         .replaceAll("\\ ", " ");
       if (!name || name.length > 1024) continue;
       for (const one of [name, name.replace(/[.,:;]+$/, "")]) {
-        const path = isAbsolute(one) ? normalize(one) : join(this.#at.cwd, one);
-        if (this.#roots.some((root) => isWithin(root, path))) paths.add(path);
+        const path = pathHere(posix.resolve(cwd, one));
+        if (path && this.#roots.some((root) => isWithin(root, path))) paths.add(path);
       }
     }
     return [...paths];
   }
 
   /** Whether a file here at `path` would be the task's own: no link on the way leads elsewhere, and no git folder is in it. */
-  async #mayCross(path: string): Promise<boolean> {
+  async #mayCross(path: string, asLink = false): Promise<boolean> {
     const root = this.#roots.find((one) => isWithin(one, path));
     if (!root) return false;
     const parts = relative(root, path).split(sep);
-    if (parts.some((part) => part.toLowerCase() === ".git")) return false;
+    if (parts.some((part) => part.toLowerCase() === ".git" || isShortName(part))) return false;
     let at = root;
     for (const part of parts) {
       at = join(at, part);
-      if ((await kindAt(at)) === "link") return false;
+      if ((await kindAt(at)) === "link") return asLink && at === path;
     }
     return true;
   }
@@ -296,6 +404,30 @@ export class TaskFiles {
     await rename(making, this.#at.note);
   }
 }
+
+const asInside = (path: string) => insidePath(path);
+
+/**
+ * What a listing inside says, by the paths those files have here. Two names
+ * that differ only in their letters' case are one file on Windows, so the
+ * first alone crosses there.
+ */
+function marksHere(inside: ReadonlyMap<string, string>): Map<string, string> {
+  const found = new Map<string, string>();
+  const taken = new Set<string>();
+  for (const [from, mark] of inside) {
+    const path = pathHere(from);
+    const one = hostPlatform() === "win32" ? path?.toLowerCase() : path;
+    if (!path || !one || taken.has(one)) continue;
+    taken.add(one);
+    found.set(path, mark);
+  }
+  return found;
+}
+
+/** Windows gives a long name a short one too, so `git~1` there can be `.git`. */
+const isShortName = (name: string) =>
+  hostPlatform() === "win32" && /^[^.]{1,6}~\d+(?:\..{0,3})?$/.test(name);
 
 /** A command inside can answer a listing with any text, and a path with `..` in it starts with the root and leaves it. */
 const isWithin = (root: string, path: string) =>

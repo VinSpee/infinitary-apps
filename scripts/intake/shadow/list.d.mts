@@ -1,7 +1,8 @@
+import type { Cursor } from "./cursor.mjs";
 import type { GitHubReader } from "./github.mjs";
 import type { OwedItems, Saved, SavedItem } from "../owed-items.mjs";
 export const BATCHES_PER_RUN: number;
-export const FULL_BATCH: number;
+export { FULL_BATCH } from "./day.mjs";
 export const BATCHES_PER_DAY: number;
 export const START_ITEMS: number;
 export function batchShare(items: number): number;
@@ -25,6 +26,11 @@ export const HANDOVERS_PER_RUN: number;
 export function githubTakes<T extends Pick<OwedItems, "batches" | "fresh" | "acts" | "owedSince">>(
   listing: T,
   options: { open: SavedItem[]; now: number; batchSize?: number },
-): T & { handOver: { number: number; actAt: string | null }[] };
+): T & { handOver: HandOver[] };
+export type HandOver = { number: number; actAt: string | null };
+export function githubList(
+  saved: Omit<Saved, "turns"> & { open: SavedItem[] },
+  options: { since: string | null; cursor: Cursor | null; now: number },
+): OwedItems & { handOver: HandOver[]; alreadyRead: number };
 export function readListMetadata(gh: GitHubReader, options: { since: string | null; now: number }): Promise<Omit<Saved, "turns">>;
 export function manualBatches(items: string, batchSize: number): number[][];

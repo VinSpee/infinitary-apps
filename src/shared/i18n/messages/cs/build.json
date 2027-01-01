@@ -1,0 +1,33 @@
+{
+  "buildMenuAsProject": "Jako tento projekt",
+  "buildMenuAsSoonAsItCan": "Jakmile to půjde",
+  "buildMenuAsksFirstDetail": "I tam, kde by mu vaše pravidlo dovolilo sloučit",
+  "buildMenuAt": "V",
+  "buildMenuAutomatic": "Automaticky",
+  "buildMenuBuildsElsewhere": "Úkoly poběží na počítači {builds}: {buildsWait}. Tento plán běžel na počítači {plan}: {planWait}.",
+  "buildMenuChevron": "Vybrat nastavení pro {button}",
+  "buildMenuChevronPicked": "Vybrat nastavení pro {button}, teď {picks}. Delete je zruší",
+  "buildMenuComputer": "Počítač",
+  "buildMenuHead": "Nastavení pro {button}",
+  "buildMenuHeavyRunsWaiting": {
+    "plural": "count",
+    "one": "{count} náročný běh čeká",
+    "few": "{count} náročné běhy čekají",
+    "many": "{count} náročného běhu čeká",
+    "other": "{count} náročných běhů čeká"
+  },
+  "buildMenuHighPriority": "Vysoká priorita",
+  "buildMenuLowPriority": "Nízká priorita",
+  "buildMenuMergesOnItsOwnDetail": "Jakmile projdou jeho kontroly, při jakémkoli riziku",
+  "buildMenuMerging": "Sloučení",
+  "buildMenuNone": "Toto tlačítko teď žádné nastavení nenabízí",
+  "buildMenuReading": "Načítá se nastavení",
+  "buildMenuSet": "Nastavit",
+  "buildMenuStart": "Začátek",
+  "buildMenuStartTime": "Čas začátku",
+  "buildMenuStartsAt": "Začne v {time}",
+  "buildMenuUnread": "Nastavení se nepodařilo načíst",
+  "buildMenuUsual": "Obvyklé nastavení",
+  "buildMenuWaitUnknown": "Fronta neznámá",
+  "buildMenuWaitUnknownInLine": "fronta neznámá"
+}

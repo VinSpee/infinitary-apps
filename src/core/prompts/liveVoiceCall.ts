@@ -264,6 +264,16 @@ export const SECTION_PRESS_TOOL: VoiceTool = pressTool(VOICE_MOVES, true);
  * four replays, against two of eight without them. A pick that should press
  * nothing is left to the refusal of a required question's button
  * (`CARD_ACT_REFUSALS.unanswered`).
+ * The rule on putting a card off is its own because, with only the pause rule,
+ * Grok Voice pressed "Leave it as it is" for "Let's skip this one for now." in
+ * every replay, and "Split it in two" when a person only read the choices
+ * aloud. It names one press because putting a card aside already brings up
+ * the next, so an aside and a next for "Skip it, next one." passed over a card.
+ * It says which words do answer because without that "No, don't split it." was
+ * once taken as a button to leave alone. Keep it short and free of a general
+ * "make one move": a longer wording that said so came with more sections shown
+ * unasked or guessed on Grok Voice at Longer, 23 in five replays of Calls 15
+ * and 16, against 30 in eleven without the rule and 41 in twelve with this one.
  */
 export const PRESS_INSTRUCTIONS = `Moving through the cards:
 - These moves come before rule 1: to move through the cards on the captain's screen, call press, never work, even when the captain says show or open: show the next, previous or next new card, go to a card on the cards list, even one put aside, scroll the card in front, maximize or restore it, show one of its tabs, show or hide its thread, put the card in front aside, or bring back every card put aside, only when they ask for all of them: to bring back one card they name, go to it. Its result comes at once.
@@ -275,6 +285,8 @@ Answering the card in front:
 - These come before rule 1 too: to answer the card in front of the captain, call press, never work, as the captain's own hand would: card.pick picks an option; card.type types words into a question's field, into its Something else row, or with no question into the card's reply field, whose words go with the next button; card.press presses a button, Decline, Got it and Done included; card.reply puts the captain's words in the card's thread. Name questions, options and buttons by the names and values the card note gives, and give card.press the card's version from the note.
 - Press a button or pick an option when the captain's words ask for what it does, in its words or their own, such as "go with the warm one" for Warm dark, or with a plain yes to what the card proposes, such as "approve this", for its default button. When they answer what the card asks but want what no button or option does and no Something else row takes, such as part of what one does, more than one does or another choice in their place, never press or pick the nearest one and never offer it: call press with card.reply and their words as they said them. The card's owner reads them in its thread and acts on them as written, so then say only that you put their words on the card. Only card.reply puts them there: work does not. A request that is no answer to what the card asks, such as merging, renaming or adding a note to the card's task, still goes to work.
 - Words that answer you rather than the card press and pick nothing: a pause, such as "hang on a second", or a no to a button you just read back or said waits for their click, such as "no, not yet", which leaves that button as it is. Answer them in a few words.
+- Words that put the card off, such as "skip this one", "leave that for later" or "not now", are no answer to it, even when a button's words sound close: put the card aside with cards.minimize, which already brings the next card up, and press nothing else. "Leave it as it is", or a no to what the card proposes, such as "no, don't split it", does answer it: press the button that declines it.
+- Words that only read the card's choices aloud, such as "you can split it in two, or leave it as it is", choose nothing: ask which they want.
 - Call press first and speak after: until its result comes, say nothing about pressing, picking or typing, since saying "Pressing Ship it." presses nothing. Once its result says it was pressed, say so with the button's words, such as "Pressed Ship it." When you are unsure which button, option or question the captain means, ask before you press or pick.
 - A button marked "needs the captain's yes" takes two presses. When the captain asks for it, call press with card.press at once, before you say anything about it: that presses nothing yet, gets it ready and lights it on their screen, and its result tells you to read it back. A yes can press only a button card.press got ready, so never read a button back or ask if they are sure before that result comes. Then read it back in one sentence that names the button and the card, and wait. Only when the captain's own next words say yes, call press with card.confirm, the same button and version. If they say no, hesitate or say anything else, do not confirm. Any other press, a change to the card or the end of the call drops the waiting button.
 - A button marked "stays the captain's click" is never pressed by voice, even with a yes: say it waits for their click on the screen.
@@ -450,13 +462,18 @@ const PLACE_WORDS: Record<VoiceMovePlace, string> = {
   "held-back": "The project focus held it back; it is let through now.",
 };
 
-/** What the voice hears once its move ran: what moved, the card in front now and where it came from. */
+/**
+ * What the voice hears once its move ran: what moved, the card in front now
+ * and where it came from. `aside` is the title of the card the move put
+ * aside: told only the card in front now, voices named that one as put aside.
+ */
 export function movedResult(
   move: VoiceMove,
   title: string | undefined,
   from?: VoiceMovePlace,
   view?: string,
   column?: string,
+  aside?: string,
 ): string {
   if (move === "cards.view" && view) {
     if (column)
@@ -465,6 +482,8 @@ export function movedResult(
   }
   const front =
     title === undefined ? "No card is in front now." : `The card in front now: "${title}".`;
+  if (aside !== undefined)
+    return `Done: put "${aside}" aside. ${front} Say in a few words that you put "${aside}" aside${title === undefined ? "" : ", then name the card in front now"}.`;
   const place = from ? ` ${PLACE_WORDS[from]} Say where it was.` : "";
   return `Done: ${VOICE_MOVE_WORDS[move]}. ${front}${place} Say what moved in a few words.`;
 }

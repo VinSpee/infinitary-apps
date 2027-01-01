@@ -8,13 +8,15 @@ import { type ProcessReading, processesFromPs } from "./processResources";
 
 // #480, INF-11789's plan, part 2 (the captain's "Hold them at a ceiling"): on
 // Linux, where every task program runs under the crew's memory ceiling, the
-// heavy-run line never admits past that ceiling.
+// heavy-run line never admits past what they can hold together before the
+// kernel slows them. A run let in up to the ceiling, past that point, once
+// stalled every task on an 8 GiB computer.
 const GIB = 1024 ** 3;
 const MIB = 1024 ** 2;
 // A 16 GiB Linux laptop with nothing else running: every processor idle and
-// all memory free, so only the ceiling can hold a run back.
+// all memory free, so only the crew's limit can hold a run back.
 const TOTAL = 16 * GIB;
-const CEILING = crewCeiling(TOTAL).ceilingBytes;
+const MOST = crewCeiling(TOTAL).highBytes;
 const reading: Extract<ResourceObservation, { status: "sampled" }> = {
   epoch: "0b6f3c1e-7d24-4a85-9e13-5c2a8f4d6b90",
   sequence: 1,
@@ -42,7 +44,7 @@ function setup(groups: "on" | "off" = "on") {
     now: () => 0,
     processes: async () => rows,
     groupExists: (pid) => rows.some((row) => row.pid === pid),
-    crewCeiling: () => (groups === "on" ? CEILING : undefined),
+    crewCeiling: () => (groups === "on" ? MOST : undefined),
   });
   lines.push(line);
   let next = 200;
@@ -62,38 +64,48 @@ function setup(groups: "on" | "off" = "on") {
 }
 
 describe("the line under the crew's memory ceiling", () => {
-  it("refuses a run that declares more than the ceiling, naming it", async () => {
+  it("refuses a run that declares more than the crew holds before it is slowed, naming it", async () => {
     const { claim, observe } = setup();
     observe();
-    // 16 GiB less its 20% reserve: 13,743,895,347 bytes, below installed less the 10% margin.
-    expect(CEILING).toBe(13_743_895_347);
-    await expect(claim(CEILING + MIB)).rejects.toThrow(
-      "Declare at most 13107 MiB, the memory ceiling every task's programs share here; nothing started.",
+    // 90% of the 12.8 GiB that 16 GiB less its 20% reserve leaves.
+    expect(MOST).toBe(12_369_505_812);
+    await expect(claim(MOST + MIB)).rejects.toThrow(
+      "Declare at most 11796 MiB, the most every task's programs together can hold here before the system slows them or refuses them memory; nothing started.",
     );
-    expect((await claim(CEILING)).state).toBe("running");
+    expect((await claim(MOST)).state).toBe("running");
   });
 
-  it("holds a second run that fits the free memory but not the room left under the ceiling", async () => {
+  it("warns a large ask against the crew's limit, the most it could ever declare here", async () => {
     const { claim, observe } = setup();
     observe();
     expect((await claim(8 * GIB)).state).toBe("running");
-    // 8 GiB free is left, but only 4.8 GiB under the ceiling.
-    expect(await claim(6 * GIB)).toMatchObject({ state: "waiting", reason: "capacity" });
-    expect((await claim(4 * GIB)).state).toBe("running");
+    expect(await claim(8 * GIB)).toMatchObject({
+      state: "waiting",
+      large: { memoryBytes: 12_369_505_812 },
+    });
+  });
+
+  it("holds a second run that fits the free memory but not the room left under the limit", async () => {
+    const { claim, observe } = setup();
+    observe();
+    expect((await claim(8 * GIB)).state).toBe("running");
+    // 8 GiB free is left, but only 3.5 GiB under the crew's limit.
+    expect(await claim(4 * GIB)).toMatchObject({ state: "waiting", reason: "capacity" });
+    expect((await claim(3 * GIB)).state).toBe("running");
   });
 
   it("keeps installed memory less the margin where the groups are off", async () => {
     const { claim, observe } = setup("off");
     observe();
-    expect((await claim(CEILING + MIB)).state).toBe("running");
+    expect((await claim(MOST + MIB)).state).toBe("running");
   });
 
   // Formal verification, bounded check: every sequence of four steps, each a
   // claim of one of four sizes or the end of the oldest running run, run on the
   // real line. The rule: the memory the running runs declare never adds up past
-  // the ceiling.
-  it("never holds running runs whose declarations add up past the ceiling", async () => {
-    const sizes = [1 * GIB, 4 * GIB, 9 * GIB, CEILING];
+  // the crew's limit.
+  it("never holds running runs whose declarations add up past the limit", async () => {
+    const sizes = [1 * GIB, 4 * GIB, 9 * GIB, MOST];
     const steps = [...sizes.map((size) => ({ claim: size })), { end: true as const }];
     let cases = 0;
     const walk = async (prefix: (typeof steps)[number][]): Promise<void> => {
@@ -115,7 +127,7 @@ describe("the line under the crew's memory ceiling", () => {
           observe();
           const running = line.snapshot().runs.filter((run) => run.state === "running");
           const declared = running.reduce((sum, run) => sum + run.demand.memoryBytes, 0);
-          expect(declared, JSON.stringify(prefix)).toBeLessThanOrEqual(CEILING);
+          expect(declared, JSON.stringify(prefix)).toBeLessThanOrEqual(MOST);
         }
         line.dispose();
         return;

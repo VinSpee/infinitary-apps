@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "shared-version-journey-title",
+      "reason": "Internal: the journey that shares a new version of a panel takes its picture around the card's own title, not the copy the card's head shows only while the title is scrolled away, so it no longer fails on a busy computer; nothing in the app changes."
+    }
+  ]
+}

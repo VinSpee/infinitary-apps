@@ -680,6 +680,26 @@ describe("the controls the Batches panel offers", () => {
     expect(controlsOf(repo({ open: open({ merging: merging(4) }) }))).toEqual(["stop"]);
   });
 
+  // Intent: outside issue #2971: for a merged version the app does not know, "hold the batch, say
+  // so to the person and the first mate, and offer a way out".
+  it("says a batch merged at a version nobody can name, and that Try again is the way out", () => {
+    const merged = open({
+      hold: {
+        reason: "merge-way",
+        at: 2_000,
+        checks: [],
+        detail: "Its pull request merged at a version the app does not know.",
+        mergedUnknown: true,
+      },
+    });
+    expect(stateFull(merged)).toMatch(
+      /^Held since .+: it merged where your project lives, at a version Infinitary does not know$/,
+    );
+    expect(holdSentence(merged, "setting")).toBe(
+      "Infinitary cannot tell which changes went in. Try again puts them back in line for a new pull request, without any already merged.",
+    );
+  });
+
   // Intent: a defect found while fixing #1941: a batch held because the host never confirmed
   // its merge, its pull request still open, read "the merge was refused" in the details card and
   // under the batch. It reads as not confirmed; a merge the host did refuse still reads refused.

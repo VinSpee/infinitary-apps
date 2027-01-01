@@ -12,7 +12,7 @@ export function readReviewsSetting(text: string): boolean;
 export const LOCAL_AFTER: number;
 export const POST_MARGIN: number;
 export function localFrom(iso: string): number;
-export function onGitHubsList(iso: string, now: number): boolean;
+export function onGitHubsList(iso: string, now: number, item: { answered: boolean }): boolean;
 export function postsUntil(iso: string): number;
 export function windowOf(since: string | null, sends?: boolean): string | null;
 export const GITHUB_THANKS: boolean;

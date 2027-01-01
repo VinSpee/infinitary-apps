@@ -12,9 +12,11 @@ import org.junit.runner.RunWith
 import kotlin.math.abs
 
 /**
- * The `cards-end` part (scripts/android-test-plan.ts), what the iPhone's `testCardEnd` checks. INF-20685, the captain:
- * "when i scroll a card down, when the scroll reaches near the bottom, there's a weird state where the UI doesn't look
- * quite right" and "if i just swipe really quickly which causes a big scroll momentum, and the scroll auto reaches the
+ * The `cards-end` part (scripts/android-test-plan.ts), what the iPhone's `testCardEnd` checks of a card's own end. That a card
+ * shown next stands at its top is `HomeChromeTest`'s here, and hard swipes of many speeds and lengths `CardScrollRestTest`'s.
+ * The reach line leaving under words at their end is checked on the iPhone only.
+ * INF-20685, the captain: "when i scroll a card down, when the scroll reaches near the bottom, there's a weird
+ * state where the UI doesn't look quite right" and "if i just swipe really quickly which causes a big scroll momentum, and the scroll auto reaches the
  * end, the whole UI will "bounce" a bit".
  *
  * Data: a first mate's note several screens long whose one button comes after its words (`card-end`), beside a short

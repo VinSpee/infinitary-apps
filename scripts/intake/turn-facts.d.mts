@@ -21,6 +21,8 @@ export type PullFacts = {
   givenBack: boolean;
   /** Whether a review asked for changes after the pull request was accepted, missing basics left out. */
   askedSinceAccepted: boolean;
+  /** The issues GitHub closes once it merges, as its author's words or a link say. */
+  closes: number[];
   /** Each comment that asks about a version for missing basics or gives it back (./outside.mjs). */
   scripted: readonly { sha: string; asks: Basic[]; at: number }[];
 };

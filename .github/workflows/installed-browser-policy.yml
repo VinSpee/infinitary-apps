@@ -9,9 +9,10 @@ name: Installed browser policy
 # it. Then Chrome and Edge beside a stand-in desktop they must never reach
 # (docs/task-browser.md, "Installed browser engines"):
 # chromeEngine.linuxDesktop.integration.test.ts, since Edge on Linux is x64
-# alone. So this runs only on GitHub's own throwaway Ubuntu, never on a
-# machine of the fleet, and only when asked for: a change to the Chrome
-# engine or its policy reader requests it on the change's version
+# alone, and the rows a page makes clickable, clicked in both:
+# chromeRows.integration.test.ts. So this runs only on GitHub's own throwaway
+# Ubuntu, never on a machine of the fleet, and only when asked for: a change to
+# the Chrome engine or its policy reader requests it on the change's version
 # (docs/testing.md, "The installed browser policy check on request").
 
 # It checks the branch it is started on, as android.yml's request does, so it
@@ -131,3 +132,10 @@ jobs:
           google-chrome --version
           microsoft-edge --version
           pnpm exec vitest run src/main/host/chrome/chromeEngine.linuxDesktop.integration.test.ts
+      # The same Chrome and Edge, clicking the rows a page makes clickable
+      # (docs/task-browser.md, "What a crewmate reads"): the branch check's
+      # Linux drives Chrome alone, since its Edge is not repaired.
+      - name: Click the rows a page makes clickable in Chrome and Edge
+        if: ${{ !cancelled() }}
+        shell: *own-session
+        run: pnpm exec vitest run src/main/host/chrome/chromeRows.integration.test.ts

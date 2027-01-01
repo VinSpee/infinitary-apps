@@ -399,7 +399,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words:
-        "[fm-op] the captain pressed Start on task 479823ee INF-2696 \"Restructure the wakes file\". It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Never decline their Start; if no direction applies, just start_now.",
+        "[fm-op] the captain pressed Start on task 479823ee INF-2696 \"Restructure the wakes file\". It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a confirmed direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Never decline their Start; if no direction applies, just start_now.",
     },
     {
       // The captain's choice on the plan chain's review: Start on a saved plan's build behaves as
@@ -423,7 +423,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         facts: { kind: "captain-start", task: { ...TASK, key: "INF-2696" }, move: "queue", at: AT },
       },
       words:
-        "[fm-op] the captain queued task 479823ee INF-2696 \"Restructure the wakes file\". Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.",
+        "[fm-op] the captain queued task 479823ee INF-2696 \"Restructure the wakes file\". Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a confirmed direction naming this task's kind, with direction_item), passing direction with each direction's id. Do not start it: the host starts it when its wait ends.",
     },
   ],
   // The captain's "shouldn't queued starts still go through first mate?" (INF-9500's plan):
@@ -434,7 +434,7 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
       name: "asks for the go",
       wake: { facts: { kind: "ready-start", task: { ...TASK, key: "INF-2696" }, at: AT } },
       words:
-        "[fm-op] queued task 479823ee INF-2696 \"Restructure the wakes file\" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Hold it only when a direction says when such work starts: infinitary-task-axi update start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.",
+        "[fm-op] queued task 479823ee INF-2696 \"Restructure the wakes file\" is ready to start for the first time. It shows Starting and waits for you. Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a confirmed direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now. Hold it only when a direction says when such work starts: infinitary-task-axi update start_policy on-request with that reason, or link it to the task it waits on. If no direction applies, just start_now; a turn that does neither starts it as it is.",
     },
   ],
   // INF-8452, the captain's "assigned to first mate": a start the first mate
@@ -922,6 +922,18 @@ const CASES: WordsCases<FirstmateStartWakeKind> = {
         },
       },
       words: `[fm-op] queued task 479823ee INF-2696 "Restructure the wakes file" was asked to run on claude-fable-5-2, and no computer it may run on serves it now, as far as their models could be read, so it waits instead of starting on another model. When claude-fable-5-2 is no model's key but an everyday name that fits one placed model in models_by_intelligence_bucket better than any other, or, when no placed model fits, one off model in infinitary-app-axi state --read models.offered better than any other, set that key with infinitary-task-axi update override_model_id and start_now without asking. Otherwise, as when claude-fable-5-2 is itself a model's key, two models fit it equally or none does, ask the captain on a card whether to keep waiting for claude-fable-5-2, such as until they sign in to it on a computer, or to run it on another model: on their words, infinitary-task-axi update override_model_id names the model they choose, or clears it with an empty value so the app picks, with start_now.`,
+    },
+    {
+      name: "a task its Runs on sends to a cloud sandbox",
+      wake: {
+        facts: {
+          kind: "named-model-wait",
+          task: { ...TASK, key: "INF-2696" },
+          model: "gemini-3.1-pro",
+          cloud: true,
+        },
+      },
+      words: `[fm-op] queued task 479823ee INF-2696 "Restructure the wakes file" was asked to run in a cloud sandbox and on gemini-3.1-pro, which does not work there, so it waits instead of starting on another model or on a computer. Ask the captain on a card whether to run it on another model in the cloud sandbox, or on gemini-3.1-pro on a computer: on their words, infinitary-task-axi update override_model_id names the model they choose, or clears it with an empty value so the app picks, or runs_on names the computer, this-mac alone for a review, with start_now.`,
     },
   ],
   "computer-left-out": [

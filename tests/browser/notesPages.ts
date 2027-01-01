@@ -57,14 +57,17 @@ export const draws = (mount: string | undefined, height: number) =>
 
 type Mounted = { mountId: string; url: string } | { refused: "no-entry" };
 
-/** The window with the Notes panel's first page drawn; `answers` stands between a mount asked for and served. */
-export async function notesDrawn(answers: (mount: Mounted) => Mounted | Promise<Mounted>) {
+/** The window with the Notes panel's first page drawn, `adds` in its row; `answers` stands between a mount asked for and served. */
+export async function notesDrawn(
+  answers: (mount: Mounted) => Mounted | Promise<Mounted>,
+  adds: Partial<PersonalExtensionView> = {},
+) {
   let asked = 0;
   const unmounted: string[] = [];
   const bridge = notesWindow(() => {
     asked += 1;
     return answers({ mountId: `notes-${asked}`, url: frameMountUrl(`notes-${asked}`) });
-  });
+  }, adds);
   bridge.answer("inf:frames:alive", () => new Promise(() => {}));
   bridge.answer("inf:frames:unmount", (mountId) => {
     unmounted.push(String(mountId));
@@ -76,6 +79,7 @@ export async function notesDrawn(answers: (mount: Mounted) => Mounted | Promise<
     version += 1;
     const next: PersonalExtensionView = {
       ...NOTES,
+      ...adds,
       frame: { version: `${version}`.padStart(16, "0") },
     };
     bridge.push("inf:plugins:personal", { extensions: [next] });

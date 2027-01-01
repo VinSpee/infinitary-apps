@@ -16,6 +16,7 @@ import batchesManifest from "../../resources/runbooks/batches/panel/manifest.jso
 };
 import { readCatalogs } from "../../scripts/generate-messages";
 import { budgetTimer } from "./budgets";
+import { phoneCardDirectionControls } from "./phoneCardDirections";
 import { seedDelivery } from "./taskDelivery";
 
 /**
@@ -189,12 +190,13 @@ export function phonePanelControls(
   const keep = (extensionId: string, key: string, value: StoreValue) =>
     core.dispatch("inf:plugins:db", [{ op: "set", extensionId, key, value }]);
   let automationRule: string | undefined;
+  const directions = phoneCardDirectionControls(core, library);
   return {
     /**
      * The controls a route names (`POST panel-runbook-on`): a runbook of the captain's own shows its panel while it is
      * on (docs/runbooks.md, "Panels"), the app's own Automation panel shows while a rule is saved, and the Batches
-     * panel's controls, a panel's granted change and moves on the phone and what a collapsed panel's header says
-     * (docs/ios.md, "Panels"); undefined for any other route.
+     * panel's controls, a panel's granted change and moves on the phone, what a collapsed panel's header says
+     * (docs/ios.md, "Panels") and the card whose directions open in the Knowledge panel; undefined for any other route.
      */
     async command(route: string): Promise<unknown> {
       const controls: Record<string, () => Promise<unknown>> = {
@@ -214,7 +216,7 @@ export function phonePanelControls(
         "GET panel-batches-state": () => this.batchesState(),
         "GET panel-batches-words": async () => this.batchesWords(),
       };
-      return controls[route]?.();
+      return controls[route]?.() ?? directions.command(route);
     },
     async seed() {
       await library();

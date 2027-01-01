@@ -8,6 +8,7 @@ import {
   seatEventsFromPiEvent,
   usageFromMessage,
 } from "./piEvents";
+import { rememberReportedCounts } from "./usagePresence";
 
 describe("fmEventsFromPiEvent", () => {
   it("maps tool execution start and end", () => {
@@ -762,6 +763,85 @@ describe("what each Pi request was", () => {
     calls.push({ seq: 1, lifetimeMs: 5 * MINUTE, endedAt: START + MINUTE, message: refused });
     const failed = translate({ type: "turn_end", message: refused, toolResults: [] });
     expect(failed.find((event) => event.type === "turn_end")?.usage).toBeUndefined();
+  });
+
+  // INF-7703: Pi's cache warmer reported each warm only as a saved usage
+  // entry, which the app ignored, so Settings left out what warms cost.
+  it("records a cache warm Pi saved as a warm request with its provider's counts", () => {
+    const calls: ObservedRequest[] = [];
+    const { translate, request } = conversation({ requests: calls });
+    request(START, warm);
+    // The warm repeats the turn's request with a one-token cap, 4.5 minutes after it ended.
+    const counts = pi({ input: 2, output: 1, cacheRead: 150_000 });
+    counts.cost = {
+      input: 0.00001,
+      output: 0.00003,
+      cacheRead: 0.045,
+      cacheWrite: 0,
+      total: 0.04504,
+    };
+    const sent = { role: "assistant", stopReason: "length", usage: counts };
+    rememberReportedCounts(sent, { present: new Set(["input", "output", "cacheRead"]) });
+    calls.push({ seq: 1, lifetimeMs: 5 * MINUTE, endedAt: START + 2_000 + 270_000, message: sent });
+    const saved = entry(START + 2_000 + 270_000, {
+      id: "w1",
+      type: "usage",
+      kind: "cache_warm",
+      provider: "github-copilot",
+      model: "claude-sonnet-5-6",
+      usage: counts,
+    });
+    const events = translate({ type: "entry_appended", entry: saved });
+    expect(events).toEqual([
+      {
+        type: "tool_end",
+        taskId: "task",
+        callId: "task:warm:w1",
+        toolName: "cache_warm",
+        isError: false,
+        usage: {
+          input: 2,
+          output: 1,
+          cacheRead: 150_000,
+          cacheWrite: 0,
+          cost: 0.04504,
+          costSource: "listed-prices",
+          costParts: { input: 0.00001, output: 0.00003, cacheRead: 0.045, cacheWrite: 0 },
+          request: { kind: "warm", measured: ["input", "output", "cacheRead"] },
+        },
+      },
+    ]);
+    // The warm is the conversation's newest request: the next turn's pause runs from it.
+    expect(request(START + 2_000 + 270_000 + 2 * MINUTE, warm)).toEqual({
+      kind: "turn",
+      pauseMs: 2 * MINUTE,
+      reread: false,
+    });
+  });
+
+  it("keeps a cache warm its provider gave no counts for as a request for Observe alone", () => {
+    const { translate } = conversation({ requests: [] });
+    const events = translate({
+      type: "entry_appended",
+      entry: entry(START, { id: "w2", type: "usage", kind: "cache_warm", usage: {} }),
+    });
+    expect(events).toEqual([
+      {
+        type: "tool_end",
+        taskId: "task",
+        callId: "task:warm:w2",
+        toolName: "cache_warm",
+        isError: false,
+        observed: { request: { kind: "warm" } },
+      },
+    ]);
+    // Any other saved entry is no request of its own.
+    expect(
+      translate({
+        type: "entry_appended",
+        entry: entry(START, { type: "custom", customType: "x" }),
+      }),
+    ).toEqual([]);
   });
 
   it("keeps a newer cache warm's end when the summary's older call is the one that went through", () => {

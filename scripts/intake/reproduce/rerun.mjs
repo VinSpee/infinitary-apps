@@ -54,9 +54,10 @@ export function rerun({ folder, app, env = process.env, timeout = RERUN_TIMEOUT_
 
 async function main() {
   const { values } = parseArgs({ options: { result: { type: "string" }, folder: { type: "string" }, app: { type: "string" }, out: { type: "string" } } });
-  const { answer } = JSON.parse(readFileSync(values.result, "utf8"));
+  const { answer, notKept } = JSON.parse(readFileSync(values.result, "utf8"));
   const folder = resolve(values.folder);
-  const problem = folderProblem(folder);
+  // The agent's machine says why it kept no folder; here it would only look empty.
+  const problem = notKept ?? folderProblem(folder);
   const ran = problem ? null : await rerun({ folder, app: resolve(values.app) });
   const record = { ran: Boolean(ran), problem, exitCode: ran?.code ?? null, sawFailure: ran ? sawFailure({ ...ran, failureLine: answer?.failureLine }) : false };
   writeFileSync(values.out, `${JSON.stringify(record, null, 2)}\n`);

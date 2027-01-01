@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { SECRET_BRING_CARD_WORDS, SECRET_BRING_ELSEWHERE_HIDDEN } from "@shared/secretBring";
 import { KEY_HIDDEN } from "../keyFormats";
 import { escapeCardText } from "../orchestrator/cardText";
@@ -76,7 +77,7 @@ ${COMMAND_STYLE.slice(1)}
               `${bring.unlocks
                 .map(
                   ({ name, label, ref, version, place }) =>
-                    `<div><code>${text(name)}</code> ← ${text(label)}${place ? ` (${text(place)})` : ""} · <code>${text(ref)}</code> · ${text(words.version(version))}</div>`,
+                    `<div><code>${text(name)}</code> ← ${text(label)}${place ? ` (${text(place)})` : ""}${FACT_GAP}<code>${text(ref)}</code>${FACT_GAP}${text(words.version(version))}</div>`,
                 )
                 .join("")}<small>${text(words.unlockOnce)}</small>`,
             )

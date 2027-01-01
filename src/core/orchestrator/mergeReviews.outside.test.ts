@@ -10,6 +10,7 @@ import {
   HEAD,
   MERGED,
   onGitHub,
+  onGitHubInBatches,
   openPull,
   publishedForkStory,
 } from "../../../tests/helpers/mergeReviewsHarness";
@@ -46,6 +47,7 @@ describe("an outside pull request a batched project's click puts in line", () =>
       enqueue,
       standing: () => place.now,
       status: () => place.status,
+      placeOf: () => undefined,
       sentBack: () => [],
     } as unknown as Batches;
     const at = await onGitHub(undefined, undefined, () => batches);
@@ -130,6 +132,7 @@ describe("an outside pull request a batched project's click puts in line", () =>
       enqueue,
       standing: () => undefined,
       status: () => undefined,
+      placeOf: () => undefined,
       sentBack: () => [],
     } as unknown as Batches;
     const approveChange = vi.fn(async (_number: number, _head: string) => {});
@@ -182,6 +185,7 @@ describe("an outside pull request a batched project's click puts in line", () =>
       standing: () => place.now,
       status: (repoId: string, taskId: string, head: string) =>
         Batches.prototype.status.call(record as unknown as Batches, repoId, taskId, head),
+      placeOf: () => undefined,
       sentBack: () => [],
     } as unknown as Batches;
     const approveChange = vi.fn(async (_number: number, _head: string) => {});
@@ -218,6 +222,7 @@ describe("an outside pull request a batched project's click puts in line", () =>
       enqueue,
       standing: () => undefined,
       status: () => undefined,
+      placeOf: () => undefined,
       sentBack: () => [],
     } as unknown as Batches;
     const approveChange = vi.fn(async (_number: number, _head: string) => {});
@@ -482,6 +487,70 @@ describe("an outside pull request a batched project's click puts in line", () =>
     ]);
     expect(enqueue).not.toHaveBeenCalled();
     expect(approveChange).not.toHaveBeenCalled();
+  });
+});
+
+// Intent: the approved plan for outside request #3698, "a branch the owner pushes and opens a pull
+// request for joins no batch": its click now puts it in line too, and the answer that prepares its
+// merge card says so without calling its owner a contributor. Every case of the rule is in
+// mergeReviews.projectBranch.bounded.test.ts.
+describe("a pull request on a branch of the project a batched project's click puts in line", () => {
+  const ME = { key: "github.com", host: "github.com", user: "583231", createdAt: 1 };
+  const OTHER = "9".repeat(40);
+
+  async function reviewed(id: string) {
+    const made = await onGitHubInBatches({ forgeAccounts: () => [ME] });
+    made.at.host.pull = openPull({ branch: "export-rows", author: { handle: "someone", id } });
+    const answer = await made.at.service.checkTool.checkForCrew(made.at.task.id, { pull: 23 });
+    const review = made.at.reviews()[0] as MergeReview;
+    return { ...made, answer, review };
+  }
+
+  it("tells the crewmate what the click does, who is approved and that the branch is not theirs to rewrite", async () => {
+    const mine = await reviewed("583231");
+    expect(mine.answer).toContain("puts this pull request in line for the project's next batch");
+    expect(mine.answer).toContain("its owner can still merge it on the host themselves");
+    expect(mine.answer).toContain("never rebase or force-push it");
+    expect(mine.answer).not.toContain("approves it on the host");
+    expect(mine.answer).not.toMatch(/contributor|fork/);
+    const theirs = await reviewed("77");
+    expect(theirs.answer).toContain("approves it on the host at once");
+  });
+
+  // A task holds one place in a project's line, so a second approval must not take the first's.
+  it("waits while another approved change of the same task holds its place in line", async () => {
+    const { at, batches, lined, approvedAt, review } = await reviewed("77");
+    const place = (entry: Partial<LinePlace>): LinePlace => ({
+      taskId: at.task.id,
+      head: OTHER,
+      place: "line",
+      ...entry,
+    });
+    const guard: MergeGuard = {
+      issuer: "captain",
+      head: HEAD,
+      prNumber: 23,
+      unattended: false,
+      beforeDispatch: () => undefined,
+    };
+    const held: (LinePlace | undefined)[] = [
+      place({}),
+      place({ number: 24, fork: "x/y", place: "batch" }),
+    ];
+    for (const holding of held) {
+      batches.placeOf = () => holding;
+      const waits = await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+      expect(waits, waits.text).toMatchObject({ ok: false, stop: "queue" });
+    }
+    expect(lined).toEqual([]);
+    expect(approvedAt).toEqual([]);
+    // Its own earlier version, or a change already left out, holds nothing back.
+    batches.placeOf = () => place({ number: 23, fork: "x/y" });
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    batches.placeOf = () => place({ place: "left-out" });
+    await at.service.reviews.mergeReview(at.task.id, review.id, guard);
+    expect(lined.map((change) => change.number)).toEqual([23, 23]);
+    expect(approvedAt).toEqual([HEAD]);
   });
 });
 

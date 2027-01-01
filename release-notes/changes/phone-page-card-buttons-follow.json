@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "phone-page-card-buttons-follow",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card's words get the room in a phone's browser",
+      "body": "With Infinitary open in a phone's browser, a card's reply box, checks and buttons now come after its words when they would take much of the screen, as in the iPhone app. One line stays at the top while you read, and a finger that starts anywhere on the card moves it.",
+      "picture": {
+        "dark": "phone-page-card-buttons-follow-dark.webp",
+        "light": "phone-page-card-buttons-follow-light.webp",
+        "alt": "A merge card in a phone's browser, read past its title: one line with Decision, the task's key and three small buttons, and the card's words under it"
+      },
+      "noDocsSite": "No docs site page describes how a card is laid out in a phone's browser.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

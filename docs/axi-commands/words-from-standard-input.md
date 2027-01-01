@@ -2,6 +2,11 @@
 
 `infinitary-axi`'s `note`, `say`, `card reply` and `task steer` take their words from standard input when the last argument is `-`, such as `infinitary-axi note - < note.txt`.
 The launcher (`resources/axi-bin/infinitary-axi`) has curl read that input itself, and sends `--` ahead of the words, so words that begin with `-` stay words.
+This also keeps the words private on a shared computer.
+On a Mac or Linux, other accounts can list the arguments of a running program,
+so they can read words typed on the line, in the launcher's arguments and in curl's, until the app answers.
+Words on standard input are in neither.
+Every other argument stays readable that way, such as an answer to `card act` or the words of a search.
 
 - A `-` after an earlier `--` stays a word, and every other command refuses `-` as an unknown flag.
 - At a terminal, the launcher first says on stderr how to send the words and how to stop.

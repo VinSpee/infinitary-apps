@@ -118,10 +118,10 @@ describe("the task graph (task-system P2)", () => {
       await tick();
       // Each of the strip's own words carries its fact (INF-17000).
       const finishedAge =
-        /passed<\/span><span class="inf-foot-age"> · <span data-inf-said="[^"]+">6m ago<\/span><\/span>/;
+        /passed<\/span><span class="inf-foot-age">\u2003<span data-inf-said="[^"]+">6m ago<\/span><\/span>/;
       expect(body()).toContain('<a href="https://github.com/o/r/pull/55">#55</a>');
       expect(body()).toMatch(finishedAge);
-      expect(body()).toMatch(/title="Passed in 14m · started [^"]+ · read [^"]+"/);
+      expect(body()).toMatch(/title="Passed in 14m\u2003started [^"]+\u2003read [^"]+"/);
       expect(body()).not.toContain("not read yet");
       expect(cards().filter((card) => card.title === "The smoke test is fixed")).toHaveLength(1);
       // Saved round fields remain history; they add no counter cells, marks
@@ -133,7 +133,7 @@ describe("the task graph (task-system P2)", () => {
       emit();
       await tick();
       expect(body()).toMatch(finishedAge);
-      expect(body()).toMatch(/title="Passed in 14m · started [^"]+ · read [^"]+"/);
+      expect(body()).toMatch(/title="Passed in 14m\u2003started [^"]+\u2003read [^"]+"/);
       expect(body()).not.toContain('data-fact="check-rounds"');
       expect(body()).not.toContain('data-fact="look-rounds"');
       expect(body()).not.toContain('aria-label="round');

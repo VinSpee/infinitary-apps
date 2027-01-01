@@ -24,24 +24,32 @@ import {
   STANDBY_PIECE_ORDER,
   type StandbyChange,
   type StandbyOrderChannel,
-  type StandbyView,
 } from "@shared/standby";
 import Database from "better-sqlite3";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { destination, move, oldHome, sh } from "../../../tests/helpers/homeMoveHarness";
 import { recordDigest } from "../../../tests/helpers/recordDigest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { DeviceOutOfReachError } from "../connection/connection";
+import {
+  type Computer,
+  closeLater,
+  closeOpened,
+  computer,
+  copyOf,
+  type Home,
+  home,
+  ordersOf,
+  stream,
+  until,
+} from "../../../tests/helpers/standbyHarness";
 import { createKeyIdentity } from "../devices/identity";
 import { PACK_BYTES, packBytes, sha256Of } from "../homeMove/packs";
 import { listRecord } from "../homeMove/record";
-import { openDatabase } from "../storage/db";
 import { seedTask } from "../tasks/seedTask";
-import { TaskService } from "../tasks/taskService";
 import { clearManagedOriginPush, setManagedOriginPush } from "../workspace/git";
-import { readStandbyState, STANDBY_COPY, STANDBY_DIR, StandbyKeeper } from "./keeper";
+import { readStandbyState, STANDBY_DIR, StandbyKeeper } from "./keeper";
 import { StandbyPeers } from "./peers";
-import { STANDBY_TIMES_FILE, StandbyStream, type StandbyStreamHost } from "./stream";
+import { STANDBY_TIMES_FILE } from "./stream";
 import {
   askTakeOver,
   phoneOffer,
@@ -111,193 +119,12 @@ function unwatched(): void {
   watching.silent = scratchDir("infinitary-standby-unwatched-");
 }
 
-type Home = {
-  userData: string;
-  db: ReturnType<typeof openDatabase>;
-  tasks: TaskService;
-  knowledge: Database.Database;
-};
-
-const opened: { close: () => void }[] = [];
 afterEach(() => {
-  for (const each of opened.splice(0).reverse()) each.close();
+  closeOpened();
   watching.silent = null;
   watching.recursiveHere = [];
   measuring.seen = null;
 });
-
-function home(): Home {
-  const userData = scratchDir("infinitary-standby-home-");
-  const db = openDatabase(userData);
-  mkdirSync(join(userData, "knowledge"), { recursive: true });
-  const knowledge = new Database(join(userData, "knowledge", "knowledge.db"));
-  knowledge.pragma("journal_mode = WAL");
-  knowledge.exec("CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT)");
-  mkdirSync(join(userData, "crewmates", "t1"), { recursive: true });
-  writeFileSync(join(userData, "crewmates", "t1", "transcript.jsonl"), '{"line":1}\n');
-  mkdirSync(join(userData, "devices"), { recursive: true });
-  writeFileSync(join(userData, "devices", "devices.json"), "[]\n");
-  return { userData, db, tasks: new TaskService({ db }), knowledge };
-}
-
-type Computer = {
-  id: string;
-  workDir: string;
-  keeper: StandbyKeeper;
-  reach: boolean;
-  asks: string[];
-  /** The next apply is applied there, and its answer never reaches the home. */
-  loseApplyAnswer?: boolean;
-  /** Every order fails there with something other than being out of reach. */
-  failing?: boolean;
-  /** Its version is from before `standby-copy-packs`. */
-  older?: boolean;
-  /** The first order is answered only once another is on its way, which only a window of several orders sends. */
-  holdFirst?: boolean;
-  /** Each order as the computer heard it. */
-  orders: { channel: string; args: unknown }[];
-  /** Orders on their way there now, each from the moment it is heard, and the most at once. */
-  inFlight: number;
-  mostInFlight: number;
-  /** Runs as each order reaches the computer, before it is answered. */
-  onOrder?: (channel: string) => void;
-  /**
-   * While set, each order heard waits here before the computer takes it, in
-   * the order heard, as on a link that carries one order after another; one
-   * still waiting once the computer is out of reach is lost.
-   */
-  gate?: Promise<void>;
-  /** Each order's channel in the order the computer took it. */
-  landed: string[];
-};
-
-function computer(id: string, addresses?: () => string[]): Computer {
-  const workDir = scratchDir(`infinitary-standby-${id}-`);
-  return {
-    id,
-    workDir,
-    reach: true,
-    asks: [],
-    orders: [],
-    inFlight: 0,
-    mostInFlight: 0,
-    landed: [],
-    keeper: new StandbyKeeper({ workDir, log: () => {}, ...(addresses ? { addresses } : {}) }),
-  };
-}
-
-function stream(
-  at: Home,
-  computers: Computer[],
-  takeOver?: Pick<
-    StandbyStreamHost,
-    | "speaksTakeOver"
-    | "homeFacts"
-    | "nameOf"
-    | "addressesChanged"
-    | "walkSliceMs"
-    | "step"
-    | "watchApart"
-  >,
-) {
-  const listeners = new Set<(deviceId: string) => void>();
-  let views: StandbyView[] = [];
-  let gone = false;
-  const underWay = new Set<Promise<unknown>>();
-  const stagingDir = join(scratchDir("infinitary-standby-staging-"), "standby-stream");
-  const s = new StandbyStream({
-    userData: at.userData,
-    claudeDir: null,
-    stagingDir,
-    pagesDatabases: () => [
-      { path: "firstmate.db", connection: () => at.db },
-      { path: "knowledge/knowledge.db", connection: () => at.knowledge },
-    ],
-    ask: (deviceId, channel, args) => {
-      const asked = (async () => {
-        const there = computers.find((each) => each.id === deviceId);
-        if (gone || !there?.reach) throw new DeviceOutOfReachError();
-        there.asks.push(channel);
-        if (there.failing) throw new Error("the computer could not answer");
-        // As over the connection: the order and its answer cross as JSON.
-        const order = JSON.parse(JSON.stringify(args));
-        there.orders.push({ channel, args: order });
-        there.inFlight += 1;
-        there.mostInFlight = Math.max(there.mostInFlight, there.inFlight);
-        let answer: unknown;
-        try {
-          there.onOrder?.(channel);
-          const gate = there.gate;
-          if (gate) {
-            await gate;
-            if (!there.reach) throw new DeviceOutOfReachError();
-          }
-          if (
-            there.holdFirst &&
-            channel !== STANDBY_HELLO_ORDER &&
-            channel !== STANDBY_LACKS_ORDER
-          ) {
-            there.holdFirst = false;
-            // Never `inFlight`: the copy writes a pack in one turn, so another order can come and go between two looks.
-            while (there.mostInFlight < 2) await new Promise((resolve) => setTimeout(resolve, 5));
-          }
-          there.landed.push(channel);
-          answer = await there.keeper.answer(channel as StandbyOrderChannel, order);
-        } finally {
-          there.inFlight -= 1;
-        }
-        if (channel === STANDBY_APPLY_ORDER && there.loseApplyAnswer) {
-          there.loseApplyAnswer = false;
-          throw new Error("the answer was lost on the way back");
-        }
-        return JSON.parse(JSON.stringify(answer));
-      })();
-      underWay.add(asked);
-      const landed = () => underWay.delete(asked);
-      asked.then(landed, landed);
-      return asked;
-    },
-    inReach: (deviceId) => computers.find((each) => each.id === deviceId)?.reach ?? false,
-    speaksCopy: (deviceId) => computers.find((each) => each.id === deviceId)?.reach ?? false,
-    speaksPacks: (deviceId) => !computers.find((each) => each.id === deviceId)?.older,
-    onReach: (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
-    emit: (next) => {
-      views = next;
-    },
-    log: (line) => process.env.STANDBY_DEBUG && console.log(line),
-    // The record's thread of watches loads its own `node:fs`, which `unwatched` never reaches, so it runs only where a test asks for it.
-    watchApart: false,
-    ...takeOver,
-  });
-  opened.push({ close: () => s.dispose() });
-  return {
-    s,
-    stagingDir,
-    state: (deviceId: string) => {
-      if (process.env.STANDBY_DEBUG) console.log(JSON.stringify(views));
-      return views.find((view) => view.deviceId === deviceId);
-    },
-    reach: (there: Computer, reach: boolean) => {
-      there.reach = reach;
-      for (const listener of listeners) listener(there.id);
-    },
-    /** The home stops as one that dies does: nothing more reaches a copy once each order under way has landed. */
-    stop: async () => {
-      gone = true;
-      s.dispose();
-      await Promise.allSettled([...underWay]);
-    },
-  };
-}
-
-/** With no window of its own, it lasts the test's budget on the load clock. */
-const until = (check: () => boolean, what: string): Promise<void> =>
-  vi.waitFor(() => expect(check(), `timed out waiting for ${what}`).toBe(true), { interval: 10 });
-
-const copyOf = (there: Computer) => join(there.workDir, STANDBY_DIR, STANDBY_COPY);
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -693,13 +520,6 @@ function crewFolders(at: Home, tasks: number): number {
     files += 3;
   }
   return files;
-}
-
-/** Each order of `channel` the computer heard, as it was asked. */
-function ordersOf(there: Computer, channel: string): Record<string, unknown>[] {
-  return there.orders
-    .filter((order) => order.channel === channel)
-    .map((order) => (order.args as Record<string, unknown>[])[0] as Record<string, unknown>);
 }
 
 /**
@@ -1238,7 +1058,7 @@ describe("taking over from a copy", () => {
       started: (_addresses, homeNumber) => started.push(homeNumber),
       log: () => {},
     });
-    opened.push({ close: () => here.dispose() });
+    closeLater({ close: () => here.dispose() });
 
     // The ask is there before the watch starts, which reads it at once.
     const asked = "1d7c3a8e-2f4b-4c6d-8e9f-0a1b2c3d4e5f";
@@ -1332,7 +1152,7 @@ describe("taking over from a copy", () => {
       started: () => {},
       log: () => {},
     });
-    opened.push({ close: () => here.dispose() });
+    closeLater({ close: () => here.dispose() });
     writeTakeOverAsk(one.workDir, { version: 1, id: randomUUID(), at: Date.now() });
     here.start();
     await until(
@@ -1394,7 +1214,7 @@ describe("taking over from a copy", () => {
       log: () => {},
       lookMs: 20,
     });
-    opened.push({ close: () => here.dispose() });
+    closeLater({ close: () => here.dispose() });
     here.start();
     const offer = () =>
       phoneOffer({
@@ -1490,7 +1310,7 @@ describe("taking over from a copy", () => {
       homeNumber: () => twoHeard,
       log: () => {},
     });
-    opened.push({ close: () => twoPeers.stop() });
+    closeLater({ close: () => twoPeers.stop() });
     const filesDir = scratchDir("infinitary-standby-take-over-");
     const here = new TakeOverHere({
       workDir: one.workDir,
@@ -1510,7 +1330,7 @@ describe("taking over from a copy", () => {
       },
       log: () => {},
     });
-    opened.push({ close: () => here.dispose() });
+    closeLater({ close: () => here.dispose() });
 
     // The other copy heard home number 2: another computer took over already.
     // The ask is there before the watch starts, which reads it at once: a
@@ -1570,7 +1390,7 @@ describe("taking over from a copy", () => {
         started: (addresses, homeNumber) => started.push({ addresses, homeNumber }),
         log: () => {},
       });
-      opened.push({ close: () => here.dispose() });
+      closeLater({ close: () => here.dispose() });
       return here;
     };
     // The work stopped while it answered running, its laid-out files left behind.

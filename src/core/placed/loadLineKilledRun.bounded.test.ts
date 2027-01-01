@@ -3,6 +3,7 @@ import { dirname, join } from "node:path";
 import type { LoadDemand } from "@shared/load";
 import type { ResourceObservation } from "@shared/resources";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { closeLoadLines } from "../../../tests/helpers/closeLoadLines";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { LoadLine } from "./loadLine";
 import { type ProcessReading, processesFromPs } from "./processResources";
@@ -47,8 +48,8 @@ beforeEach(() => {
   // The line's own two-second pass would end groups at moments the sequence does not choose.
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
 });
-afterEach(() => {
-  for (const line of lines.splice(0)) line.dispose();
+afterEach(async () => {
+  await closeLoadLines(lines);
   vi.useRealTimers();
 });
 
@@ -196,7 +197,7 @@ describe("a started run the app's end killed", () => {
     expect(all).toHaveLength(7 ** 4);
     for (const events of all) {
       await play(events);
-      for (const line of lines.splice(0)) line.dispose();
+      await closeLoadLines(lines);
     }
   }, 60_000);
 

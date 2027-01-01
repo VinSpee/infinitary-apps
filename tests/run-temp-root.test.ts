@@ -21,7 +21,7 @@ import { CHROMIUM_TEMP } from "./helpers/browserChromiumTemp";
 import { withoutLoadLine } from "./helpers/noLoadLine";
 import { reachMark } from "./helpers/reachMark";
 import { SCRATCH_FOLDERS_FILE } from "./helpers/runScratchFolders";
-import { leakReport } from "./helpers/runTempRoot";
+import { leakReport, ownerAlive } from "./helpers/runTempRoot";
 import { scratchDir } from "./helpers/scratchDirs";
 
 /**
@@ -46,6 +46,13 @@ const nodeRefused = (rule: string): Program => [
 
 /** A run whose reading of its root's holders fails. */
 const NODE_WITHOUT_LSOF = nodeRefused('process-exec (literal "/usr/sbin/lsof")');
+
+/** A run whose stop of a leftover program fails (fixtures/temp-leak/stopFaults.ts). */
+const NODE_WITH_STOP_FAULTS: Program = [
+  process.execPath,
+  "--require",
+  join(__dirname, "fixtures", "temp-leak", "stopFaults.ts"),
+];
 
 function fixtureCommand(
   sharedTmp: string,
@@ -91,24 +98,58 @@ function runFixture(...fixture: Parameters<typeof fixtureCommand>) {
   return { status: result.status, output: `${result.stdout}\n${result.stderr}` };
 }
 
-type FixtureRun = ReturnType<typeof runFixture>;
-
 const UNREAD_HOLDERS = "Could not check programs holding ";
+/** A run's word for a program it could not see end because ps failed, which may have ended. */
+const UNREAD_STOP = /^survived \(could not check: .+\)$/;
 
 /**
- * The run that read which programs held `run`'s root: `run` itself, or a
- * later plain run whose sweep did. A run whose reading fails passes and
- * keeps its root, and the next run's sweep ends and names what it held
- * (tests/helpers/runTempRoot.ts); a busy Mac fails one such reading now and
- * then. Three sweeps at most, so a reading that always fails still fails the case.
+ * Expects `first`, or the plain runs after it, to end every program of `pids`
+ * that holds a root in `shared`, and answers what those runs printed.
+ *
+ * A busy Mac fails a run's reading now and then, and the run keeps its root
+ * for the next run's sweep (tests/helpers/runTempRoot.ts). A failed listing
+ * passes that run. A failed reading at the stop fails it, naming the program
+ * and the cause: the next run ends the program if it still runs, and names
+ * nothing if it had ended. So each run that names a program has to fail and
+ * say `outcome` or that cause, never a plain `survived`; the last run has to
+ * have read everything; and no program may still run. Three sweeps at most,
+ * so a reading that always fails still fails the case.
  */
-function heldRead(shared: string, run: FixtureRun): FixtureRun & { kind?: string } {
-  let read = run;
-  for (let sweeps = 0; read.output.includes(UNREAD_HOLDERS) && sweeps < 3; sweeps++) {
-    expect(read.status, read.output).toBe(0);
-    read = runFixture(shared);
+async function expectEnded(
+  shared: string,
+  first: ReturnType<typeof runFixture>,
+  pids: number[],
+  { kind = "unit", outcome = "ended" } = {},
+): Promise<string> {
+  const named = new Set<number>();
+  const printed: string[] = [];
+  let run = first;
+  let unread = true;
+  for (let sweeps = 0; unread && sweeps <= 3; sweeps++) {
+    if (sweeps > 0) run = runFixture(shared);
+    printed.push(run.output);
+    const said = pids.flatMap((pid) => {
+      const words = new RegExp(`^  \\S.* \\(pid ${pid}\\): (.*)$`, "m").exec(run.output)?.[1];
+      return words === undefined ? [] : [{ pid, words }];
+    });
+    expect(run.status, run.output).toBe(said.length > 0 ? 1 : 0);
+    if (said.length > 0 && named.size === 0)
+      expect(run.output).toContain(
+        `The ${sweeps > 0 ? "unit" : kind} run left ${pids.length} program(s) behind.`,
+      );
+    for (const { pid, words } of said) {
+      if (!UNREAD_STOP.test(words)) expect(words, run.output).toBe(outcome);
+      named.add(pid);
+    }
+    unread =
+      run.output.includes(UNREAD_HOLDERS) || said.some(({ words }) => UNREAD_STOP.test(words));
   }
-  return read === run ? run : { ...read, kind: "unit" };
+  const output = printed.join("\n");
+  expect(unread, output).toBe(false);
+  expect([...named].sort(), output).toEqual([...pids].sort());
+  // Polled, since this process collects an ended child of its own only once it waits.
+  for (const pid of pids) await expect.poll(() => ownerAlive(pid), { message: output }).toBe(false);
+  return output;
 }
 
 /** `runFixture` without waiting, for what happens beside a run. */
@@ -269,27 +310,17 @@ describe("the run's private temp root", () => {
   // including detached children holding paths scratch cleanup already removed.
   it.each(["file", "cwd", "kill", "socket", "multiple"])(
     "ends a %s leftover, fails by pid and name, and removes the run root",
-    (mode) => {
+    async (mode) => {
       const shared = scratchDir("infinitary-program-run-");
       const pidFile = join(shared, "leftover.pid");
       try {
-        const run = heldRead(
-          shared,
-          runFixture(shared, {
-            INFINITARY_FIXTURE_PROGRAM: mode,
-            INFINITARY_FIXTURE_PID: pidFile,
-          }),
-        );
+        const run = runFixture(shared, {
+          INFINITARY_FIXTURE_PROGRAM: mode,
+          INFINITARY_FIXTURE_PID: pidFile,
+        });
         const pids = fixturePids(pidFile);
         expect(pids).toHaveLength(mode === "multiple" ? 2 : 1);
-        expect(run.status, run.output).toBe(1);
-        expect(run.output).toContain(`The unit run left ${pids.length} program(s) behind.`);
-        for (const pid of pids) {
-          expect(run.output).toMatch(
-            new RegExp(`  \\S.* \\(pid ${pid}\\): ${mode === "kill" ? "killed" : "ended"}`),
-          );
-          expect(() => process.kill(pid, 0)).toThrow();
-        }
+        await expectEnded(shared, run, pids, { outcome: mode === "kill" ? "killed" : "ended" });
         expect(readdirSync(shared)).toEqual(["leftover.pid"]);
       } finally {
         // A broken cleanup must not make this regression leave a real daemon.
@@ -301,34 +332,24 @@ describe("the run's private temp root", () => {
 
   it.each(["clean", "multiple"])(
     "applies end-and-fail to a %s Playwright run too",
-    (mode) => {
+    async (mode) => {
       const shared = scratchDir("infinitary-journey-run-");
       const pidFile = join(shared, "journey.pid");
       try {
-        const run = heldRead(
+        const run = runFixture(
           shared,
-          runFixture(
-            shared,
-            {
-              INFINITARY_FIXTURE_PROGRAM: mode === "clean" ? "" : mode,
-              INFINITARY_FIXTURE_PID: pidFile,
-              INFINITARY_FIXTURE_OUTPUT: join(shared, "output"),
-              INFINITARY_E2E_MIC_PREFLIGHT: "0",
-            },
-            join(__dirname, "fixtures", "temp-leak", "playwright.config.ts"),
-            "playwright",
-          ),
+          {
+            INFINITARY_FIXTURE_PROGRAM: mode === "clean" ? "" : mode,
+            INFINITARY_FIXTURE_PID: pidFile,
+            INFINITARY_FIXTURE_OUTPUT: join(shared, "output"),
+            INFINITARY_E2E_MIC_PREFLIGHT: "0",
+          },
+          join(__dirname, "fixtures", "temp-leak", "playwright.config.ts"),
+          "playwright",
         );
-        expect(run.status, run.output).toBe(mode === "clean" ? 0 : 1);
-        if (mode === "multiple") {
-          const pids = fixturePids(pidFile);
-          expect(pids).toHaveLength(2);
-          expect(run.output).toContain(`The ${run.kind ?? "e2e"} run left 2 program(s) behind.`);
-          for (const pid of pids) {
-            expect(run.output).toContain(`(pid ${pid}): ended`);
-            expect(() => process.kill(pid, 0)).toThrow();
-          }
-        }
+        const pids = fixturePids(pidFile);
+        expect(pids).toHaveLength(mode === "clean" ? 0 : 2);
+        await expectEnded(shared, run, pids, { kind: "e2e" });
         expect(existsSync(join(shared, "infinitary-runs"))).toBe(false);
       } finally {
         stopFixturePids(pidFile);
@@ -339,31 +360,21 @@ describe("the run's private temp root", () => {
 
   it.each(["clean", "multiple"])(
     "closes Vitest's own Chromium without hiding a %s daemon case",
-    (mode) => {
+    async (mode) => {
       const shared = scratchDir("infinitary-browser-run-");
       const pidFile = join(shared, "unowned.pid");
       try {
-        const run = heldRead(
+        const run = runFixture(
           shared,
-          runFixture(
-            shared,
-            {
-              INFINITARY_FIXTURE_PROGRAM: mode === "clean" ? "" : mode,
-              INFINITARY_FIXTURE_PID: pidFile,
-            },
-            browserConfig,
-          ),
+          {
+            INFINITARY_FIXTURE_PROGRAM: mode === "clean" ? "" : mode,
+            INFINITARY_FIXTURE_PID: pidFile,
+          },
+          browserConfig,
         );
-        expect(run.status, run.output).toBe(mode === "clean" ? 0 : 1);
-        if (mode === "multiple") {
-          const pids = fixturePids(pidFile);
-          expect(pids).toHaveLength(2);
-          expect(run.output).toContain("The unit run left 2 program(s) behind.");
-          for (const pid of pids) {
-            expect(run.output).toContain(`(pid ${pid}): ended`);
-            expect(() => process.kill(pid, 0)).toThrow();
-          }
-        }
+        const pids = fixturePids(pidFile);
+        expect(pids).toHaveLength(mode === "clean" ? 0 : 2);
+        await expectEnded(shared, run, pids);
         expect(existsSync(join(shared, "infinitary-runs"))).toBe(false);
       } finally {
         stopFixturePids(pidFile);
@@ -460,10 +471,8 @@ describe("the run's private temp root", () => {
     const ended = once(leftover, "exit");
     const runningEnded = once(running, "exit");
     try {
-      const run = heldRead(shared, runFixture(shared));
-      expect(run.status, run.output).toBe(1);
-      expect(run.output).toContain(`(pid ${leftover.pid}): ended`);
-      expect(run.output).not.toContain(`(pid ${running.pid})`);
+      const output = await expectEnded(shared, runFixture(shared), [Number(leftover.pid)]);
+      expect(output).not.toContain(`(pid ${running.pid})`);
       expect(process.kill(Number(running.pid), 0)).toBe(true);
       expect(existsSync(abandoned)).toBe(false);
       expect(existsSync(live)).toBe(true);
@@ -486,16 +495,23 @@ describe("the run's private temp root", () => {
         { pid: 14851, name: "sleep", outcome: "ended" },
         { pid: 14852, name: "node", outcome: "killed" },
         { pid: 14853, name: "node", outcome: "survived" },
+        {
+          pid: 14854,
+          name: "node",
+          outcome: "survived",
+          unread: "ps timed out at its 5000 ms limit",
+        },
       ],
       unreadable: [],
     });
 
     expect(report).toBe(
       [
-        "The unit run left 3 program(s) behind. Stop and await each child before its test finishes:",
+        "The unit run left 4 program(s) behind. Stop and await each child before its test finishes:",
         "  sleep (pid 14851): ended",
         "  node (pid 14852): killed",
         "  node (pid 14853): survived",
+        "  node (pid 14854): survived (could not check: ps timed out at its 5000 ms limit)",
       ].join("\n"),
     );
     expect(leakReport("unit", { entries: [], programs: [gone], unreadable: [] })).toBe("");
@@ -531,7 +547,7 @@ describe("the run's private temp root", () => {
   // misses: its folder has to outlast the run, and the next run has to find it.
   it.runIf(process.platform === "darwin")(
     "passes a run that could not read its root's holders, keeping the root until the next run ends them",
-    () => {
+    async () => {
       const shared = scratchDir("infinitary-unread-holders-");
       const pidFile = join(shared, "unread.pid");
       try {
@@ -551,11 +567,75 @@ describe("the run's private temp root", () => {
         );
         expect(process.kill(Number(pid), 0)).toBe(true);
 
-        const next = runFixture(shared);
-
-        expect(next.status, next.output).toBe(1);
-        expect(next.output).toContain(`(pid ${pid}): ended`);
+        await expectEnded(shared, runFixture(shared), [Number(pid)]);
         expect(readdirSync(shared)).toEqual(["unread.pid"]);
+      } finally {
+        stopFixturePids(pidFile);
+      }
+    },
+    120_000,
+  );
+
+  // INF-25162: a run said only "survived" when ps was late at its stop, so a case could not
+  // tell a program that outlived the stop from one nobody could look at.
+  it.runIf(process.platform === "darwin").each([
+    { when: "just before the stop", late: "2", running: true },
+    { when: "from the stop on", late: "3,4,5,6", running: false },
+  ])(
+    "says ps failed for a leftover whose ps is late $when, and the next run settles it",
+    async ({ late, running }) => {
+      const shared = scratchDir("infinitary-late-ps-");
+      const pidFile = join(shared, "late.pid");
+      try {
+        const run = runFixture(
+          shared,
+          {
+            INFINITARY_FIXTURE_PROGRAM: "cwd",
+            INFINITARY_FIXTURE_PID: pidFile,
+            INFINITARY_FIXTURE_LATE_PS: late,
+          },
+          config,
+          "vitest",
+          NODE_WITH_STOP_FAULTS,
+        );
+        const [pid = 0] = fixturePids(pidFile);
+
+        expect(run.output).toContain(
+          `(pid ${pid}): survived (could not check: ps timed out at its 5000 ms limit)`,
+        );
+        expect(ownerAlive(pid)).toBe(running);
+        await expectEnded(shared, run, [pid]);
+        expect(readdirSync(shared)).toEqual(["late.pid"]);
+      } finally {
+        stopFixturePids(pidFile);
+      }
+    },
+    120_000,
+  );
+
+  it.runIf(process.platform === "darwin")(
+    "says only that a leftover survived when it is seen running after its stop, which no case accepts",
+    async () => {
+      const shared = scratchDir("infinitary-refused-stop-");
+      const pidFile = join(shared, "refused.pid");
+      try {
+        const run = runFixture(
+          shared,
+          {
+            INFINITARY_FIXTURE_PROGRAM: "cwd",
+            INFINITARY_FIXTURE_PID: pidFile,
+            INFINITARY_FIXTURE_STOP_REFUSED: "1",
+          },
+          config,
+          "vitest",
+          NODE_WITH_STOP_FAULTS,
+        );
+        const [pid = 0] = fixturePids(pidFile);
+
+        expect(run.status, run.output).toBe(1);
+        expect(run.output).toMatch(new RegExp(`\\(pid ${pid}\\): survived$`, "m"));
+        expect(ownerAlive(pid)).toBe(true);
+        await expect(expectEnded(shared, run, [pid])).rejects.toThrow("to be 'ended'");
       } finally {
         stopFixturePids(pidFile);
       }

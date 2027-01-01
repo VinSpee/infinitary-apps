@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "unread-holders-second-run",
+      "reason": "Internal: the project's own test of a run that could not list the programs holding its temporary folder goes on to the next run when a busy Mac stops the second run's program listing too. The app is unchanged."
+    }
+  ]
+}

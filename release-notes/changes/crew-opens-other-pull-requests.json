@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "crew-opens-other-pull-requests",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Ask your crew to open another pull request and they can",
+      "body": "A crewmate you ask to open a pull request from another branch, such as a temporary draft that proves a CI change, no longer gets refused and told to publish its own work instead. It opens, closes and cleans up that pull request like any other change it makes to the project. This works on GitHub, GitLab and Bitbucket.",
+      "noPicture": "Nothing on screen changes; a crewmate's request goes through instead of being refused.",
+      "noDocsSite": "No page said a crewmate could not open another pull request.",
+      "provenance": { "origin": "change" }
+    },
+    {
+      "id": "careful-merge-by-number-waits",
+      "kind": "fix",
+      "area": "cards",
+      "title": "Careful merges of other pull requests wait for proof or your click",
+      "body": "In a project that merges without asking, a Careful task could merge a pull request it named by number before anyone had accepted proof that it works. Its merge card now waits for your click until that proof is accepted or you say to go ahead without it.",
+      "noPicture": "The merge card looks the same; it now stays up with its Merge button.",
+      "noDocsSite": "The Projects page says work that passes the checks may merge without asking, which stays true; this narrow case shows on its own merge card.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

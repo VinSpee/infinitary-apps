@@ -54,7 +54,29 @@ class CrewSummaryPlaceTest : PhoneScreenFixture() {
     @Test fun aTaskAsAnotherUserOutOfReach() {
         summary(row("backlog on a computer out of reach", "place" to AS_BUILDER), "crew-summary-project")
         assertEquals("als Builder", words("crew-summary-project"))
-        assertEquals("Außer Reichweite: Läuft als Builder", words("crew-summary-status").substringAfter(" · "))
+        assertEquals("Außer Reichweite: Läuft als Builder", words("crew-summary-status").substringAfter("\u2003"))
+    }
+
+    /**
+     * The approved plan for the cloud sandbox providers' groups (INF-24136): the Project row names the provider, never
+     * translated, and says stopped while the sandbox is; a provider this app does not know says nothing.
+     */
+    @Test fun aTaskInACloudSandbox() {
+        summary(inSandbox("e2b"), "crew-summary-project")
+        assertEquals("in einer Sandbox bei E2B", words("crew-summary-project"))
+        picture("crew-summary-in-a-sandbox")
+    }
+
+    @Test fun aTaskWhoseCloudSandboxIsStopped() {
+        summary(inSandbox("boat", "stopped" to JsonPrimitive(true)), "crew-summary-project")
+        assertEquals("in einer Sandbox bei boat.dev, gestoppt", words("crew-summary-project"))
+        picture("crew-summary-in-a-stopped-sandbox")
+    }
+
+    @Test fun aTaskAtAProviderThisAppDoesNotKnow() {
+        summary(inSandbox("a-later-provider"), "crew-summary-status")
+        assertEquals(false, showing("crew-summary-project"))
+        picture("crew-summary-at-an-unknown-provider")
     }
 
     @Test fun aProgramsRunningPart() {
@@ -64,6 +86,9 @@ class CrewSummaryPlaceTest : PhoneScreenFixture() {
         val beside = compose.onAllNodes(hasText("Mac mini", substring = true) and hasAnyAncestor(hasTestTag("crew-preview")), useUnmergedTree = true)
         assertEquals(listOf("auf Mac mini"), beside.fetchSemanticsNodes().map { words(it.config.getOrNull(SemanticsProperties.Text)!!) })
     }
+
+    private fun inSandbox(provider: String, vararg state: Pair<String, JsonElement>) =
+        JsonObject(row("waiting for its checks") - "place" + ("sandbox" to JsonObject(mapOf("provider" to JsonPrimitive(provider)) + state)))
 
     private fun row(name: String, vararg changes: Pair<String, JsonElement>) =
         JsonObject(recorded.single { it["name"].text == name }["row"]!!.jsonObject + changes)

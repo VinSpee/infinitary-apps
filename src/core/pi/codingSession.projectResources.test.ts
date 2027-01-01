@@ -28,17 +28,23 @@ import { createPiSessionFactory } from "./session";
  * Pi's own loader would look, never does.
  */
 
-/** The folder whose listing never answers, given up at a limit short enough to wait for. */
+/**
+ * The folder whose listing never answers, given up at a limit short enough to wait for.
+ * That limit is the held listing's alone, so a slow disk never has a real read given up.
+ */
 const reads = vi.hoisted(() => ({ held: undefined as string | undefined }));
 vi.mock("../workspace/heldReads", async (importOriginal) => {
   const real = await importOriginal<typeof import("../workspace/heldReads")>();
+  const never = new Promise<never>(() => {});
   return {
     ...real,
-    FOLDER_READ_LIMIT_MS: 1_000,
     sharedRead: <T>(key: string, read: () => Promise<T>) =>
-      reads.held && key.includes(reads.held)
-        ? new Promise<T>(() => {})
-        : real.sharedRead(key, read),
+      reads.held && key.includes(reads.held) ? never : real.sharedRead(key, read),
+    ReadLimit: class extends real.ReadLimit {
+      override within<T>(read: Promise<T>) {
+        return read === never ? new real.ReadLimit(1_000).within(read) : read;
+      }
+    },
   };
 });
 

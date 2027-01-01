@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "github-stand-in-owners-split",
+      "reason": "Internal: the GitHub stand-in the tests run against moves its sign-ins, workflow runs and checks, issues and git repository from one file into files of their own; it answers as before, every test is kept and nothing a person sees changes."
+    }
+  ]
+}

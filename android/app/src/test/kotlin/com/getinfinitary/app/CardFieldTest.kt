@@ -54,6 +54,7 @@ import com.getinfinitary.kit.PhoneJson
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneSession
+import com.getinfinitary.kit.PhoneSwipeDecideMotion
 import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.get
@@ -194,6 +195,7 @@ class CardFieldTest {
 
         val before = computer.invokes.size
         compose.onNodeWithTag("card-action-hold").performClick()
+        compose.mainClock.advanceTimeBy(PhoneSwipeDecideMotion.UNDO_HOLD_MS + 100)
         until { lastValue(computer, PhoneCardRequest.`act`, before) != null }
         val press = computer.invokes.drop(before).last { it["channel"].text == PhoneCardRequest.`act`.raw }
         assertEquals(listOf(card.id, "hold", "chrome"), press["args"].list.take(3).map { it.text })
@@ -253,6 +255,7 @@ class CardFieldTest {
         compose.onNodeWithTag("card-reply").performTextInput(typed)
         val before = computer.invokes.size
         compose.onNodeWithTag("card-action-hold").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(PhoneSwipeDecideMotion.UNDO_HOLD_MS + 100)
         until { lastValue(computer, PhoneCardRequest.`act`, before) != null }
         val written = PhoneJson.obj(
             "name" to JsonPrimitive("anything_else"), "values" to JsonArray(emptyList()),
@@ -273,11 +276,13 @@ class CardFieldTest {
         compose.onRoot().captureRoboImage(File(pictures, "card-reply-typing.png").path)
         val before = computer.invokes.size
         compose.onNodeWithTag("card-action-hold").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(PhoneSwipeDecideMotion.UNDO_HOLD_MS + 100)
         compose.waitForIdle()
         assertNull(lastValue(computer, PhoneCardRequest.`act`, before))
         compose.onNodeWithTag("card-reply").assertIsNotFocused()
         softwareKeyboard(up = false)
         compose.onNodeWithTag("card-action-hold").performScrollTo().performClick()
+        compose.mainClock.advanceTimeBy(PhoneSwipeDecideMotion.UNDO_HOLD_MS + 100)
         until { lastValue(computer, PhoneCardRequest.`act`, before) != null }
     }
 

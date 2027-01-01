@@ -60,6 +60,7 @@ import { clickedShownRevision } from "../tasks/taskDeliveries";
 import type { TaskService } from "../tasks/taskService";
 import { readAgain } from "../workspace/copyReadings";
 import { releaseClosedStoryPull } from "./closedStoryPull";
+import { publishPriorContext } from "./priorStory";
 import type { PublicationOpening } from "./publicationOpening";
 import { nativeAssets, receiptMatches, StoryAttachments } from "./storyAttachments";
 import { completionWayOut, pushFirst, STORY_SHRINK, storyMergeCard } from "./storyCard";
@@ -67,7 +68,7 @@ import { hostWords } from "./storyHostWords";
 import { offerStory, type StoryOffer } from "./storyOffer";
 import { renameFor, StoryReconciliation } from "./storyReconcile";
 import { checkRetained, hash } from "./storyRetainedMedia";
-import { keptRevisions, sameStoryWords, shownRevision } from "./storyRevisions";
+import { confirmedStory, keptRevisions, sameStoryWords, shownRevision } from "./storyRevisions";
 import { filledSections, type RankedCardSection, unansweredAsk } from "./storySections";
 import { batchSquash, observedSquashSource, publishedSquash, squashReading } from "./storySquash";
 import { StoryValidation, withKeptEvidence } from "./storyValidation";
@@ -528,6 +529,8 @@ export class ChangePresentations {
         at,
         which,
         recovery,
+        undefined,
+        !ledger.published ? opening?.prior : undefined,
       );
       // A reconciled write is this revision's; words around it still need their own change.
       if (reconciled && ledger.publication.revision === revision && !around) return reconciled;
@@ -571,6 +574,7 @@ export class ChangePresentations {
         which,
         recovery,
         existing,
+        !ledger.published ? opening?.prior : undefined,
       );
       if (reconciled && ledger.publication.revision === revision && !around) return reconciled;
       ledger = this.ledgerAt(taskId, branch, at);
@@ -601,11 +605,16 @@ export class ChangePresentations {
     await this.validateCurrent(story, forge, branch, remoteOnly);
     if (story.liveValidation?.verdict || this.proof.repairGate(taskId, story.head))
       this.proof.currentValidation(taskId, story);
+    const { prior, regionTaskId, previousRegion, written, priorStoryAlone } = publishPriorContext(
+      taskId,
+      ledger,
+      opening?.prior,
+      existing?.number,
+      recovery?.replaceRegion,
+    );
     // A person's rename stops the story before any file is sent, not only before the write.
-    renameFor(story, ledger, existing, forge, title);
-    const previousRegion =
-      recovery?.replaceRegion ?? ledger.reconciled?.region ?? ledger.published?.region;
-    if (opening?.record && !ledger.pipelineRecord) {
+    renameFor(story, ledger, existing, forge, title, prior);
+    if ((opening?.record || prior?.pipelineRecord) && !ledger.pipelineRecord) {
       this.options.tasks.delivery.updateChangePresentation(
         taskId,
         (kept) => ({ ...this.required(kept), pipelineRecord: true }),
@@ -614,8 +623,6 @@ export class ChangePresentations {
       );
       ledger = this.ledgerAt(taskId, branch, at);
     }
-    // The app's own texts that may stand in the description now.
-    const written = [ledger.publication?.region, ledger.published?.region];
     // INF-1793, INF-7476: on github.com a Careful version's record ends the app's own region,
     // only where the project's checks read it or a crewmate asked for it.
     const attests = opening?.attests?.(story.head) ?? false;
@@ -639,8 +646,8 @@ export class ChangePresentations {
     };
     // A reviewed story alone is found as shown; a reviewed whole description keeps every word.
     const reviewed = recovery?.replaceRegion
-      ? storyAlone(recovery.replaceRegion, taskId, written)
-      : ledger.reconciled?.story === true;
+      ? storyAlone(recovery.replaceRegion, regionTaskId, written)
+      : priorStoryAlone;
     const findable = reviewed ? [...written, previousRegion] : written;
     const bodyFor = (region: string, current: ForgeChange | null): string => {
       if (around && !current)
@@ -649,7 +656,13 @@ export class ChangePresentations {
         );
       const replaced =
         current && previousRegion !== undefined
-          ? replacePresentationRegion(current.body ?? "", previousRegion, region, taskId, findable)
+          ? replacePresentationRegion(
+              current.body ?? "",
+              previousRegion,
+              region,
+              regionTaskId,
+              findable,
+            )
           : [current?.body?.trim(), story.projectText, region].filter(Boolean).join("\n\n");
       const changed = around
         ? replaceAroundPresentation(
@@ -709,7 +722,7 @@ export class ChangePresentations {
       throw new Error("The pushed code does not match this story.");
     // A person may have added words during upload. Recheck before any description write.
     const body = bodyFor(region, fresh);
-    const rename = renameFor(story, ledger, fresh, forge, title);
+    const rename = renameFor(story, ledger, fresh, forge, title, prior);
     if (
       fresh &&
       body === fresh.body &&
@@ -943,19 +956,29 @@ export class ChangePresentations {
 
   /**
    * Takes back a branch confirmation its batch did not take, such as one whose write at the
-   * project's batches was dropped unrun (`BatchTurnDropped`): the completion goes back to
-   * `before`, so the merge card reads the story as not confirmed and opening it again
-   * confirms it and sends it to the batch again.
+   * project's batches was dropped unrun (`BatchTurnDropped`): the completion goes back to the
+   * one `before` the confirmation, with the story it names, which the confirmation let go. So
+   * the merge card reads the newest story as not confirmed, opening it again confirms it and
+   * sends it to the batch again, and until then the earlier one still counts for the batch.
    */
   async unconfirmBranch(
     taskId: string,
     branch: string,
-    before: ChangePresentationRecord["completion"],
+    before: ChangePresentationRecord | undefined,
   ): Promise<void> {
     await this.serial(taskId, () =>
       this.save(taskId, branch, (kept) => {
         const { completion: _confirmed, ...rest } = this.required(kept);
-        return before ? { ...rest, completion: before } : rest;
+        if (!before?.completion) return rest;
+        const story = confirmedStory(before);
+        const lost = story && !rest.revisions.some((saved) => saved.revision === story.revision);
+        return {
+          ...rest,
+          ...(lost
+            ? { revisions: [...rest.revisions, story].sort((a, b) => a.revision - b.revision) }
+            : {}),
+          completion: before.completion,
+        };
       }),
     );
   }
@@ -1000,15 +1023,45 @@ export class ChangePresentations {
 
   /**
    * The change as `confirmBranch` last confirmed it on `branch`, with the words its batch's
-   * commit takes. Undefined while its newest story is not confirmed there, or went to a pull
-   * request of its own.
+   * commit takes: a newer story saved for the same version takes nothing from it until it is
+   * confirmed. Undefined while none is confirmed there, once a newer story describes another
+   * version (`setAsideOnBranch`), or where its story went to a pull request of its own.
    */
   confirmedOnBranch(taskId: string, branch: string) {
+    const last = this.lastConfirmed(taskId, branch);
+    return last && last.newest.head === last.change.head ? last.change : undefined;
+  }
+
+  /**
+   * The change as last confirmed on `branch` where a newer story describes another version and is
+   * not confirmed yet, so the confirmed one no longer counts, and `newer`, that story.
+   */
+  setAsideOnBranch(taskId: string, branch: string) {
+    const last = this.lastConfirmed(taskId, branch);
+    return last && last.newest.head !== last.change.head
+      ? { change: last.change, newer: last.newest }
+      : undefined;
+  }
+
+  private lastConfirmed(taskId: string, branch: string) {
     const record = this.options.tasks.delivery.changePresentation(taskId, branch);
-    const head = record?.completion?.head;
-    if (!record || !head || record.published || record.publication) return undefined;
-    if (readyPresentation(record)?.head !== head) return undefined;
-    return { taskId, branch, head, ...this.batchCommit(taskId, branch, head) };
+    const story = record && confirmedStory(record);
+    const newest = record?.revisions.at(-1);
+    if (!story || !newest) return undefined;
+    return { newest, change: { taskId, branch, head: story.head, ...batchSquash(story) } };
+  }
+
+  /** The story a batch reads of the change at `head`: the one confirmed or published there. */
+  private batchStory(
+    taskId: string,
+    branch: string,
+    head: string,
+    number?: number,
+  ): ChangePresentation {
+    const confirmed = confirmedStory(this.ledger(taskId, branch, number));
+    return confirmed?.head === head
+      ? confirmed
+      : this.publishedStory(taskId, branch, head, undefined, number);
   }
 
   /**
@@ -1017,7 +1070,7 @@ export class ChangePresentations {
    */
   batchSubject(taskId: string, branch: string, head: string): string | undefined {
     try {
-      const { title, squashSubject } = this.batchCommit(taskId, branch, head);
+      const { title, squashSubject } = batchSquash(this.batchStory(taskId, branch, head));
       return squashSubject ?? title;
     } catch {
       return undefined;
@@ -1041,7 +1094,7 @@ export class ChangePresentations {
     const under = this.forBatch.get(taskId);
     const read = async () => {
       const story = await this.atWidenedAudience(
-        this.publishedStory(taskId, branch, head, undefined, number),
+        this.batchStory(taskId, branch, head, number),
         forge,
       );
       if (!hostedPresentation(story.destination))

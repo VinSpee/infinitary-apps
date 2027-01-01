@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "automatic-cloud-sandbox",
+      "kind": "feature",
+      "area": "tasks",
+      "title": "Automatic can start work in a cloud sandbox when you say so",
+      "body": "Give your first mate a standing direction such as \"docs work runs in a cloud sandbox\", and Automatic starts such a task there when a sandbox can do it. Without a direction nothing goes there, however busy your computers are. When a connected provider, room under its monthly limit or your yes is missing, the task starts on a computer instead; where only the yes is missing, a card quotes the direction and asks for it. If the sandbox turns out to lack something the work needs, the task moves back to your computer by itself.",
+      "picture": {
+        "dark": "automatic-cloud-sandbox-dark.webp",
+        "light": "automatic-cloud-sandbox-light.webp",
+        "alt": "A card asking whether the meterlab project's code may go to E2B, quoting the standing direction that would send a task there, with the monthly limit, Allow and Run on a computer"
+      },
+      "docsSite": [
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

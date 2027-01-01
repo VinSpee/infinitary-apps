@@ -10,7 +10,7 @@ import { rigorFor, rigorSchema } from "./rigor";
  * Every accepted edit advances revision, even a repeated ask-first request.
  */
 /**
- * The captain's heard standing direction, and its numbered item when it lists
+ * The standing direction the captain confirmed, and its numbered item when it lists
  * several, that the first mate cited to set a task to merge by itself as it
  * starts (INF-15301): its merge card is still held when that direction's risk
  * rule or the merge question says to ask (`startHold`). Kept at the revision
@@ -101,6 +101,27 @@ export function startSetDirection(
   return mergeUseOn && policies?.autonomy.value && policies.autonomy.source === "task"
     ? policies.autonomy.direction
     : undefined;
+}
+
+/**
+ * Whether a task's merge asks the captain less under `after` than under
+ * `before`, so an edit between them needs their yes. From most asking to
+ * least: it waits for their click each time, as a task's own ask-first
+ * always does; the merge question may approve it on a direction of theirs;
+ * it merges on its own unless that question or its start direction holds
+ * it; it asks nothing.
+ */
+export function mergeAsksLess(
+  before: Pick<EffectiveTaskPolicies, "autonomy"> | null | undefined,
+  after: Pick<EffectiveTaskPolicies, "autonomy"> | null | undefined,
+  mergeUseOn: boolean,
+): boolean {
+  const freedom = (policies: typeof before): number => {
+    const read = mergeQuestionDecides(policies, mergeUseOn);
+    if (!policies?.autonomy.value) return read ? 1 : 0;
+    return read || startSetDirection(policies, mergeUseOn) ? 2 : 3;
+  };
+  return freedom(after) > freedom(before);
 }
 
 /**

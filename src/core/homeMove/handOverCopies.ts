@@ -7,6 +7,7 @@ import { git } from "../workspace/git";
 import { gitPath } from "../workspace/linkFiles";
 import { localFetch } from "../workspace/localFetch";
 import { OPERATION_UNDER_WAY } from "../workspace/operationUnderWay";
+import { markCheckout } from "../workspace/ownCopy";
 import { withScratchIndex } from "../workspace/scratchIndex";
 import { packWork, unpackWork } from "../workspace/workMove";
 import { worktreeAdmin } from "../workspace/worktreeLink";
@@ -214,6 +215,7 @@ async function unpackAnew(
   journal.folder(dirname(admin));
   journal.made(admin);
   await git(project, ["worktree", "add", copy, before.branch]);
+  await markCheckout(copy, task);
   await unpackWork(copy, pack, {});
   const after = await readCopy(copy);
   if (!same(before, after)) throw new Error("it did not read the same after it was unpacked");

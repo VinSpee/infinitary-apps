@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "task-service-reads-split",
+      "reason": "Internal: the task record's read methods move, word for word, out of the task service's file into a class the service extends; every caller, answer and saved record stays as it was, so nothing a person sees changes."
+    }
+  ]
+}

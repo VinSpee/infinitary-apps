@@ -1,0 +1,13 @@
+<p>One choice waits before the reading list's browser extension ships.</p>
+<fieldset>
+<legend>When an update changes the list's format, what should each reader's browser do until its extension updates too?</legend>
+<p><label><input type="radio" name="format" value="leave" required data-inf-current> Leave the browser until the extension has the same format <span class="inf-muted">(no further change)</span></label></p>
+<p><label><input type="radio" name="format" value="by-name" required data-inf-recommended> Stay: the extension reads its own lists, asked for by name <span class="inf-muted">(medium)</span></label></p>
+<p><label><input type="radio" name="format" value="carried" required> Stay: each app carries the last published extensions' list formats <span class="inf-muted">(medium)</span></label></p>
+<table data-inf-tradeoff>
+<tr><th></th><th>Reliability</th><th>Simplicity</th></tr>
+<tr data-inf-option="leave"><th>Same format on both sides</th><td data-inf-level="low">stops after each update</td><td data-inf-level="high">one comparison</td></tr>
+<tr data-inf-option="by-name"><th>Lists by name</th><td data-inf-level="high">older and newer extensions keep working</td><td data-inf-level="medium">the app accepts older answers</td></tr>
+<tr data-inf-option="carried"><th>Carry published formats</th><td data-inf-level="medium">works for the versions carried</td><td data-inf-level="low">every release keeps old copies</td></tr>
+</table>
+</fieldset>

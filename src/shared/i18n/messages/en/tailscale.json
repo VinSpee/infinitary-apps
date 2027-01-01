@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "If your Tailscale network asks an administrator to approve new devices, approve this computer there.",
+  "tailscaleCodeNotAway": "A phone on another network cannot reach this computer yet. To let it, run this first, then make a new code:",
+  "tailscaleCodeNowhere": "No phone can reach this computer yet, because it has no address on a private network. Run this first, then make a new code:",
+  "tailscaleCommandHelp": "Lets a phone reach this computer from anywhere, through your Tailscale network.",
+  "tailscaleControls": "Run this on that computer instead.",
+  "tailscaleGetApp": "Get the Tailscale app on this computer instead, and sign in there:",
+  "tailscaleIsOff": "Built-in Tailscale is off on this computer.",
+  "tailscaleIsOn": "This computer is on your Tailscale network as {name}.",
+  "tailscaleNoAccount": "A free Tailscale account is needed.",
+  "tailscalePhoneNext": "On your phone, turn on Tailscale in Infinitary, or use the Tailscale app, with the same account. For the code your phone scans, run:",
+  "tailscaleSignInLeft": "Built-in Tailscale is on, but this computer is not signed in yet. To finish, run:",
+  "tailscaleSignInPage": "To put this computer on your Tailscale network, open this page on any device, or scan its code, and sign in:",
+  "tailscaleStillWaits": "This computer is not on the network yet. To go on, run this again.",
+  "tailscaleToTurnOn": "To let a phone reach it from another network, run:",
+  "tailscaleUsageHelp": "on puts this computer on your Tailscale network, so a phone reaches it from anywhere. off takes it off again, and status says how it stands.",
+  "tailscaleWaits": "Waiting for your sign-in. This ends by itself once this computer is on the network."
+}

@@ -29,6 +29,7 @@ function facts(over: Partial<SettingSearchFacts> = {}): SettingSearchFacts {
     grouping: true,
     presence: true,
     severalProjects: [],
+    appWindow: true,
     dictation: true,
     sectionLabel: (id) => SECTIONS[id],
     ...over,
@@ -54,6 +55,24 @@ it("finds a row by the extra words its title lacks, naming its section", () => {
   expect(items("spending")).toEqual(["cost-limit"]);
   expect(items("voice")).toEqual(["dictation"]);
   expect(items("quantum")).toEqual([]);
+});
+
+// The approved plan names each word a person tries for another first mate.
+it("finds Add another first mate by every word for connecting to one", () => {
+  for (const word of [
+    "another",
+    "second",
+    "new",
+    "existing",
+    "set up",
+    "connect",
+    "join",
+    "switch",
+    "first mate",
+  ])
+    expect(items(word), word).toContain("add-first-mate");
+  // A paired web browser shows one first mate, and its Devices has no such row.
+  expect(items("another", facts({ appWindow: false }))).not.toContain("add-first-mate");
 });
 
 // #385's plan, part 3: found by its row's title and its section's name together.

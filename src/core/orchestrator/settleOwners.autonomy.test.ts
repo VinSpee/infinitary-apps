@@ -27,7 +27,10 @@ import {
   editPolicies,
   gitRepo,
   REPAIRED,
+  repair,
+  repairTurn,
 } from "../../../tests/helpers/crewHarnessGit";
+import { plan, review, run } from "../../../tests/helpers/keyboardCloseValidation";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { ForgeChange, ForgePull } from "../forge";
 import { seedTask } from "../tasks/seedTask";
@@ -493,7 +496,23 @@ describe("task-level autonomy and the host's merge hold (contract v3.9)", () => 
       if (who === "captain") {
         h.supervisor.cardActions.act(h.card.id, "merge");
         h.supervisor.cardActions.act(next.id, "merge");
-      } else await editPolicies(h, { autonomy: true });
+      } else {
+        const held = h.supervisor.settling.locks.claim(h.taskId, "merge-pr");
+        await editPolicies(h, { autonomy: true });
+        // Both cards stand taken by the app, with a merge line and no button. Only the one
+        // for the task's own change lists what was filed from it.
+        const filed = h.supervisor.intake.plan({
+          title: "Free the needle",
+          intent: intentOf("free the needle"),
+          foundOn: h.tasks.get(h.taskId)?.key ?? "",
+        });
+        await tick();
+        const [own, label] = [h.card.id, next.id].map((id) => h.supervisor.cards.get(id));
+        expect([own?.actions, label?.actions]).toEqual([[], []]);
+        expect(own?.body).toContain(`<span class="inf-followup-key">${filed.key}</span>`);
+        expect(label?.body).not.toContain("data-followups");
+        held.release();
+      }
       await vi.waitFor(() => expect(h.forge.merges.length).toBeGreaterThan(0));
       h.crewmate.finishPrompt();
       await tick();
@@ -650,6 +669,105 @@ describe("task-level autonomy and the host's merge hold (contract v3.9)", () => 
     h.crewmate.finishPrompt();
     await vi.waitFor(() => expect(h.forge.merges).toEqual([APPROVED]));
     expect(h.authorization()?.status).toBe("consumed");
+    await h.supervisor.disposeAll();
+  });
+});
+
+/**
+ * A Careful task's merge of a pull request named by its number, from its card
+ * through the approval the app keeps (docs/forge.md, "A requested merge"):
+ * the card and the merge read the same pull request and version, and an
+ * approval that loses its proof ends alone, for that reason.
+ */
+describe("a Careful task's merge of a pull request named by its number", () => {
+  const provedAt = (head: string) => ({ liveValidation: review(run(plan(), head), head) });
+  const merges = (card: Card | undefined) =>
+    card?.actions.some((action) => action.effect?.kind === "merge") ?? false;
+
+  /** A Careful task that merges on its own, with pull request 7 of another branch selected. */
+  async function careful() {
+    const h = await approved({ referenced: true });
+    await h.supervisor.steer.steerCrewmate(h.taskId, "put the merge card up");
+    await editPolicies(h, { rigor: "reviewed" });
+    /** The card a saved story shows: it names no review, so it merges the selected change. */
+    const offer = async () => {
+      await h.specs[0]?.onCard?.({
+        id: "selected-change",
+        requiredActions: [],
+        title: "The selected change",
+        body: completionBody("<p>The PR is ready.</p><p>CI is green on the tested head.</p>"),
+        actions: [{ id: "merge-pr", label: "Merge PR", default: true, effect: SETTLE_MERGE }],
+      });
+      await tick();
+    };
+    const offered = () => h.cards().find((entry) => entry.title === "The selected change");
+    return { ...h, offer, offered };
+  }
+
+  it("leaves Merge on a card that names no review until the selected pull request's proof is accepted", async () => {
+    const h = await careful();
+    await editPolicies(h, { autonomy: true });
+    await h.offer();
+    h.crewmate.finishPrompt();
+    await tick();
+    expect(merges(h.offered())).toBe(true);
+    expect(h.authorization()?.status).not.toBe("standing");
+    expect(h.forge.merges).toEqual([]);
+
+    await h.supervisor.steer.steerCrewmate(h.taskId, "the proof was accepted");
+    seedDelivery(h.tasks, h.taskId, provedAt(APPROVED));
+    await h.offer();
+    h.crewmate.finishPrompt();
+    await vi.waitFor(() => expect(h.forge.merges).toEqual([APPROVED]));
+    await h.supervisor.disposeAll();
+  });
+
+  it("ends only the app's approval whose repaired version has no accepted proof, and says so", async () => {
+    const h = await careful();
+    seedDelivery(h.tasks, h.taskId, provedAt(APPROVED));
+    const held = h.supervisor.settling.locks.claim(h.taskId, "merge-pr");
+    await editPolicies(h, { autonomy: true });
+    await h.offer();
+    h.crewmate.finishPrompt();
+    await tick();
+    const front = h.authorization();
+    expect(front).toMatchObject({ status: "standing", issuer: "autonomy" });
+    // Another approval the app gave, of another pull request, waits its turn.
+    if (!front) throw new Error("no approval");
+    const other = {
+      ...front,
+      id: "other",
+      queued: undefined,
+      target: { ...front.target, prNumber: 8, branch: "fm/task-next" },
+    };
+    h.tasks.delivery.recordPermissionRecords(h.taskId, {
+      mergeAuthorization: { ...front, queued: [other] },
+    });
+    await repairTurn(h, async () => {
+      h.forge.headSha = REPAIRED;
+      await h.declare(repair("none"));
+    });
+    const ends = vi.spyOn(h.supervisor.settling.approvals, "endAuthorization");
+    held.release();
+    await vi.waitFor(() => expect(ends).toHaveBeenCalled());
+    expect(ends.mock.calls[0]).toMatchObject([
+      h.taskId,
+      "invalidated",
+      { m: "recordNoteMergeWhyNoLiveProof" },
+      { givesBack: true },
+    ]);
+    await tick();
+    expect(h.forge.merges).toEqual([]);
+    expect(h.offered()?.body).toContain(
+      "the version it would merge has no accepted live validation",
+    );
+    // The card offers the version before the repair, so its buttons cannot merge the repaired one.
+    expect(merges(h.offered())).toBe(true);
+    const told = h.ops.find((op) => op.includes("no accepted live validation"));
+    expect(told).toContain(`a new merge card at ${REPAIRED} is the way to merge it`);
+    expect(told).not.toContain("no new card is needed");
+    // The other approval came to the front instead of ending with it.
+    expect(h.authorization()?.id).toBe("other");
     await h.supervisor.disposeAll();
   });
 });

@@ -4,7 +4,7 @@
       "id": "command-words-from-standard-input",
       "kind": "improvement",
       "title": "Give infinitary-axi your words from a file or another program",
-      "body": "End infinitary-axi note, say, card reply or task steer with - and it reads your words from standard input, such as infinitary-axi note - < note.txt. Quotes, line breaks and words that begin with a dash arrive as you wrote them. In a terminal, it tells you how to send what you type. Words typed on the line work as before.",
+      "body": "End infinitary-axi note, say, card reply or task steer with - and it reads your words from standard input, such as infinitary-axi note - < note.txt. Quotes, line breaks and words that begin with a dash arrive as you wrote them. In a terminal, it tells you how to send what you type. Words typed on the line work as before, but on a shared Mac or Linux computer other accounts can read them while the command runs. They cannot read words from standard input.",
       "area": "settings",
       "picture": {
         "dark": "command-words-from-standard-input-dark.webp",

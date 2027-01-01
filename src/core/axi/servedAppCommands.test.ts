@@ -37,15 +37,15 @@ describe("appCommandLines", () => {
     ).toEqual([
       [
         "- `infinitary-task-axi`: Report finished work, note timeline progress, start programs, and query the task record.",
-        '  - `infinitary-task-axi report --text "<The report: outcome first, then what you verified>" --summary "<summary>" [--check-back-minutes <minutes> --check-back-waiting-for "<What you wait for.>"] [--needs-firstmate "<needs_firstmate>"]`',
-        "  - `infinitary-task-axi progress --text \"<One line, sentence case, factual>\" --plan-json <{label: string; short: string; state: 'done'|'current'|'next'|'skipped'}[]>`",
+        "  - `infinitary-task-axi report --text '<The report: outcome first, then what you verified>' --summary '<summary>' [--check-back-minutes <minutes> --check-back-waiting-for '<What you wait for.>'] [--needs-firstmate '<needs_firstmate>']`",
+        "  - `infinitary-task-axi progress --text '<One line, sentence case, factual>' --plan-json <{label: string; short: string; state: 'done'|'current'|'next'|'skipped'}[]>`",
         `    ${NOTE_PROGRESS_TOOL_DESCRIPTION}`,
         "  - `infinitary-task-axi program`",
-        '  - `infinitary-task-axi tasks --key "<One task by key or id>" [--field "<field>"] [--text "<Words, ranked across tasks>"] [--limit <1-100 list rows (default 30) or history entries>]`',
+        "  - `infinitary-task-axi tasks --key '<One task by key or id>' [--field '<field>'] [--text '<Words, ranked across tasks>'] [--limit <1-100 list rows (default 30) or history entries>]`",
       ].join("\n"),
       [
         "- `infinitary-card-axi`: Show cards to the captain.",
-        '  - `infinitary-card-axi emit --title "<Short sentence-case title>" --id "<Stable kebab-case id>" --body-file "<body_file>" [--actions <json|@file>] [--asking]`',
+        "  - `infinitary-card-axi emit --title '<Short sentence-case title>' --id '<Stable kebab-case id>' --body-file '<body_file>' [--actions <json|@file>] [--asking]`",
         "    A decision gives 2 or 3 actions and marks exactly one default, the step you would take; every action closes the card, and changes come by reply, never a revise button.",
         '    A hand-off is a decision naming site and why, with exactly one action whose effect is { kind: "open", target: "browser" }, labeled as their step such as Open browser and sign in, beside one such as Leave waiting.',
       ].join("\n"),
@@ -62,9 +62,9 @@ describe("appCommandLines", () => {
       ].join("\n"),
       [
         "- `infinitary-forge-axi`: Read where your project lives, write where your project lives, and inspect CI workflow runs and logs.",
-        '  - `infinitary-forge-axi read --path "<path>" --fields "<fields>" --fields "<fields>"`',
-        '  - `infinitary-forge-axi write --method <POST|PATCH|PUT|DELETE> --path "<path>" [--body "<The request\'s JSON text>"] [--allowance "<allowance>"]`',
-        '  - `infinitary-forge-axi workflow --run-id "<Repeat; up to 50>" [--job-id <Job id for its log; omit for the run>] [--save] [--limit <Log lines per page: 1 to 500, default 200>]`',
+        "  - `infinitary-forge-axi read --path '<path>' --fields '<fields>' --fields '<fields>'`",
+        "  - `infinitary-forge-axi write --method <POST|PATCH|PUT|DELETE> --path '<path>' [--body '<JSON text of the request>'] [--allowance '<allowance>']`",
+        "  - `infinitary-forge-axi workflow --run-id '<Repeat; up to 50>' [--job-id <Job id for its log; omit for the run>] [--save] [--limit <Log lines per page: 1 to 500, default 200>]`",
       ].join("\n"),
     ]);
   });
@@ -80,7 +80,7 @@ describe("appCommandLines", () => {
     expect(appCommandLines(held)).toEqual([
       [
         "- `infinitary-forge-axi`: Inspect CI workflow runs and logs and download CI artifacts.",
-        '  - `infinitary-forge-axi workflow --run-id "<Repeat; up to 50>" [--job-id <Job id for its log; omit for the run>] [--save] [--limit <Log lines per page: 1 to 500, default 200>]`',
+        "  - `infinitary-forge-axi workflow --run-id '<Repeat; up to 50>' [--job-id <Job id for its log; omit for the run>] [--save] [--limit <Log lines per page: 1 to 500, default 200>]`",
         "  - `infinitary-forge-axi artifact --run-id <runId> --artifact-id <From read of run artifacts; list needs it> [--list]`",
       ].join("\n"),
     ]);
@@ -167,9 +167,9 @@ describe("appCommandLines", () => {
     const template = (verb: string) =>
       lines.find((line) => line.includes(`infinitary-task-axi ${verb} `)) ?? "";
     expect(template("followup")).toContain(
-      `--short-title "<Max ${SHORT_TITLE_WORDS} words, ${SHORT_TITLE_MAX} chars>"`,
+      `--short-title '<Max ${SHORT_TITLE_WORDS} words, ${SHORT_TITLE_MAX} chars>'`,
     );
-    expect(template("tasks")).toContain('[--text "<Words, ranked across tasks>"]');
+    expect(template("tasks")).toContain("[--text '<Words, ranked across tasks>']");
   });
 
   // INF-17646's plan, part followup-priority: "The guidance is served in the tool and in the
@@ -203,6 +203,39 @@ describe("appCommandLines", () => {
     expect(note).not.toContain("before first use");
     expect(note).toContain(
       "Call a verb from its template. Read `<command> <verb> --help` when you need a flag the template does not show, and `<command> <verb> --help --full` for a field's whole rule.",
+    );
+  });
+
+  // #3883: a shell fills in double-quoted text before the command starts, so text a crewmate wrote
+  // from the template did not arrive as written.
+  it("puts a shell's text in single quotes, says how long text goes, and leaves a command tool's as it was", () => {
+    const shell = appCommandsNote(holding("report", "close_card")) ?? "";
+    expect(shell).toContain("--card-id '<card_id>'");
+    expect(shell).not.toMatch(/--[a-z-]+ "</);
+    expect(shell).toContain("`--text-file <path>` for `--text`");
+    const tool = appCommandsNote(holding("report"), {
+      kind: "tool",
+      name: "app_command",
+      files: false,
+    });
+    expect(tool).toContain('--summary "<summary>"');
+    expect(tool).not.toContain("--text-file");
+  });
+
+  it("shows no crewmate's shell template text its own quotes would end", () => {
+    const templates = appCommandLines(CREWMATE_TOOLS)
+      .flatMap((entry) => entry.split("\n"))
+      .filter((line) => line.startsWith("  - `"));
+    expect(templates.length).toBeGreaterThan(20);
+    for (const line of templates)
+      for (const [, text] of line.matchAll(/ '<([^>]*)>'/g)) expect(text).not.toContain("'");
+    const parameters = {
+      type: "object",
+      properties: { owned: { type: "string", description: "The card's id" } },
+      required: ["owned"],
+    };
+    expect(verbCallTemplate("cmd", "go", parameters, [], [], true, undefined, "'")).toBe(
+      "cmd go --owned '<owned>'",
     );
   });
 });

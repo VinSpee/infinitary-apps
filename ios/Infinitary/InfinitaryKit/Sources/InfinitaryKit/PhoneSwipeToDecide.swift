@@ -225,7 +225,8 @@ public enum PhoneSwipeDecision {
             || (effect["kind"].text == "host" && effect["op"].text == "restore-account")
             || (effect["kind"].text == "host" && effect["op"].text == "secrets-decision"
                 && !(PhoneSecretAsk.of(card) != nil && action["declines"].flag)
-                && !PhoneSecretBring.isDecision(action, on: card))
+                && !PhoneSecretBring.isDecision(action, on: card)
+                && !PhoneSecrets.refusesUse(action, on: card))
     }
 
     /// Whether an action opens the task's browser for the person, which this phone shows (docs/ios.md, "A task's browser").
@@ -264,6 +265,24 @@ public enum PhoneSwipeDecision {
     /// flies the card off like any other while no throw presses it.
     public static func asksSecondRead(_ action: PhoneJSON) -> Bool {
         action["critique"].flag || action["advise"].flag
+    }
+
+    /// Host operations whose press opens something on the computer's screen, its password prompt included.
+    private static let opens: Set<String> = [
+        "restore-account", "run-terminal-step",
+        "restart-fseventsd", "restart-fseventsd-automatic", "turn-off-fseventsd-automatic",
+    ]
+
+    /// Whether a tapped footer choice waits for Undo (primitives/predicted-changes.md, "The wait before a send"): every
+    /// press that closes its card does, except one that opens something, one that asked first, any on a Secrets card and a
+    /// request for a second read. `Fixtures/PressWait.json` holds the choices every app agrees on.
+    public static func waits(_ action: PhoneJSON, on card: PhoneCard) -> Bool {
+        let effect = action["effect"], op = effect["op"].text ?? ""
+        if action["keepsOpen"].flag || asksSecondRead(action) { return false }
+        if action["confirmDiscard"].flag || effect["kind"].text == "settle" { return false }
+        if action["care"].text == "reviewed", card.value["theirs"]["careful"].flag { return false }
+        if card.actions.contains(where: { $0["effect"]["kind"].text == "host" && $0["effect"]["op"].text?.hasPrefix("secrets-") == true }) { return false }
+        return !(effect["kind"].text == "open" || (effect["kind"].text == "host" && opens.contains(op)))
     }
 
     /// Which way a tapped footer button flies a card off the deck in Swipe to decide mode.
@@ -374,6 +393,8 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
     public let currentUpdateID: String?
     public let face: String
     public let actions: [PhoneJSON]
+    /// Its author ended it, so a choice made before that answers a card that no longer asks.
+    public let ended: Bool
 
     public init(_ card: PhoneCard) {
         self.cardID = card.id
@@ -382,6 +403,7 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
         self.currentUpdateID = card.currentUpdateID
         self.face = card.faceID
         self.actions = card.actions
+        self.ended = card.value["ended"] != .null
     }
 
     public init(
@@ -390,7 +412,8 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
         lifecycleID: String? = nil,
         currentUpdateID: String? = nil,
         face: String = "",
-        actions: [PhoneJSON] = []
+        actions: [PhoneJSON] = [],
+        ended: Bool = false
     ) {
         self.cardID = cardID
         self.offerID = offerID
@@ -398,10 +421,22 @@ public struct PhoneSwipeCardVersion: Equatable, Sendable {
         self.currentUpdateID = currentUpdateID
         self.face = face
         self.actions = actions
+        self.ended = ended
+    }
+
+    /// Why a choice made on this version can no longer be sent, by the computer's own open cards; nil while it can.
+    public func gone(from live: [PhoneSwipeCardVersion]) -> PhoneSwipeDropReason? {
+        guard let now = live.first(where: { $0.cardID == cardID }), now.lifecycleID == lifecycleID, now.ended == ended else { return .closed }
+        return now == self ? nil : .changed
     }
 }
 
-/// Pure state machine for the 4-second Undo hold on a thrown choice or menu pick.
+/// Why a held choice was dropped unsent.
+public enum PhoneSwipeDropReason: String, Equatable, Sendable {
+    case changed, closed, unreachable
+}
+
+/// Pure state machine for the 4-second Undo hold on a choice, thrown or tapped, whether Swipe to decide is on or off.
 /// Enforces INF-9611's Rule 2: a held choice is sent at most once, and never after Undo,
 /// after its card changed or closed, or after the phone lost its computer.
 public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable {
@@ -423,7 +458,7 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
         case none
         case send(Entry)
         case undone(Entry)
-        case dropped(Entry)
+        case dropped(Entry, PhoneSwipeDropReason)
     }
 
     public private(set) var current: Entry?
@@ -442,9 +477,14 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
         return cards
     }
 
-    /// Starts holding a new thrown choice; if an earlier choice was still held, returns `.send(previous)` to flush it at once.
+    /// Whether `cardID`'s own choice waits, so another press on it is a late echo, not a press of its own.
+    public func holds(_ cardID: String) -> Bool { current?.version.cardID == cardID }
+
+    /// Starts holding a new choice; if another card's choice was still held, returns `.send(previous)` to flush it at once.
+    /// A second choice on the card already held changes nothing.
     public mutating func hold(version: PhoneSwipeCardVersion, label: String, payload: Payload) -> (token: UInt64, effect: Effect) {
         let previous = current
+        if let previous, holds(version.cardID) { return (previous.token, .none) }
         let token = nextToken
         nextToken &+= 1
         current = Entry(token: token, version: version, label: label, payload: payload)
@@ -466,7 +506,7 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
         return sending(held)
     }
 
-    /// Flushes the held choice immediately (on the next throw, a button tap, opening the menu, leaving the front, or turning the switch off).
+    /// Flushes the held choice immediately (before a press that goes at once, opening the menu, leaving the front, or turning the switch off).
     public mutating func flush() -> Effect {
         guard let held = current else { return .none }
         current = nil
@@ -479,22 +519,20 @@ public struct PhoneSwipeHold<Payload: Equatable & Sendable>: Equatable, Sendable
     /// A send that finished, was refused or never went: the stack, not the deck, now says whether its card shows.
     public mutating func settled(_ cardID: String) { leaving.remove(cardID) }
 
-    /// Reconciles the held choice against the current live stack; drops it unsent if the card closed or changed.
+    /// Reconciles the held choice against the current live stack; drops it unsent, with why, if the card closed or changed.
     public mutating func stackChanged(_ versions: [PhoneSwipeCardVersion]) -> Effect {
         leaving.formIntersection(versions.map(\.cardID))
         guard let held = current else { return .none }
-        guard let live = versions.first(where: { $0.cardID == held.version.cardID }), live == held.version else {
-            current = nil
-            return .dropped(held)
-        }
-        return .none
+        guard let why = held.version.gone(from: versions) else { return .none }
+        current = nil
+        return .dropped(held, why)
     }
 
     /// Drops the held choice unsent if the phone can no longer send changes to its computer.
     public mutating func reachChanged(canChange: Bool) -> Effect {
         guard !canChange, let held = current else { return .none }
         current = nil
-        return .dropped(held)
+        return .dropped(held, .unreachable)
     }
 
     private mutating func sending(_ entry: Entry) -> Effect {

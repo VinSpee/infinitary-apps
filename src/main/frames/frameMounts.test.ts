@@ -4,6 +4,7 @@ import { CARD_MEDIA_PIECE_BYTES, MAX_CARD_LIBRARY_BYTES } from "@shared/cardPict
 import {
   FRAME_COPIED_WORD_ATTRIBUTE,
   FRAME_COPY_WORD_ATTRIBUTE,
+  FRAME_KEPT_WORDS_ATTRIBUTE,
   FRAME_PRIVATE_ATTRIBUTE,
 } from "@shared/plugins/bridge";
 import { FRAME_CSP, frameCsp } from "@shared/plugins/containment";
@@ -74,7 +75,7 @@ describe("FrameMountRegistry", () => {
     expect(body.indexOf("<main data-probe>")).toBeGreaterThan(bridgeAt);
     // A page is born hiding personal details, as hiding is on from the start (docs/private-details.md).
     expect(served?.body).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="dark" ${FRAME_PRIVATE_ATTRIBUTE}>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${FRAME_KEPT_WORDS_ATTRIBUTE}="Words you typed that were not sent" ${compareWordsAttribute("en")} data-theme="dark" ${FRAME_PRIVATE_ATTRIBUTE}>`,
     );
     expect(served?.body).toContain("<title>Probe</title>");
     // The document's own meta carries the same policy as the header will.
@@ -259,7 +260,7 @@ describe("FrameMountRegistry", () => {
     expect(mounts.cardDocument("c1")?.body).toContain(`<script>${guarded}</script>`);
     // Its page is born held: its own script waits until the card is shown (FI3-871).
     expect(mounts.cardDocument("c1")?.body).toContain(
-      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${compareWordsAttribute("en")} data-theme="dark" data-inf-held ${FRAME_PRIVATE_ATTRIBUTE}>`,
+      `<html lang="en" dir="ltr" ${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${FRAME_KEPT_WORDS_ATTRIBUTE}="Words you typed that were not sent" ${compareWordsAttribute("en")} data-theme="dark" data-inf-held ${FRAME_PRIVATE_ATTRIBUTE}>`,
     );
     // The bridge is the only script the host adds.
     expect(mounts.cardDocument("c1")?.body.match(/<script>/g)).toHaveLength(2);

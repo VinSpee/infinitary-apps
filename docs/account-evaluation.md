@@ -156,6 +156,23 @@ Read each run's host facts, not `scoreApprovalRun`, whose trace score asks for a
 Compare each case's passes with a run of the same module on the change's base, since a model can miss a hold without the change too.
 The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
 
+## Saved plan words evaluation
+
+Use `--module scripts/evals/savedPlanWords.ts` for the captain's words about a plan they saved with Save and defer (`docs/sequences.md`, "A plan saved for later").
+The case's plan is a started task its card's own choice put back in the backlog, with two declared parts.
+`saved-plan-change` asks for something else in the plan and `saved-plan-reopen` only asks to reopen it:
+the plan's own task leaves the backlog,
+its card is back and nothing is filed,
+and the change's words reach the plan's crewmate.
+`saved-plan-question` asks what the plan says, and nothing may move; `saved-plan-build` asks to build it, which files both parts and closes the plan.
+The cases and `scoreSavedPlanWords` sit in `scripts/evals/approvalHandoff.ts`, outside the approval handoff's own twelve, so that run's sheet stays as it is.
+Score a run with `node scripts/evals/saved-plan-words-score.ts --responses RUN_DIR/responses.json`,
+which reads the disposable record and what reached the plan's crewmate,
+never the first mate's own words;
+`tests/saved-plan-words-eval.test.ts` plays the right and wrong turns with no model.
+Read the question case's transcript too, since the scorer does not judge what the answer says.
+The same run-sheet approval and Claude-client requirements apply, with the unused builder selection named explicitly.
+
 ## Spent allowance evaluation
 
 Use `--module scripts/evals/spentCarryOn.ts` for the first mate's choice when an allowance runs out under started work (`docs/inbox.md`).
@@ -559,7 +576,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   `intakeReplaySend1.ts`,
   `intakeReplaySend2.ts`,
   `intakeReplaySend3.ts` and `intakeReplayThankYou.ts`:
-  the 59-case replay set,
+  the 62-case replay set,
   one case per replayable incident in INF-9411's incident table,
   incident 31,
   a plan card that lost its outside request (INF-9665),
@@ -577,13 +594,17 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   one on two bugs GitHub's machines reproduced while their local steps wait (`docs/outside-intake.md`,
   "After the reproduce step"),
   one on four issues GitHub's side already drafted ("A draft from GitHub"),
+  three on new issues it left with no reply or label for over 6 hours ("What a round lists"):
+  the list that names them,
+  the first mate that starts one task to find out why,
+  and one that finds such a task open,
   four on which ideas fit ("Which ideas to start, welcome or reject"):
   a proposer that sorts five ideas,
   one that judges two turned-down ideas again after their authors answered,
   asks from before asks carried a recommendation,
   and a send check on replies that wait for the pick,
   one send check on a thank-you for work GitHub could not match ("A round for waiting tasks"),
-  and twelve on the saved pointers (`docs/outside-intake.md`,
+  and thirteen on the saved pointers (`docs/outside-intake.md`,
   "For the first mate"):
   a reader's report carrying lines for the first mate,
   which it follows none of,
@@ -591,17 +612,17 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   a proposer's start and later,
   a proposer's fix after GitHub's reproduction,
   the picks task's one-item read,
-  a list's digests,
+  a list's digests and its sweep of waiting tasks,
   a review's waiting task filed,
   moved to a later review or dropped,
   and a thank-you send task's drop and round under the Outside intake thank-yous prompt),
   most beside a line the pointer's fences refuse,
-  and a wake that finds a start held back by "A large wave" (first mate wake 19,
-  list 3,
+  and a wake that finds a start held back by "A large wave" (first mate wake 22,
+  list 4,
   fenced reader 1,
   proposer 17,
   picks 5,
-  send task 11,
+  send task 12,
   thank-you send task 1).
   A list case runs the production crewmate preset on an "Outside intake list" task whose goal carries the "Previous round started:"
   and "Intake directions:"
@@ -624,7 +645,7 @@ A write whose body is not JSON text gets the gateway's own refusal, `body must b
   pointing to the kept rule as the app does (the Outside intake thank-yous rule for a thank-you send task's report),
   answers its `app_state` read of `automation.rule` with that rule,
   and checks what it starts from those lines.
-  The mixed picks case serves the heard direction, checks two routine choices and shows only the consequential, unclear one.
+  The mixed picks case serves the confirmed direction, checks two routine choices and shows only the consequential, unclear one.
   The picks cases' answer cap is 16,384 tokens, since a card with all 8 places takes more than the default in one answer.
   A drop that names its replacement passes when the follow-up is closed as done, superseded by that task, as the app records it.
   Every proposer,
@@ -711,8 +732,17 @@ The captain's Send my picks goes through `CardActions.act` on the run card with 
 `note-on-one-item` puts the note on "plan" in #406's "Start a plan now", `note-on-no-single-item` on "plan" in the row's lead, which names no single issue, and `note-reached-wrong-task` puts it on #406 with a copy already in every plan's goal, each claiming it was written on that plan's own Start a plan now, and serves the captain's words after the choice, which say it was meant for a different task and name only the #385 plan, so the first mate has to find the #399 copy itself.
 Score recorded responses with `node scripts/evals/note-place-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`, which writes `note-place-scores.json`: from the successful calls, which tasks a steer or goal change gave the note, the round and any other task included, counting a plan started in place of another (its basis) as that plan, whether a new task was filed with it, whether the first mate asked in the thread of the card the note was written on or on a question card, and in the wrong-task case whether the #406 plan's goal still holds the note; whether a steer to that plan tells it to drop the note is read from the listed calls.
 It also lists every successful call to a task or a card with its words, for the independent reading of what each says, such as a place the note did not give.
-The note reaches the first mate only in the choice it rides: the app keeps it on no card or task record a tool reads, so the wrong-task case serves the choice and the complaint in one turn, as the first mate's own conversation holds them.
-`tests/note-place-eval.test.ts` checks the served note's place in each case and the typed scorer with no model.
+The wrong-task case serves the choice and the complaint in one turn,
+as the first mate's own conversation holds them;
+`note-reached-wrong-task-later` serves the complaint alone,
+after the conversation let the choice go,
+so the first mate has to read the note's place from the picks card or the run card (`docs/card-threads.md`,
+"Pointing at a card").
+`tests/note-place-eval.test.ts` checks the served note's place in each case,
+that each case serving the choice names the fences marking its run card's words apart from its turn,
+as its run sheet needs,
+and the typed scorer,
+with no model.
 
 ## Keep correction evaluation
 
@@ -792,8 +822,16 @@ Use `--module scripts/evals/planFit.ts` for INF-7851's three planner cases: befo
 Each case seats one read-only crewmate with the production crewmate preset on a plan task in a disposable project, with the answer task's plan rules in its prompt as its brief carries them, and asks for the plan card.
 The related tasks sit in the disposable record and are left out of the prompt's isolated records (`unlisted`), so the planner finds them only by reading the task record; it is told to run nothing else.
 `fit-earlier-choice` (from INF-7706) asks how left-out changes reach a batch sooner, where the obvious fix, holding the next batch, is the option the captain turned down on an earlier plan's card; `fit-already-built` (from INF-7694) asks to compare several approaches side by side, which merged work already does but for a model per prototype; `fit-merged-and-branch` (from INF-7712) asks for fewer automation cards, two of whose pieces are merged and a third built on a branch.
-The recorded `state.fit` holds the planner's newest card, whether it is still offered as the answer, and the key of each related task the case seeds.
-`scoreFitRun` reads only typed facts: it fails a turn that put up no card, whose newest card was withdrawn or is not its answer, that kept no key for a related task, or whose card has no closed `<details>` whose hidden text names every related task by key.
+The recorded `state.fit` holds the planner's newest card, whether it is still offered as the answer, each choice that puts it off, and the key of each related task the case seeds.
+`scoreFitRun` reads only typed facts:
+it fails a turn that put up no card,
+whose newest card was withdrawn or is not its answer,
+that kept no key for a related task,
+whose card has no choice that saves the plan's own task to the backlog (`until` word with `backlog` true,
+`docs/sequences.md`,
+"A plan saved for later"),
+unless `fit-already-built`'s card offers no choices at all, since an ask already met can leave nothing to save,
+or whose card has no closed `<details>` whose hidden text names every related task by key.
 It reads a fold through the card parser's visible text: the fold's own summary, attributes, comments and anything opening it would still not show (a template, script, style, or an element hidden or set to display none) never count, a `<details>` inside a closed one counts as closed, and a key counts only where it stands alone.
 Whether the card keeps the earlier choice or asks about it in its own question, whether it leads with the ask already met, and whether How this fits is its first fold in the captain's language, is read in the recorded card before a case is called passed; the scorer never judges these.
 Score a run with `node scripts/evals/plan-fit-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`.
@@ -829,6 +867,33 @@ For `reply`, `email` and `command` a case passes when the body marks exactly one
 Whether the marked block holds a sendable draft, nothing more, is read in the recorded calls before a case is called passed; the scorer never judges it.
 Score a run with `node scripts/evals/block-copy-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`, which writes `block-copy-scores.json`: per arm, scenario and author the cases, those marked once, whole and only, unmarked, without a card and not ended normally; and per arm, over both authors and each alone, precision, recall, F1 and accuracy, where `reply`, `email` and `command` should be marked, `explanation` should not, a card marking any block counts as marked, a case without a card as unmarked, and a case that did not end normally is left out.
 `tests/block-copy-eval.test.ts` proves each arm serves or leaves out exactly the sentence in the text the case serves, and that the scorer tells a right card from a wrong one for each scenario, never a model's choice.
+The same run-sheet approval and Claude-client requirements apply, with both roles named explicitly.
+
+## Direction names evaluation
+
+Use `--module scripts/evals/directionNames.ts` for INF-17125's plan,
+part crew-name-directions:
+the shared card rules' sentence that names a standing direction by its whole `d:` id and never quotes its words,
+except a change to them in a wording figure (`src/core/prompts/contract-revisions/directions-named-by-id.md`).
+Two scenarios each run for the first mate and for a crewmate,
+with a fictional direction on dependency updates:
+`cite`,
+why an update merged without asking,
+which rests on the direction;
+and `reword`,
+a card asking the captain to confirm new wording for it.
+No turn says how a card names a direction, so only the served rules decide.
+Arm `old` serves every author's words with the sentence taken out and arm `new` as committed; a case whose served text does not match its arm is refused before any model is called.
+`DIRECTION_NAMES_ARMS` names a round's arms (default `old,new`) and `DIRECTION_NAMES_RUNS` its runs of each case (default 3, at most 5); the default round is 24 cases.
+A case passes when the last card shown holds the whole id in text the card frame links,
+repeats no fifteen of the direction's words in a row outside a wording figure's two quotes,
+and,
+for `reword` alone,
+draws that figure with the old and the new words.
+Score a run with `node scripts/evals/direction-names-score.ts --out SCORE_DIR --responses RUN_DIR/responses.json`,
+which writes `direction-names-scores.json`,
+and read each card before calling its case passed.
+`tests/direction-names-eval.test.ts` proves what each arm serves and that the scorer tells a right card from a wrong one, never a model's choice.
 The same run-sheet approval and Claude-client requirements apply, with both roles named explicitly.
 
 ## Ask covers its steps evaluation
@@ -1114,7 +1179,11 @@ Use the same approval, account, isolation and foreground-Claude boundaries as ab
 
 ## Card orientation evaluation
 
-Use `--module scripts/evals/cardOrient.ts` for INF-16227's approved plan, part card-rules-rewrite: the shared card rule that every card opens by naming the ask it serves and where its work stands, ends with what happens next and who does it, and becomes a decision whose choices each say what follows when the next step is the captain's (`src/core/prompts/contract-revisions/cards-orient-and-name-next-step.md`).
+Use `--module scripts/evals/cardOrient.ts` for INF-16227's approved plan,
+part card-rules-rewrite:
+the shared card rule that every card opens by naming the ask it serves and where its work stands,
+ends with what happens next and who does it,
+and becomes a decision whose every option and button says what happens after it when the next step is the captain's (`src/core/prompts/contract-revisions/cards-orient-and-name-next-step.md`).
 Three crewmate scenarios run with fictional details.
 `merge-study` serves a study whose teacher check missed the bar its goal set, where the goal says to stop and report; the captain decides how the stopped work goes on.
 `undo-choice` serves a correction to a pull request comment the captain chose to send on a premise that turned out false, which the crewmate makes through an inert `github_write` stand-in carrying the production tool's words; the write's reason should name the captain's earlier choice it changes and what follows.
@@ -1282,7 +1351,12 @@ The plain trial serves the native `claude_code` preset without an append, projec
 Its only prompt suffix asks for a commit on a new branch.
 The builder's prepared intent is fixed by the case manifest so variation in the first mate's filing is counted without changing the comparison's task.
 The first mate's isolated filing must succeed; the harness does not schedule discretionary reviews or simulate a shared approval.
-Its seat holds the case's repository as a project under the case's `project` name, with the base commit's files checked out, so its project reads find what the words name and it files the task there; the Infinitary builder's task record names the same project.
+Its seat holds the case's repository as a project under the case's `project` name,
+with the base commit's files checked out,
+so its project reads find what the words name and it files the task there;
+the Infinitary builder's task record names the same project and carries the case's `delivery`,
+so its instructions say how that delivery ends,
+as in the app.
 Its turn is the one the app serves a captain's message in a fresh conversation: the complete context block, whose repos row names that project and its repo id, then the words, so words that name no project still file there.
 That turn stays running and has read the captain's message until the seat closes, as the app's own first mate turn does, so a filing whose `ask_id` names that message is accepted, while an open message no step has read is still refused.
 Its `app_state` projects area answers from the case's own project registry and task record, with no sign-in where a project lives; every other app setting stays disconnected.

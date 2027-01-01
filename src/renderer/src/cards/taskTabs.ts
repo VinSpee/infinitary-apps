@@ -9,6 +9,7 @@ import { taskFilesOf } from "@shared/taskFiles";
 import type { TaskDetail, TaskView } from "@shared/tasks";
 import { type RecordView, taskEntryFrom } from "../app/stack";
 import { useShellStore } from "../app/store";
+import { askBrowser } from "./browserAsks";
 
 export { ACTIVITY_TAB_LABEL, CARDS_TAB_LABEL };
 
@@ -263,7 +264,10 @@ export function goToTab(taskId: string, tab: TaskTab, shown: ShownTab, byKey: bo
   if (byKey && tab.kind !== shown) askTabFocus();
   if (tab.kind === "browser") {
     if (shown !== "browser") shell.openBrowserView(taskId, from);
-    else void window.infinitary.browser.input(taskId, { kind: "page", page: tab.page });
+    else
+      void askBrowser(taskId, "working", () =>
+        window.infinitary.browser.input(taskId, { kind: "page", page: tab.page }),
+      );
   } else if (tab.kind === "crewmate") shell.openCrewmateView(taskId, from);
   else shell.openRecord(taskId, from, tab.kind);
 }

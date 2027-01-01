@@ -33,6 +33,7 @@ import {
   macHandAgentFile,
   runStartAtBoot,
   startAtBootCommand,
+  startLeft,
 } from "./startAtBoot";
 
 /**
@@ -201,7 +202,27 @@ describe("starting at boot on Linux", () => {
     expect(result.code).toBe(0);
     expect(lines(result.out)).toContain("sudo loginctl enable-linger fm");
     expect(lines(result.out)[0]).toBe(BOOT_WORDS.set("fm", false)[0]);
+    // A clean Ubuntu 24.04 server stopped it ten seconds after the person logged out.
+    expect(lines(result.out)).toContain(
+      "Infinitary stops about ten seconds after fm logs out, and nothing starts it when this computer starts.",
+    );
     expect(existsSync(unit)).toBe(true);
+  });
+
+  it("tells a phone's link what is left: no start at login, or the administrator's line", () => {
+    const left = (platform: string, set: boolean, linger?: string) =>
+      startLeft({ platform, user: "fm", set, linger }, "infinitary start-at-boot");
+    for (const platform of ["linux", "darwin", "win32"])
+      expect(left(platform, false).at(-1)).toBe("  infinitary start-at-boot");
+    expect(left("linux", true, "no")).toContain("sudo loginctl enable-linger fm");
+    // Set and lingering, a login manager that did not say, and a Mac or PC, whose start needs no such line.
+    for (const done of [
+      left("linux", true, "yes"),
+      left("linux", true),
+      left("darwin", true),
+      left("win32", true),
+    ])
+      expect(done).toEqual([]);
   });
 
   it("asks for no linger when the user already lingers", async () => {

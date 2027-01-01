@@ -88,7 +88,11 @@ function NoticeLine({
   kind: ComposerNoticeKind | "press";
 }) {
   return (
-    <NoticeStrip width={width} data-composer-notice={kind}>
+    <NoticeStrip
+      width={width}
+      role={kind === "press" ? "alert" : undefined}
+      data-composer-notice={kind}
+    >
       <span style={{ flex: 1, fontSize: "var(--text-sm)", color: "var(--fg-2)" }}>{words}</span>
       <Button variant="ghost" size="sm" onClick={onDismiss} style={{ flexShrink: 0 }}>
         {m.shellComposerNoticeDismiss()}

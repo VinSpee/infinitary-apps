@@ -3,6 +3,7 @@ import type { Card, CardAction } from "@shared/cards";
 import type { ThisMac } from "@shared/devices";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
 import { bodyDrawn, stageAtRest } from "./stack";
@@ -63,6 +64,7 @@ test("a card shown, seen and answered with a note on a view asks its home no hea
   bridge.answer("inf:cards:act", {});
   await openSize();
   await openWindow(bridge);
+  pressesGoAtOnce();
   // Its key hint joins the name once a note waits in the field.
   const button = page.getByRole("button", { name: new RegExp(`^${SOUTH.label}`) });
   await expect.element(button).toBeVisible();

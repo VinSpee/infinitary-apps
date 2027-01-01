@@ -1,5 +1,5 @@
 import { type CardAnswer, questionAnswers } from "@shared/cards";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { commands } from "vitest/browser";
 
 /**
@@ -22,14 +22,16 @@ let pages = 0;
 type View = { asking: unknown; on: { opening: boolean } | null };
 let view: View;
 let camera: MediaStreamTrack;
-/** Whether native code counts a press as standing, how often the page asked it, and the picks it was given to keep. */
+/** Whether a press stands in native code until one ask takes it, how often the page asked, and what it was sent. */
 let press: { stands: boolean; asked: number };
 let kept: string[][];
+let drafts: string[];
 
 beforeEach(async () => {
   view = { asking: null, on: null };
   press = { stands: false, asked: 0 };
   kept = [];
+  drafts = [];
   document.body.replaceChildren();
   const canvas = document.createElement("canvas");
   canvas.getContext("2d")?.fillRect(0, 0, 10, 10);
@@ -45,6 +47,8 @@ beforeEach(async () => {
         postMessage: async (message) => {
           const said = message as {
             type: string;
+            take?: boolean;
+            text: string;
             view: View;
             reading: { answers: CardAnswer[] };
           };
@@ -53,8 +57,11 @@ beforeEach(async () => {
             kept.push(...questionAnswers(said.reading.answers).map(({ values }) => values));
           if (said.type === "press") {
             press.asked += 1;
-            return press.stands;
+            const stood = press.stands;
+            if (said.take) press.stands = false;
+            return stood;
           }
+          if (said.type === "draft") drafts.push(said.text);
           return said.type === "capture-begin" ? { ok: true, id: 1 } : true;
         },
       },
@@ -173,4 +180,38 @@ test("an option picked with no press the app heard is kept with the next press, 
   await inBody(() => document.body.click());
   await heardBy(() => pick("Major"));
   await expect.poll(() => kept).toEqual([["Minor"], ["Major"]]);
+});
+
+/**
+ * docs/live-prototype-security.md, "On a phone": a press waits in native code for what a card that used the camera sends,
+ * and sends it once. WebKit drops the page's own activation as a call from native code ends, so there the page has no
+ * press but the one the hold on the card's sends has just taken.
+ */
+test("a card that used the camera sends its draft on the press its hold took, and once", async () => {
+  Object.defineProperty(navigator, "userActivation", {
+    configurable: true,
+    value: { isActive: false },
+  });
+  onTestFinished(() => void Reflect.deleteProperty(navigator, "userActivation"));
+  await window.phoneCard.mount({
+    body: `<button data-inf-draft="Read the tide table">Ask</button>`,
+    theme: "dark",
+    fill: [],
+    readOnly: false,
+    actions: [],
+    width: "wide",
+    capture: { offers: true, used: true },
+  });
+  await commands.clickInFrame("Card body", "button", { x: 0.5, y: 0.5 });
+  await expect.poll(() => press.asked).toBeGreaterThan(0);
+  expect(drafts).toEqual([]);
+
+  press.stands = true;
+  await commands.clickInFrame("Card body", "button", { x: 0.5, y: 0.5 });
+  await expect.poll(() => drafts).toEqual(["Read the tide table"]);
+
+  const before = press.asked;
+  await commands.clickInFrame("Card body", "button", { x: 0.5, y: 0.5 });
+  await expect.poll(() => press.asked).toBeGreaterThan(before);
+  expect(drafts).toHaveLength(1);
 });

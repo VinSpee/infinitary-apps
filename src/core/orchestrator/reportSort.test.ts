@@ -403,6 +403,30 @@ describe("sortReport", () => {
     );
   });
 
+  // Outside #2906, the captain on a crewmate that closes its unanswered ask for a kept yes and works
+  // on: "Tell the first mate at once, whatever still runs."
+  it.each([
+    ["threadAwaitingAuthor", "thread-unanswered"],
+    ["inBacklog", "in-backlog"],
+    ["decisionCardOpen", "captain-card"],
+    ["putOff", "put-off"],
+    ["programPart", "program-part"],
+    ["jobsRunning", "still-moving"],
+    ["timedWait", "still-moving"],
+    ["waitsOnUnderway", "still-moving"],
+  ] as const)(
+    "a closed consent card wakes past %s, and names the row that held it",
+    (held, row) => {
+      expect(sortReport(facts({ [held]: true })).rule).toBe(row);
+      expect(sortReport(facts({ [held]: true, consentClosed: true }))).toMatchObject({
+        rule: "consent-closed",
+        outranked: row,
+        verdict: "captain",
+        wake: true,
+      });
+    },
+  );
+
   it("a wait on unstarted work sits after a card and filings, and before a crewmate still moving", () => {
     expect(sortReport(facts({ waitsOnUnstarted: true, decisionCardOpen: true })).rule).toBe(
       "captain-card",

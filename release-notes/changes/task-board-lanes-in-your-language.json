@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "task-board-lanes-in-your-language",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Task board lanes read in your language",
+      "body": "The task board's lane headings now read in the language you picked, as the Tasks panel's do. So do the words held and blocked on a task. Before, they stayed in English.",
+      "picture": {
+        "dark": "task-board-lanes-in-your-language-dark.webp",
+        "light": "task-board-lanes-in-your-language-light.webp",
+        "alt": "The task board in German: the lanes read wartet auf dich, Backlog, eingereiht and in Arbeit, and one waiting task reads zurückgehalten."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

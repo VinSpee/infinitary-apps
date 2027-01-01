@@ -34,7 +34,7 @@ export function secretAskBody(
   ask: WaitingSecretAsk,
   taskTitle: string | null,
   notice?: string,
-  lock?: { title: string; how: string },
+  lock?: { title: string; how: string; link?: { text: string; href: string } },
 ): string {
   const text = escapeCardText;
   const words = SECRET_ASK_CARD_WORDS;
@@ -52,7 +52,7 @@ export function secretAskBody(
     .secret-ask-reason { margin:0; color:var(--fg-1); overflow-wrap:anywhere; }
     .secret-ask-asked { margin:2px 0 0; font-size:var(--text-sm); color:var(--fg-3); overflow-wrap:anywhere; }
     .secret-ask-how { margin-top:var(--space-4); }
-    .secret-ask-how > h3 { margin:0 0 var(--space-2); font:11px var(--font-mono); letter-spacing:var(--tracking-label); text-transform:uppercase; color:var(--fg-3); }
+    .secret-ask-how > h3 { margin:0 0 var(--space-2); font-size:var(--text-sm); font-weight:500; color:var(--fg-3); }
     .secret-ask-how-body { color:var(--fg-1); overflow-wrap:anywhere; }
     .secret-ask-how-body > :last-child { margin-bottom:0; }
     .secret-ask-how-body :is(h3, h4, h5) { margin:var(--space-3) 0 var(--space-1); font-size:var(--text-sm); }
@@ -82,7 +82,12 @@ export function secretAskBody(
       lock
         ? `<section class="secret-ask-lock" role="alert" aria-labelledby="secret-ask-lock">
       <h3 id="secret-ask-lock"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5 15 14H1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><path d="M8 6v3.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="8" cy="11.75" r="0.9" fill="currentColor"/></svg>${text(lock.title)}</h3>
-      <p>${text(lock.how)}</p>
+      <p>${text(lock.how)}</p>${
+        lock.link
+          ? `
+      <p><a href="${text(lock.link.href)}">${text(lock.link.text)}</a></p>`
+          : ""
+      }
     </section>`
         : ""
     }

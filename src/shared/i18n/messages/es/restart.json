@@ -5,6 +5,7 @@
   "restartWaiting": "No ha continuado tras reabrir la app: {reason}.",
   "restartWhyComputerReopened": "su computadora se reabrió y aún no ha confirmado una nueva solicitud",
   "restartWhyComputerUpdate": "primero hay que actualizar su computadora",
+  "restartWhyFolderGone": "falta su carpeta en la computadora donde vive tu primer oficial",
   "restartWhyMustUpdateOn": "primero hay que actualizar Infinitary en {computer}",
   "restartWhyNewGuidance": "llegaron nuevas indicaciones antes de que se confirmara la recuperación automática",
   "restartWhyNoConversation": "su conversación guardada no está disponible",

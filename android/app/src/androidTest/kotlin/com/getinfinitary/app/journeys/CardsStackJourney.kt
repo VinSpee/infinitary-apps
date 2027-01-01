@@ -52,7 +52,7 @@ class CardsStackJourney : CardPagesJourney() {
         val page = pageOf(title)
         val line = reveal(inCard(page, "card-asked"), "the asked line under the card's title")
         val label = requireVisible(inCard(page, "card-asked-label"), "who asked and when").text.orEmpty()
-        assertTrue(label, label.startsWith("You asked · "))
+        assertTrue(label, label.startsWith("You asked\u2003"))
         val folded = line.visibleBounds.height()
         picture("card-asked-folded")
         requireVisible(inCard(page, "card-asked-toggle"), "the folded bubble").tapWhenStill()
@@ -73,7 +73,7 @@ class CardsStackJourney : CardPagesJourney() {
         val closedSource = origins.getString("closedSourceTitle")
         pageTo(replyTitle)
         val replied = requireVisible(inCard(pageOf(replyTitle), "card-asked-label"), "the line naming the card replied on")
-        assertTrue(replied.text, replied.text.orEmpty().startsWith("You replied on “$openSource” · "))
+        assertTrue(replied.text, replied.text.orEmpty().startsWith("You replied on “$openSource”\u2003"))
         picture("card-asked-replied")
         replied.tapWhenStill()
         cardTitle(openSource)
@@ -84,7 +84,11 @@ class CardsStackJourney : CardPagesJourney() {
 
         pageTo(choseTitle)
         val chose = requireVisible(inCard(pageOf(choseTitle), "card-asked-label"), "the line naming the card chosen on")
-        assertTrue(chose.text, chose.text.orEmpty().startsWith("You chose on “$closedSource” · "))
+        assertTrue(chose.text, chose.text.orEmpty().startsWith("You chose on “$closedSource”\u2003"))
+        // INF-17766: Android's whitespace pattern takes the gap between two facts and the JVM's does not, so only a device
+        // shows that the folded line keeps it.
+        val chosen = requireVisible(inCard(pageOf(choseTitle), "card-asked-toggle"), "the choice and what was written with it")
+        assertEquals("File the picked improvements\u2003start them later, not now", chosen.text)
         chose.tapWhenStill()
         cardTitle(closedSource)
         requireVisible(By.res("past-ending"), "the closed source card standing alone as a past card")

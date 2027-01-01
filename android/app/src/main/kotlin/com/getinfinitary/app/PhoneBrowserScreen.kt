@@ -111,6 +111,7 @@ import com.getinfinitary.kit.PhoneBrowserInput
 import com.getinfinitary.kit.PhoneBrowserPage
 import com.getinfinitary.kit.PhoneBrowserWords
 import com.getinfinitary.kit.PhoneCard
+import com.getinfinitary.kit.PhoneCardDirection
 import com.getinfinitary.kit.PhoneCardPlace
 import com.getinfinitary.kit.PhoneCardRequest
 import com.getinfinitary.kit.PhoneError
@@ -757,6 +758,7 @@ private fun BrowserCardSheet(card: PhoneCard, session: PhoneSession, onClose: ()
     var read by remember(card.id) { mutableStateOf<JsonElement?>(null) }
     var sending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
+    var direction by remember(card.id) { mutableStateOf<PhoneCardDirection?>(null) }
     val words = typed[card.id].orEmpty()
     val ready = !sending && changesOff == null && words.isNotBlank() && words.trim().length <= PhoneLimits.reply
 
@@ -791,35 +793,40 @@ private fun BrowserCardSheet(card: PhoneCard, session: PhoneSession, onClose: ()
         ) {
             Text(card.title, style = PhoneFonts.title.ownDirectionFromLeading(), color = palette.text, modifier = Modifier.semantics { heading() })
             if (CardBody.supported && !stopped) key(card.id, WebRenderer.generation) {
-                AndroidView(
-                    modifier = Modifier.fillMaxWidth().height(bodyHeight.dp),
-                    factory = { viewContext ->
-                        val events = object : CardBody.Events {
-                            override fun drawn(height: Int) { bodyHeight = height }
-                            override fun answers(reading: JsonElement) {
-                                read = reading
-                                reading["answers"]?.let { drafts.read(card.id, it) }
+                Box {
+                    AndroidView(
+                        modifier = Modifier.fillMaxWidth().height(bodyHeight.dp),
+                        factory = { viewContext ->
+                            val events = object : CardBody.Events {
+                                override fun drawn(height: Int) { bodyHeight = height }
+                                override fun answers(reading: JsonElement) {
+                                    read = reading
+                                    reading["answers"]?.let { drafts.read(card.id, it) }
+                                }
+                                override fun draft(text: String) { drafts.type(card.id, text) }
+                                override fun link(uri: Uri) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }
+                                override fun direction(pressed: PhoneCardDirection) { direction = pressed }
+                                override fun notice(words: String) { problem = words }
+                                // The card on Home shows these at their full size.
+                                override fun present(presentation: JsonElement) {}
+                                override fun sound(clip: JsonElement) {}
+                                override fun expand(place: PhoneCardPlace) {}
+                                // The page is on screen already, so a press that opens it shows nothing new.
+                                override suspend fun action(id: String, value: JsonElement): JsonElement = pressFromBody(
+                                    session, card, id, listOf(JsonPrimitive(card.id), JsonPrimitive(id), JsonPrimitive("frame"), value, card.submission(read)), context,
+                                ) {}
+                                override fun stopped() { stopped = true }
                             }
-                            override fun draft(text: String) { drafts.type(card.id, text) }
-                            override fun link(uri: Uri) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) } }
-                            override fun notice(words: String) { problem = words }
-                            // The card on Home shows these at their full size.
-                            override fun present(presentation: JsonElement) {}
-                            override fun sound(clip: JsonElement) {}
-                            override fun expand(place: PhoneCardPlace) {}
-                            // The page is on screen already, so a press that opens it shows nothing new.
-                            override suspend fun action(id: String, value: JsonElement): JsonElement = pressFromBody(
-                                session, card, id, listOf(JsonPrimitive(card.id), JsonPrimitive(id), JsonPrimitive("frame"), value, card.submission(read)), context,
-                            ) {}
-                            override fun stopped() { stopped = true }
-                        }
-                        CardBody(viewContext, card, dark, colorTheme, drafts.fill(card.id), events, scope, CardBody.assets(viewContext, session), session).also { body ->
-                            body.front = true
-                            body.detach = drafts.attach(card.id) { body.fill(it) }
-                        }
-                    },
-                    onRelease = { body -> body.detach?.invoke(); body.close() },
-                )
+                            CardBody(viewContext, card, dark, colorTheme, drafts.fill(card.id), events, scope, CardBody.assets(viewContext, session), session).also { body ->
+                                body.front = true
+                                body.detach = drafts.attach(card.id) { body.fill(it) }
+                            }
+                        },
+                        onRelease = { body -> body.detach?.invoke(); body.close() },
+                    )
+                    // Knowledge opens on Home, behind this sheet, so the words come without its button here.
+                    direction?.let { pressed -> CardDirectionPopover(pressed, open = null) { direction = null } }
+                }
             }
             for (message in card.messages(threads[card.id])) ThreadLine(session, message, onNote = null)
         }

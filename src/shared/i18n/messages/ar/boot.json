@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "ليستمر في العمل ويبدأ مع هذا الحاسوب، يشغّل مسؤول هذا مرة واحدة:",
+  "bootMissing": "لا يوجد هنا إعداد يبدأ Infinitary عند تشغيل هذا الحاسوب. ما لم تبدأه بطريقة أخرى، شغّل:",
+  "bootMissingAtLogin": "لا يوجد هنا إعداد يبدأ Infinitary عندما يسجّل {user} الدخول. ما لم تبدأه بطريقة أخرى، شغّل:",
   "bootOffRunAgain": "شغّل هذا مرة أخرى لإيقافه.",
   "bootOffStopRefusedLinux": "لم يعد Infinitary يبدأ عند تشغيل الكمبيوتر باسم {user}، لكن systemd لم يوقف التشغيل الجاري الآن: {reason}",
-  "bootOffStopRefusedMac": "لم يوقف launchd تشغيل Infinitary، لذا ما زال يبدأ عند تشغيل الكمبيوتر باسم {user}: {reason}"
+  "bootOffStopRefusedMac": "لم يوقف launchd تشغيل Infinitary، لذا ما زال يبدأ عند تشغيل الكمبيوتر باسم {user}: {reason}",
+  "bootStopsAfterLogout": "يتوقف Infinitary بعد نحو عشر ثوانٍ من تسجيل خروج {user}، ولا شيء يبدأه عند تشغيل هذا الحاسوب."
 }

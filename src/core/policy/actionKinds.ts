@@ -8,6 +8,7 @@ import { hostPlatform } from "../platform";
 import { outsideWorkingCopy, workingCopyPath } from "../session/fencedReads";
 import { CLAUDE_SEAT_TOOL_SERVER } from "../storage/sessionReader";
 import { keyOf } from "./actionOrder";
+import { changedText, changedTextRefusal, type LineShell } from "./shellText";
 
 /**
  * The gate's first step, typed per runtime (docs/action-gate.md, "The
@@ -279,14 +280,50 @@ function keyedInput(runtime: GateRuntime, tool: string, input: unknown): unknown
   return rest;
 }
 
+/**
+ * A call as this computer's own entry point holds it: the gate's action, with the words that
+ * refuse it here when its shell would change text written for an app command (`changedText`).
+ * They never travel to the home, which decides nothing about them.
+ */
+export type HeldAction = GateAction & { changes?: string };
+
+/** The line a runtime's own shell tool runs, and the shell that reads it; `kind` is Antigravity's. */
+function shellLine(
+  runtime: GateRuntime,
+  tool: string,
+  input: unknown,
+  kind: unknown,
+): { line: string; shell: LineShell } | undefined {
+  const named = (line: string | undefined, shell: LineShell) => line && { line, shell };
+  switch (runtime) {
+    case "claude":
+      // Claude's client on Windows runs Bash in Git Bash and, with none installed, PowerShell.
+      if (tool === "PowerShell") return named(text(input, "command"), "powershell") || undefined;
+      return (tool === "Bash" && named(text(input, "command"), "posix")) || undefined;
+    case "pi":
+      return (tool === "bash" && named(text(input, "command"), "posix")) || undefined;
+    case "antigravity":
+      return (
+        (kind === "execute" &&
+          named(
+            text(input, "command") ?? text(input, "CommandLine"),
+            hostPlatform() === "win32" ? "powershell" : "posix",
+          )) ||
+        undefined
+      );
+  }
+}
+
 export function gateAction(
   runtime: GateRuntime,
   tool: string,
   input: unknown,
   pass: GatePass | undefined,
-  extra: Pick<GateAction, "held" | "runtimeReviews"> = {},
-): GateAction {
+  extra: Pick<GateAction, "held" | "runtimeReviews"> & { kind?: unknown } = {},
+): HeldAction {
   const whole = wholeInput(input);
+  const run = shellLine(runtime, tool, input, extra.kind);
+  const changed = run && changedText(run.line, run.shell);
   return {
     runtime,
     tool,
@@ -297,5 +334,6 @@ export function gateAction(
     ...(whole.length > GATE_INPUT_MAX && whole.length <= GATE_CALL_MAX ? { whole } : {}),
     ...(extra.held ? { held: true } : {}),
     ...(extra.runtimeReviews ? { runtimeReviews: true } : {}),
+    ...(run && changed ? { changes: changedTextRefusal(changed, run.shell) } : {}),
   };
 }

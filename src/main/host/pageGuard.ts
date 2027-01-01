@@ -1,4 +1,5 @@
 import { BROWSER_SCHEMES } from "@core/browser/destinations";
+import { leaveGuard } from "./pageLeaving";
 
 /**
  * The stop in `openWindow`, and the guard the host runs in the new window
@@ -61,9 +62,11 @@ const NO_PICTURE_IN_PICTURE = `
  * (docs/task-browser.md, "Copy"): until the host says so (`holdScript` in
  * pageHold.ts), a page's copy and cut commands and its clipboard writes are
  * refused.
+ * A page's question before it is left is never drawn either (`leaveGuard`).
  * This runs in every document, a frame's too, before the page's own script,
  * tells the host through a binding whose name it removes at once, and hears
- * the host through a function a page can find but not use without `hostKey`.
+ * the host through a function a page can find too, where only the host's own
+ * words need `hostKey`.
  * With `waitsForWindows` the page also stops, before it has a window it
  * opened, until the host answers that the window is ready and resumes it
  * (`Debugger.paused` in pageProtocol.ts), and finds no picture-in-picture
@@ -99,6 +102,8 @@ export function pickerGuard(
   let held = false;
   define(globalThis, ${JSON.stringify(answerName)}, {
     value: (n, allow, key) => {
+      // Another window's guard asks this with no key: what it gets does only what the page's own calls do.
+      if (n === "leaving") return leave;
       if (key !== hostKey) return;
       if (n === "hold") {
         held = allow === true;
@@ -160,9 +165,10 @@ export function pickerGuard(
   // ends them at Return control. One rule makes that whole: the document
   // whose guard keeps a track is the one that opened its device, and the
   // browser ends the track when that document goes. So a call borrowed from
-  // another document opens no device here and copies no track live. Only a
-  // window this page opened, whose page may still hold the functions this
-  // guard gave it, has its tracks kept here beside its own guard.
+  // another document goes to that document's own guard or is refused, never
+  // to the browser from here, and copies no track live. Only a window
+  // this page opened, whose page may still hold the functions this guard gave
+  // it, has its tracks kept here beside its own guard.
   const tracks = { __proto__: null }, elementStreams = { __proto__: null };
   let trackCount = 0, elementStreamCount = 0;
   const media = globalThis.MediaStream && MediaStream.prototype;
@@ -271,6 +277,7 @@ export function pickerGuard(
         if (devicesOf && this !== apply(devicesOf, ownNavigator, [])) {
           const theirs = here && isObject(this) ? this.getUserMedia : undefined;
           if (typeof theirs === "function" && theirs !== getUserMedia) return apply(theirs, this, arguments);
+          if (here) return apply(reject, Pending, [refused()]);
           return opening(own, this, constraints, unasked);
         }
         const { kind, given } = mediaAsked(constraints);
@@ -288,6 +295,10 @@ export function pickerGuard(
           if (this !== ownNavigator) {
             const theirs = here && isObject(this) ? this[name] : undefined;
             if (typeof theirs === "function" && theirs !== older) return apply(theirs, this, arguments);
+            if (here) {
+              if (typeof failure === "function") apply(failure, undefined, [refused()]);
+              return;
+            }
             return openingOlder(own, this, constraints, success, failure, unasked);
           }
           const { kind, given } = mediaAsked(constraints);
@@ -459,6 +470,7 @@ export function pickerGuard(
       });
   };
   guardOpen(globalThis);${waitsForWindows ? NO_PICTURE_IN_PICTURE : ""}
+  ${leaveGuard(answerName)}
   // A copy or cut is told as it starts and, once the page's handlers and the
   // browser's own copy ran, whether it put words, so the host reads its
   // clipboard only after a copy that did, never before a press: on Linux

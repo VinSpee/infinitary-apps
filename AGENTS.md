@@ -12,7 +12,7 @@ Vision and interaction: `.claude/skills/infinitary-design/readme.md`.
 
 - **Hide the machinery.** Expose as few concepts as possible beyond the first mate and settings.
 - **Subscriptions run through Pi**; Claude, Antigravity and Cursor (through Grok Build, crew only) are the three exceptions (`docs/principles.md`, `docs/antigravity-client.md`).
-- **Phone-only features need the captain’s prior approval; phone accessibility work waits for the captain’s ask** (`docs/principles.md`).
+- **Phone-only features need the captain’s prior approval; phone accessibility awaits their ask; explain window-only requests** (`docs/principles.md`).
 - **Phone changes edit both apps together**, or the story names which needs no edit and why (`docs/principles.md`).
 - **Change the center crew animation together on desktop, iOS and Android** (`docs/principles.md`).
 - **Every feature works from the keyboard** (`docs/keyboard.md`, "A new feature").
@@ -39,6 +39,7 @@ Vision and interaction: `.claude/skills/infinitary-design/readme.md`.
 - **Served text.** Served text and automatic host behavior speak for every project, never this repository’s setup (`docs/orchestrator-contract.md`, "What the served text may name").
 - **Seams.** Every child process gets its environment from `hostEnv()`, every `ModelRuntime` comes from `src/core/pi/modelRuntime.ts` and every model session from a `SessionFactory`. Never spawn a path inside app.asar; never read `~/.pi`.
 - **Saved sessions and failures.** Nothing prunes a session (`docs/task-retention.md`). A provider-failed turn stays a `turn_failed` event, and `src/shared/authFailure.ts` alone classifies sign-in failures (`docs/firstmate-runaway-hardening.md`).
+- **Android tools.** Share one copy (`docs/android-build.md`).
 - **Test rows.** Seed task rows through `seedTask`, never raw SQL (`docs/e2e-contracts.md`); a migration test that reverses a column a published view reads drops the views first (`docs/ui-plugins.md`).
 - **One owner.** Find the store’s sole writer before writing (`primitives/`, `docs/architecture.md`). When fixing one reader to match another, move the rule into one owner every reader calls and check that all readers agree (`docs/principles.md`, line 80).
 - **Docs.** Describe current behavior in present tense; keep records of work out of commits (`docs/README.md`).

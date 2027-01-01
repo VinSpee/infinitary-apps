@@ -89,6 +89,7 @@ function shortWorld(
             inOrder: orderPolicyOnlyRoute,
             preview: () => more.routed,
             commit: (_taskId: string, preview: RoutePreview) => preview.result,
+            propose: (_taskId: string, preview: RoutePreview) => preview.result,
           } as unknown as Router,
         }
       : {}),

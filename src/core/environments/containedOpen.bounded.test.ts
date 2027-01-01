@@ -5,11 +5,12 @@ import { promisify } from "node:util";
 import {
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
+  type EnvironmentKind,
   type RunsIn,
-  type RuntimeFact,
 } from "@shared/runsIn";
 import { describe, expect, it, vi } from "vitest";
 import { codingSpec } from "../../../tests/helpers/codingSession";
+import { runInLimit } from "../../../tests/helpers/runInLimit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AXI_ADDRESS_ENV, AXI_KEY_ENV } from "../axi/channel";
 import { withCrewShell } from "../claude/claudeCrewShell";
@@ -17,14 +18,17 @@ import { withTaskShell } from "../hostEnv";
 import { JobManager } from "../jobs/jobManager";
 import type { SessionBinding, SessionSpec } from "../session/session";
 import { containedOpen } from "./containedOpen";
+import { runtimeRefusal } from "./runtimeFacts";
 
 // Formal verification (bounded check), intent: INF-18976's goal - "Every crew command enters the
 // container ... Pi's bash tool, the Claude client's shell wrapper", "A missing runtime refuses the
 // start ... and never falls back to a working copy", "Antigravity runs its own commands on the
-// computer, so such a project refuses its crewmates by name".
-// Rule: the shell command of a crewmate's Pi or Claude session runs in its task's container or
-// virtual machine exactly when its task has one, and one that cannot be had opens no session.
-// Bound: a working copy and each runtime; each kind of session; a computer that opens containers,
+// computer, so such a project refuses its crewmates by name", and INF-24120's: "a Claude crewmate
+// can take a task whose project runs in a cloud sandbox" and "Antigravity stays refused by name."
+// Rule: the shell command of a crewmate's Pi or Claude session runs in its task's container,
+// virtual machine or cloud sandbox exactly when its task has one, and one that cannot be had
+// opens no session. Antigravity's session opens in none of them.
+// Bound: a working copy, each runtime and a cloud sandbox; each kind of session; a computer that opens containers,
 // one that cannot, a runtime that stopped and a start that failed; a person with and without a
 // shell prefix of their own. The container here is a script that marks each command it is given.
 // Not reached: the commands the app starts itself, such as stops and page starts, and a container
@@ -33,7 +37,9 @@ import { containedOpen } from "./containedOpen";
 // Integration budget: some twenty short real shells.
 vi.setConfig({ testTimeout: 30_000 });
 
-const RUNS_IN: RunsIn[] = [null, ...CONTAINER_RUNTIMES];
+const RUNS_IN: RunsIn[] = [null, ...CONTAINER_RUNTIMES, "cloud"];
+/** Where Claude works on no task: "Claude and Antigravity take no tasks there" (the release note of WSL and Hyper-V). */
+const NOT_CLAUDE: RunsIn[] = ["wsl", "hyperv"];
 const BINDINGS: SessionBinding[] = [
   { backend: "pi", runtime: {} as never },
   { backend: "claude", accountId: "acct-1" },
@@ -73,10 +79,8 @@ function computer(kind: (typeof COMPUTERS)[number], enter: string) {
       if (kind !== "opens") throw new Error("the start said no");
       return { enter };
     },
-    fact: async (runtime: ContainerRuntime): Promise<RuntimeFact> => ({
-      runtime,
-      state: kind === "runtime stopped" ? "stopped" : "ready",
-    }),
+    refusal: async (runtime: ContainerRuntime) =>
+      runtimeRefusal({ runtime, state: kind === "runtime stopped" ? "stopped" : "ready" }, null),
   } as unknown as Parameters<typeof containedOpen>[0];
 }
 
@@ -85,7 +89,7 @@ async function runCommand(spec: SessionSpec, persons: string | undefined): Promi
   const { shell, cwd } = spec;
   if (spec.binding.backend === "pi") {
     const jobs = new JobManager({ onExit: () => {}, belowUi: false });
-    const done = await jobs.run({
+    const done = await runInLimit(jobs, {
       ownerId: spec.owner,
       command: "echo ran",
       cwd,
@@ -130,7 +134,10 @@ describe("a crewmate's session on a task that may have a container", () => {
             const opened = await containedOpen(computer(kind, at.enter), spec, []).catch(
               (error: unknown) => error as Error,
             );
-            const opens = !runsIn || (kind === "opens" && binding.backend !== "antigravity");
+            const works =
+              binding.backend === "pi" ||
+              (binding.backend === "claude" && !(runsIn && NOT_CLAUDE.includes(runsIn)));
+            const opens = !runsIn || (kind === "opens" && works);
             expect(opened instanceof Error, label).toBe(!opens);
             const outcome = !opens ? "refused" : runsIn ? "in the container" : "on the computer";
             outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
@@ -141,8 +148,8 @@ describe("a crewmate's session on a task that may have a container", () => {
           }
     expect(outcomes).toEqual({
       "on the computer": 24,
-      "in the container": 20,
-      refused: 100,
+      "in the container": 28,
+      refused: 164,
     });
   });
 
@@ -151,7 +158,7 @@ describe("a crewmate's session on a task that may have a container", () => {
     const said = async (
       kind: (typeof COMPUTERS)[number],
       binding: SessionBinding,
-      runsIn: ContainerRuntime = "podman",
+      runsIn: EnvironmentKind = "podman",
     ) => {
       const spec = { ...codingSpec({ binding, cwd: at.cwd }), runsIn };
       return containedOpen(computer(kind, at.enter), spec, []).then(
@@ -159,11 +166,13 @@ describe("a crewmate's session on a task that may have a container", () => {
         (error: Error) => error.message,
       );
     };
-    const [pi, , antigravity] = BINDINGS as [SessionBinding, SessionBinding, SessionBinding];
+    const [pi, claude, antigravity] = BINDINGS as [SessionBinding, SessionBinding, SessionBinding];
     expect(await said("runtime stopped", pi)).toMatch(/Podman/);
     expect(await said("start failed", pi)).toBe("the start said no");
     expect(await said("opens", antigravity)).toMatch(/Antigravity/);
     expect(await said("opens", antigravity, "tart-linux")).toMatch(/Antigravity.*virtual machine/);
+    expect(await said("opens", claude, "wsl")).toMatch(/Claude.*WSL/);
+    expect(await said("opens", antigravity, "cloud")).toMatch(/Antigravity.*cloud sandbox/);
   });
 
   it("makes each shared folder before the container starts, which a runtime would make as root", async () => {
@@ -175,7 +184,7 @@ describe("a crewmate's session on a task that may have a container", () => {
         there = existsSync(folder);
         return { enter: at.enter };
       },
-      fact: async (runtime: ContainerRuntime) => ({ runtime, state: "ready" as const }),
+      refusal: async () => undefined,
     } as unknown as Parameters<typeof containedOpen>[0];
     const spec = codingSpec({ binding: BINDINGS[0] as SessionBinding, cwd: at.cwd });
     await containedOpen(environments, { ...spec, runsIn: "docker" }, [folder]);

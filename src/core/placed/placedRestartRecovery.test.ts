@@ -450,7 +450,10 @@ describe("reopening after a work computer restarts, when the task's model left e
     expect(sent).toHaveLength(1);
     // The new conversation carries the saved restart guidance exactly once,
     // with the task's Already allowed list and policies as they stand (#1523).
-    const [served] = rowsWithStanding([saved], restartStanding(home.tasks, home.tasks.get(taskId)));
+    const [served] = rowsWithStanding(
+      [saved],
+      restartStanding(home.tasks, home.tasks.get(taskId), home.supervisor.cards.threads.consents),
+    );
     if (!served) throw new Error("The restart has no served form.");
     const guidance = JSON.stringify(renderWake(served)).slice(1, -1);
     expect(guidance.length).toBeGreaterThan(0);

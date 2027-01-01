@@ -72,9 +72,9 @@ const models: ReviewerChoiceModel[] = [
 ];
 
 /**
- * Each use's question sets by the ids its own code asks them under. A
- * decision model that fills the row is asked the computer question's `cc13`
- * set (`QUESTION_FOR.native`), never the chat models' signals.
+ * Each use's question sets by the ids its own code asks them under. The
+ * computer row is the whole-pick question (`cc13`): chat models' signals and a
+ * decision model's direction questions (`QUESTION_FOR`) have no words here.
  */
 const ASKED: Record<DecisionUseId, Record<string, DecisionQuestion>[]> = {
   kind: Object.values(KIND_QUESTIONS).map((question) => ({ kind: question })),

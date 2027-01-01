@@ -78,6 +78,21 @@ import XCTest
         XCTAssertEqual(context.fields, [:])
     }
 
+    /// Outside request #471: hiding the plan a record's Builds on row opened asks Tasks for that record again, and hiding
+    /// a past card opened any other way asks for none.
+    func testHidingThePlanARecordOpenedReturnsToTheRecord() {
+        let context = PhoneMessageContext()
+        context.showPast("card-plan", from: "task-build")
+        XCTAssertEqual(context.pastCard, "card-plan")
+        context.hidPast("card-plan")
+        XCTAssertEqual(context.pointTask, .init(id: "task-build", record: true))
+        context.pointTask = nil
+        context.showPast("card-plan", from: "task-build")
+        context.showPast("card-note")
+        context.hidPast("card-note")
+        XCTAssertNil(context.pointTask)
+    }
+
     /// INF-1533: the strip in the top bar has the same frames from launch through a change of appearance or type size,
     /// so the join journey's strip check holds whether or not a dark switch reached the app first. While the strip took
     /// its segmented control's fitted size, it drew 42-point segments until the first such change widened them to 48.

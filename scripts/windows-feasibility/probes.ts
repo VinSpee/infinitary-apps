@@ -20,6 +20,7 @@ import {
   writeAnthropicToolUse,
 } from "../../tests/helpers/anthropicDialect";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
+import { requireInstalledBrowsers } from "../installed-browser";
 
 type Observation = { status: "observed"; value: unknown } | { status: "blocked"; error: string };
 async function observe(action: () => unknown | Promise<unknown>): Promise<Observation> {
@@ -275,6 +276,8 @@ export async function crew() {
 }
 
 export async function browser(evidence: string) {
+  // The app's own choice of engine opens the installed Edge or Chrome first.
+  requireInstalledBrowsers("The Windows browser observation");
   const { build } = await import("vite");
   const { resolve } = await import("node:path");
   const { default: electronPath } = await import("electron");

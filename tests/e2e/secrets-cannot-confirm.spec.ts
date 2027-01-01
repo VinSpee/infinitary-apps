@@ -132,7 +132,7 @@ test("a computer that cannot confirm the person turns off the crew's part of Sec
       const button = recovery.getByRole("button", { name, exact: true });
       await expect(button).toHaveAttribute("aria-disabled", "true");
       await expect(button).toHaveAttribute("aria-description", SECRETS_CREW_OFF_WORDS.note);
-      await pressKey(button, "Enter");
+      await pressKey(button, "Enter", { whileOff: true });
     }
     expect(await confirmations()).toBe(asked);
 
@@ -350,7 +350,7 @@ test("Secrets needing recovery on a computer that cannot confirm the person says
     };
 
     const startOver = await offered(home.page, null, SECRETS_CREW_OFF_WORDS.note);
-    await pressKey(startOver, "Enter");
+    await pressKey(startOver, "Enter", { whileOff: true });
     // Pressed anyway, nothing asks the system and nothing starts over.
     expect(await read()).toEqual(before);
 

@@ -1,4 +1,5 @@
 import { TakeOverSection } from "../settings/TakeOverSection";
+import { RecordLeftNotice } from "./RecordLeftNotice";
 import { useShellStore } from "./store";
 import { WorkSetupNotice } from "./WorkSetupNotice";
 
@@ -31,6 +32,7 @@ export function ControlOffNotes() {
       }}
     >
       <WorkSetupNotice width="100%" />
+      <RecordLeftNotice width="100%" />
       {mac.takeOver && (
         <div
           data-control-off-take-over=""

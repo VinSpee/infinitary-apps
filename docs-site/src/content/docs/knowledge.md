@@ -10,14 +10,15 @@ It holds three kinds of thing:
 - Personal context: what you tell your first mate about yourself.
 - Saved sources: articles and pages you asked your crew to keep, with what they say.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="The Knowledge card on its Directions tab: four directions in your own words, one for Everywhere, one for your first mate only and one each for the harbor and website projects, with the Harbor release direction selected." width="876" height="493" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="The Knowledge card on its Directions tab: four directions in your own words, one for Everywhere, one for your first mate only and one each for the harbor and website projects, with the Harbor release direction selected." width="876" height="493" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="The Knowledge card on its Directions tab: four directions in your own words, one for Everywhere, one for your first mate only and one each for the harbor and website projects, with the Harbor release direction selected." width="1047" height="589" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="The Knowledge card on its Directions tab: four directions in your own words, one for Everywhere, one for your first mate only and one each for the harbor and website projects, with the Harbor release direction selected." width="1047" height="589" />
 
 ## Give a standing direction
 
 Tell your first mate, in your own words, how you want something done from now on.
 For example, "from now on, ask me before merging anything in website", or "use Claude for every task in the docs project".
 Your first mate decides when your words are meant to last, and keeps them as a direction.
+A card then shows you its exact words and asks whether the rule is your yes.
 It can also keep one from a choice you make on a card, when that choice should hold for later work.
 When you correct your crew in a reply, your first mate may offer, on a card titled **Keep this for future work?**, to keep your correction where it fits: for one project, everywhere, or for your first mate only.
 The card asks about the place your first mate proposes, such as **Keep for Harbor**, and may offer one more, such as **Keep everywhere**; the rule is kept where the button you press says.
@@ -51,10 +52,10 @@ Your first mate has a crewmate write it into the project's own documents, so it 
 A direction in your own words is marked **Instruction**, and your crew follows it as your instruction.
 One kept from anywhere else is marked **Advice**, which your crew weighs.
 No direction allows more than its own words say.
-A direction allows something, such as a step that needs no asking, only while its current wording was heard from you: in your words to your first mate, on a card, or in a task's **Crewmate** tab.
-One your first mate kept or reworded without your words guides your crew, but allows nothing on its own.
-Your first mate can also let a task go on without asking you, as far as a direction you said for its project or for **Everywhere** reaches; once you change or retire that direction, the task asks you again.
-After an update from a version that did not note this, your first mate asks you once, on one card, which of your directions you said, and the ones you tick count as heard.
+A direction allows something, such as a step that needs no asking, only once you clicked a card that shows its exact words and who it is for.
+Until then it guides your crew, but allows nothing on its own.
+Your first mate can also let a task go on without asking you, as far as a direction you confirmed for its project or for **Everywhere** reaches; once you change, pause or retire that direction, the task asks you again.
+After an update from a version that did not ask for that click, one card lists, once, the directions that still need it, and the ones you tick count.
 
 ## See, change or retire a direction
 
@@ -64,7 +65,12 @@ Beside each one it names who the direction is for, such as a project's name or *
 An **Everywhere** direction has no name beside it, since everyone reads it.
 Click a direction to read it, or the link that counts them, such as **All 6 directions**, to see every one.
 
+A card that names a direction shows its id, such as `d:release-review`, as a link: rest the pointer or the keyboard on it to read the direction, or click it to open the direction in Knowledge.
+On your iPhone, iPad or Android phone, tap the id to read the direction, then press **Open in Knowledge** to open it on **Home**.
+
 To change or retire a direction, tell your first mate, such as "stop asking me before merging in website".
+When you confirmed that direction, a card shows its old and new words, and the old ones stay in force until you click.
+You can also ask your first mate to pause it: it allows nothing from then on, and only your click resumes it.
 Knowledge has no button that changes a direction itself.
 When your first mate learns that a direction may no longer apply, it can offer to retire it on a card, and you choose.
 When you gave the same direction for several projects, it offers once, on a card, to keep it as one **Everywhere** direction instead.
@@ -133,7 +139,9 @@ Knowledge opens on its own card, with four tabs:
 **Find** searches the tab you are on.
 Pick anything to read it beside the list, under **Overview**, **Evidence**, **History** and **Used in**.
 A direction shows **Overview** and **History**, which keeps each earlier wording.
+Under **Your yes**, a direction says whether you confirmed its current wording, and **History** says the same of each earlier wording.
 Under **Where you said it**, a direction says whether its current wording was heard from you, and where, and **History** says the same of each earlier wording.
+When that is the card you confirmed it on, only **Your yes** names it.
 
 **Ask about this**, under each section, starts your next message to your first mate with a question about what you are reading.
 Nothing is sent until you send it.

@@ -431,18 +431,25 @@ async function holdsFocus(target: Locator, acrossFrames = false): Promise<boolea
  * what it shows has loaded, as Settings' Start at login does until its saved
  * setting is read, and the stage keeps a card inert until it appears: a task
  * record waits for its body to draw (INF-510).
+ *
+ * `pressed` asks as well that `target` is not marked off: a control with
+ * `aria-disabled` takes focus and drops the press.
  */
-async function canTakeFocus(target: Locator): Promise<boolean> {
+async function canTakeFocus(target: Locator, pressed: boolean): Promise<boolean> {
   const handles: ElementHandle<Node>[] = [];
   try {
     let element: ElementHandle<Node> | null = await target.elementHandle({ timeout: 1_000 });
     while (element) {
       handles.push(element);
       // A frame's element is never disabled, so asking each level asks the target.
-      const held = await element.evaluate((node) => {
+      const held = await element.evaluate((node, press) => {
         const each = node as Element;
-        return each.closest?.("[inert]") != null || each.matches?.(":disabled") === true;
-      });
+        return (
+          each.closest?.("[inert]") != null ||
+          each.matches?.(":disabled") === true ||
+          (press && each.closest?.('[aria-disabled="true"]') != null)
+        );
+      }, pressed);
       if (held) return false;
       const frame = await element.ownerFrame();
       element = frame?.parentFrame() ? await frame.frameElement() : null;
@@ -459,8 +466,28 @@ async function canTakeFocus(target: Locator): Promise<boolean> {
 /** Returns once `target` can take focus (`canTakeFocus`), so a `focus()` call is not spent on it. */
 async function untilFocusable(target: Locator): Promise<void> {
   await expect
-    .poll(() => canTakeFocus(target), {
+    .poll(() => canTakeFocus(target, false), {
       message: "the target can take focus: it is enabled and nothing inert holds it",
+    })
+    .toBe(true);
+}
+
+/** The keys that press the control holding focus. Any other key moves or types, marked off or not. */
+const PRESSING_KEYS: ReadonlySet<string> = new Set(["Enter", "Space", " "]);
+
+/**
+ * `untilFocusable` for the key about to go to `target`: a key that presses
+ * waits until `target` is not marked off too. An act marks its page's
+ * buttons off until its own answer arrives, and what the act changed can be
+ * drawn before that, with a button on it: Copy value's line shows Clear now
+ * marked off at first, which took the focus and lost the press.
+ */
+async function untilTakesKey(target: Locator, key: string, whileOff = false): Promise<void> {
+  if (whileOff || !PRESSING_KEYS.has(key)) return untilFocusable(target);
+  await expect
+    .poll(() => canTakeFocus(target, true), {
+      message:
+        "the target takes a press: it is enabled, not marked off (aria-disabled) and nothing inert holds it. A journey whose subject is a press on a marked-off control presses with whileOff",
     })
     .toBe(true);
 }
@@ -553,11 +580,19 @@ async function focusLanded(target: Locator): Promise<void> {
  * a time per page. The card's wait comes before the focus: a card a row
  * brought forward takes the window's focus once it appears (`focusCard`),
  * which would move the key elsewhere.
+ *
+ * Enter and Space wait until `target` is not marked off (`untilTakesKey`).
+ * `whileOff` presses at once, for a journey whose subject is that a
+ * marked-off control does nothing.
  */
-export async function pressKey(target: Locator, key: string): Promise<void> {
+export async function pressKey(
+  target: Locator,
+  key: string,
+  { whileOff = false }: { whileOff?: boolean } = {},
+): Promise<void> {
   await takeTurn(target.page(), async () => {
     await cardArrived(target.page());
-    await untilFocusable(target);
+    await untilTakesKey(target, key, whileOff);
     await target.focus();
     await focusLanded(target);
     await target.page().keyboard.press(key);
@@ -578,7 +613,7 @@ export async function pressKey(target: Locator, key: string): Promise<void> {
 export async function pressKeyTakingFrame(target: Locator, key: string): Promise<void> {
   await takeTurn(target.page(), async () => {
     await cardArrived(target.page());
-    await untilFocusable(target);
+    await untilTakesKey(target, key);
     await target.focus();
     await focusLanded(target);
     const element = await target.elementHandle();

@@ -89,6 +89,8 @@ import SwiftUI
     /// The captain's tap in its page went to the computer as the panel's press, so a page sends it once; a send that
     /// failed, as one out of reach does, lets the next tap send it again.
     private var pressSent = false
+    /// The person's presses in its page, which the page asks for once its own activation is gone.
+    private let press = CardPress()
 
     init(panel: PhonePanel, card: PhonePanelCardEntry? = nil, session: ReadOnlySession, collapsed: Bool,
          appFiles: @escaping (String, String) async throws(PhonePanelFailure) -> PhonePanelFiles,
@@ -114,6 +116,8 @@ import SwiftUI
         configuration.setURLSchemeHandler(assets, forURLScheme: "app-frame")
         // Through a weak proxy: WebKit keeps its handler, so the host itself would keep its own page alive after the column lets it go.
         configuration.userContentController.addScriptMessageHandler(PanelHostHandler(self), contentWorld: .page, name: "panelHost")
+        configuration.userContentController.addUserScript(CardPresses.script)
+        configuration.userContentController.add(CardPressesReader(press), contentWorld: CardPresses.world, name: CardPresses.handler)
         if card != nil {
             // INF-6926: a card's text box is revealed in the card's own scroller, with a margin under the whole box.
             configuration.userContentController.addUserScript(CardFocus.script)
@@ -135,7 +139,10 @@ import SwiftUI
         // keeps a hidden view from VoiceOver, touches and the keyboard's focus while its page runs on.
         view.isHidden = collapsed
         // INF-1337: the column's scroller moves this whole view with the finger, which the page cannot tell.
-        view.addGestureRecognizer(PressMoveWatch(moved: { [weak self] in self?.pressMoved() }, tapped: { [weak self] in self?.tapped() }))
+        view.addGestureRecognizer(PressMoveWatch(moved: { [weak self] in self?.pressMoved() }, tapped: { [weak self] in
+            self?.press.tapped()
+            self?.tapped()
+        }))
         self.view = view
         stops.made()
         load()
@@ -251,6 +258,8 @@ import SwiftUI
     func close() {
         loading?.cancel(); loading = nil
         view?.configuration.userContentController.removeScriptMessageHandler(forName: "panelHost", contentWorld: .page)
+        view?.configuration.userContentController.removeScriptMessageHandler(forName: CardPresses.handler, contentWorld: CardPresses.world)
+        press.clear()
         if card != nil {
             view?.configuration.userContentController.removeScriptMessageHandler(forName: CardFocus.handler, contentWorld: CardFocus.world)
         }
@@ -444,6 +453,7 @@ import SwiftUI
         }
         switch type {
         case "loaded": replyHandler(true, nil)
+        case "press": replyHandler(press.holds(take: payload["take"] == .bool(true)), nil)
         case "hash":
             let scripts = payload["scripts"].list.compactMap(\.text)
             guard scripts.reduce(0, { $0 + $1.utf8.count }) <= 262_144 else { replyHandler(nil, PhoneMessages.phonePanelWebTooLarge()); return }

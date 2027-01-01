@@ -10,6 +10,7 @@
 import { randomBytes } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { cardPressedClosed } from "@shared/i18n/messages.generated";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -114,7 +115,8 @@ describe("CrewSupervisor", () => {
           expect(cardStore.observations(id).filter((entry) => entry.kind === "exit")).toMatchObject(
             [{ actor: "host", payload: { reason: "task-retired", note: reason } }],
           );
-          expect(supervisor.cardActions.act(id, "port")).toEqual({});
+          // Outside issue #2901: a late press on a card its task's end closed is refused, never dropped unsaid.
+          expect(() => supervisor.cardActions.act(id, "port")).toThrow(cardPressedClosed());
         }
         expect(cardStore.history(ids[0] as string)).toHaveLength(1);
         expect(cardStore.messages(ids[1] as string).at(-1)?.text).toBe("Check the hinge first.");

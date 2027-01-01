@@ -345,6 +345,7 @@ describe("the first mate's own close, told which question it took down", () => {
         why: "finished",
         evidence: "The captain called the charts work finished as it stands.",
         captain_words: "turn",
+        quote: "stop the charts work, I no longer want it",
         closing_sentence: "You called it finished, so I closed it.",
       },
     ],

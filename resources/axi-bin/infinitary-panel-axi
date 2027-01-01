@@ -73,8 +73,23 @@ cap=${INFINITARY_SHELL_CAP_MS:-${FM3000_SHELL_CAP_MS:-}}
 started=${INFINITARY_SHELL_STARTED_MS:-}
 shell=${INFINITARY_SHELL_ID:-}
 # The system's curl, which every command below sends its request with.
+# Git for Windows has no /usr/bin/curl. The curl on its path turns each
+# argument into the ANSI code page, so a letter outside that page never
+# reaches the app. Windows' own curl keeps the letters (issue #2312).
+# Nothing here may start a process: the exit trap that keeps a waiting run in
+# line is not set yet, and bash ends the script at a refused start.
 curl=/usr/bin/curl
-[ -x "$curl" ] || curl=curl
+if [ ! -x "$curl" ]; then
+  curl=curl
+  case ${OSTYPE:-} in
+    msys* | cygwin*)
+      winroot=${SYSTEMROOT:-${WINDIR:-}}
+      if [ -n "$winroot" ] && [ -x "$winroot/System32/curl.exe" ]; then
+        curl=$winroot/System32/curl.exe
+      fi
+      ;;
+  esac
+fi
 # infinitary-axi is the person's own command, not a task's
 # (docs/axi-commands.md, "Infinitary from your terminal"): any program of
 # this user runs it, from any shell, through the app's local door - the
@@ -124,9 +139,13 @@ if [ -n "$person" ]; then
   # The pin is base64url; curl reads standard base64 with its padding.
   pin=$(printf '%s' "$pin" | tr '_-' '/+')
   while [ $((${#pin} % 4)) -ne 0 ]; do pin="$pin="; done
-  header=$(mktemp) || exit 1
-  trap 'rm -f "$header"' EXIT
-  trap 'rm -f "$header"; exit 1' TERM INT HUP
+  # The traps come before the file, and mktemp itself ignores the signals:
+  # a stop that ended it between making the file and printing its name would
+  # leave a file nothing knows of. A trapped signal waits for the name.
+  header=
+  trap '[ -z "$header" ] || rm -f "$header"' EXIT
+  trap '[ -z "$header" ] || rm -f "$header"; exit 1' TERM INT HUP
+  header=$(trap '' TERM INT HUP; exec mktemp) || exit 1
   IFS= read -r secret <"$door/key" || :
   printf 'x-infinitary-local-key: %s\n' "$secret" >"$header"
   secret=
@@ -244,7 +263,9 @@ if [ "$load_operation" = receipt ]; then
     [ "$transport" = starting ] || finish_receipt
   }
   trap cancel_receipt TERM INT HUP
-  output=$(mktemp) || exit 1
+  # A run's cancel signals its whole group, mktemp included: ignoring it there
+  # keeps a file made from being left unnamed, and the trap above then removes it.
+  output=$(trap '' TERM INT HUP; exec mktemp) || exit 1
   transport=starting
   "$curl" -q --silent --show-error --noproxy '*' --max-time 120 \
     -H @"$key" --data-urlencode "tool=$tool" --data-urlencode "bin=$0" \

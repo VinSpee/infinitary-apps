@@ -24,7 +24,7 @@
     "other": "{count} đang giữ chạy"
   },
   "automationPanelKeptHeading": "Đang giữ chạy",
-  "automationPanelKeptRow": "{label} · {computer} · Mở trong Cài đặt",
+  "automationPanelKeptRow": "{label}, {computer}, Mở trong Cài đặt",
   "automationPanelListLabel": "Tự động hóa",
   "automationPanelPausedCount": {
     "plural": "count",

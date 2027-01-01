@@ -59,6 +59,7 @@ import {
   SOURCE_LANGUAGE,
   textDirection,
 } from "../src/shared/i18n/languages.ts";
+import { FACT_GAP } from "../src/shared/factGap.ts";
 import { opensRightToLeft } from "../src/shared/i18n/direction.ts";
 import { PHONE_LAYOUT_MESSAGES } from "../src/shared/i18n/phoneLayoutMessages.ts";
 import { printErrors } from "./github-errors.ts";
@@ -850,7 +851,8 @@ export function compileCatalogs(sources: Record<string, string>, infoPlist?: str
       "/** Every language is in this module already, so none loads. */",
       "export const TRANSLATIONS = {};",
       "",
-      ...shared.map(([id, message]) => `${compiledFunction(id, message, languages, led)}\n`),
+      // The browser door's page words with the window's own functions, the phone layout's included.
+      ...windowed.map(([id, message]) => `${compiledFunction(id, message, languages, led)}\n`),
       tables,
     ].join("\n");
   const translatedModules = Object.fromEntries(
@@ -1102,6 +1104,8 @@ export function readCatalogs(root = "."): Record<string, string> {
  * A language's messages as the compiler lays them out: one file per area,
  * each one JSON object with its messages in name order, so two changes that
  * add different messages write different lines (docs/i18n.md, "The catalog").
+ * The space between two facts is written `\\u2003`, which a reader can tell from
+ * a plain space.
  */
 export function catalogLayout(messages: Record<string, unknown>): Record<string, string> {
   const areas = byAnyName<Record<string, unknown>>();
@@ -1113,7 +1117,7 @@ export function catalogLayout(messages: Record<string, unknown>): Record<string,
   return Object.fromEntries(
     Object.entries(areas)
       .sort(([a], [b]) => byName(a, b))
-      .map(([area, entries]) => [area, `${JSON.stringify(entries, null, 2)}\n`]),
+      .map(([area, entries]) => [area, `${JSON.stringify(entries, null, 2).replaceAll(FACT_GAP, "\\u2003")}\n`]),
   );
 }
 

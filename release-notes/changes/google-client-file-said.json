@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "google-client-file-said",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Google's notice says what the client file is",
+      "body": "In Settings → Integrations, Google's notice offered Replace client file and Remove client file without saying what that file was, before you had even connected. A line under the buttons now says it: the file holds your own Google connection, called a client, and you added it in setup. The iPhone, iPad and Android apps show the same line.",
+      "picture": {
+        "dark": "google-client-file-said-dark.webp",
+        "light": "google-client-file-said-light.webp",
+        "alt": "The foot of Google's notice in Settings, Integrations: under Accept and continue to Google, Cancel, Replace client file and Remove client file, a line says the client file holds your own Google connection, called a client, and that you added it in setup."
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

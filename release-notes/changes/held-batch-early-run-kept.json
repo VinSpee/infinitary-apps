@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "held-batch-early-run-kept",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A held batch still runs its checks early after its fix's merge card stops",
+      "body": "On a project that merges your approved changes in batches, a held batch runs its checks with the repair's fix before you approve it. When the fix's crewmate saved a newer description of the same version and its merge card then stopped, such as for missing live proof, that early run never started and nothing said so, while your approved changes waited. It now starts with the description already confirmed. When a fix moves to another version and its run is off until that one is confirmed, the crewmate is told so and how to bring it back.",
+      "noPicture": "No view changes; the difference is whether the held batch's checks start with the fix and what its crewmate hears when they are off.",
+      "noDocsSite": "The docs site does not describe when a held batch runs its checks with a repair's fix.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

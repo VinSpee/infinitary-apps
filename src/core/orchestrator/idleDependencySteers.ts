@@ -161,8 +161,8 @@ export class DependencySteers {
   }
 
   /**
-   * Whether `record` reviews a contributor's own pull request whose branch
-   * holds no version of the part under it (`reviewPartQuestion`), or
+   * Whether `record` reviews a pull request (`reviewPartQuestion`) whose
+   * branch holds no version of the part under it, or
    * undefined while git has not answered yet. The sweep stays synchronous,
    * since the record store keeps what it read for one synchronous pass
    * (`TaskRecords.keeping`) and an await per task would read every task

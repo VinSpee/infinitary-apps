@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "focused-timing-regressions",
+      "reason": "Internal: existing tests hold Git cleanup and Secrets completion at known points to catch premature assertions. No app behavior or CI schedule changes."
+    }
+  ]
+}

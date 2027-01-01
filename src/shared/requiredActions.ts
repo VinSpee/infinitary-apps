@@ -4,6 +4,7 @@ import { englishOf, type Said, said } from "./i18n/said.ts";
 import { type PlanEvent, planEventSchema } from "./planEvent.ts";
 import type { PlanChain } from "./planParts";
 import { type RequiredActionTerminal, requiredActionTerminalSchema } from "./terminalStep.ts";
+import { terminalRunSchema } from "./terminals.ts";
 
 const whyOnlyYou = z
   .string()
@@ -191,6 +192,8 @@ const stepReceipt = z.object({
   runId: z.string(),
   computer: z.string(),
   ssh: z.literal(true).optional(),
+  /** It runs in a terminal inside the card, which stays up with it (docs/terminals.md). */
+  here: z.literal(true).optional(),
 });
 export type StepReceipt = z.infer<typeof stepReceipt>;
 
@@ -259,10 +262,11 @@ export function captainActionResult(action: CaptainAction): string {
  */
 export function captainActionDoneSaid(
   done: "confirmed" | "checked",
-  ran: Pick<StepReceipt, "ssh"> | undefined,
+  ran: Pick<StepReceipt, "ssh" | "here"> | undefined,
 ): Said {
   if (done === "checked") return said("recordClosedTaskCheckedByFirstmate");
   if (!ran) return said("recordClosedTaskConfirmedByYou");
+  if (ran.here) return said("cardRequiredActionHereResult");
   return ran.ssh ? said("cardRequiredActionSshResult") : said("recordClosedTaskRanInTerminal");
 }
 
@@ -285,5 +289,7 @@ export const requiredActionStatusSchema = z.object({
   result: z.string(),
   /** Absent from an older home and on a closed step. */
   wayBack: stepWayBackSchema.optional(),
+  /** The step's command runs in a terminal inside its card now, which every window draws. */
+  run: terminalRunSchema.optional(),
 });
 export type RequiredActionStatus = z.infer<typeof requiredActionStatusSchema>;

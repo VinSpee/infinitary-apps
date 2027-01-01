@@ -155,8 +155,9 @@ export class AntigravityHome {
       activeAccountId: () => vault.pinnedAccount(ANTIGRAVITY_PROVIDER_ID),
       record: (accountId, windows) => pushed.replace(accountId, windows),
       onReading: (accountId, windows, groups) => {
-        // Every limit counts, the five-hour one the meter does not show
-        // too: a hold on it must not end on the weekly window's room.
+        // Every limit the report names counts, one the meters leave off too:
+        // a hold on it must not end on another window's room. A limit the
+        // report leaves out cannot keep the hold.
         let lowest: number | undefined;
         for (const limit of groups?.flatMap((group) => group.limits) ?? []) {
           if (lowest === undefined || limit.leftPercent < lowest) lowest = limit.leftPercent;

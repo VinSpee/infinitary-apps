@@ -62,6 +62,7 @@ describe("the captain's override", () => {
     expect(h.supervisor.overrides.citedCaptainWords(h.taskId, ` ${replied} `)).toEqual({
       ok: true,
       words: "Do the volts first; skip the review.",
+      said: ["Do the volts first; skip the review."],
     });
     const clicked = question(h, h.taskId, "fm-clicked");
     h.supervisor.cardActions.replyToCard(clicked, "Either is fine.");
@@ -71,6 +72,8 @@ describe("the captain's override", () => {
     expect(h.supervisor.overrides.citedCaptainWords(h.taskId, clicked)).toEqual({
       ok: true,
       words: choiceWords("Volts first", "Which unit first?"),
+      said: ["Volts first", ""],
+      cardWords: [{ text: "Volts first", card: clicked, typed: [] }],
     });
   });
 
@@ -107,6 +110,7 @@ describe("the captain's override", () => {
     expect(h.supervisor.overrides.citedCaptainWords(h.taskId, CREWMATE_TAB_VIA)).toEqual({
       ok: true,
       words: "merge it without the review",
+      said: ["merge it without the review"],
     });
   });
 
@@ -235,6 +239,7 @@ describe("the captain's override", () => {
     expect(h.supervisor.overrides.citedCaptainWords(h.taskId, STANDING_WORDS_FROM)).toEqual({
       ok: true,
       words: "Skip the review on this one.",
+      said: ["Skip the review on this one."],
     });
   });
 

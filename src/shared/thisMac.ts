@@ -125,6 +125,13 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * quitting closes only the window, and Settings → General offers Stop.
      */
     byCommand: z.literal(true).optional(),
+    /**
+     * Beside that command, whose first mate runs from the copy the work keeps
+     * in its data folder and cannot update itself, this window's copy in
+     * Applications offers Restart from this copy (docs/run.md, "A first mate
+     * on the work's kept copy").
+     */
+    keptCopy: z.literal(true).optional(),
   }),
   z.strictObject({
     role: z.literal("view"),
@@ -146,6 +153,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * (docs/view.md, "A computer that cannot control").
      */
     takesWork: z.literal(true).optional(),
+    /**
+     * An answer from the first mate there went ahead of updates still on
+     * their way here, so what a press changed may be among them
+     * (docs/connection.md, "Pacing and liveness"). Only while one is.
+     */
+    behind: z.literal(true).optional(),
     /**
      * While `readOnly`, the first mate there still hears this Mac's
      * plain-text messages (the `messages-while-reading` contract change), so
@@ -176,6 +189,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     homeSettings: z.literal(true).optional(),
     /** The first mate there starts sharing a panel or runbook (`inf:settings:share`, docs/listing-share.md). */
     sharesListings: z.literal(true).optional(),
+    /** The first mate there says how an item and its shared copy stand (`inf:settings:listings:copies`). */
+    linksCopies: z.literal(true).optional(),
+    /** A new version made there starts from GitHub's copy, so it may be asked for while both copies changed. */
+    versionsKeepGitHub: z.literal(true).optional(),
+    /** The first mate there brings what changed on GitHub into the person's own (`inf:settings:share`, ask `bring`). */
+    bringsShared: z.literal(true).optional(),
     /** The home checks the steps this computer can run over its own SSH. */
     adminSteps: z.literal(true).optional(),
     /**
@@ -225,7 +244,16 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * (docs/integrations.md, "X").
      */
     xIntegration: z.literal(true).optional(),
+    /**
+     * The first mate's computer forgets a client file kept before its sign-in
+     * (the `integration-forget-client` contract change), so Settings →
+     * Integrations offers to remove one (docs/integrations.md, "Google").
+     */
+    forgetClient: z.literal(true).optional(),
     homeUsageTaskSort: z.literal(true).optional(),
+    cloudRunsOn: z.literal(true).optional(),
+    /** The first mate there says how many heavy runs wait where a plan's builds may run (`build-waits`). */
+    buildWaits: z.literal(true).optional(),
     /**
      * What this Mac's cards ask of the first mate there, read from its latest
      * welcome so showing, seeing or answering a card asks nothing more
@@ -243,6 +271,7 @@ export const thisMacSchema = z.discriminatedUnion("role", [
     seenUpdates: z.literal(true).optional(),
     cardDrafts: z.literal(true).optional(),
     reviewModelMenu: z.literal(true).optional(),
+    buildMenu: z.literal(true).optional(),
     heardAt: z.number().int().nonnegative().nullable(),
     caughtUp: z.number().int().nonnegative(),
     /**
@@ -339,6 +368,12 @@ export const thisMacSchema = z.discriminatedUnion("role", [
      * the first mate's list does not come.
      */
     workSetup: deviceWorkSetupSchema.optional(),
+    /**
+     * The record of a first mate that moved off this computer is still in
+     * place, since `path` could not move (docs/devices.md, "The computer it
+     * leaves"): the window says so with Try again. Absent otherwise.
+     */
+    recordLeft: z.strictObject({ path: z.string().min(1).max(4_096) }).optional(),
     /**
      * A second first mate answered with the same home number but another
      * takeover (docs/devices.md, "Two homes with one number"): this Mac

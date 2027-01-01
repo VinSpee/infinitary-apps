@@ -43,9 +43,9 @@ export function newestBase(
  * not, the batch line's own words say why that version cannot merge, which
  * a merge card refuses with. Undefined when nothing stands in the way,
  * including a `head` this checkout does not hold, which the batch line
- * still checks when it combines, and a contributor's pull request the task
- * reviews whose branch holds no version of that part: the contributor never
- * built on it, and the batch line takes that pull request with no part to
+ * still checks when it combines, and a pull request the task reviews
+ * (`reviewPartQuestion`) whose branch holds no version of that part: its
+ * author never built on it, and the batch line takes that pull request with no part to
  * go behind (INF-18674).
  */
 export async function followBase(
@@ -79,11 +79,12 @@ export async function followBase(
 
 /**
  * The question `reviewHoldsNoPart` puts to git, read from the record alone:
- * the checkout, the contributor's branch version (`head`, by default the
+ * the checkout, the reviewed branch's version (`head`, by default the
  * version its review read) and every version of the part its working copy
  * started on - `from`, the version it started on, and each pushed version
  * of that part. Undefined when `record` reviews no contributor's own pull
- * request, so nothing about the part changes for it.
+ * request, nor one on a branch of the project that goes in line, so nothing
+ * about the part changes for it.
  */
 export function reviewPartQuestion(
   tasks: TaskService,
@@ -93,7 +94,7 @@ export function reviewPartQuestion(
 ): { dir: string; head: string; versions: string[] } | undefined {
   const review = record.delivery?.checkTarget;
   const dir = record.repoDir;
-  if (!review || !isForkReview(review) || !dir || !head) return undefined;
+  if (!review || !(review.batch || isForkReview(review)) || !dir || !head) return undefined;
   const versions = [
     part.from,
     ...(tasks.changeFor(part.taskId)?.versions ?? []).map((version) => version.head),
@@ -102,9 +103,9 @@ export function reviewPartQuestion(
 }
 
 /**
- * Whether `record` reviews a contributor's own pull request whose branch
+ * Whether `record` reviews a pull request (`reviewPartQuestion`) whose branch
  * holds no version of the part its working copy started on
- * (`reviewPartQuestion`; INF-18674, INF-19175). Such a pull request never
+ * (INF-18674, INF-19175). Such a pull request never
  * built on the part, so neither its merge card nor its crewmate's steers
  * follow that part. A `head` this checkout does not hold holds none of them.
  */

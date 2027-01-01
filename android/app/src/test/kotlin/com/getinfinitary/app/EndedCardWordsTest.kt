@@ -37,7 +37,7 @@ class EndedCardWordsTest {
             """"ended":{"by":"firstmate","at":1793000003000,"reason":"The crewmate answered it under its own card",""" +
                 """"line":"Your first mate ended this card: The crewmate answered it under its own card. Nothing on it waits on you.",""" +
                 """"said":{"m":"cardEndedLineFirstmateReason","a":{"reason":"The crewmate answered it under its own card"}}},""" +
-                """"noteDone":{"label":"Close","restWords":"Close · nothing on it waits on you","closesTask":false,""" +
+                """"noteDone":{"label":"Close","restWords":"Close\u2003nothing on it waits on you","closesTask":false,""" +
                 """"said":{"label":{"m":"cardEndedClose"},"restWords":{"m":"cardEndedCloseRest"}}}""",
         )
         assertEquals("Votre second a terminé cette carte : The crewmate answered it under its own card. Rien n’y attend plus de vous.", ended.endedLine)

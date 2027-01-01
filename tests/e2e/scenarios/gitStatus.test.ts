@@ -37,48 +37,60 @@ function wakeMessage(body: string) {
   };
 }
 
-for (const slow of [false, true]) {
-  test(`the git-status crewmate reports git's own answer${slow ? " after its job outlasts the shell and the host asks" : ""}`, async () => {
-    const answerer = gitStatus();
-    const messages: { role: string; content: unknown }[] = [
-      { role: "user", content: `commission a crewmate: ${GIT_STATUS_PROMPT_MARKER} in ledger` },
-    ];
-    // The request carries the crewmate's tools, whose words hold "not found".
-    const tools = [
-      {
-        name: OPEN_CHANGE_TOOL.name,
-        description: OPEN_CHANGE_TOOL.description,
-        input_schema: OPEN_CHANGE_TOOL.parameters,
-      },
-    ];
-    expect(JSON.stringify(tools)).toContain("not found");
-    const next = (): ScenarioAnswer | undefined => {
-      const body = JSON.stringify({ messages, tools });
-      const lastUser = body.lastIndexOf('"role":"user"');
-      return answerer({
-        body,
-        isFirstmate: false,
-        wantsStream: true,
-        latestUserTail: body.slice(lastUser),
-        hasToolResults: messages.length > 1,
-        anthropicMessages: true,
-        port: 0,
-      });
-    };
-
-    const ask = next();
-    expect(ask).toEqual({ calls: [{ name: "bash", args: { command: COMMAND } }] });
-    const jobId = "4737dc96";
-    const content = await bashAnswer(
-      slow ? { kind: "job", jobId, tail: "" } : { kind: "done", exitCode: 0, output: PRINTED },
-    );
-    // Anthropic's tool-use/result shape, as the journey's Pi seat sends it.
+/**
+ * A crewmate's conversation with the stand-in, in Anthropic's messages as
+ * the journey's seats send it: `next` is the stand-in's answer to it so far,
+ * and `ran` adds the bash call it asked for with what the shell returned.
+ */
+function crewmate() {
+  const answerer = gitStatus();
+  const messages: { role: string; content: unknown }[] = [
+    { role: "user", content: `commission a crewmate: ${GIT_STATUS_PROMPT_MARKER} in ledger` },
+  ];
+  // The request carries the crewmate's tools, whose words hold "not found".
+  const tools = [
+    {
+      name: OPEN_CHANGE_TOOL.name,
+      description: OPEN_CHANGE_TOOL.description,
+      input_schema: OPEN_CHANGE_TOOL.parameters,
+    },
+  ];
+  const next = (): ScenarioAnswer | undefined => {
+    const body = JSON.stringify({ messages, tools });
+    const lastUser = body.lastIndexOf('"role":"user"');
+    return answerer({
+      body,
+      isFirstmate: false,
+      wantsStream: true,
+      latestUserTail: body.slice(lastUser),
+      hasToolResults: messages.length > 1,
+      anthropicMessages: true,
+      port: 0,
+    });
+  };
+  const ran = (content: unknown) =>
     messages.push(
       {
         role: "assistant",
         content: [{ type: "tool_use", id: "tool-0", name: "bash", input: { command: COMMAND } }],
       },
       { role: "user", content: [{ type: "tool_result", tool_use_id: "tool-0", content }] },
+    );
+  return { messages, tools, next, ran };
+}
+
+for (const slow of [false, true]) {
+  test(`the git-status crewmate reports git's own answer${slow ? " after its job outlasts the shell and the host asks" : ""}`, async () => {
+    const { messages, tools, next, ran } = crewmate();
+    expect(JSON.stringify(tools)).toContain("not found");
+
+    const ask = next();
+    expect(ask).toEqual({ calls: [{ name: "bash", args: { command: COMMAND } }] });
+    const jobId = "4737dc96";
+    ran(
+      await bashAnswer(
+        slow ? { kind: "job", jobId, tail: "" } : { kind: "done", exitCode: 0, output: PRINTED },
+      ),
     );
     if (slow) {
       // The receipt is no answer, and neither is the host's ask while the
@@ -113,3 +125,29 @@ for (const slow of [false, true]) {
     expect(next()).toEqual({ calls: [{ name: "report", args: { text: REPORT } }] });
   });
 }
+
+/**
+ * The own-git journey on a Mac whose managed Claude folder holds a hook that
+ * refuses the crewmate's command: the client returns the hook's refusal in
+ * git's place, which the box cannot keep out (docs/e2e-contracts.md). The
+ * report quotes it, so the failure says what answered instead of git. The
+ * shape is the client's, measured on such a Mac; the hook's name and words
+ * stand in for that Mac's own.
+ */
+test("the git-status crewmate quotes what answered in git's place", () => {
+  const { next, ran } = crewmate();
+  expect(next()).toEqual({ calls: [{ name: "bash", args: { command: COMMAND } }] });
+  ran(
+    'PreToolUse:Bash hook error: [/usr/bin/perl "/Library/Application Support/ClaudeCode/hooks/policy.pl" || exit 2]: Refused by policy (rule: uncertain-reach).\n',
+  );
+  expect(next()).toEqual({
+    calls: [
+      {
+        name: "report",
+        args: {
+          text: 'The working copy\'s git answers PreToolUse:Bash hook error: [/usr/bin/perl "/Library/Application Support/ClaudeCode/hooks/policy.pl" || exit 2]: Refused by policy (rule: uncertain-reach)..',
+        },
+      },
+    ],
+  });
+});

@@ -91,7 +91,7 @@ public struct PhoneAskList: Sendable {
         }
         func line(_ ask: PhoneTaskAsks.Ask, _ task: PhoneTask, folded: Bool) -> TaskLine {
             let status = PhoneTaskFacts.status(task, now: now, namesWaitEnd: true)
-            let note = [status.label, read.releases[task.id]?.words ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            let note = [status.label, read.releases[task.id]?.words ?? ""].filter { !$0.isEmpty }.joined(separator: PhoneWords.factGap)
             return TaskLine(id: "\(ask.id):\(task.id)", task: task, status: status, note: note, folded: folded)
         }
         let newestFirst = read.asks.enumerated().sorted { a, b in

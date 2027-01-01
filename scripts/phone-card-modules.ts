@@ -56,7 +56,7 @@ const CARD_CODE_FILES: ReadonlySet<string> = new Set([
   "cardBodySections.ts", "cardFind.ts", "cardSectionView.ts", "cardWords.ts", "searchText.ts", "textCut.ts",
   // The app parts and looks a page draws.
   "appParts.generated.json", "appParts.ts", "browserFrames.ts", "colorThemes.ts", "csp.ts", "designTokens.ts", "durationWords.ts",
-  "keyFormats.ts", "keyboardOffer.ts", "scrollBars.ts", "themeLook.ts",
+  "factGap.ts", "keyFormats.ts", "keyboardOffer.ts", "scrollBars.ts", "themeLook.ts",
   // The reads a page may ask for: the catalog's entries and the schemas the bridge checks them with.
   "firstmateSession.ts", "knowledgeReadArgs.ts", "panelQuota.ts", "panelResources.ts", "panelSettingNames.ts",
   "personal/contracts.ts", "personal/keptFiles.ts", "personal/panelReadNames.ts", "personal/storeRequest.ts", "reads.ts",

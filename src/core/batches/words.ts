@@ -52,6 +52,12 @@ export const BATCH_WORDS = {
     place
       ? said("feedBatchHeldUnanswered", { project, label, place })
       : said("feedBatchHeldUnansweredHost", { project, label }),
+  /** Its pull request merged at a version the app never kept, so it holds (`BatchHold.mergedUnknown`). */
+  mergedUnknownHeld: (project: string, label: string): Said =>
+    said("feedBatchHeldMergedUnknown", { project, label }),
+  /** Try again on that hold put its changes back in line. */
+  mergedUnknownBack: (project: string, label: string): Said =>
+    said("feedBatchMergedUnknownBack", { project, label }),
   /** The host's merge queue removed the batch without merging it. */
   removedHeld: (project: string, label: string, place: string | null | undefined): Said =>
     place
@@ -87,6 +93,13 @@ export const BATCH_WORDS = {
   // i18n-exempt: a hold's saved detail is English text shown beside the host's own refusals (docs/i18n.md, "Saved facts")
   unconfirmed: (place: string) =>
     `${place} did not confirm the merge and the pull request is still open there. Nothing was sent again: Try again sends a new merge.`,
+  /** The hold's own detail, which an app that does not know this hold shows as the host's words. */
+  // i18n-exempt: read in the person's language by the hold's mark; this is the record's English
+  mergedUnknown:
+    "The pull request merged where the project lives, at a version this app does not know, so which changes went in is not known. Nothing more is sent to it: Try again puts the batch's changes back in line for a new pull request.",
+  // i18n-exempt: a refusal served to an agent's tool; the person's own views offer no send-back here
+  mergedUnknownSendBack:
+    "That batch's pull request already merged at a version the app does not know, so nothing was sent back. Try again puts its changes back in line for a new pull request, and leaves out any the merge already brought in.",
   blocked: (project: string, label: string, place: string | null | undefined): Said =>
     place
       ? said("feedBatchBlocked", { project, label, place })

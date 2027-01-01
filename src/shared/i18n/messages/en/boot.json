@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "To keep it running, and to start it with this computer, an administrator runs this once:",
+  "bootMissing": "Nothing set up here starts Infinitary when this computer starts. Unless you start it another way, run:",
+  "bootMissingAtLogin": "Nothing set up here starts Infinitary when {user} logs in. Unless you start it another way, run:",
   "bootOffRunAgain": "Run this again to stop it.",
   "bootOffStopRefusedLinux": "Infinitary no longer starts at boot as {user}, but systemd did not stop the run going now: {reason}",
-  "bootOffStopRefusedMac": "launchd did not stop Infinitary's run, so it still starts at boot as {user}: {reason}"
+  "bootOffStopRefusedMac": "launchd did not stop Infinitary's run, so it still starts at boot as {user}: {reason}",
+  "bootStopsAfterLogout": "Infinitary stops about ten seconds after {user} logs out, and nothing starts it when this computer starts."
 }

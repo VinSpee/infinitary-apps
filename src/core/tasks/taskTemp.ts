@@ -41,6 +41,8 @@ const MARKERS = [
   [OLDER_TEMP_MARKER_NAME, OLDER_TEMP_OWNERSHIP_TOKEN],
 ] as const;
 
+export const TEMP_MARKER_NAMES: readonly string[] = MARKERS.map(([name]) => name);
+
 export type TempRemoval =
   | { status: "removed"; bytes: number }
   | { status: "kept"; bytes: number }
@@ -63,6 +65,11 @@ function markerIsValidSync(path: string, token: string): boolean {
   } catch {
     return false;
   }
+}
+
+/** Whether the app provisioned a temporary folder in `taskFolder`, by its marker under either name. */
+export function hasTempMarker(taskFolder: string): boolean {
+  return MARKERS.some(([name, token]) => markerIsValidSync(join(taskFolder, name), token));
 }
 
 async function markerIsValid(path: string, token: string): Promise<boolean> {
@@ -90,7 +97,7 @@ export function provisionTaskTemp(taskFolder: string): void {
   mkdirSync(taskFolder, { recursive: true, mode: 0o700 });
   const temp = join(taskFolder, TEMP_DIR_NAME);
   const marker = join(taskFolder, TEMP_MARKER_NAME);
-  if (MARKERS.some(([name, token]) => markerIsValidSync(join(taskFolder, name), token))) {
+  if (hasTempMarker(taskFolder)) {
     const stat = lstatSync(temp, { throwIfNoEntry: false });
     if (!stat) mkdirSync(temp, { mode: 0o700 });
     return;

@@ -6,6 +6,9 @@ import type { AccountRecord } from "../../src/core/pi/accountVault";
  * INF-2394 measure 4: the vault layout and Pi credential envelope have one fixture owner.
  * Values, enabled states, labels and deliberately retired providers remain the journey's input.
  * @journey-area src/core/pi/accountVault.ts
+ * @journey-area src/core/pi/accountVaultCutOffs.ts
+ * @journey-area src/core/pi/accountVaultModelPool.ts
+ * @journey-area src/core/pi/accountVaultSettings.ts
  * @journey-area src/core/pi/piAccountBackend.ts
  */
 
@@ -58,4 +61,10 @@ export function seedAccountAuth(
 export function seedMockModelCatalog(userDataDir: string, modelsJson: string): void {
   mkdirSync(join(userDataDir, "auth"), { recursive: true });
   writeFileSync(join(userDataDir, "auth", "models.json"), modelsJson);
+}
+
+/** The same for a computer that runs work, whose crewmates read it from their Pi's own base. */
+export function seedWorkModelCatalog(dataDir: string, modelsJson: string): void {
+  mkdirSync(join(dataDir, "pi-base"), { recursive: true });
+  writeFileSync(join(dataDir, "pi-base", "models.json"), modelsJson);
 }

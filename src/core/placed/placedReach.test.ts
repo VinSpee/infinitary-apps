@@ -1229,7 +1229,7 @@ describe("a task that runs on a computer that runs work", () => {
     const answer = home.placed.answer.bind(home.placed);
     let readAsked = false;
     const lost = vi.spyOn(home.placed, "answer").mockImplementation(((device, channel, request) => {
-      if (channel !== "inf:work:tasks") return answer(device, channel, request);
+      if (channel !== "inf:work:read-tasks") return answer(device, channel, request);
       readAsked = true;
       return new Promise(() => {});
     }) as typeof home.placed.answer);

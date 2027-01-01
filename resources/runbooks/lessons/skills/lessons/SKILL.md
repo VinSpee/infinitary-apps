@@ -39,7 +39,7 @@ Goal: <the learner's words>
 
 Record what the learner showed, knew already or mixed up, with dates. Never a log of what was covered.
 
-`lessons/parts/` holds tested reusable parts. On the first lesson, copy the four parts from the `parts/` folder beside this guide into it and commit. Improve a part only after testing it; do not retype one from memory.
+`lessons/parts/` holds tested reusable parts. On the first lesson, copy the four parts from the `parts/` folder beside this guide into it and commit. Improve a part only after testing it; do not retype one from memory. At each sitting, replace a `lessons/parts/` file with the bundled one beside this guide when the two differ and `git log` shows the workspace copy unchanged since you copied it, then commit; a part you improved stays as it is.
 
 ## The method (six ideas, all adopted)
 
@@ -62,7 +62,7 @@ The card is a decision with these fields:
 
 Each item has one or two hints that are one step each, and a worked example. The card shows the worked example after two misses. The finish screen shows how many were right the first time and your one next practice goal.
 
-When the learner presses a footer button, you receive a `round` answer: `n`, `done`, `firstTry`, and per item `[id, firstTry, misses, hints]`. Update `progress.md` from it, then act:
+When the learner presses a footer button, you receive a `round` answer, marked JSON: `n`, `done`, `firstTry`, and per item `[id, firstTry, misses, hints]`. A press before any question is finished sends `done` 0. Update `progress.md` from it, then act:
 
 - `Next round`: write the next round and put it up as a new card under the next id. Do not report to the first mate between rounds.
 - `Stop for today`: update `progress.md`, then put up the welcome-back card (below) and end your turn.

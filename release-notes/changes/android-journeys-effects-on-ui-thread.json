@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-journeys-effects-on-ui-thread",
+      "reason": "Three Android emulator tests run the app under Compose's newer test rule, which keeps the app's effects on the UI thread, so they no longer fail at random with \"Detected multithreaded access to SnapshotStateObserver\"; tests only, and the app itself does not change."
+    }
+  ]
+}

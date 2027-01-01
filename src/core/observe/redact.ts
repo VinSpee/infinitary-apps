@@ -45,6 +45,7 @@ const SECRET_PATTERNS: ReadonlyArray<readonly [RegExp, string]> = [
   [KEY_FORMATS.slack, "[redacted token]"],
   [KEY_FORMATS.googleClientSecret, API_KEY],
   [KEY_FORMATS.googleApiKey, API_KEY],
+  [KEY_FORMATS.healthchecksPing, API_KEY],
 ];
 
 const KEY_PATTERNS: ReadonlySet<RegExp> = new Set(Object.values(KEY_FORMATS));

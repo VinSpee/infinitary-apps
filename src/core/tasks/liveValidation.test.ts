@@ -413,8 +413,8 @@ describe("Careful's accepted live-validation contract", () => {
         : allowance === "standing"
           ? "Your standing reply"
           : "Your yes on a card";
-      expect(validationCard(summary)).toContain(`${kind}: “${yes.words}” · 1 run`);
-      expect(validationCard(summary)).not.toContain(`>${allowance} ·`);
+      expect(validationCard(summary)).toContain(`${kind}: “${yes.words}”&emsp;1 run`);
+      expect(validationCard(summary)).not.toContain(`>${allowance}&emsp;`);
       expect(validationMarkdown(summary)).not.toContain(yes.words);
       expect(started.permissions[0]?.decision).toBeUndefined();
       const unknown = recordValidation(started, { ...start, state: "unknown" }, allowed);

@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "Aby działał dalej i uruchamiał się razem z tym komputerem, administrator jeden raz uruchamia:",
+  "bootMissing": "Nic tu nie uruchamia Infinitary przy starcie tego komputera. Jeśli nie uruchamiasz go inaczej, uruchom:",
+  "bootMissingAtLogin": "Nic tu nie uruchamia Infinitary, gdy loguje się {user}. Jeśli nie uruchamiasz go inaczej, uruchom:",
   "bootOffRunAgain": "Uruchom to ponownie, aby je zatrzymać.",
   "bootOffStopRefusedLinux": "Infinitary nie uruchamia się już przy starcie systemu jako {user}, ale systemd nie zatrzymał trwającego teraz uruchomienia: {reason}",
-  "bootOffStopRefusedMac": "launchd nie zatrzymał uruchomienia Infinitary, więc aplikacja nadal uruchamia się przy starcie systemu jako {user}: {reason}"
+  "bootOffStopRefusedMac": "launchd nie zatrzymał uruchomienia Infinitary, więc aplikacja nadal uruchamia się przy starcie systemu jako {user}: {reason}",
+  "bootStopsAfterLogout": "Infinitary zatrzymuje się około dziesięciu sekund po wylogowaniu użytkownika {user} i nic nie uruchamia go przy starcie tego komputera."
 }

@@ -156,7 +156,7 @@ object PhoneReviewModels {
     }
 
     /** Why a model cannot take the run (`SWITCH_MISS_MESSAGES`, src/shared/modelSwitch.ts). */
-    private fun missWords(miss: String?): String? = when (miss) {
+    internal fun missWords(miss: String?): String? = when (miss) {
         "provider" -> PhoneMessages.`recordModelMenuMissProvider`()
         "unserved" -> PhoneMessages.`recordModelMenuMissUnserved`()
         "kept" -> PhoneMessages.`recordModelMenuMissKept`()

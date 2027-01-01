@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "remote-login-download-test-clock",
+      "reason": "Tests only: two tests of a Mac downloading its own copy over Remote Login no longer fail on a busy Mac. One moves the quiet limit's clock itself, and one sends the last bytes only once a count before them was said; nothing in the app changes."
+    }
+  ]
+}

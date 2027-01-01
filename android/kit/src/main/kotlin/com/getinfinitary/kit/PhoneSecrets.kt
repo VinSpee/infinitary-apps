@@ -1,7 +1,9 @@
 package com.getinfinitary.kit
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -110,15 +112,24 @@ fun interface SecretsHome {
 
     /** The computer's own name, which an answer with no words of its own names; a home with no name says your computer. */
     val computer: String get() = PhoneMessages.`phoneJoinYourComputer`()
+
+    /** The ids of the live cards that ask for uses of secrets. */
+    val useCards: List<String> get() = emptyList()
 }
 
-/** The session as `SecretsHome`: a request that changes things goes as a change, the rest as reads. */
+/**
+ * The session as `SecretsHome`: a request that changes things goes as a change, the rest as reads. The list of approvals
+ * never counts as a computer that stopped answering, since a busy one may take minutes over it: cut for it, the phone
+ * asked for the whole list again and it never landed (#2917).
+ */
 val PhoneSession.secretsHome: SecretsHome
     get() = object : SecretsHome {
         override suspend fun request(channel: PhoneRequest, args: List<JsonElement>): JsonElement =
-            if (channel.changes) change(channel, args) else read(channel.raw, args)
+            if (channel.changes) change(channel, args) else ask(channel, args, waits = channel != PhoneRequest.`secretApprovals`)
 
         override val computer: String get() = mac.value.name
+
+        override val useCards: List<String> get() = cards.value.filter(PhoneSecrets::asksUse).map { it.id }
     }
 
 /**
@@ -146,7 +157,17 @@ class PhoneSecrets(
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
     private var loaded = false
-    private var reading = 0
+    /**
+     * The list's reads (`read`): how many were asked, the last-asked one that landed and that failed, how many are out,
+     * whether a change came while no more could go, and the next one, due after a wait that grows with `tries`.
+     */
+    private var asked = 0
+    private var landed = 0
+    private var missed = 0
+    private var out = 0
+    private var changedSince = false
+    private var again: Job? = null
+    private var tries = 0
     /** The offer this phone makes by itself when the computer asks. */
     internal var asking: Job? = null; private set
     /** The newest read a change notice started (`changed`). */
@@ -166,6 +187,17 @@ class PhoneSecrets(
             val enrolled = approvals.device ?: return Standing.None
             return if (enrolled.key == _key.value?.publicKey) Standing.Enrolled else Standing.Replaced
         }
+
+    /**
+     * The waiting use the list names on this card; null while it names none, or other rows than the card draws, since one of
+     * the two is then older and an Allow would leave out a row the person saw or take one they did not.
+     */
+    fun named(card: String, answers: List<JsonElement> = emptyList()): PhoneApprovals.Use? {
+        val waiting = _approvals.value?.waiting?.filter { it.card == card }.orEmpty()
+        val drawn = answers.mapNotNull { it["name"].text }.filter { it.startsWith(PhoneDecision.rowField) }
+        if (drawn.isNotEmpty() && drawn.toSet() != waiting.map { PhoneDecision.rowField + it.request }.toSet()) return null
+        return waiting.firstOrNull()
+    }
 
     /** The use a press on this card answers: its oldest row the press did not read unticked. */
     fun use(card: String, answers: List<JsonElement> = emptyList()): PhoneApprovals.Use? =
@@ -219,8 +251,12 @@ class PhoneSecrets(
             "nonce" to JsonPrimitive(nonce), "signature" to JsonPrimitive(signature))
     }
 
-    /** The line under a use's choices: what Allow asks here, or where else it can be allowed. */
-    fun note(use: PhoneApprovals.Use, computer: String): String? {
+    /**
+     * The line under a use's choices: what Allow asks here, or where else it can be allowed. While the list does not name
+     * the use, it says the phone is still reading.
+     */
+    fun note(use: PhoneApprovals.Use?, computer: String): String? {
+        if (use == null) return Choice.Reading.notice(computer)
         if (allows(use)) return PhoneMessages.`phoneCardsApprovalAsks`(`confirmation` = confirmation)
         return Choice.SetUpFirst.notice(computer, _approvals.value?.approvers)
     }
@@ -241,7 +277,12 @@ class PhoneSecrets(
         /** An Only this time on a phone not enrolled: the press says where to set up, or to allow on the computer. */
         SetUpFirst,
         /** A choice confirmed on a computer, never on a phone. */
-        OnComputer;
+        OnComputer,
+        /**
+         * Any Allow while the list of approvals does not name this card's use: the phone cannot say yet who may allow it,
+         * so it names no computer to do it on, sends nothing and keeps nothing to send later.
+         */
+        Reading;
 
         /** What a press says instead of deciding, for a choice made elsewhere; `approvers` while the computer cannot confirm. */
         fun notice(computer: String, approvers: List<String>? = null): String? = when (this) {
@@ -253,6 +294,7 @@ class PhoneSecrets(
             }
             OnComputer -> if (approvers == null) PhoneMessages.`phoneCardsDoThisOn`(`computer` = computer)
                 else PhoneMessages.`phoneCardsApprovalComputer`()
+            Reading -> PhoneMessages.`phoneCardsApprovalReading`(`computer` = computer)
         }
 
         /** The choice's tag for the journeys: the phone's own Only this time and Not now keep theirs, any other its pass's. */
@@ -264,37 +306,99 @@ class PhoneSecrets(
     }
 
     /** Which answer a choice gives, read from the start of its pass (`allow-once:<id>`, the computer's SECRET_USE_ANSWERS). */
-    fun choice(pass: String?, use: PhoneApprovals.Use): Choice = when (pass?.substringBefore(':')) {
+    fun choice(pass: String?, use: PhoneApprovals.Use?): Choice = when (answer(pass)) {
         "deny" -> Choice.Deny
+        else if use == null -> Choice.Reading
         "allow-once" -> if (allows(use)) Choice.Allow else Choice.SetUpFirst
         "allow-task" if _approvals.value?.formats?.contains(PhoneDecision.taskFormat) == true -> if (allows(use)) Choice.AllowTask else Choice.SetUpFirst
         "allow-give" -> if (allows(use)) Choice.AllowGive else Choice.SetUpFirst
         else -> Choice.OnComputer
     }
 
-    /** The computer's Secrets changed, or contact came back: every notice starts a read, and only the newest read's answer stands. */
-    fun changed() {
-        rereading = scope.launch { read() }
+    /** What a press on a use card's choice does now (`press`). */
+    sealed interface Press {
+        /** Sends nothing and says why, or says nothing where the card already does. */
+        data class Says(val words: String?) : Press
+        /** Goes as the card's own choice, as on any card. */
+        data object AsCard : Press
+        data class Decides(val choice: Choice, val use: PhoneApprovals.Use) : Press
     }
 
     /**
-     * Reads the computer's answer again; a computer without phone approvals refuses the read and the phone shows none.
+     * What a press does by the list as it stands now, never waited for: an Allow answers only a use the list names on this
+     * card, and Not now before that, or on a shared card, goes as the card's own choice.
+     */
+    fun press(pass: String?, card: String, answers: List<JsonElement>, computer: String): Press {
+        val named = named(card, answers)
+        val choice = choice(pass, named)
+        if (choice == Choice.Deny) return if (named == null || shares(card)) Press.AsCard else Press.Decides(choice, named)
+        if (choice == Choice.SetUpFirst || choice == Choice.OnComputer || choice == Choice.Reading) return Press.Says(choice.notice(computer, _approvals.value?.approvers))
+        val use = use(card, answers) ?: return Press.Says(PhoneMessages.`secretsRowsNoneTicked`())
+        return Press.Decides(choice, use)
+    }
+
+    /**
+     * The computer's Secrets changed, or contact came back: every notice starts a read of its own, up to `READS_AT_ONCE`,
+     * and the last-asked read to answer stands, so changes that arrive together end at the computer's last answer.
+     */
+    fun changed() {
+        rereading = scope.launch { if (out < READS_AT_ONCE) read() else changedSince = true }
+    }
+
+    /** Reads the list unless a read is out or due: a card just shown whose use the list does not name asks for it. */
+    fun look() {
+        if (out == 0 && again == null) changed()
+    }
+
+    /**
+     * Reads the computer's answer again, and returns once a list asked for after the call landed or failed, however many
+     * are out: a press that awaits it goes by the computer's answer now. A failed read leaves the last list standing,
+     * whose uses the computer still checks one by one as they are decided; a computer without phone approvals refuses
+     * every read and the phone shows none.
      * When the person turned this phone's switch on at the computer, the phone offers its key at once.
      */
     suspend fun read() {
         if (!loaded) loadKept()
-        reading += 1
-        val current = reading
+        again?.cancel(); again = null
+        asked += 1; out += 1
+        val mine = asked
+        var reachable = true
         try {
             val answer = PhoneApprovals.read(home.request(PhoneRequest.`secretApprovals`,
                 listOf(PhoneJson.obj("device" to JsonPrimitive(_key.value?.device ?: UNENROLLED)))))
-            if (current != reading) return
-            _approvals.value = answer
-            if (answer.asked == true && !_busy.value && standing in setOf(Standing.None, Standing.Replaced, Standing.Enrolled)) {
+            // An answer overtaken by one asked later is older news; one a later read has yet to answer still stands, or
+            // changes that come faster than the computer answers would keep every list from landing.
+            if (land(answer, mine) && answer.asked == true && !_busy.value && standing in setOf(Standing.None, Standing.Replaced, Standing.Enrolled)) {
                 asking = scope.launch { setUp() }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: PhoneError.Unavailable) {
+            reachable = false
         } catch (_: Exception) {
-            if (current == reading) _approvals.value = null
+            missed = maxOf(missed, mine)
+        } finally { out -= 1 }
+        if (changedSince) { changedSince = false; changed(); return }
+        // Out of reach nothing can be asked, and the next reach reads again. Otherwise the last list that landed stands,
+        // and the phone asks again without waiting for a change.
+        if (!reachable || out > 0) return
+        if (missed > landed || home.useCards.any { named(it) == null }) readLater() else tries = 0
+    }
+
+    private fun land(answer: PhoneApprovals, mine: Int): Boolean {
+        if (mine <= landed) return false
+        landed = mine
+        _approvals.value = answer
+        return true
+    }
+
+    private fun readLater() {
+        val wait = minOf(LONGEST_PAUSE_MS, 2_000L shl minOf(tries, 5))
+        tries += 1
+        again = scope.launch {
+            delay(wait)
+            again = null
+            read()
         }
     }
 
@@ -340,8 +444,10 @@ class PhoneSecrets(
 
     private suspend fun offer() {
         val key = _key.value ?: return
-        _approvals.value = PhoneApprovals.read(home.request(PhoneRequest.`secretEnroll`, listOf(PhoneJson.obj(
-            "device" to JsonPrimitive(key.device), "label" to JsonPrimitive(label), "key" to JsonPrimitive(key.publicKey)))))
+        asked += 1
+        val mine = asked
+        land(PhoneApprovals.read(home.request(PhoneRequest.`secretEnroll`, listOf(PhoneJson.obj(
+            "device" to JsonPrimitive(key.device), "label" to JsonPrimitive(label), "key" to JsonPrimitive(key.publicKey))))), mine)
     }
 
     /** Reads the kept key; a damaged record is its own state, and any other failure is a problem to show, never an absence. */
@@ -440,7 +546,7 @@ class PhoneSecrets(
         Choice.Allow -> allow(use)
         Choice.AllowGive -> allow(use, PhoneMessages.`secretsGiveConfirm`())
         Choice.Deny -> deny(use)
-        Choice.SetUpFirst, Choice.OnComputer, Choice.AllowTask -> throw PhoneError.Refused(PhoneMessages.`phoneSecretsTurnOnFirst`())
+        Choice.SetUpFirst, Choice.OnComputer, Choice.AllowTask, Choice.Reading -> throw PhoneError.Refused(PhoneMessages.`phoneSecretsTurnOnFirst`())
     }
 
     /** Refuses one use. A refusal needs no key. */
@@ -449,13 +555,47 @@ class PhoneSecrets(
 
     private suspend fun decide(decision: JsonObject): Outcome {
         val decided = home.request(PhoneRequest.`secretDecide`, listOf(decision))
-        read()
+        // The answer to the press never waits on the next list, which may take the computer minutes.
+        changed()
         return Outcome.of(decided["state"].text ?: "", allowing = decision["kind"].text != "deny", computer = home.computer)
     }
 
     companion object {
         /** A device name no phone keeps, for reading before this phone has a key. */
         const val UNENROLLED = "unenrolled"
+
+        /**
+         * The most reads out at once for changes. A computer slower than its changes would otherwise be asked for one more
+         * list at every change; a change past this many is read once one of them ends.
+         */
+        const val READS_AT_ONCE = 4
+
+        /** The longest wait before the list is read again after a failure, or while it does not name a card on the stage. */
+        const val LONGEST_PAUSE_MS = 60_000L
+
+        /** Which answer a use card's choice gives, from the start of its pass. */
+        private fun answer(pass: String?): String? = pass?.substringBefore(':')
+
+        /**
+         * Whether this card asks for uses of secrets, which this phone allows only as the computer's list of approvals names
+         * them. Read from the card, so it holds before that list has come.
+         */
+        fun asksUse(card: PhoneCard): Boolean =
+            !card.isPast && card.value["ended"].isNull && card.author == "host" &&
+                card.id.startsWith(PhoneDecision.useCard) && card.actions.any { it["effect"]["op"].text == "secrets-decision" }
+
+        /**
+         * Whether this button is a use card's Not now. It needs no list and no signature: sent as the card's own choice, it
+         * refuses every use the card lists (docs/secrets.md, "Remote decisions").
+         */
+        fun refusesUse(action: JsonElement, card: PhoneCard): Boolean = asksUse(card) && answer(action["id"].text) == "deny"
+
+        /**
+         * Whether a choice draws as a small link beside the note, apart from the choices made here: one only a computer makes,
+         * and while the list is still read, one that usually is, so the choices keep their places as it lands.
+         */
+        fun aside(choice: Choice, pass: String?): Boolean =
+            choice == Choice.OnComputer || (choice == Choice.Reading && answer(pass) !in setOf("allow-once", "allow-task", "allow-give"))
 
         /**
          * Whether this button is a Secrets confirmation the computer asks of the person at it, such as Confirm on an
@@ -465,7 +605,8 @@ class PhoneSecrets(
          */
         fun onComputer(action: JsonElement, card: PhoneCard): Boolean =
             action["effect"]["kind"].text == "host" && action["effect"]["op"].text == "secrets-decision" &&
-                !(PhoneSecretAsk.of(card) != null && action["declines"].flag) && !PhoneSecretBring.isDecision(action, card)
+                !(PhoneSecretAsk.of(card) != null && action["declines"].flag) && !PhoneSecretBring.isDecision(action, card) &&
+                !refusesUse(action, card)
 
         /** How a press read one row's Allow box. */
         fun reading(answers: List<JsonElement>, use: PhoneApprovals.Use): Reading {

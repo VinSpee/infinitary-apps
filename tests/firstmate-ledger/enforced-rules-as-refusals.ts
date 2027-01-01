@@ -16,7 +16,7 @@ export default [
   {
     rule: "the captain's Start applies his directions, then starts",
     home: { wake: "captain start" },
-    says: "Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a heard direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now.",
+    says: "Apply every standing direction that bears on it with infinitary-task-axi update (delivery, care, model, runs_on; merging when the merge decision use is off, or while it is on only from a confirmed direction naming this task's kind, with direction_item), passing direction with each direction's id, then infinitary-task-axi update start_now.",
   },
   {
     rule: "a task the captain queued gets its directions and no start",

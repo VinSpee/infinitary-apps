@@ -32,6 +32,7 @@ import {
   SECRETS_WORDS,
 } from "../../src/shared/secrets";
 import { disposableCustody } from "../helpers/disposableCustody";
+import { untilReleased } from "../helpers/heldProgram";
 import { scratchDir } from "../helpers/scratchDirs";
 import { askTitle, expectYeses, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
@@ -52,6 +53,7 @@ import {
   type SecretsJourneyGlobal,
   secretsArea,
   secretsStatus,
+  withHeldEndAccess,
 } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { cardMeta, shownCard } from "./stack";
@@ -202,10 +204,10 @@ test("secure entry and an exact command meet at the app's trusted approval", asy
         .locator("dl > div")
         .filter({ has: page.locator("dt").getByText(name, { exact: true }) });
     await expect(line(SECRET_CHECKED_WORDS.program)).toContainText(
-      `${shPath} · ${SECRET_CHECKED_WORDS.inPlace}`,
+      `${shPath}\u2003${SECRET_CHECKED_WORDS.inPlace}`,
     );
     await expect(line(SECRET_CHECKED_WORDS.file)).toContainText(
-      `${join(cwd, "check.sh")} · ${SECRET_CHECKED_WORDS.input}`,
+      `${join(cwd, "check.sh")}\u2003${SECRET_CHECKED_WORDS.input}`,
     );
     await expect(line(SECRET_CHECKED_WORDS.secrets)).toContainText(
       `SERVICE_TOKEN ${SECRET_CHECKED_WORDS.gets} ${LABEL}`,
@@ -389,10 +391,16 @@ test("ending bounded access makes the next exact read ask again", async () => {
     await completed((await request("second-calendar-read")).request);
     await runFromSearch(app, page, "settings.secrets");
     const end = section.getByRole("button", { name: SECRETS_WORDS.end, exact: true });
-    await expect(end).toBeVisible();
+    const reading = section.getByText(SECRETS_WORDS.readingUntil("").trim());
+    await expect(reading).toBeVisible();
     await regionShot(section, testInfo.outputPath("bounded-read-active.png"));
-    await pressKey(end, "Enter");
-    await expect(end).toHaveCount(0);
+    await withHeldEndAccess(app, "read", async (reached) => {
+      await pressKey(end, "Enter");
+      await reached();
+      await expect(end).toHaveCount(0);
+      await expect(reading).toBeVisible();
+    });
+    await expect(reading).toHaveCount(0);
     await regionShot(section, testInfo.outputPath("bounded-read-ended.png"));
     expect((await request("after-ending-access")).state).toBe("waiting");
     expect(
@@ -692,7 +700,7 @@ test("Always allow on the approval card sets the key, and decisions saved earlie
       preview.ref,
     );
     const held = join(cwd, "held.sh");
-    writeFileSync(held, '#!/bin/sh\nwhile [ ! -e "$PWD/release" ]; do sleep 0.05; done\n');
+    writeFileSync(held, `#!/bin/sh\n${untilReleased(release, test.info().timeout)}\n`);
     const renamed = await previewRun("preview-renamed", ["/bin/sh", held, "--again"]);
     expect(renamed.state).toBe("waiting");
     await expect(shownCard(page, previewTitle)).toBeVisible();

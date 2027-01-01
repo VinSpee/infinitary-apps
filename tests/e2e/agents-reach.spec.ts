@@ -337,10 +337,16 @@ test("the captain's words pass a soft hold once on the record, a fixed limit ref
     const reviewRows = (await detail(builder.id)).events.filter(
       (event) => event.kind === "review",
     ).length;
-    const stop = mockProvider.scriptFirstmateTurn(captainWords(REACH_STOP_WORDS), [
+    // Only the sentence that passes the hold is kept (INF-23141); what a
+    // refused quote says is captainQuote.test.ts's to check.
+    const message = `${REACH_STOP_WORDS}. The meter reads well now.`;
+    const stop = mockProvider.scriptFirstmateTurn(captainWords(message), [
       {
         name: "update_task",
-        args: { task: builder.id, override: { holds: REACH_STOP_HOLDS, until: "version" } },
+        args: {
+          task: builder.id,
+          override: { holds: REACH_STOP_HOLDS, until: "version", quote: REACH_STOP_WORDS },
+        },
       },
       {
         name: "steer_crewmate",
@@ -348,7 +354,7 @@ test("the captain's words pass a soft hold once on the record, a fixed limit ref
       },
       { name: "steer_crewmate", args: { task_id: builder.id, message: REACH_STOP_STEER } },
     ]);
-    await send(REACH_STOP_WORDS);
+    await send(message);
     await expect
       .poll(stop.outcome, { timeout: 30_000 })
       .toEqual(expect.objectContaining({ state: "closed" }));

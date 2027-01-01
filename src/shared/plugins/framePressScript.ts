@@ -27,11 +27,11 @@ export const WEBKIT_HIGHLIGHT_DELAY_MS = 120;
  * moment after its pointerup, so a card's own script that cancels the touch
  * keeps the press.
  *
- * A picture is the one exception. A host opens one only inside a person's
- * user activation, and WebKit gives a press's release one only while the
- * press can still be a tap: one held a second or more holds none. Such a
- * press's click would open nothing, and dropping the browser's own click,
- * which WebKit sends with an activation of its own, would lose the press. So
+ * A picture is the one exception. This script clicks one only inside a
+ * person's user activation, though an iPhone's or iPad's host also takes a
+ * press native code heard (`personPress`). WebKit gives a press's release an
+ * activation only while the press can still be a tap: one held a second or
+ * more holds none, and WebKit sends its own click with an activation. So
  * a press whose release holds no activation stays the browser's on a picture,
  * and on a Before and After pair's stage, whose pictures take no pointer
  * events and so are never a press's target. The phone's hosts keep a held

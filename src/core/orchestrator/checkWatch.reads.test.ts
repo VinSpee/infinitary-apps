@@ -74,7 +74,7 @@ function world(
   const home = scratchDir("infinitary-check-watch-reads-");
   const settings = new SettingsStore(db);
   const repos = new RepoRegistry(db, join(home, "fleet"), { settings });
-  // As the app wires it (`services.ts`): a projection over task reads holds the project rows too.
+  // As the app wires it (`homeRecord.ts`): a projection over task reads holds the project rows too.
   const tasks = new TaskService({
     db,
     repos,

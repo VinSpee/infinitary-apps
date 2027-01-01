@@ -313,7 +313,7 @@ test("a sign-in kept in this computer's profile signs in a later task on the cap
         kept: true,
       });
       await expect(view(page, a.id).locator("[data-browser-sign-ins]")).toHaveText(
-        `· ${savedCaption([site])}`,
+        savedCaption([site]),
       );
       // The list names the site and its rule, never its cookies or what the captain typed.
       expect(savedSignInFiles()).toEqual([
@@ -384,7 +384,7 @@ test("a sign-in kept in this computer's profile signs in a later task on the cap
       // The captain never took the page: the grant is the one line beside the handoffs.
       expect(lines).not.toContain("you took control of its browser");
       await expect(view(page, b.id).locator("[data-browser-sign-ins]")).toHaveText(
-        `· ${savedCaption([site])}`,
+        savedCaption([site]),
       );
       await expect.poll(async () => (await canvasReading(page)).frames).toBeGreaterThan(0);
       await shoot(view(page, b.id), "view-kept-granted-dark.png");

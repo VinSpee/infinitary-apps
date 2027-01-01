@@ -23,6 +23,7 @@ import { AS_BUILT_WORDS, DEFAULT_WORDS } from "../../src/shared/plugins/bridge";
 import { scratchDir } from "../helpers/scratchDirs";
 import { bodyIn, cardBody } from "./frames";
 import { seedRepo } from "./githubStub";
+import { keepHighlights } from "./highlights";
 import { launchApp } from "./launch";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { pastePictures } from "./prompt";
@@ -1137,10 +1138,9 @@ for (const { shape, decoration, folded } of [
         await untilFocused(frame.locator('input[value="claude-code"]'));
         await pressWindowKey(app, "J", ["meta", "shift"]);
         await untilFocused(recommended);
+        const highlighted = await keepHighlights(frame);
         await entry.getByRole("button", { name: m.uiCardNextQuestion() }).click();
-        await expect(frame.locator("[data-inf-revision-highlight]")).toContainText(
-          "Whose plugins?",
-        );
+        await expect(highlighted.place).toContainText("Whose plugins?");
       }
       await pick(frame, 'input[value="both"]');
       await expect(answersLine(page)).toHaveText(pickedLine(1, 2, 1, { defaults: 1 }));

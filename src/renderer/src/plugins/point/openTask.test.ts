@@ -2,10 +2,12 @@ import type { Card } from "@shared/cards";
 import { endedLineOf } from "@shared/endedCard";
 import type { TaskBoard, TaskDetail } from "@shared/tasks";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { deferred } from "../../../../../tests/helpers/deferred";
 import { shownEntry } from "../../app/stack";
 import { COLUMN_ATTRIBUTE } from "../../app/stage/columnFocus";
 import { useShellStore } from "../../app/store";
-import { openTask, openTaskFromKey, openTaskOn } from "./openTask";
+import { resetShell, throughDoor } from "../../app/storeTestKit";
+import { openBuildsOn, openTask, openTaskFromKey, openTaskOn } from "./openTask";
 
 const navigation = vi.hoisted(() => ({ board: undefined as TaskBoard | undefined }));
 vi.mock("../reads/appExecutor", () => ({
@@ -51,6 +53,72 @@ describe("opening a task", () => {
     }
     expect(shell.focusCard).not.toHaveBeenCalled();
     expect(shell.openRecord).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * "clicking to put aside a card ... almost every action i take has a delay", and the approved
+ * plan's "Clicking a Tasks row whose card is put aside shows that card at the press".
+ */
+describe("opening a task whose card is put aside", () => {
+  const open = (id: string, taskId: string): Card => ({
+    id,
+    taskId,
+    author: "firstmate",
+    priority: 40,
+    title: "Which port",
+    meta: "Waiting on you",
+    body: "",
+    actions: [{ id: "ok", label: "8080", default: true }],
+    status: "ready",
+    createdAt: 1,
+  });
+  const boardWith = (id: string) =>
+    ({ tasks: [{ id: "t9", status: "open", waitingCardId: id }] }) as unknown as TaskBoard;
+  const pressRow = () => {
+    const held = deferred<void>();
+    const minimize = vi.fn(() => held.promise);
+    const list = vi.fn(async () => useShellStore.getState().cards);
+    const infinitary = throughDoor({ cards: { minimize, list } });
+    vi.stubGlobal("window", { infinitary });
+    navigation.board = boardWith("ask-port");
+    // An open card stands in front, so the pressed row's card shows only once it is chosen.
+    useShellStore.setState({
+      cards: [open("other", "t8"), { ...open("ask-port", "t9"), minimized: true }],
+      cardIndex: 0,
+    });
+    expect(shownEntry(useShellStore.getState())?.id).toBe("other");
+    const opened = openTask({ taskId: "t9" });
+    return { opened, minimize, refuse: (words: string) => held.reject(new Error(words)) };
+  };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    navigation.board = undefined;
+    resetShell();
+  });
+
+  it("shows the card before the home has answered", async () => {
+    const { minimize } = pressRow();
+    await vi.waitFor(() => expect(shownEntry(useShellStore.getState())?.id).toBe("ask-port"));
+    expect(minimize).toHaveBeenCalledWith("ask-port", false);
+    expect(useShellStore.getState().records).toEqual([]);
+  });
+
+  it("puts it aside again and says why when the home refuses", async () => {
+    const { opened, minimize, refuse } = pressRow();
+    await vi.waitFor(() => expect(minimize).toHaveBeenCalled());
+    refuse("The card closed meanwhile.");
+    await opened;
+    await vi.waitFor(() =>
+      expect(useShellStore.getState().cards.find((card) => card.id === "ask-port")?.minimized).toBe(
+        true,
+      ),
+    );
+    expect(useShellStore.getState().pressNotice).toMatchObject({
+      card: "ask-port",
+      words: expect.stringContaining("The card closed meanwhile."),
+    });
   });
 });
 
@@ -272,5 +340,21 @@ describe("row cards and task links", () => {
     expect(shell.records).toEqual([{ taskId: row.id, from: { cardId: "summary" } }]);
     expect(shell.columnFocus).toEqual({ view: "stack", seq: 2 });
     expect(shell.cardFocusTarget).toBe("record:harbour");
+  });
+
+  // Outside request #471: the plan opened from its build's record hides back to that record, with a live card up.
+  it("opens the answered card a record builds on, or its record, and Hide returns to the build", () => {
+    prepare([card("summary", 1)]);
+    const shell = () => useShellStore.getState();
+    const shown = () => shownEntry(shell())?.id;
+    shell().openRecord("build");
+    openBuildsOn("build", { id: "plan", cardId: "card-plan" });
+    expect(shown()).toBe("past:card-plan");
+    shell().closePastCard("card-plan");
+    expect(shown()).toBe("record:build");
+    openBuildsOn("build", { id: "plan" });
+    expect(shown()).toBe("record:plan");
+    shell().closeRecord();
+    expect(shown()).toBe("record:build");
   });
 });

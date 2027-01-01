@@ -136,16 +136,14 @@ export class BrowserControl {
         return { ok: false, text: "This browser stopped before you had control." };
       }
       if (browser.control === "captain") return { ok: true };
-      browser.control = "captain";
-      browser.told = undefined;
-      browser.askedApp = undefined;
-      // Until he returns it, a site his input reaches may write the clipboard (docs/task-browser.md, "Copy").
-      for (const entry of browser.pages) entry.page.allowCopies();
-      this.forget(browser);
-      // A sign-in the crewmate asked for happens in the kept profile, where it stays.
+      // A sign-in the crewmate asked for happens in the kept profile, where it stays. Its page is
+      // the captain's only once it is there: input that reached the page it replaces is lost.
       if (browser.request?.signIn && !browser.kept)
-        await this.core.grants.openForSignIn(taskId, browser);
-      else if (browser.kept) await this.core.grants.readKeepAs(taskId, browser);
+        await this.core.grants.openForSignIn(taskId, browser, () => this.give(taskId, browser));
+      else {
+        this.give(taskId, browser);
+        if (browser.kept) await this.core.grants.readKeepAs(taskId, browser);
+      }
       if (this.core.browsers.get(taskId) !== browser) {
         return { ok: false, text: "This browser stopped before you had control." };
       }
@@ -257,6 +255,17 @@ export class BrowserControl {
       "The captain has control of this task's browser: you cannot see or use the page until the captain returns it, and then you are woken once to take a fresh look. Do other work that does not need the browser, or end your turn.",
       "captain",
     );
+  }
+
+  /** The browser's page is the captain's from here, and every view hears it at once. */
+  private give(taskId: string, browser: Browser): void {
+    browser.control = "captain";
+    browser.told = undefined;
+    browser.askedApp = undefined;
+    // Until he returns it, a site his input reaches may write the clipboard (docs/task-browser.md, "Copy").
+    for (const entry of browser.pages) entry.page.allowCopies();
+    this.forget(browser);
+    this.core.options.onChange?.(taskId);
   }
 
   /** Nothing the page said, or where it moved, while the captain held it reaches the crewmate. */

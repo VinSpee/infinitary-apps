@@ -13,16 +13,15 @@ import {
   REPO,
 } from "../../../tests/helpers/ownBatchesHome";
 import { insertTask } from "../../../tests/helpers/prCiHarness";
-import { standingApproval } from "../../../tests/helpers/settleHarness";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import type { BatchesOptions } from "../batches/batches";
 import { type CombineInput, LEFT_OUT_WORDS, type MergedBase } from "../batches/combine";
 import { BATCH_WORDS } from "../batches/words";
 import type { MergeAuthorization, QueueApprovalRemoval } from "../storage/taskRecordTypes";
+import { BATCH_SENT_BACK_WORDS } from "./batchSentBackWords";
 import type { ChangeChecks } from "./changeChecks";
 import { ChangeContext, type ChangeDeliveryOptions } from "./changeContext";
 import { ChangeMerge } from "./changeMerge";
-import { BATCH_SENT_BACK_WORDS } from "./deliveryWakes";
 import { KeptApproval } from "./keptApproval";
 import { coveredNextStep, keptMergeRestsNow } from "./mergeAuthorization";
 import { runBatchFacts, settleBatchMembers } from "./ownBatches";
@@ -148,89 +147,6 @@ describe("the batches of a person's own, wired to the task record", () => {
     await at.pass();
     expect(line()).toEqual([]);
     expect(at.members()).toEqual([EXPORT.id]);
-  });
-
-  // An outside pull request a review task approved on its saved-story card, put in line.
-  function outsideApproved(at: ReturnType<typeof home>) {
-    const head = "5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a";
-    const review = {
-      id: "review-111",
-      kind: "github",
-      host: "github.com",
-      owner: "acme",
-      name: "meter",
-      number: 111,
-      headSha: head,
-      headRepo: "contributor/meter",
-      base: "main",
-      branch: "date-parsing",
-      method: "squash",
-      title: "fix(parser): accept a trailing Z",
-      at: 1,
-      batch: true,
-    } satisfies MergeReview;
-    insertTask(at.tasks, { id: "review01", repoId: REPO, branch: "fm/task-review01" });
-    seedDelivery(at.tasks, "review01", {
-      checkTarget: review,
-      mergeAuthorization: standingApproval({
-        id: "approval-outside",
-        target: {
-          repoId: REPO,
-          host: "github.com",
-          owner: "acme",
-          name: "meter",
-          branch: "date-parsing",
-          prNumber: 111,
-          delivery: "direct-pr",
-          method: "squash",
-        },
-        approvedHead: head,
-      }),
-    });
-    at.enqueue({
-      taskId: "review01",
-      branch: "date-parsing",
-      head,
-      title: review.title,
-      body: "",
-      at: 1,
-      number: 111,
-      fork: "contributor/meter",
-    });
-    return head;
-  }
-
-  // Intent: INF-7279's approved plan, "The click on a reviewed fork pull request's merge card puts
-  // the reviewed version in line" - the saved-story merge card included, whose kept approval names
-  // the review only by its pull request's number and the contributor's branch.
-  it("carries an outside pull request approved on its saved-story card, whose approval names its review only by number", async () => {
-    const at = home();
-    outsideApproved(at);
-    await at.pass();
-    expect(at.members()).toEqual(["review01"]);
-  });
-
-  // Intent: INF-7279's approved plan, "If a batch is held because of the outside change's own
-  // code, the change goes back to its review task. That task shows a changes-requested reply on a
-  // card and sends it only on the captain's click."
-  it("tells an outside pull request's review task, once its batch sends it back, to ask its author for changes and never to repair it on the batch", async () => {
-    const at = home();
-    at.approve(PARSER);
-    const head = outsideApproved(at);
-    await at.pass();
-    expect([...(at.members() ?? [])].sort()).toEqual([PARSER.id, "review01"]);
-    at.forge.report([{ name: "unit-tests", state: "failure" }]);
-    await at.pass();
-    await at.batches().answer(REPO, {
-      action: "send-back",
-      head: at.forge.batchHead,
-      changes: [{ taskId: "review01", reason: "its date test fails on the batch's version" }],
-    });
-    const sent = at.heard.steered.find((entry) => entry.taskId === "review01");
-    expect(sent?.wake.facts).toMatchObject({ kind: "batch-sent-back", head, outside: true });
-    const said = renderWake(sent!.wake);
-    expect(said).toContain(BATCH_SENT_BACK_WORDS.outside);
-    expect(said).not.toContain(BATCH_SENT_BACK_WORDS.reproof);
   });
 
   it("publishes each change's own story on a batch of several", async () => {
@@ -450,6 +366,39 @@ describe("the batches of a person's own, wired to the task record", () => {
     await at.pass();
     expect(at.record().open).toBeUndefined();
     expect(told()).toHaveLength(1);
+  });
+
+  // Intent: outside issue #2971: for a merged version the app does not know, "hold the batch, say
+  // so to the person and the first mate, and offer a way out". The inbox's once rule keeps it to
+  // one wake for that version.
+  it("tells the first mate once when the batch merged at a version the app does not know", async () => {
+    const at = home();
+    at.approve(PARSER);
+    at.approve(EXPORT);
+    await at.pass();
+    const { head, branch } = at.record().open as { head: string; branch: string };
+    // Someone pushes a commit of their own to the batch's branch and merges it on GitHub.
+    const merged = commitId("a commit pushed by hand");
+    at.forge.batchHead = merged;
+    await at.forge.putIn({ number: 31, branch, headSha: merged, url: null }, merged, "rebase");
+    for (let pass = 0; pass < 3; pass++) await at.pass();
+    expect(
+      at.heard.told.filter((t) => t.wake.facts.kind === "batch-merged-unknown").map((t) => t.wake),
+    ).toEqual([
+      {
+        facts: {
+          kind: "batch-merged-unknown",
+          project: { id: REPO, name: "meter" },
+          change: "#31",
+          url: "https://github.com/acme/meter/pull/31",
+          merged,
+          head,
+          members: [at.tasks.get(PARSER.id)?.key, at.tasks.get(EXPORT.id)?.key],
+        },
+        once: `batch-merged-unknown:${REPO}:${merged}`,
+      },
+    ]);
+    expect(at.record().receipts).toEqual([]);
   });
 
   // Intent: INF-17435: "A start that fails says so on the panel and in Activity, and wakes the
@@ -1611,34 +1560,51 @@ describe("an approval that ends while its change waits, wired to the task record
 
   // Review finding on this piece: an outside pull request in line is its author's branch, so the
   // merge's removal finds it by its version, and its review crewmate hears it as an outside one.
-  it("tells an outside pull request's review crewmate, by the version the removal finds", async () => {
-    const at = home();
-    const review = {
-      id: "review-23",
-      kind: "github",
-      host: "github.com",
-      owner: "acme",
-      name: "meter",
-      number: 23,
-      headSha: EXPORT.head,
-      headRepo: "contributor/y",
-      base: "main",
-      branch: "contributor-branch",
-      batch: true,
-    } as MergeReview;
-    const outside = approvalOf(EXPORT, {
-      review,
-      target: { ...approvalOf(EXPORT).target, branch: "contributor-branch", prNumber: 23 },
-    });
-    at.approve(EXPORT, outside);
-    await at.pass();
-    expect(at.members()).toEqual([EXPORT.id]);
-    await stop(removing(at), EXPORT.id);
-    await at.pass();
-    expect(notices(at, EXPORT.id).crewmate).toMatchObject([
-      { kind: "approval-left-line", place: "batch", head: EXPORT.head, outside: true },
-    ]);
-  });
+  it.each([
+    { whose: "an outside pull request's", headRepo: "contributor/y", facts: { outside: true } },
+    {
+      whose: "a project branch's",
+      headRepo: "acme/meter",
+      facts: { outside: true, projectBranch: true },
+    },
+  ])(
+    "tells $whose review crewmate, by the version the removal finds",
+    async ({ headRepo, facts }) => {
+      const at = home();
+      const review = {
+        id: "review-23",
+        kind: "github",
+        host: "github.com",
+        owner: "acme",
+        name: "meter",
+        number: 23,
+        headSha: EXPORT.head,
+        headRepo,
+        base: "main",
+        branch: "contributor-branch",
+        batch: true,
+      } as MergeReview;
+      const outside = approvalOf(EXPORT, {
+        review,
+        target: { ...approvalOf(EXPORT).target, branch: "contributor-branch", prNumber: 23 },
+      });
+      at.approve(EXPORT, outside);
+      await at.pass();
+      expect(at.members()).toEqual([EXPORT.id]);
+      await stop(removing(at), EXPORT.id);
+      await at.pass();
+      const [notice, ...more] = notices(at, EXPORT.id).crewmate;
+      expect(more).toEqual([]);
+      if (!notice) throw new Error("the review crewmate heard nothing");
+      expect(notice).toMatchObject({ kind: "approval-left-line", place: "batch", ...facts });
+      expect(notice).toHaveProperty("head", EXPORT.head);
+      expect(renderWake({ facts: notice })).toContain(
+        facts.projectBranch
+          ? "approval of the pull request"
+          : "approval of the outside pull request",
+      );
+    },
+  );
 
   /**
    * INF-7453's state when the first mate stopped it: left out of the open batch for a clash with

@@ -34,7 +34,15 @@ import { heroShot, regionShot } from "./pictures";
 import { servedInstructions } from "./providerRequest";
 import { readSavedData } from "./savedData";
 import { lessons } from "./scenarios/lessons";
-import { cardReply, clickInBody, expectNoCard, showCard, shownCard, shownEntry } from "./stack";
+import {
+  cardReply,
+  clickInBody,
+  expectNoCard,
+  putAwayAndRestore,
+  showCard,
+  shownCard,
+  shownEntry,
+} from "./stack";
 import { pressKey } from "./windowKeys";
 
 const OTHER = "Another question";
@@ -53,6 +61,7 @@ type TaskRow = {
   id: string;
   title: string;
   status: string;
+  activity: string | null;
   shape: string | null;
   reason: string | null;
 };
@@ -61,10 +70,37 @@ function tasksOf(userDataDir: string): TaskRow[] {
   return readSavedData(userDataDir, (db) =>
     db
       .prepare(
-        "SELECT id, title, status, shape_json AS shape, closed_reason AS reason FROM task_records WHERE kind = 'work' ORDER BY created_at",
+        "SELECT id, title, status, activity, shape_json AS shape, closed_reason AS reason FROM task_records WHERE kind = 'work' ORDER BY created_at",
       )
       .all(),
   ) as TaskRow[];
+}
+
+/** The card's saved draft and the round staged in it, as any window reads them. */
+const roundDraft = (page: Page, title: string) =>
+  page.evaluate(async (title) => {
+    const { cards } = window.infinitary;
+    const card = (await cards.list()).find((entry) => entry.title === title);
+    const draft = (await cards.drafts?.())?.find((entry) => entry.cardId === card?.id);
+    const round = draft?.answers.find((answer) => answer.name === "round");
+    if (!draft || !round?.values[0]) throw new Error("No saved round");
+    return { draft, round, value: round.values[0] };
+  }, title);
+
+const savedRound = async (page: Page, title: string) => (await roundDraft(page, title)).value;
+
+/** Saves a round the way another window of the card would. */
+async function saveRound(page: Page, title: string, summary: unknown) {
+  const { draft, round } = await roundDraft(page, title);
+  await page.evaluate(
+    ({ draft, answer }) =>
+      window.infinitary.cards.draft?.(draft.cardId, {
+        since: draft.revision,
+        lifecycle: draft.lifecycle,
+        answers: [answer],
+      }),
+    { draft, answer: { ...round, values: [JSON.stringify(summary)] } },
+  );
 }
 
 /** A footer choice, pressed by keyboard the way the journeys of the card stack do. */
@@ -149,6 +185,14 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
     await test.step("answers, hints and a worked example are judged in the card with no model turn", async () => {
       const { page } = launched;
       const body = cardBody(page, LESSON_ROUND_ONE_TITLE);
+      // The round's card shows while the teacher's turn still owes a request:
+      // the one that answers its report's result.
+      await expect
+        .poll(
+          () => tasksOf(userDataDir).find((task) => task.title === LESSON_CHESS_TITLE)?.activity,
+          { message: "the teacher's turn has ended", timeout: 60_000 },
+        )
+        .toBe("idle");
       const before = launched.mockProvider?.requestBodies().length ?? 0;
       const items = chessItems(1);
       const positions: number[] = [];
@@ -197,6 +241,41 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
       await expect(body.locator("#finish")).toContainText(LESSON_NEXT_GOAL);
       expect(launched.mockProvider?.requestBodies().length ?? 0).toBe(before);
       if (evidence) await regionShot(shownEntry(page), join(evidence, "finish.png"));
+      // A finished round brought back on a new page still shows its finish screen and a full count.
+      await putAwayAndRestore(page, LESSON_ROUND_ONE_TITLE);
+      await expect(body.locator("#count")).toBeVisible();
+      if (evidence) await regionShot(shownEntry(page), join(evidence, "finish-restored.png"));
+      await expect(body.locator("#finish")).toContainText(/\b5 of 8\b/);
+      await expect(body.locator("#count")).toHaveText("8 of 8");
+      // Another window that fell behind saves a shorter round. The finish screen gives way to
+      // its next question, or the learner has no way on.
+      // The draft follows the card's staging after a pause, so it may still hold an earlier round.
+      await expect
+        .poll(() =>
+          savedRound(page, LESSON_ROUND_ONE_TITLE).then(
+            (round) => JSON.parse(round).done,
+            () => 0,
+          ),
+        )
+        .toBe(items.length);
+      const finished = JSON.parse(await savedRound(page, LESSON_ROUND_ONE_TITLE));
+      const behind = finished.items.slice(0, 6);
+      // Counted as the card counts it: a total it would correct is saved back over later writes.
+      await saveRound(page, LESSON_ROUND_ONE_TITLE, {
+        ...finished,
+        done: behind.length,
+        firstTry: behind.filter((item: number[]) => item[1] === 1).length,
+        items: behind,
+      });
+      await expect(body.locator("#finish")).toBeHidden();
+      await expect(body.locator("#prompt")).toHaveText(items[6]?.q ?? "");
+      await expect(body.locator("#choices button", { hasText: items[6]?.correct })).toBeVisible();
+      await expect(body.locator("#count")).toHaveText("7 of 8");
+      if (evidence) await regionShot(shownEntry(page), join(evidence, "finish-left.png"));
+      // The whole round saved again brings the finish screen back for the steps below.
+      await saveRound(page, LESSON_ROUND_ONE_TITLE, finished);
+      await expect(body.locator("#finish")).toBeVisible();
+      await expect(body.locator("#finish")).toContainText(/\b5 of 8\b/);
     });
 
     await test.step("a reply keeps the lesson card shown, and the teacher answers in its thread", async () => {
@@ -225,10 +304,45 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
       expect(sent).toBe(true);
     });
 
+    await test.step("a round put away and brought back keeps its score and place", async () => {
+      const { page } = launched;
+      const body = () => cardBody(page, LESSON_ROUND_TWO_TITLE);
+      const [first, second] = chessItems(2);
+      if (!first || !second) throw new Error("Round two has fewer than two questions");
+      await showCard(page, LESSON_ROUND_TWO_TITLE);
+      await expect(body().locator("#count")).toHaveText(`1 of ${chessItems(2).length}`);
+      if (evidence) await regionShot(shownEntry(page), join(evidence, "round-two-start.png"));
+      await clickInBody(body().locator("#choices button", { hasText: first.correct }));
+      await clickInBody(body().locator("#advance"));
+      await expect(body().locator("#choices button", { hasText: second.correct })).toBeVisible();
+      await body()
+        .locator("body")
+        .evaluate((element) => element.setAttribute("data-old-page", "1"));
+      await putAwayAndRestore(page, LESSON_ROUND_TWO_TITLE);
+      await expect(shownCard(page, LESSON_ROUND_TWO_TITLE)).toBeVisible();
+      await expect(body().locator("#count")).toBeVisible();
+      if (evidence) await regionShot(shownEntry(page), join(evidence, "round-restored.png"));
+      // The marker lived on the old page's document, so a missing one shows a new page was born.
+      await expect(body().locator("body")).not.toHaveAttribute("data-old-page", "1");
+      // The new page gets the staged round back through the quiz part's apply.
+      await expect(body().locator("#choices button", { hasText: second.correct })).toBeVisible();
+      await expect(body().locator("#count")).toHaveText(`2 of ${chessItems(2).length}`);
+      await expect(body().locator('#dots [data-state="clean"]')).toHaveCount(1);
+    });
+
     await test.step("Stop for today saves committed progress and leaves a welcome-back card", async () => {
       const { page } = launched;
       await choose(page, LESSON_CHOICES.stopToday);
       await expect(shownCard(page, LESSON_WELCOME_TITLE)).toBeVisible({ timeout: 60_000 });
+      // The restored round's score reaches the teacher with the press.
+      expect(
+        teacherRequests().some(
+          (body) =>
+            body.includes(`chose \\"${LESSON_CHOICES.stopToday}\\"`) &&
+            /done\\+":1/.test(body) &&
+            /firstTry\\+":1/.test(body),
+        ),
+      ).toBe(true);
       // The host commits the turn when it ends, after the commits of the turns
       // before it (INF-539): the committed file is the saved one once that work is done.
       await expect
@@ -292,6 +406,14 @@ test("a lesson plays in one card, keeps its records and welcomes the learner bac
       expect(teacherRequests()[0]).toContain(`chose \\"${LESSON_CHOICES.startToday}\\"`);
       await choose(page, LESSON_CHOICES.stopToday);
       await expect(shownCard(page, LESSON_WELCOME_TITLE)).toBeVisible({ timeout: 60_000 });
+      // The review round was pressed before any question: its staged round still arrives, with nothing done.
+      expect(
+        teacherRequests().some(
+          (body) =>
+            body.includes(`chose \\"${LESSON_CHOICES.stopToday}\\"`) &&
+            /"n\\+":8,\\+"done\\+":0/.test(body),
+        ),
+      ).toBe(true);
       await choose(page, LESSON_CHOICES.stopLessons);
       await expect
         .poll(

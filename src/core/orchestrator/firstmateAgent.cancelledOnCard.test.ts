@@ -126,6 +126,8 @@ describe("a merge the captain chose on a card, ended by the first mate", () => {
       evidence:
         "The meter reads kilowatt-hours in the crewmate's report, with its unit tests passing.",
       captain_words: "turn",
+      quote:
+        "stop merging the meter change on its own; I want to look first, or close it as finished",
       closing_sentence: why,
     });
     await tick();
@@ -153,7 +155,13 @@ describe("a merge the captain chose on a card, ended by the first mate", () => {
 
     const why =
       "The meter's units task carries this change on, so neither of its merges goes ahead.";
-    await call("settle_task", { ...carriedOn, captain_words: "turn", closing_sentence: why });
+    await call("settle_task", {
+      ...carriedOn,
+      captain_words: "turn",
+      quote:
+        "stop merging the meter change on its own; I want to look first, or close it as finished",
+      closing_sentence: why,
+    });
     await tick();
 
     expect(f.tasks.get(task.id)?.status).toBe("done");

@@ -1,4 +1,4 @@
-import { englishOf, type SaidPart } from "./said";
+import { englishOf, type SaidPart, saidTally, saidWords } from "./said";
 
 /**
  * A failure in the app's own words: its message is the English an agent or a
@@ -25,4 +25,13 @@ export function failureLine(caught: unknown): { text: string; said?: SaidPart } 
 export function failureSaid(caught: unknown): string | SaidPart {
   const { text, said } = failureLine(caught);
   return said ?? text;
+}
+
+/** Several failures as the one that names each; a lone one stays itself, with its code. */
+export function failureOf(failures: readonly unknown[]): unknown {
+  if (failures.length < 2) return failures[0];
+  const parts = failures.map(failureSaid);
+  return new SaidError(
+    saidTally(parts.map((part) => (typeof part === "string" ? saidWords({ en: part }) : part))),
+  );
 }

@@ -1,0 +1,11 @@
+reviewed ar/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed de/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed es/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed fr/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed ja/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed ko/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed pt-br/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed ru/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed vi/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed zh-hans/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5
+reviewed zh-hant/knowledge.md #see-change-or-retire-a-direction read=7d8d8ebcf673fc84 lines=3c4c3cbc,eca98cb5

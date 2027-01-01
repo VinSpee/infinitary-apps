@@ -62,6 +62,34 @@ describe('a picture of a key the outline cannot read (docs/task-browser.md, "A s
     }
   });
 
+  it("is not taken of a key the browser has hidden before, and is taken of an id it never hid", async () => {
+    const pageOf = (label: string, value: string) =>
+      hostNodes(
+        JSON.parse(
+          JSON.stringify(recorded.hidden)
+            .replaceAll(PLACE, value)
+            .replaceAll("New key", "Parcel")
+            .replaceAll("API key", label),
+        ),
+        {},
+      );
+    const h = harness();
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "https://keys.example/" });
+    const handle = { session: h.browsers.session, generation: 1 };
+    await h.browsers.takeControl("t1", handle);
+    await h.browsers.returnControl("t1", handle);
+    const shot = async (label: string, value: string) => {
+      (h.pages[0] as FakePage).nodeList = await pageOf(label, value);
+      return (await browser.capture({ reason: "show the parcel" })).image !== undefined;
+    };
+    const id = madeUpKeys(3_882)(32, HEX_DIGITS);
+    expect(await shot("Order", KEY)).toBe(true);
+    expect(await shot("API key", KEY)).toBe(false);
+    expect(await shot("Order", KEY)).toBe(false);
+    expect(await shot("Order", id)).toBe(true);
+  });
+
   it("is taken of a page the captain never held", async () => {
     const { shot } = await photographed("dialog", KEY, { held: false });
     expect(shot.image).toBeDefined();

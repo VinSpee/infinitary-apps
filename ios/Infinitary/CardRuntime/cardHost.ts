@@ -5,7 +5,7 @@ import { isPlayableBody } from "../../../src/shared/cardBodyShape";
 import { takesTaskFacts } from "../../../src/shared/cardStanding";
 import { decodedPiece, readCardLibraryPieces } from "../../../src/shared/cardLibraryRead";
 import { cardDataName, cardDataNames, cardLibraryName, demoSources, isReadableLogSource, logSources, parseCardLibraryFileName, playableSoundKind, soundSources, viewablePictures } from "../../../src/shared/cardPictures";
-import { ACTION_VALUE_MAX_BYTES, filledAnswersSchema, frameMessageSchema, frameRequestSchema, type FrameAnswers, type FrameMessage } from "../../../src/shared/plugins/bridge";
+import { ACTION_VALUE_MAX_BYTES, filledAnswersSchema, frameMessageSchema, frameRequestSchema, type FrameAnswers, type FrameMessage, selectedWords } from "../../../src/shared/plugins/bridge";
 import { FRAME_SANDBOX, frameCsp } from "../../../src/shared/plugins/containment";
 import { buildFrameDocument, type FrameTheme } from "../../../src/shared/plugins/frameDocument";
 import { cardLibraryNames, guardFrameScripts } from "../../../src/shared/plugins/frameBodyGuard";
@@ -31,7 +31,9 @@ import { sharePreviewPage } from "../../../src/renderer/src/cards/share/previewP
 import { requestNeeds } from "../../../src/renderer/src/capture/captureGate";
 import { HELD_REQUEST } from "../../../src/renderer/src/plugins/frames/frameCapture";
 import { cardCapture, type CaptureOrder, isChromium } from "./cardCapture";
+import { CardDirections } from "./cardDirections";
 import { pageScheme } from "./pageScheme";
+import { personPress } from "./personPress";
 import { phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { sha256Hex, sha256Pin } from "./sha256";
@@ -97,6 +99,8 @@ type Input = {
    * page of this card had a capture, so its sends still wait for a press.
    */
   capture?: { offers: boolean; used: boolean };
+  /** The body's standing directions link to their words: a card's own body, never its fact strip or a part's cover. */
+  directions?: boolean;
 } & CardReads;
 /**
  * The Share panel's finished page (docs/card-links.md, "Sharing from a phone"): the copy the computer built, drawn as the
@@ -228,8 +232,6 @@ function grownTo(bottom: number): Promise<void> {
     watch.observe(body);
   });
 }
-/** The captain's own press in the body, as a picture's viewer asks: only then does a link, draft or key leave it. */
-const pressed = () => document.hasFocus() && navigator.userActivation.isActive;
 let next = 0;
 const collections = new Map<number, { resolve: (answers: FrameAnswers) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }>();
 const send = (message: object) => frame?.contentWindow?.postMessage({ fm: 2, ...message }, "*");
@@ -255,6 +257,9 @@ let heldAnswers: FrameMessage | undefined;
 /** Whether the body's document reuses its last value (`ready`'s `reuseReads`), as the desktop's controller reads it. */
 let reuseReads = false;
 const subscriptions = new FrameSubscriptions(reads.executor, (message) => frame?.contentWindow?.postMessage(message, "*"), () => reuseReads);
+/** The standing directions the body names, told to the document that shows it; none in a fact strip or a part's cover. */
+const directions = new CardDirections(reads.executor, () => { if (documentID) sendEntries(); });
+const sendEntries = () => send({ type: "entries", entries: directions.entries });
 /**
  * The documents this mount's frame showed before its current one, so a message an old document queued before its reload
  * never takes the frame back; bounded, as the Mac's frame controller bounds its own.
@@ -311,6 +316,7 @@ window.addEventListener("message", (event: MessageEvent) => {
     send({ type: "text-scale", scale });
     send({ type: "sites", sites: privateSites });
     if (linked.length > 0) send({ type: "tasks", keys: linked });
+    if (directions.entries.length > 0) sendEntries();
     // INF-1562: a picture comes over the connection and waits while the computer is out of reach, so the body draws
     // and takes its height without it; WebKit's fonts.ready alone would wait for every picture.
     send({ type: "initialize", document: documentID, latePictures: true, ...(input.rebuildsAccessibility ? { rebuildAccessibility: true } : {}) });
@@ -334,13 +340,22 @@ function passOnPress(message: FrameMessage, held: Promise<boolean>) {
       if (heldAnswers !== message) return;
       heldAnswers = undefined;
     }
-    heed(message);
+    heed(message, true);
   });
 }
 
-/** What one message of the body's bridge does, once nothing holds it. */
-function heed(message: FrameMessage) {
+/**
+ * What one message of the body's bridge does, once nothing holds it. A message `held` for its press was let go by one,
+ * which that hold may have spent, so its press is not asked for again.
+ */
+function heed(message: FrameMessage, held = false) {
   if (!frame) return;
+  const readPress = (heard: (pressed: boolean) => void) => {
+    const asked = documentID;
+    void (held ? Promise.resolve(document.hasFocus()) : personPress(native)).then((pressed) => { if (documentID === asked) heard(pressed); });
+  };
+  /** Only on the captain's own press does a link, draft or key leave the body. */
+  const onPress = (act: () => void) => readPress((pressed) => { if (pressed) act(); });
   switch (message.type) {
     case "answers": {
       if (message.steps !== undefined && message.steps > message.of) return;
@@ -382,54 +397,62 @@ function heed(message: FrameMessage) {
       void held.then((pressed) => { if (documentID === asked) answerRequest(message, request, !pressed); });
       break;
     }
-    case "image": {
-      if (!document.hasFocus() || !navigator.userActivation.isActive) return;
-      // INF-3107: a tapped diagram comes as a picture of its own; a playable preview's drawings open
-      // nothing from a tap, only when its own script asks (`inf.picture`).
-      const set = viewablePictures(message.index, message.pictures, message.asked === true || !isPlayableBody(input.body));
-      if (set) void native({ type: "image", ...set }).catch(() => {});
+    case "image":
+      onPress(() => {
+        // INF-3107: a tapped diagram comes as a picture of its own; a playable preview's drawings open
+        // nothing from a tap, only when its own script asks (`inf.picture`).
+        const set = viewablePictures(message.index, message.pictures, message.asked === true || !isPlayableBody(input.body));
+        if (set) void native({ type: "image", ...set }).catch(() => {});
+      });
       break;
-    }
-    case "expand":
+    case "expand": {
       // INF-3881: in a card, a press on the part opens its cover; in the cover, the part says where it now stands, which
       // goes back to the card on Done. Neither carries more than the part's own place.
-      if (!input.expanded && !pressed()) return;
-      void native({ type: "expand", index: message.index, state: message.state }).catch(() => {});
+      const go = () => void native({ type: "expand", index: message.index, state: message.state }).catch(() => {});
+      if (input.expanded) go(); else onPress(go);
       break;
+    }
     case "demo":
-      if (document.hasFocus() && navigator.userActivation.isActive && demoSources(input.body).has(message.src) && viewablePictures(0, [message.poster]))
-        void native({ type: "demo", src: message.src, poster: message.poster, caption: message.caption, play: message.play }).catch(() => {});
+      if (demoSources(input.body).has(message.src) && viewablePictures(0, [message.poster]))
+        onPress(() => void native({ type: "demo", src: message.src, poster: message.poster, caption: message.caption, play: message.play }).catch(() => {}));
       break;
     // A sound clip plays in the native strip under the body: only a clip this card's body names, on the captain's own press.
     case "sound":
-      if (pressed() && !input.readOnly && !input.expanded && playableSoundKind(message.src) && soundSources(input.body).has(message.src))
-        void native({ type: "sound", src: message.src, caption: message.caption, durationMs: message.durationMs }).catch(() => {});
+      if (!input.readOnly && !input.expanded && playableSoundKind(message.src) && soundSources(input.body).has(message.src))
+        onPress(() => void native({ type: "sound", src: message.src, caption: message.caption, durationMs: message.durationMs }).catch(() => {}));
       break;
     // INF-3887: a merge card's proof log opens in the phone's log reader, only a log the card names.
     case "log":
-      if (pressed() && isReadableLogSource(message.src) && logSources(input.body).has(message.src))
-        void native({ type: "log", src: message.src, name: message.name, bytes: message.bytes }).catch(() => {});
+      if (isReadableLogSource(message.src) && logSources(input.body).has(message.src))
+        onPress(() => void native({ type: "log", src: message.src, name: message.name, bytes: message.bytes }).catch(() => {}));
       break;
     // INF-1524: a link opens in the phone's own browser, a draft goes to the message box and a key opens its record.
     case "link":
-      if (pressed() && isSafeCardHref(message.href, privateSites)) void native({ type: "link", href: message.href }).catch(() => {});
+      if (isSafeCardHref(message.href, privateSites)) onPress(() => void native({ type: "link", href: message.href }).catch(() => {}));
       break;
     case "draft":
-      if (pressed()) void native({ type: "draft", text: message.text }).catch(() => {});
+      onPress(() => void native({ type: "draft", text: message.text }).catch(() => {}));
       break;
     // A block's Copy whose copy the web view refused: the device's clipboard takes its text on the captain's own press.
     case "copy":
-      if (pressed()) void native({ type: "copy", text: message.text }).catch(() => {});
+      onPress(() => void native({ type: "copy", text: message.text }).catch(() => {}));
       break;
     case "task":
       if (message.gesture === "open" && linked.includes(message.key)) void native({ type: "task", key: message.key }).catch(() => {});
       break;
-    case "entry":
-      void native({ type: "mac-only" }).catch(() => {}); break;
+    case "entry": {
+      const view = { width: frame.clientWidth, height: frame.clientHeight };
+      readPress((pressed) => {
+        const shown = directions.shown(message, pressed, view);
+        if (shown) void native({ type: "direction", ...shown }).catch(() => {});
+      });
+      break;
+    }
     case "annotate": {
       // A selection the captain has not asked to annotate yet only lit itself: the phone's Annotate in its menu asks.
-      const asked = message.target.span ? message.focus === true && selectionAsked : pointing;
-      if (message.target.span && message.focus) selectionAsked = false;
+      const words = selectedWords(message) !== undefined;
+      const asked = words ? message.focus === true && selectionAsked : pointing;
+      if (words && message.focus) selectionAsked = false;
       if (!notes || !asked) { if (notes) native({ type: "annotation-idle" }).catch(() => {}); break; }
       const note = pickedNote({ picked: message.target, parts: notes.parts, source: notes.source, queued: notes.queued, originalToRendered: notes.toRendered });
       if (note) void native({ type: "annotate", note, box: message.box }).catch(() => {});
@@ -518,8 +541,9 @@ function previewHeard(message: FrameMessage) {
     if (message.width === 0 || !frame) return;
     frame.style.height = `${Math.max(48, Math.min(1_000_000, message.height))}px`;
     if (message.initialized) void native({ type: "drawn", revision: previewRevision, height: message.height }).catch(() => {});
-  } else if (message.type === "annotate" && message.target.span) {
-    void native({ type: "preview-selection", text: message.target.excerpt.trim() }).catch(() => {});
+  } else if (message.type === "annotate") {
+    const text = selectedWords(message)?.trim();
+    if (text) void native({ type: "preview-selection", text }).catch(() => {});
     send({ type: "annotation", document: documentID, mode: false, queued: [] });
   } else if (message.type === "selection-cleared") {
     void native({ type: "preview-selection", text: "" }).catch(() => {});
@@ -541,12 +565,14 @@ async function draw(given: Input, mount: number): Promise<void> {
   if (!value.votes) voteInput = undefined;
   scale = textScale(value.textScale);
   subscriptions.drop();
+  directions.drop();
   heard = undefined;
   declaration = declared(value);
   // The Mac's split: a settle card's fact strip stands beside its choices, and the body shows the rest.
   const split = value.card && takesTaskFacts(value.card) ? splitSettleFacts(value.body) : undefined;
   const marks = (value.marks ?? []).map((mark) => (split && mark > split.at ? mark - split.facts.length : mark));
   linked = value.keys?.length ? taskKeysIn(value.body).filter((key) => value.keys!.includes(key)) : [];
+  if (value.directions) directions.follow(value.body);
   void native({ type: "mounted", facts: split?.facts ?? null }).catch(() => {});
   // INF-3296: the body carries the stamp the bridge's reveal asks for, as the Mac's revision navigation writes it,
   // after every part, so no part's offset moves. A plain-words body is drawn as the Mac draws it, its paragraphs parts.
@@ -733,6 +759,7 @@ window.phoneCard = {
     setCurrentLanguage(value.language ?? "en");
     previewRevision = value.revision ?? 0;
     capture.drawn({ offers: false, used: false });
+    directions.drop();
     documentID = undefined;
     voteInput = undefined;
     input = { body: "", theme: value.theme, fill: [], readOnly: true, actions: [], width: "regular" };

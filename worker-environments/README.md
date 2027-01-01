@@ -1,11 +1,29 @@
-# Worker Environments, draft 0.1
+# Worker Environment Protocol
 
-Status: draft for comment.
-Nothing in it is fixed, and every name in it is a working name.
+Draft 0.1 · [MIT licence](LICENSE) · [Changes and versions](GOVERNANCE.md)
 
-Worker Environments is an open contract between an agent orchestrator and the place its workers run.
-An orchestrator gives tasks to AI agents, its workers.
-The place is a container, a virtual machine or a cloud sandbox.
+The Worker Environment Protocol is the contract between an agent orchestrator and a driver that provisions a container, virtual machine or cloud sandbox and runs commands there. The orchestrator can keep the agent loop outside or use the optional profile for an agent inside. Neither setup requires the driver to speak the agent's own protocol.
+
+```text
+Orchestrator ── serve: JSON-RPC on stdin/stdout ──▶ Driver ── provider API/CLI ──▶ Environment
+             ── exec: command and process I/O ──▶
+```
+
+The orchestrator sends the driver a spec and asks it to create an environment, then starts commands through `exec`. A base can be an Open Container Initiative (OCI) image, a `devcontainer.json`, a VM image or a provider template, depending on the driver. Git carries work in and out over `exec`; Agent Client Protocol (ACP) can use the same stream for an agent inside. The orchestrator destroys the environment when the work is done.
+
+## Run the conformance kit
+
+Copy this whole directory and open a terminal in the copy. You need Node.js 24, Git, a POSIX shell and a running Docker engine for this example. You do not need an Infinitary installation, a parent checkout, `npm install` or an account. The first run may pull the kit's pinned image from Docker Hub.
+
+```sh
+node kit/run.ts --report report.json -- node "$PWD/drivers/container/main.ts" --runtime docker
+```
+
+The kit creates disposable environments and tries to destroy them on exit. Run it against a test runtime or account, not a production one; if interrupted, check for leftovers. Use the same command with `--runtime podman` or `--runtime container` for a running Podman or Apple container runtime. For a third-party driver, replace everything after `--` with the executable and its arguments, without `serve` or `exec`: the kit adds the face it needs.
+
+See [Conformance](#conformance) for report outcomes and [reference drivers](#the-drivers-in-this-folder) for provider requirements and limits. A passing run checks the driver and the capabilities it claims, not every configuration a provider supports.
+
+## Specification
 
 The words must, should and may carry their RFC 2119 meaning.
 Text marked **unproven** describes a design that no real agent has run yet.
@@ -66,7 +84,7 @@ An agent inside adds an optional profile: a task file in, a result file out, and
 | `workspace.source` | The host folder a shared workspace shows; required with `shared`, refused with `inside` | |
 | `folders` | More folders of the host, each a `source` that appears inside at its `path` | none |
 | `setup` | Shell commands the driver runs once in the workspace, after create and before any worker | none run |
-| `lease` | Seconds after which the environment stops itself unless renewed | no lease |
+| `lease` | Seconds after which the environment stops itself unless renewed, counted from when it is ready; one whose create or start nobody finished ends some time after | no lease |
 | `labels` | `owner` is required, and the others are the orchestrator's own | refused without `owner` |
 
 What a command writes in a shared workspace or folder must belong to the person outside, so a driver whose provider would give it to another user runs commands as the person's own.
@@ -261,7 +279,7 @@ The result file, `result.json` in `WORKENV_HOME`, which the agent writes when it
 }
 ```
 
-The eight states are A2A 1.0's task states: `submitted`, `working`, `input-required`, `auth-required`, `completed`, `failed`, `canceled` and `rejected`.
+The eight states are `submitted`, `working`, `input-required`, `auth-required`, `completed`, `failed`, `canceled` and `rejected`. They map one-to-one to A2A 1.0's task states; this protocol does not use A2A's wire format or transport.
 
 In either setup the result is a git commit on a branch inside the environment.
 The orchestrator fetches it over exec, so the environment holds no sign-in that can push.
@@ -316,6 +334,8 @@ Each line is one frame, in both directions:
 ```
 
 The relay opens a connection, each side sends any number of data frames, and each side sends one end.
+A machine that was paused, or whose stream was cut, can still run the relay from before.
+So a relay that starts ends the one that holds its port, and the orchestrator counts a service as ready once a connection from inside reaches it.
 [`helpers/relay.sh`](helpers/relay.sh) is a relay for images with BusyBox.
 [`helpers/relay.pl`](helpers/relay.pl) is the same relay for images with Perl.
 [`helpers/dial.sh`](helpers/dial.sh) goes the other way: it joins its own streams to one port on loopback inside, for a server that a command started.
@@ -351,11 +371,23 @@ Conformance is a kit of checks that run against a driver, not a reading of this 
 node kit/run.ts -- node "$PWD/drivers/container/main.ts" --runtime docker
 ```
 
-The driver's command follows `--`.
-The kit needs git here, and inside an image with a shell, git and either BusyBox or Perl; `--image` names another than its own.
-For a driver of virtual machines, `--vm-image` names the machine's image and `--os macos` says it is a macOS guest.
-`--beside-vm-image` and `--open-network` are for a computer with room for one such guest, and for a guest that starts slowly without a network; `kit/run.ts` says what each changes.
-It prints a report, `--report PATH` writes it to a file, and it exits with 1 when a check failed.
+A guest needs a shell, Git and either BusyBox or Perl. `--image` replaces the kit's pinned container image. For a virtual machine, use `--vm-image`; the default guest is Linux. For a cloud sandbox, use `--template` with a template the provider already offers.
+
+```sh
+node kit/run.ts --vm-image ghcr.io/cirruslabs/ubuntu:24.04 --report tart.json -- \
+  node "$PWD/drivers/tart/main.ts"
+```
+
+For a macOS guest, add `--os macos`. `--beside-vm-image` names a Linux image to use as the second guest in a check that needs two at once. `--open-network` leaves networking open except in checks that require it closed. See `node kit/run.ts` for the command's usage.
+
+```sh
+node kit/run.ts --template base --one-by-one --report e2b.json -- \
+  node "$PWD/drivers/cloud/main.ts" --provider e2b
+```
+
+The cloud example requires `E2B_API_KEY` in the process environment and may incur provider charges. Use a disposable account or test project and check the provider's resource list after running. The kit uses disposable content; it does not send your checkout.
+
+The kit prints a progress summary to stderr and the JSON report to stdout, or to `--report PATH`. Exit 0 means the scheduled checks passed or were not claimed. Exit 1 means at least one failed or did not run. `not-claimed` means the driver did not advertise a capability, not that it passed that check. A level with no passing checks does not pass.
 
 | Level | What it holds |
 | --- | --- |
@@ -377,34 +409,84 @@ The numbered checks:
 10. Reach one of the orchestrator's services from inside.
 11. Find the environment by owner, then destroy it.
 
-The named checks hold the six rules, the exec face's promises, files over exec, the start of a stopped environment, and pause then resume.
+The named checks hold the six rules, the exec face's promises, files over exec, an image with a user of its own, the start of a stopped environment, and pause then resume.
 An optional capability is checked whenever a driver claims it, and reported as not claimed otherwise.
+The kit normally gives a check ten minutes. For a VM that stops without a lease, first boot, shutdown and restart each have that budget. The pause check gives first boot and pause-through-resume separate budgets. This lets an offline guest boot twice without changing the isolation it is asked to enforce.
+
+### Reference runs
+
+These runs use only the standalone directory. The drivers and the container and cloud kits come from Infinitary's main revision `1a3f6d7d83d8ca8332e6cd63f3cf2cb47b68476b`. The Tart rerun uses that same driver and the kit's separate phase deadlines described above. All three runs exercise the inside profile with a stand-in worker, not a real agent.
+
+| Runtime | Host and base | Result |
+| --- | --- | --- |
+| Apple container 1.7.1 | Apple silicon MacBook Pro, macOS 27.2.1; kit's pinned container image | Core, inside and services passed. 26 passed, 0 failed, 2 not claimed (`paid-lease`, `pause`). Exit 0; test containers removed. |
+| Tart 2.43.0 | Apple silicon Mac mini, macOS 27.2; Ubuntu 24.04 at digest `sha256:aea9de7faa787bb6552026acd4d822b7b42105fef992406b540616f61b9168d9` | Core, inside and services passed with the guest network closed. 24 passed, 0 failed, 4 not claimed (`paid-lease`, `workspace-shared`, `folders`, `lease`). Exit 0; disposable guests removed. |
+| Live E2B | Kit launched from an Apple silicon Mac mini; E2B Linux sandboxes from `base`, with a temporary template for the memory-limit check | Core, inside and services passed. Exit 0; test sandboxes and the temporary template removed, and the temporary key revoked. |
+
+With the original whole-check deadline, Tart's start and pause checks timed out. The same start check took 287 seconds across two healthy offline boots and a shutdown on the passing rerun. The explicit no-network check also passed on that rerun; no check was skipped.
 
 ## The drivers in this folder
 
-### Containers
+### Containers, WSL and Hyper-V
 
 [`drivers/container`](drivers/container/main.ts) drives the `docker`, `podman` and Apple `container` command lines.
-It needs Node 24 and no package.
 
-| | Docker and Podman | Apple container |
-| --- | --- | --- |
-| Isolation | `container` | `vm` |
-| Processors | As asked | Rounded up to a whole one |
-| Network | `none`, `open` | `none`, `open` |
-| Refused | `diskMiB`, a list of hosts, every base but `image`, another architecture | the same |
+[`drivers/windows`](drivers/windows/main.ts) gives each environment a Linux of its own on a Windows PC, with `wsl.exe` or Hyper-V.
+They and the cloud driver need Node.js 24 and no npm packages.
+
+| | Docker and Podman | Apple container | WSL | Hyper-V |
+| --- | --- | --- | --- | --- |
+| Isolation | `container` | `vm` | `container` | `vm` |
+| Processors | As asked | Rounded up to a whole one | As asked | Rounded up to a whole one |
+| Network | `none`, `open` | `none`, `open` | `none`, `open` | `none`, and `open` where Hyper-V has a switch |
+| Workspace | `shared`, `inside` | `shared`, `inside` | `inside` | `inside` |
+| Refused | `diskMiB`, a list of hosts, every base but `image`, another architecture | the same | the same, a `shared` workspace and `folders` | the same as WSL |
+
+A path of Windows is not a path of Linux, so the two that run there share no folder of the host.
 
 An environment that names no size gets 2 processors and 4096 MiB, or all the runtime has when that is less.
 A runtime that cannot limit processors or memory, such as a rootless Podman without those controllers, is refused.
-Setup commands run as root inside.
+Setup commands run as the image's own user, which is root in most images.
 Other commands do too, unless the runtime gives root's files in a shared folder to the host's root, as Docker does on Linux.
 They then run as the person's own user and group.
 The driver never starts, stops or configures the runtime, and removes no image, network or volume it did not make.
 
-It keeps one small folder for each id it has seen, under `WORKENV_DRIVER_STATE` or `~/.local/state/worker-environments`.
+It keeps one small folder for each id it has seen, in a folder of the runtime's name under `WORKENV_DRIVER_STATE`, or else under `~/.local/state/worker-environments`, and on Windows `%LOCALAPPDATA%\worker-environments`.
 That record is how a retired id stays retired, so every process that drives one runtime must share it.
 
+The Windows driver keeps more beside those, and nothing clears it:
+
+- `images` holds each part of an image it has downloaded.
+  It can be deleted while nothing is being created, and the next environment downloads what it needs again.
+- `disks`, for Hyper-V, holds one disk for each version of the system and of an image, which the machines made from it read.
+  It must not be deleted while a machine exists.
+
 It refuses to pass a variable whose name the runtime's own program reads, such as `PATH`, `HOME` or `DOCKER_HOST`.
+
+### Cloud providers
+
+[`drivers/cloud`](drivers/cloud/main.ts) drives [E2B](https://e2b.dev), [boat.dev](https://boat.dev) and [Agent37](https://agent37.com), and says that every environment there is paid.
+`--provider` names one, and its key is read from a variable.
+
+| | E2B | boat.dev | Agent37 |
+| --- | --- | --- | --- |
+| Key | `E2B_API_KEY` | `BOAT_API_KEY` | `AGENT37_API_KEY` |
+| Isolation | `vm` | `vm` | `container` |
+| Exec face over | its process stream | SSH | SSH over a WebSocket |
+| Who ends a lease | the provider | the provider | a program inside, and then the provider's sleep |
+
+A stopped environment keeps its files and starts again.
+The network is `open`, the workspace is `inside`, and a size is met by the smallest the provider sells that holds it.
+An environment starts from a `template` the provider has, and the driver installs nothing.
+A port inside has no address that answers without a token or the account's key, unless somebody inside opens it at boat.dev.
+E2B sets a size by the template, so the driver builds one there from the template asked for, once for each size, and it stays in the account.
+
+The key goes to the provider alone.
+It is in no program the driver starts, in nothing inside and in no error.
+A command and its variables travel on the stream's input, so neither is on a command line or in what a provider keeps of the commands it started.
+For SSH the driver makes a key of its own, reads none of the person's settings or keys, and checks each machine's host key.
+
+`WORKENV_CLOUD_ADDRESS` names one address that answers in the provider's place, for a run without an account.
 
 ### Tart's virtual machines
 

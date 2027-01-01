@@ -77,6 +77,10 @@ for (const operation of ["download", "fallback"] as const) {
       };
       const release = await macRelease(standIn("the published copy"), appPackage.version, 150);
       if (operation === "fallback") release.mode("corrupt");
+      // The script there looks once a second, later on a busy Mac: the last
+      // bytes wait for a count before them in the row.
+      let counted = false;
+      release.holdLast(() => counted);
       const demo = await startDemo({
         withMockProvider: true,
         size: { width: 1280, height: 800 },
@@ -157,6 +161,7 @@ for (const operation of ["download", "fallback"] as const) {
               remoteLoginWords.downloading(label, 0).split("…")[0] ?? label,
               { timeout: 30_000 },
             );
+            counted = true;
             await expect(row).not.toContainText("%");
             await expect(row).toContainText(remoteLoginWords.startingRow(label), {
               timeout: 30_000,
@@ -249,6 +254,10 @@ for (const operation of ["add", "update", "fallback"] as const) {
       const { sshd, them, work, bundle } = await otherMacOverSsh(undefined, gate);
       addStandInPayload(bundle, randomBytes(8_000_000));
       const release = await macRelease(bundle, appPackage.version, 150);
+      // The script there looks once a second, later on a busy Mac: the release
+      // waits for two counts before its end, in the download each case reads.
+      let counts = operation === "add" ? 0 : 2;
+      release.holdForTwoCounts(() => counts);
       const ssh = sshd.ssh({
         remote: {
           HOME: them,
@@ -285,10 +294,29 @@ for (const operation of ["add", "update", "fallback"] as const) {
             if (event.type === "device_setup") seen.__downloadEvents?.push(event);
           });
         });
+        const countedTwice = async () => {
+          for (const count of [1, 2]) {
+            await expect
+              .poll(
+                () =>
+                  page.evaluate((size) => {
+                    const { __downloadEvents: seen = [] } = window as Window & {
+                      __downloadEvents?: Extract<FmEvent, { type: "device_setup" }>[];
+                    };
+                    const received = seen.map((event) => event.copy?.download?.received ?? 0);
+                    return new Set(received.filter((bytes) => bytes > 0 && bytes < size)).size;
+                  }, release.size),
+                { timeout: 30_000 },
+              )
+              .toBeGreaterThanOrEqual(count);
+            counts = count;
+          }
+        };
         let device: DeviceView | undefined;
         if (operation === "add") {
           await demo.record("Add a Mac with download progress", "window", async () => {
             const joining = addByAddress(page, sshd.address, 30_000);
+            await countedTwice();
             await expect(page.locator("[data-device-adding]")).toContainText(
               remoteLoginWords.startingRow("Mac mini"),
               { timeout: 30_000 },
@@ -314,6 +342,7 @@ for (const operation of ["add", "update", "fallback"] as const) {
           await page.evaluate(() => {
             (window as Window & { __downloadEvents?: unknown[] }).__downloadEvents = [];
           });
+          counts = 0;
           await demo.record(
             "A Mac updates by itself with download progress",
             "window",
@@ -331,6 +360,7 @@ for (const operation of ["add", "update", "fallback"] as const) {
                 remoteLoginWords.downloading(label, 0).split("…")[0] ?? label,
                 { timeout: 30_000 },
               );
+              await countedTwice();
 
               await expect(row).not.toContainText("%");
               await expect(row).toContainText(remoteLoginWords.startingRow(label), {

@@ -49,9 +49,10 @@
 // The first word of each start that shows no window, as src/main/index.ts
 // reads it: the work mode (src/main/workCommand.ts), the run
 // (src/main/runCommand.ts), and the commands that answer and end
-// (src/main/runStatus.ts, src/main/linkCommand.ts, src/main/startAtBoot.ts).
+// (src/main/runStatus.ts, src/main/linkCommand.ts, src/main/tailscaleCommand.ts,
+// src/main/startAtBoot.ts).
 static const char *const WINDOWLESS_WORDS[] = {
-    "work", "run", "status", "link", "allow", "start-at-boot", "help",
+    "work", "run", "status", "link", "tailscale", "allow", "start-at-boot", "help",
 };
 
 // Set by the background file on a windowless start it hands back to the main

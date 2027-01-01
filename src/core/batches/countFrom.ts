@@ -25,27 +25,24 @@ export function changeCountFrom(
     (entry) => entry.taskId === taskId,
   );
   const marks = entries.flatMap((entry) => (entry.onBatch ? [entry.onBatch] : []));
-  const versions = [...marks, ...recordedVersions(record)];
+  const recorded = recordedVersions(record);
+  const mergedWhole = new Set(recorded.flatMap(({ head, landed }) => (landed ? [head] : [])));
+  const versions: BatchBranchVersion[] = [...marks, ...recorded];
   const kept = entries.find((entry) => entry.head === head);
   const read = kept?.onBatch
     ? []
-    : [
-        ...versions
-          .filter(
-            ({ members }) =>
-              members.length === 0 || members.some((member) => member.taskId !== taskId),
-          )
-          .map((version) => version.head),
-        // A version whose every change merged is on the default branch whole: the combine
-        // carries none of its work again with this change.
-        ...(record.endedVersions ?? [])
-          .filter((version) => version.tasks.length === 0)
-          .map((version) => version.head),
-      ];
+    : versions
+        .filter(
+          ({ landed, members }) =>
+            landed || members.length === 0 || members.some((member) => member.taskId !== taskId),
+        )
+        .map((version) => version.head);
   const bases = [...new Set([...changeLineBatchBases(record, taskId, head), ...read])];
+  // Reversed so that the first of two versions at one head stands: a mark before the record.
+  const byHead = new Map(versions.toReversed().map((version) => [version.head, version]));
   const ownEarlier = bases.flatMap((base) => {
-    const version = versions.find((each) => each.head === base);
-    const places = version ? earlierPlaces(record, taskId, version) : [];
+    const version = byHead.get(base);
+    const places = version && !mergedWhole.has(base) ? earlierPlaces(record, taskId, version) : [];
     return version && places.length
       ? [{ version: base, changes: version.members.length, places }]
       : [];

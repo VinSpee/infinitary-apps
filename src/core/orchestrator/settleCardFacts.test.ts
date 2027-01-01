@@ -281,7 +281,7 @@ describe("a merge card's status line (INF-3709)", () => {
     expect(line.map(({ words }) => words)).toEqual([
       `Review ${REVIEW_WORDS.findings}`,
       `phone ${RUN_WATCH_WORDS.queued} for ${checksDuration(now - readAt)}`,
-      `Checks ${checkSnapshotState(checks)} · ${checksFinishedAgo(finishedAt, now)}`,
+      `Checks ${checkSnapshotState(checks)}\u2003${checksFinishedAgo(finishedAt, now)}`,
     ]);
     // The reference follows the states, on the same line.
     const html = strip();
@@ -358,35 +358,35 @@ describe("a merge card's status line (INF-3709)", () => {
     const time = (at: number) => formatTime(at, { hour: "numeric", minute: "2-digit" });
     const de = drawn("de", html);
     expect(de).toContain("Review Anmerkungen");
-    expect(de).toContain("Anmerkungen 5b69b7e · Risiko mittel. one production line moves.");
+    expect(de).toContain("Anmerkungen 5b69b7e Risiko mittel. one production line moves.");
     expect(de).toContain("phone seit 4 Min. eingereiht");
     expect(de).toContain(
       "Angeforderter Lauf 42556230196 bei 5b69b7e, den die App beobachtet; gelesen vor 1 Min.",
     );
-    expect(de).toContain("Überprüfungen erfolgreich · vor 10 Min.");
+    expect(de).toContain("Überprüfungen erfolgreich vor 10 Min.");
     expect(de).toContain(
       inLanguage(
         "de",
         () =>
-          `3 übersprungen · 1 erfolgreich in 7 Min. · gestartet ${time(startedAt)} · gelesen ${time(readAt)}`,
+          `3 übersprungen 1 erfolgreich in 7 Min. gestartet ${time(startedAt)} gelesen ${time(readAt)}`,
       ),
     );
     const titles = inLanguage("de", () => wordSaidBody(html).body);
     expect(titles).toContain(
-      'title="Anmerkungen 5b69b7e · Risiko mittel. one production line moves."',
+      'title="Anmerkungen 5b69b7e\u2003Risiko mittel. one production line moves."',
     );
     const ja = drawn("ja", html);
     expect(ja).toContain("レビュー 指摘あり");
     expect(ja).toContain("phone 4分待機中");
-    expect(ja).toContain("チェック 合格 · 10分前");
-    expect(ja).toContain("指摘あり 5b69b7e · リスク 中。 one production line moves.");
+    expect(ja).toContain("チェック 合格 10分前");
+    expect(ja).toContain("指摘あり 5b69b7e リスク 中。 one production line moves.");
   });
 
   it("keeps every word's English as saved, the words the crew and an English window read", () => {
     const html = inLanguage("de", () => strip());
     expect(inLanguage("en", () => wordSaidBody(html).body)).toBe(html);
     expect(drawn("en", html)).toContain("phone queued for 4m");
-    expect(drawn("en", html)).toContain("Checks passed · 10m ago");
+    expect(drawn("en", html)).toContain("Checks passed 10m ago");
   });
 });
 
@@ -497,7 +497,7 @@ describe("a merge card's other states in the reader's language", () => {
     expect(drawn("ja", html)).toContain("チェック CI のキューで40分待機中");
     const time = (at: number) => formatTime(at, { hour: "numeric", minute: "2-digit" });
     expect(drawn("de", html)).toContain(
-      inLanguage("de", () => `Gestartet ${time(queuedAt)} · gelesen ${time(now - 60_000)}`),
+      inLanguage("de", () => `Gestartet ${time(queuedAt)} gelesen ${time(now - 60_000)}`),
     );
   });
 
@@ -607,7 +607,7 @@ describe("a merge card's Approval state (INF-8759)", () => {
 });
 
 // INF-8759 piece 2: before the click, the strip's Pull request line reads
-// "#42 · draft · your click marks it ready" (the captain's answer on the
+// "#42 draft, your click marks it ready" (the captain's answer on the
 // review of INF-8763: no claim that it is unseen), and the Approval line
 // "names who the click asks, or says no one would be asked automatically".
 describe("a merge card's review draft (INF-8759 piece 2)", () => {
@@ -618,7 +618,12 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
     pullReview?: Parameters<typeof seedDelivery>[2]["pullReview"];
   }) => {
     const tasks = new TaskService({ db: openInMemoryDatabase(), strict: true, now: () => now });
-    seedTask(tasks, { id: "t1", title: "Show the card's pictures", status: "completed" });
+    seedTask(tasks, {
+      id: "t1",
+      title: "Show the card's pictures",
+      status: "completed",
+      repoId: "meter",
+    });
     seedDelivery(tasks, "t1", {
       mode: "direct-pr",
       prNumber: 412,
@@ -628,7 +633,10 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
       ...delivery,
     });
     const facts = new SettleFacts(
-      { tasks, repos: { get: () => undefined } } as unknown as CrewSupervisorOptions,
+      {
+        tasks,
+        repos: { get: () => ({ id: "meter", name: "meter", reviewGate: { state: "on" } }) },
+      } as unknown as CrewSupervisorOptions,
       { now: () => now, taskDelivery: () => "direct-pr", reviewOpen: () => false },
     );
     const html = facts.strip("t1") ?? "";
@@ -654,7 +662,7 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
         },
       }),
     ).toEqual({
-      change: "#412 · draft · your click marks it ready",
+      change: "#412\u2003draft, your click marks it ready",
       approval:
         "Approval your click asks @alice and @acme/web-owners (code owners: @acme/web-owners), then merges once they approve",
     });
@@ -663,7 +671,9 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
   it("says no one would be asked automatically, and never reads an unknown as no one", () => {
     expect(
       line({ reviewDraft: draft, pullReview: { state: "none", asks: [], ...at } }).approval,
-    ).toBe("Approval no one would be asked automatically; name a reviewer in a reply");
+    ).toBe(
+      "Approval your click sends it for review, asks no one and merges once someone approves; name a reviewer in a reply",
+    );
     expect(line({ reviewDraft: draft, pullReview: { state: "unknown", ...at } }).approval).toBe(
       "Approval your click sends it for review, then merges once approved",
     );
@@ -705,7 +715,7 @@ describe("a merge card's review draft (INF-8759 piece 2)", () => {
   it("drops the draft words once it is ready, and for another pull request's draft", () => {
     expect(line({ reviewDraft: { number: 412, draft: false } })).toEqual({
       change: "#412",
-      approval: undefined,
+      approval: "Approval required; who has approved could not be read yet",
     });
     expect(line({ reviewDraft: { number: 7, draft: true } }).change).toBe("#412");
   });
@@ -1745,19 +1755,19 @@ describe("a merge card's Lines cell", () => {
 
   it("names lines in generated files after the written ones", () => {
     expect(linesCell({ added: 602375, deleted: 2906 })).toEqual({
-      open: "+1,530 −214 · +602,375 −2,906 generated",
-      rest: "+1,530 added · −214 deleted · +602,375 added · −2,906 deleted in generated files",
+      open: "+1,530 −214\u2003+602,375 −2,906 generated",
+      rest: "+1,530 added\u2003−214 deleted\u2003+602,375 added\u2003−2,906 deleted in generated files",
     });
   });
 
   it("shows the written lines alone when no generated file changed", () => {
-    expect(linesCell()).toEqual({ open: "+1,530 −214", rest: "+1,530 added · −214 deleted" });
+    expect(linesCell()).toEqual({ open: "+1,530 −214", rest: "+1,530 added\u2003−214 deleted" });
   });
 
   it("words the lines on rest in the reader's language", () => {
-    expect(germanRest()).toBe("+1,530 hinzugefügt · −214 gelöscht");
+    expect(germanRest()).toBe("+1,530 hinzugefügt\u2003−214 gelöscht");
     expect(germanRest({ added: 602375, deleted: 2906 })).toBe(
-      "+1,530 hinzugefügt · −214 gelöscht · +602,375 hinzugefügt · −2,906 gelöscht in generierten Dateien",
+      "+1,530 hinzugefügt\u2003−214 gelöscht\u2003+602,375 hinzugefügt\u2003−2,906 gelöscht in generierten Dateien",
     );
   });
 });

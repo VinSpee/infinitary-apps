@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "run-command-holder-reads-test",
+      "reason": "Test-only fix: the tests of a launch refused the folder's lock wait for the reads of its holder they count, so a slow machine no longer fails them; no app behavior change."
+    }
+  ]
+}

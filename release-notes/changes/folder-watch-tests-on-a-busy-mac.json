@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "folder-watch-tests-on-a-busy-mac",
+      "reason": "Tests only: the tests of a stop asked through the data folder, of a work computer's policy report and of the custom connection file no longer wait on a busy Mac's word of a file change; nothing in the app changes."
+    }
+  ]
+}

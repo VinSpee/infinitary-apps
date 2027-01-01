@@ -1,3 +1,5 @@
+import type { ServerResponse } from "node:http";
+
 /** The shapes the GitHub stand-in (`githubStub.ts`) serves and hands its tests. */
 
 export type StubPull = {
@@ -48,6 +50,22 @@ export type StubOpenedPull = {
   draft: boolean;
 };
 
+/** Answers the request at hand with this status and JSON. */
+export type StubSend = (status: number, json: unknown) => void;
+
+/** One request for a project, `/repos/{owner}/{name}{rest}`, as the stand-in's owners answer it. */
+export type StubProjectCall = {
+  method: string;
+  path: string;
+  rest: string;
+  url: URL;
+  raw: string;
+  owner: string;
+  name: string;
+  res: ServerResponse;
+  send: StubSend;
+};
+
 export type StubDispatch = {
   workflow: string;
   ref: string;
@@ -74,6 +92,8 @@ export type StubReview = {
   decision: "REVIEW_REQUIRED" | "CHANGES_REQUESTED" | "APPROVED" | null;
   /** Who was asked and has not answered: a person's login or a team's slug. */
   requested?: { login?: string; team?: string; codeOwner?: boolean }[];
+  /** Whose newest review approves it. */
+  approvedBy?: string[];
   /** Whose newest review asks for changes. */
   changesBy?: string[];
   /** The signed-in account may merge past the rules, as an administrator. */
@@ -131,6 +151,8 @@ export type GitHubStub = {
   env: Record<string, string>;
   /** Every request, `METHOD /path` (query dropped). */
   requests: () => string[];
+  /** The branch of every pull request list asked by branch (`head`), in order: `requests` drops it. */
+  branchesAsked: () => string[];
   /** The requests that may change something at GitHub: all but a GET and a GraphQL query, which is a POST that only reads. */
   writes: () => string[];
   /** Every issue GitHub opened, with the repository's path and the JSON body as it came. */
@@ -379,3 +401,15 @@ export type GitHubStub = {
   conflicts: (conflicted: (head: string) => boolean) => void;
   close: () => Promise<void>;
 };
+
+/** Each person's newest review, as GitHub's GraphQL lists them. */
+export function newestReviewsOf(review: StubReview | undefined) {
+  const from = (state: string, logins: string[] = []) =>
+    logins.map((login) => ({ state, author: { login } }));
+  return {
+    nodes: [
+      ...from("APPROVED", review?.approvedBy),
+      ...from("CHANGES_REQUESTED", review?.changesBy),
+    ],
+  };
+}

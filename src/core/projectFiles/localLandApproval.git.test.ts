@@ -23,7 +23,7 @@ import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { RepoView } from "@shared/repos";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
@@ -34,6 +34,7 @@ import { ChangeStore } from "../storage/changeStore";
 import { ScheduleStore } from "../storage/scheduleStore";
 import { seedTask } from "../tasks/seedTask";
 import { TaskService } from "../tasks/taskService";
+import { cleanupsSettled } from "../workspace/git";
 import { RepoRegistry } from "../workspace/repoRegistry";
 import { seedProject } from "../workspace/seedProject";
 import { WorkspaceService } from "../workspace/workspaceService";
@@ -43,6 +44,10 @@ import { ProjectFileRules } from "./projectFileRules";
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// A local merge leaves the app's cleanup of the project running, and the
+// file's end removes the folders, so it waits for that cleanup first.
+afterAll(cleanupsSettled);
 
 const SETTINGS = ".infinitary/settings.json";
 const BASE_SCOPE = "The harbour tide tables.";

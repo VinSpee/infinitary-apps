@@ -1,5 +1,6 @@
 import type { CommentRelation } from "@shared/pullComments";
 import type { ForgePullComment } from "../../forge";
+import { isAppStoryComment } from "../../presentationText";
 
 /**
  * Bitbucket's pull request comments as the comment wake reads them
@@ -8,7 +9,7 @@ import type { ForgePullComment } from "../../forge";
  * conversation, and `parent` is the comment it answers. An approval carries
  * no words, so it is no comment. A deleted comment and a draft one
  * (`pending`) are left out. The words are read only to tell the app's own
- * story comment; they never leave this reader.
+ * story comments; they never leave this reader.
  */
 
 /** The page size the list is read at: Bitbucket's largest. */
@@ -16,9 +17,6 @@ const PAGE = 100;
 
 /** Pages read per reading; a pull request with more comments is read up to here. */
 const PAGES = 10;
-
-/** The marker the app's own story comment opens with (`presentationRegionMarkers`). */
-const STORY_MARKER = "<!-- infinitary-story:";
 
 /** The repository permissions that can push: Bitbucket folds every grant into these. */
 const WRITE_ROLES = new Set(["write", "admin"]);
@@ -94,7 +92,7 @@ export async function readBitbucketPullComments(
       ...(inline?.path ? { path: inline.path } : {}),
       ...(typeof line === "number" ? { line } : {}),
       ...(typeof row.parent?.id === "number" ? { replyTo: row.parent.id } : {}),
-      ...((row.content?.raw ?? "").includes(STORY_MARKER) ? { story: true as const } : {}),
+      ...(isAppStoryComment(row.content?.raw ?? "") ? { story: true as const } : {}),
     };
   });
 }

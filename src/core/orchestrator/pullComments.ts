@@ -43,7 +43,7 @@ export class PullComments {
     const { forge } = located;
     const number = currentChange(record.delivery, located.branch).number;
     if (number === undefined || !forge.pull || !forge.pullComments) return;
-    const pull = await forge.pull(number);
+    const pull = await this.context.readPull(taskId, forge, number);
     observePullReview(this.options.tasks, taskId, pull, this.context.now(), true);
     if (pull.merged || pull.state !== "open") return;
     const before = record.delivery?.commentCursor;
@@ -133,7 +133,7 @@ export class PullComments {
 
   /**
    * The comments new since the cursor, left out the task's own and the
-   * app's story comment, read after GitHub answers so a reply sent during
+   * app's story comments, read after GitHub answers so a reply sent during
    * the reading counts as the task's own; undefined while the pull request has not changed
    * since the cursor's reading, so no comment is asked for.
    */

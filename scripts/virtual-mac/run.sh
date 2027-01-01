@@ -46,5 +46,6 @@ if [ -n "${BORROWED_PLACE:-}" ]; then
   "$TART" set "$NAME" --cpu "${BORROWED_CPUS:?}" --memory "${BORROWED_MEMORY_MB:?}"
 fi
 start_vm "$NAME" "$OUT/tart-run.log" "$SHARED/in/job.sh" "--dir=in:$IN:ro" "--dir=out:$OUT"
+mark_disposable_vm "$NAME"
 "$TART" exec "$NAME" /bin/bash -lc "/bin/bash '$SHARED/in/job.sh'" 2>&1 | tee "$OUT/job.log" || true
 exit "$(cat "$OUT/exit" 2> /dev/null || echo 1)"

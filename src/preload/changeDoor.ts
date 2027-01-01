@@ -17,7 +17,11 @@ function saysNo(answer: unknown): boolean {
   if (typeof answer !== "object" || answer === null) return false;
   return (
     ("refusal" in answer && typeof answer.refusal === "string") ||
-    ("ok" in answer && answer.ok === false)
+    ("ok" in answer && answer.ok === false) ||
+    // A message already taken back reads as taken back, whoever's press did it.
+    ("outcome" in answer &&
+      answer.outcome === "refused" &&
+      !("reason" in answer && answer.reason === "taken-back"))
   );
 }
 

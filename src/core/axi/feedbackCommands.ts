@@ -45,7 +45,7 @@ const DESCRIPTION =
 const HELP = [
   `Run \`${FEEDBACK_COMMAND} diagnostics [--task <key>]\` for the facts a draft carries`,
   `Run \`${FEEDBACK_COMMAND} similar <words>\` before drafting; a close open match makes your draft a comment on it`,
-  `Run \`${FEEDBACK_COMMAND} draft --kind bug|idea --title "<title>" --body-file <file> [--comment-on <number>] [--task <key>]\` to keep the draft; the app checks it for personal details and adds the diagnostics`,
+  `Run \`${FEEDBACK_COMMAND} draft --kind bug|idea --title '<title>' --body-file <file> [--comment-on <number>] [--task <key>]\` to keep the draft; the app checks it for personal details and adds the diagnostics`,
   "Read the feedback-report skill for the card that asks the captain",
 ];
 
@@ -121,7 +121,7 @@ export function feedbackAxi(
       },
       draft: {
         usage:
-          'draft --kind bug|idea --title "<title>" --body-file <file> [--comment-on <number>] [--task <key>]',
+          "draft --kind bug|idea --title '<title>' --body-file <file> [--comment-on <number>] [--task <key>]",
         description:
           "Check the draft for personal details the app knows, add the diagnostics and a hidden mark, and keep it for the captain's click: with a GitHub sign-in a write your card asks to send, without one a filled-in link.",
         flags: {

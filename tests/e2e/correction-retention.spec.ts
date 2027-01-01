@@ -304,7 +304,7 @@ test("an older Jev approval asks once from the keyboard, beside the locked task 
     await expect(locked).toHaveAttribute("aria-checked", "true");
     await expect(locked).toHaveAttribute("aria-disabled", "true");
     await expect(locked).toHaveAccessibleDescription(`${DECISION_USES_WORDS.locked} ${kind.reads}`);
-    await pressKey(locked, "Space");
+    await pressKey(locked, "Space", { whileOff: true });
     await expect(locked).toHaveAttribute("aria-checked", "true");
     expect(switchOf(await decisions(), kind.id)).toBe(true);
 

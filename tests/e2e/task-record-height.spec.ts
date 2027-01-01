@@ -27,8 +27,9 @@ import { pressKey } from "./windowKeys";
  * with a Progress list and a fact strip pushes the record's lower part -
  * Goal and your words, Activity, Details - below the card's first height,
  * and the card still grows to show all of it, up to the cap every card
- * shares, without the captain scrolling it into view. Both plans fit under
- * the cap of a 900px window, so nothing is left to scroll.
+ * shares, without the captain scrolling it into view. Both plans, with the
+ * Builds on row above them, fit under the cap of a 960px window, so nothing
+ * is left to scroll.
  */
 
 const PLAN: PlanItem[] = [
@@ -83,7 +84,7 @@ test("a task card with a long Progress list opens to show all of it, without a s
   const app = await launchApp({ ...fixture, withMockProvider: true });
   try {
     const { page } = app;
-    await resizeWindow(app.app, page, { width: 1280, height: 900 });
+    await resizeWindow(app.app, page, { width: 1280, height: 960 });
     await expandDock(page, "now");
     const board = await page.evaluate(() => window.infinitary.tasks.board());
     for (const [id, plan] of [

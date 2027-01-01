@@ -139,11 +139,13 @@ export type MergeReview = {
    */
   opened?: true;
   /**
-   * The review read that the captain's click puts this outside pull request
-   * in line for the project's next batch instead of merging it alone
-   * (docs/forge.md, "An outside pull request in a batch"): a pull request from
-   * another repository onto the default branch of a batched GitHub project
-   * whose rules allow a merge commit.
+   * The review read that the captain's click puts this pull request in line
+   * for the project's next batch instead of merging it alone (docs/forge.md,
+   * "An outside pull request in a batch"): one onto the branch work goes into
+   * of a batched GitHub project whose rules allow a merge commit, from
+   * another repository or from a branch of the project no task or batch owns.
+   * This alone says a review goes in line; `isForkReview` says only whose
+   * repository its branch is in.
    */
   batch?: true;
   /**

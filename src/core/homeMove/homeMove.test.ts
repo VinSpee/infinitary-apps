@@ -764,6 +764,7 @@ describe("moving the first mate to a computer that runs work", () => {
     const handle = 'INF-1 "Fix the footer"';
     let reads = 0;
     const { outgoing, progress, held } = move(old, destination(), {
+      tasksSilence: { againMs: 1, limitMs: 5 },
       // The Ready list inside the click reads the task as movable; the tasks step finds the computer gone.
       localTasks: async () => [
         ++reads === 1

@@ -29,9 +29,11 @@ sandbox_starts() {
   unshare -Ur true >/dev/null 2>&1 && return 0
   # The system restricts them, and the install script installed the AppArmor
   # profile that lets the app's own program make them; unshare runs under no
-  # such profile, so it fails on every Ubuntu 24.04 desktop.
+  # such profile, so it fails on every Ubuntu 24.04 desktop. During an
+  # upgrade the profile's file has the second name
+  # (packaging/linux/scripts/before-install.sh).
   if [ "$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns 2>/dev/null)" = 1 ] &&
-    [ -f /etc/apparmor.d/infinitary ]; then
+    { [ -f /etc/apparmor.d/infinitary ] || [ -f /etc/apparmor.d/infinitary-upgrade ]; }; then
     return 0
   fi
   # A helper owned by root with the setuid bit, which may gain CAP_SYS_ADMIN

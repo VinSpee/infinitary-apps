@@ -14,7 +14,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -51,6 +51,7 @@ import java.security.KeyStore
  */
 @RunWith(AndroidJUnit4::class)
 class SampleJourney {
+    // v2's rule: the older one can run the app's effects off the UI thread (docs/testing/android-compose-rule.md).
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -141,6 +142,8 @@ class SampleJourney {
         hideKeyboard()
         compose.onNode(sunflowers).tapWhenStill(compose)
         waitFor("the answered card to leave") { !exists(back) && !exists(photo) }
+        // The choice goes, and moves its task, once its Undo has run out.
+        waitFor("Undo to run out") { !exists(hasTestTag("swipe-undo")) }
         key(KeyEvent.KEYCODE_2, KeyEvent.META_CTRL_ON)
         waitFor("Tasks with the newsletter task") { exists(hasTestTag("task-sample-3")) }
         assertTrue("The newsletter row names its task", exists(hasAnyAncestor(hasTestTag("task-sample-3")) and hasText("Write the spring newsletter", substring = true)))
@@ -170,6 +173,9 @@ class SampleJourney {
         assertTrue("The row says it is the sample", exists(hasAnyAncestor(hasTestTag("settings-computer")) and hasText("Sample")))
         // The sheet's window takes focus a moment after the sheet composes; a key sent before then reaches the workspace.
         waitFor("the Settings sheet to hold focus") { exists(isFocused() and hasAnyDescendant(hasTestTag("settings-computer"))) }
+        // Community's row arrives once its page is built and moves the switch above it; a press under way as it lands is
+        // dropped (INF-21809).
+        waitFor("Settings' Community row") { exists(hasTestTag("settings-community")) }
         // The sample sets up no notifications, so This phone's side has no Notifications row (INF-14041).
         compose.onNodeWithTag("settings-side-phone").tapWhenStill(compose)
         waitFor("This phone's side") { exists(hasTestTag("settings-about")) }

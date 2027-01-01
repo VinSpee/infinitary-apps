@@ -209,8 +209,8 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
     await new Promise((done) => setTimeout(done, 1_000));
     expect(lives(stubborn)).toBe(true);
     const since = await shell.leave();
-    await expect.poll(() => lives(stubborn), { timeout: 8_000 }).toBe(false);
-    expect(lives(pid)).toBe(false);
+    // The keeper ends them one after another, so the second may go a moment after the first.
+    await expect.poll(() => [stubborn, pid].filter(lives), { timeout: 8_000 }).toEqual([]);
     await new Promise((done) => setTimeout(done, 200));
     expect(lives(since)).toBe(true);
     shell.say("exit 0");
@@ -297,10 +297,12 @@ describe.runIf(process.platform === "linux")("a crew program's keeper", () => {
         ownerId: "795ec4ec",
         command: "(setsid sleep 300 >/dev/null 2>&1 & echo $!); sleep 300",
         cwd,
-        capMs: 500,
+        background: true,
       });
       if (job.kind !== "job") throw new Error("the command ended early");
-      const pid = Number(job.tail);
+      const printed = () => jobs.runningOutputs("795ec4ec")[0]?.text.trim();
+      await expect.poll(printed).toMatch(/^\d+$/);
+      const pid = Number(printed());
       leftovers.push(pid);
       const keeper = keeperOf(pid);
       const stop = await jobs.stopOwned("795ec4ec", job.jobId);

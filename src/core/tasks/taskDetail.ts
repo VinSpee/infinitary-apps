@@ -265,6 +265,8 @@ export function* taskDetailParts(
   const said = options.said?.(record) ?? null;
   yield;
   const parentKey = record.parentId ? rowOf(record.parentId)?.key : undefined;
+  const basis = yield* basisOf(options, record);
+  yield;
   const detail: TaskDetail = {
     ...view,
     ...(parentKey ? { parentKey } : {}),
@@ -298,8 +300,7 @@ export function* taskDetailParts(
     // What the host derived the task DELIVERS (Task B); null on a row
     // shaped before the axis existed, which shipped as a change.
     deliverable: record.shape?.deliverable ?? null,
-    // The basis as the record names it, its verdict derived now.
-    basis: tasks.graph.basisOf(record),
+    basis,
     skippedPlanBecause: record.shape?.skipped_plan_because ?? null,
     brief: renderSavedAppToolMentions(record.prompt),
     outcome: readableOutcome(record, timeline),
@@ -343,6 +344,28 @@ export function* taskDetailParts(
   };
   yield;
   return yield* readerMarksOut(detail);
+}
+
+/**
+ * The basis as the record names it, its verdict derived now, with the task it
+ * resolves to at this read and the card a Builds on row opens.
+ */
+function* basisOf(options: TaskProtocolOptions, record: TaskRecord): Parts<TaskDetail["basis"]> {
+  const { tasks } = options;
+  const basis = tasks.graph.basisOf(record);
+  const task = basis ? tasks.resolve(basis.ref) : undefined;
+  if (!basis || !task) return basis;
+  yield;
+  const cardId = options.cards.answeredCardOf?.(task.id);
+  return {
+    ...basis,
+    task: {
+      id: task.id,
+      key: task.key || task.id,
+      title: task.title,
+      ...(cardId ? { cardId } : {}),
+    },
+  };
 }
 
 /** How many of a list's items lose their marks between two rests. */
@@ -491,7 +514,8 @@ function closingOf(
  * for - a premium ask, or a stronger-model retry's rung - is that ask's
  * wait (`requiresReasoningWait`), with the gate's cause when no allowance
  * reset can end it (`TaskGate.cause`); any other gate on queued work is one
- * Firstmate set with start_after. The captain's own gate says nothing here.
+ * Firstmate set with start_after, or a start time the captain's approval of
+ * its plan set. The captain's own gate says nothing here.
  */
 function holdOf(record: TaskRecord): TaskHold | undefined {
   const gate = liveGate(record);

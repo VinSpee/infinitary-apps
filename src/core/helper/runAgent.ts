@@ -1,8 +1,6 @@
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { writePrivate } from "../devices/identity";
-import { windowsRunHolds } from "../placed/windowsProcesses";
-import { hostPlatformProfile } from "../platform";
 import { bootPlist, bootUnit, launchctlOf, runAgentEnv, type ServiceManager } from "./background";
 import {
   CARRIED_PROXY_FILE,
@@ -11,8 +9,8 @@ import {
   holdCarriedProxy,
   keepCarriedProxy,
 } from "./carriedProxy";
-import { holderAlive, processAlive } from "./lock";
 import { endRunByForce, type RunPipes, runPipeSeen, samePipes, wakeRun } from "./runForce";
+import { type RunAlive, runIdentity, stillNames } from "./runHolder";
 import {
   jobRunsOf,
   type Launchctl,
@@ -90,10 +88,10 @@ export type RunAgentContext = {
   processes?: {
     /**
      * Whether a program runs under `pid`; with `birth`, the run's recorded
-     * Windows birth, whether that same program still does, null where that
-     * cannot be told (`runIdentity`).
+     * birth, whether that same program still does, null where that cannot be
+     * told (`runIdentity`).
      */
-    alive: (pid: number, birth?: string) => boolean | null;
+    alive: RunAlive;
     forceWaitMs?: number;
     /**
      * Lets a suspended run go on to read its force stop (`wakeRun`), on a Mac
@@ -323,10 +321,19 @@ export async function runAgentStartable(context: RunAgentContext): Promise<boole
 
 /** Whether the run starts at this user's login: what Start at login says while the window stands beside it. */
 export function runAgentAtLogin(context: RunAgentContext): boolean {
-  if ("schtasks" in context) return readRunTask(runTaskFile(context.dataDir))?.atLogin === true;
-  return "launchctl" in context
-    ? existsSync(loginAgentFile(context))
-    : systemdOf(context).startsAtLogin(unitFile(context));
+  return startsAtLogin(
+    "schtasks" in context ? "win32" : "launchctl" in context ? "darwin" : "linux",
+    context,
+  );
+}
+
+/** The same, read from the files alone, for a reader that asks no service manager. */
+export function startsAtLogin(
+  platform: string,
+  files: Pick<RunAgentContext, "label" | "dataDir" | "homeDir" | "unitsDir">,
+): boolean {
+  if (platform === "win32") return readRunTask(runTaskFile(files.dataDir))?.atLogin === true;
+  return existsSync(platform === "darwin" ? loginAgentFile(files) : wantedBy(unitFile(files)));
 }
 
 /**
@@ -588,10 +595,10 @@ export function restartOwnJob(
 
 /**
  * Whether the run on this data folder is still `run`, by its own record: the
- * same process and start, a process that still runs, and a record written
- * since this computer last started; with whether this app's own agent
+ * same process and start, still the process that wrote it (`stillNames`);
+ * with whether this app's own agent
  * started it, whether its helper was up to be ended by force (`recovers`), with the pipes it
- * said it holds then on a Mac or Linux (`pipes`), and on Windows its process's own birth, as the
+ * said it holds then on a Mac or Linux (`pipes`), and its process's own birth, as the
  * run wrote. Null for any other run, a process number
  * reused included, and while none is recorded or its record cannot be read.
  */
@@ -600,28 +607,25 @@ function recordedRun(
   run: RunInstance,
 ): { agent: boolean; recovers: boolean; pipes?: RunPipes; birth?: string } | null {
   const path = join(context.dataDir, RUN_RECORD_FILE);
-  let record: {
-    pid?: unknown;
-    startedAt?: unknown;
-    agent?: unknown;
-    recovers?: unknown;
-    pipes?: unknown;
-    birth?: unknown;
-  } | null;
-  try {
-    record = JSON.parse(readFileSync(path, "utf8"));
-  } catch {
-    return null;
-  }
+  const record = readJsonFile(path) as
+    | {
+        pid?: unknown;
+        startedAt?: unknown;
+        agent?: unknown;
+        recovers?: unknown;
+        pipes?: unknown;
+        birth?: unknown;
+      }
+    | null
+    | undefined;
   if (record?.pid !== run.pid || record.startedAt !== run.startedAt) return null;
-  const alive = context.processes?.alive;
-  if (!holderAlive(path, run.pid, alive ? (pid) => alive(pid) !== false : processAlive))
-    return null;
+  const birth = typeof record.birth === "string" ? record.birth : undefined;
+  if (stillNames(path, run.pid, birth, context.processes?.alive) === false) return null;
   return {
     agent: record.agent === true,
     recovers: record.recovers === true,
     ...(pipesOf(record.pipes) ? { pipes: pipesOf(record.pipes) as RunPipes } : {}),
-    ...(typeof record.birth === "string" ? { birth: record.birth } : {}),
+    ...(birth ? { birth } : {}),
   };
 }
 
@@ -644,8 +648,8 @@ function pipesOf(value: unknown): RunPipes | undefined {
  * a program that took its number and a run its job started again both keep
  * going, and nothing is asked of the service manager. Untouched for any
  * other run, a run already gone at the press included - a number another
- * program holds by then, as its birth shows on Windows and its pipe on a Mac
- * or Linux - and where the stop could not be asked; otherwise as
+ * program holds by then, as its birth shows, and its pipe on a Mac or
+ * Linux - and where the stop could not be asked; otherwise as
  * `endRunByForce` answers (`AgentRunEnd`).
  */
 async function endAgentRun(context: RunAgentContext, run: RunInstance): Promise<AgentRunEnd> {
@@ -683,21 +687,6 @@ async function endAgentRun(context: RunAgentContext, run: RunInstance): Promise<
     context.processes?.pipe ? () => context.processes?.pipe?.held(run) ?? false : undefined,
   );
   return ended === "unasked" ? "untouched" : ended;
-}
-
-/**
- * Whether the run under `pid` is the one its record names: false once no
- * program holds the number or, on Windows with the birth its record keeps,
- * another program does; null where Windows cannot open it or read its birth.
- * A record without a birth, from an earlier version, and a Mac or Linux run
- * are read by their number alone. Only true lets a reader treat the run as
- * its own - to join beside it, stop it or ask it to end - while a wait for its
- * end reads null as still running.
- */
-export function runIdentity(pid: number, birth?: string): boolean | null {
-  if (!processAlive(pid)) return false;
-  if (!birth || !hostPlatformProfile().windows) return true;
-  return windowsRunHolds(pid, birth);
 }
 
 /**

@@ -245,7 +245,10 @@ export function SetUpThere({ onCommands, onConnect, requests, ...props }: SetUpT
         }
         if (answer.refused === "not-open")
           return stopped([m.devicesHomeNotStarted({ computer: name }), m.devicesHomeOrCommands()]);
-        return stopped([joinAtRefusalWords(answer.refused, started.address, answer.reach), ""]);
+        return stopped([
+          joinAtRefusalWords(answer.refused, started.address, answer.reach, answer.worksFor),
+          "",
+        ]);
       }
       // Its key line was said yes to before it started; any other question is not this setup's.
       if (answer.asks !== "join")

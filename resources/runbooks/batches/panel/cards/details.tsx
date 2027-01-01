@@ -1,5 +1,6 @@
 import type { PanelBatchRepo, PanelBatchTask, PanelProps, PanelTaskRow } from "@infinitary/contracts";
 import {
+  FACT_GAP,
   Button,
   CheckList,
   ChecksCounts,
@@ -467,7 +468,7 @@ export default function BatchesDetails({ reads, point, view, card }: PanelProps)
                   {m.batchesPanelWaiting({ count: repo.line.length })}
                 </h3>
                 <span className="fm-batches-details-said" data-batches-details-line-practice="">
-                  {practiceSummary(repo, false, now).join(" · ")}
+                  {practiceSummary(repo, false, now).join(FACT_GAP)}
                 </span>
               </div>
               {repo.practiceOnTrial && repo.open?.number != null && (

@@ -7,7 +7,10 @@ import {
   diffWords,
   CREWMATE_WORDS as WORDS,
 } from "@shared/crewTranscript";
+import { FACT_GAP } from "@shared/factGap";
+import * as m from "@shared/i18n/messages.generated";
 import { type TaskFacts, taskChangeOf } from "@shared/taskFacts";
+import { SENDING_PREFIX } from "@shared/taskIntents";
 import type { TaskDetail } from "@shared/tasks";
 import type React from "react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
@@ -234,7 +237,7 @@ function ToolLine({
             )}
             {foldable && (
               <>
-                {summary ? " · " : ""}
+                {summary ? FACT_GAP : ""}
                 <Fold
                   open={open}
                   label={diff ? WORDS.open : more > 0 ? WORDS.moreLines(more) : WORDS.open}
@@ -325,9 +328,14 @@ function SentLine({
         </span>
         {folds && (
           <>
-            {" · "}
+            {FACT_GAP}
             <Fold open={open} label={WORDS.open} onToggle={onToggle} />
           </>
+        )}
+        {line.id.startsWith(SENDING_PREFIX) && (
+          <span className="fm-crew-queued" data-crew-sending="">
+            {m.phoneCommonSendingEllipsis()}
+          </span>
         )}
         {line.queued && (
           <span
@@ -486,7 +494,7 @@ const Row = memo(function Row({
       return (
         <Line line={line} mark={<Prompt />}>
           <span className="fm-crew-note">{WORDS.brief}</span>
-          {" · "}
+          {FACT_GAP}
           <Fold open={open} label={WORDS.open} onToggle={toggle(line.id)} />
           {open && (
             <div className="fm-crew-out">
@@ -530,7 +538,7 @@ const Row = memo(function Row({
         <Line line={line} mark={<Dot />}>
           <div className="fm-crew-block" data-crew-block="plan">
             <div className="k">
-              {total > 0 ? `${WORDS.plan} · ${done} of ${total}` : WORDS.progress}
+              {total > 0 ? `${WORDS.plan}${FACT_GAP}${done} of ${total}` : WORDS.progress}
             </div>
             {line.text && (
               <div className="ti">
@@ -567,7 +575,7 @@ const Row = memo(function Row({
               {WORDS.report}
               {line.text !== line.summary && (
                 <>
-                  {" · "}
+                  {FACT_GAP}
                   <Fold open={open} label={WORDS.open} onToggle={toggle(line.id)} />
                 </>
               )}
@@ -600,7 +608,7 @@ const Row = memo(function Row({
           <div className="fm-crew-block" data-crew-block="card">
             <div className="k">
               {WORDS.card}
-              {card?.ending && ` · ${card.ending}`}
+              {card?.ending && `${FACT_GAP}${card.ending}`}
             </div>
             <div className="ti">
               <SecretText

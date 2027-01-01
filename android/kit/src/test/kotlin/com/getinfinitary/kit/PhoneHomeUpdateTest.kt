@@ -29,16 +29,17 @@ class PhoneHomeUpdateTest {
 
     /**
      * The answer of a computer with `home-update-check`: when its release source last answered, whose background jobs
-     * stop, and the computers that follow it.
+     * stop, the open terminals it ends, and the computers that follow it.
      */
     @Test fun readsWhenItCheckedAndWhoFollows() {
         val update = PhoneHomeUpdate.read(
             PhoneJson.parse(
-                """{"version":"0.7.2-alpha.585","channel":"alpha","offered":"0.7.2-alpha.590","step":"offered","waitingFor":[],"stops":{"tasks":["Fix the footer"],"jobs":4,"jobsBy":[{"task":"Fix the footer","jobs":4}]},"problem":null,"checkedAt":1797517200000,"channelChoice":"alpha","followers":[{"id":"device-macbook","name":"MacBook Pro","version":"0.7.2-alpha.585","step":"same"},{"id":"device-studio","name":"Studio PC","version":"0.7.1","step":"behind","byHand":true}]}""",
+                """{"version":"0.7.2-alpha.585","channel":"alpha","offered":"0.7.2-alpha.590","step":"offered","waitingFor":[],"stops":{"tasks":["Fix the footer"],"jobs":4,"jobsBy":[{"task":"Fix the footer","jobs":4}],"terminals":["Rebuild the system"]},"problem":null,"checkedAt":1797517200000,"channelChoice":"alpha","followers":[{"id":"device-macbook","name":"MacBook Pro","version":"0.7.2-alpha.585","step":"same"},{"id":"device-studio","name":"Studio PC","version":"0.7.1","step":"behind","byHand":true}]}""",
             ),
         )
         assertEquals(1_797_517_200_000.0, update.checkedAt)
         assertEquals(listOf(PhoneHomeUpdate.JobsBy("Fix the footer", 4)), update.stops.jobsBy)
+        assertEquals(listOf("Rebuild the system"), update.stops.terminals)
         assertEquals(
             listOf(PhoneHomeUpdate.Follower("MacBook Pro", "same"), PhoneHomeUpdate.Follower("Studio PC", "behind", byHand = true)),
             update.followers,
@@ -116,12 +117,15 @@ class PhoneHomeUpdateTest {
     }
 
     /**
-     * The captain's "this gigantic text blob is bad UX": the open lines carry counts, the computers that follow and that
-     * nothing undoes it, and the names wait for the closed list.
+     * The captain's "this gigantic text blob is bad UX": the open lines carry counts, the computers that follow, the
+     * open terminals it ends and that nothing undoes it, and the names wait for the closed list.
      */
     @Test fun confirmsAgainstTheWorkItStops() {
         val update = offered.copy(
-            stops = offered.stops.copy(jobsBy = listOf(PhoneHomeUpdate.JobsBy("Fix the footer", 1))),
+            stops = offered.stops.copy(
+                jobsBy = listOf(PhoneHomeUpdate.JobsBy("Fix the footer", 1)),
+                terminals = listOf("Rebuild the system"),
+            ),
             followers = listOf(
                 PhoneHomeUpdate.Follower("MacBook Pro", "same"), PhoneHomeUpdate.Follower("Studio PC", "away"),
                 PhoneHomeUpdate.Follower("Office PC", "behind", byHand = true), PhoneHomeUpdate.Follower("Old laptop", "unreachable"),
@@ -134,6 +138,7 @@ class PhoneHomeUpdateTest {
                 "2 running tasks finish what they are running, for up to 2 minutes, then carry on after the restart.",
                 "1 background job stops at the restart.",
                 "MacBook Pro and Studio PC follow by themselves after.",
+                "A terminal ends when its computer updates or restarts. Open now: Rebuild the system.",
                 "If the new version does not start, someone needs to be at Mac mini. It cannot be undone from here.",
             ),
             confirm.lines,

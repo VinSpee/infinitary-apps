@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "one-folder-repair-per-blocker",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Cancelling Bring the folder up to date now lasts",
+      "body": "When your project's folder holds uncommitted edits, or is on another branch or on none, and you cancel its Bring the folder up to date task, later merges no longer file the same task again. The next merge files a new one once you edit the files again, switch branches or, on no branch, check out another commit, or when the task failed instead. Start again on the cancelled task now works in your project's folder. A folder with edits inside another Git repository still gets a new task after a merge.",
+      "noPicture": "It shows only as tasks that no longer appear in Tasks, with no new screen.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -16,9 +16,9 @@
   "batchesPanelBatchName": "Lote #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Lote #{number} · {count} cambio",
-    "many": "Lote #{number} · {count} cambios",
-    "other": "Lote #{number} · {count} cambios"
+    "one": "Lote #{number}\u2003{count} cambio",
+    "many": "Lote #{number}\u2003{count} cambios",
+    "other": "Lote #{number}\u2003{count} cambios"
   },
   "batchesPanelChangeClashesKey": "Choca con {key}",
   "batchesPanelChangeClashesTrial": "Choca en la ejecución anticipada de #{number}",
@@ -61,7 +61,7 @@
   "batchesPanelCountQueued": "{count} esperando en la cola de su CI",
   "batchesPanelCountQueuedFor": "esperando en la cola de su CI desde hace {duration}",
   "batchesPanelEmpty": "No hay lotes en este proyecto",
-  "batchesPanelEndedTook": "{time} · duró {took}",
+  "batchesPanelEndedTook": "{time}\u2003duró {took}",
   "batchesPanelFix": "corrección {keys}",
   "batchesPanelFixRunFailed": "comprobaciones con la corrección {key} fallidas antes de su aprobación",
   "batchesPanelFixRunPassed": "comprobaciones con la corrección {key} superadas antes de su aprobación",
@@ -69,6 +69,7 @@
   "batchesPanelHeld": "retenido {duration}",
   "batchesPanelHoldChecks": "Retenido desde las {time}: las comprobaciones fallaron",
   "batchesPanelHoldMergeWay": "Retenido desde las {time}: los ajustes de fusión de tu proyecto rechazan esta forma de fusionar",
+  "batchesPanelHoldMergedUnknown": "Retenido desde las {time}: se fusionó donde se aloja tu proyecto, en una versión que Infinitary no conoce",
   "batchesPanelHoldRefused": "Retenido desde las {time}: se rechazó la fusión ({detail})",
   "batchesPanelHoldRules": "Retenido desde las {time}: las reglas de rama de tu proyecto rechazan la fusión",
   "batchesPanelHoldUnconfirmed": "Retenido desde las {time}: la fusión no se confirmó donde se aloja tu proyecto, y la solicitud de incorporación de cambios sigue abierta",
@@ -107,9 +108,9 @@
   "batchesPanelNewBatch": "Lote nuevo",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "Lote nuevo · {count} cambio",
-    "many": "Lote nuevo · {count} cambios",
-    "other": "Lote nuevo · {count} cambios"
+    "one": "Lote nuevo\u2003{count} cambio",
+    "many": "Lote nuevo\u2003{count} cambios",
+    "other": "Lote nuevo\u2003{count} cambios"
   },
   "batchesPanelNext": "próximo: {time}",
   "batchesPanelNextAfter": "tras {key}",
@@ -273,7 +274,7 @@
     "many": "{count} en espera",
     "other": "{count} en espera"
   },
-  "batchesPanelWaitingHeading": "en espera",
+  "batchesPanelWaitingHeading": "En espera",
   "batchesPanelWaitsForWords": "espera a {key} {duration}",
   "batchesPanelWhoApprove": "{key} hizo una corrección. Apruébala para fusionar este lote.",
   "batchesPanelWhoCard": "{key} necesita tu respuesta para seguir.",
@@ -282,6 +283,7 @@
   "batchesPanelWhoFixRunning": "Las comprobaciones se están ejecutando de nuevo con la corrección de {key}.",
   "batchesPanelWhoFixRunningFailed": "Las comprobaciones se están ejecutando de nuevo con la corrección de {key}, y algunas ya fallaron.",
   "batchesPanelWhoFixing": "{key} hizo una corrección. Se suma a este lote y las comprobaciones se ejecutan de nuevo.",
+  "batchesPanelWhoMergedUnknown": "Infinitary no puede saber qué cambios entraron. Volver a intentar los devuelve a la fila para una nueva solicitud de incorporación de cambios, sin los que ya se fusionaron.",
   "batchesPanelWhoNoWay": "Los ajustes de fusión de tu proyecto rechazan esta forma de fusionar.",
   "batchesPanelWhoNone": "Nadie está corrigiendo este lote. Se avisó a tu primer oficial cuando se retuvo.",
   "batchesPanelWhoOwn": "{key} está corrigiendo su propio cambio. No necesitas hacer nada.",

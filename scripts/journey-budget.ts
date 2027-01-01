@@ -401,7 +401,8 @@ export function calibratedPlacement(
  * The most parts a request starts on GitHub's hosted Ubuntu. Each part repeats
  * the checkout, install and build, and takes one of the about 180 hosted jobs
  * the organization was measured running at once, not the 500 GitHub documents
- * (docs/testing.md, on `HOSTED_PARTS`).
+ * (docs/testing.md, on `HOSTED_PARTS`). Every journey, each one edited, fits
+ * its time limits in this many parts (tests/journey-budget.test.ts).
  */
 export const HOSTED_PARTS = 20;
 
@@ -537,6 +538,8 @@ export function budget(
   platforms: "linux" | "mac" | "both" = "both",
   hosted: LinuxObservation[] = [],
   edited: readonly string[] = [],
+  // The most Linux parts where they run: the PC's places, or HOSTED_PARTS.
+  places = LINUX_PLACES,
 ) {
   // New and previously skipped journeys use the middle measured file of their
   // lane (INF-2486 cut D): the slowest gave each one a job of its own.
@@ -557,8 +560,8 @@ export function budget(
     (cost(file) * journeyRounds([file], edited).length) / (laneOf(file) === "desktop" ? 0.6 : 1);
   type Bin = { lane: "parallel" | "desktop"; files: string; estimatedMs: number };
   // Longest file first, each into its lane's least loaded job: within six
-  // minutes while `places` is unbounded, otherwise into exactly `places` jobs.
-  const pack = (lane: Bin["lane"], places: number): Bin[] => {
+  // minutes while `most` is unbounded, otherwise into exactly `most` jobs.
+  const pack = (lane: Bin["lane"], most: number): Bin[] => {
     const bins: Bin[] = [];
     for (const file of ordered
       .filter((file) => laneOf(file) === lane)
@@ -566,7 +569,7 @@ export function budget(
       const lightest = bins.toSorted((a, b) => a.estimatedMs - b.estimatedMs)[0];
       let bin =
         lightest &&
-        (bins.length >= places || lightest.estimatedMs + linuxCost(file) <= JOURNEY_BUDGET_MS)
+        (bins.length >= most || lightest.estimatedMs + linuxCost(file) <= JOURNEY_BUDGET_MS)
           ? lightest
           : undefined;
       if (!bin) {
@@ -596,10 +599,13 @@ export function budget(
     return kept;
   };
   let linux = lanes.flatMap((lane) => joinSmall(pack(lane, Number.POSITIVE_INFINITY)));
-  if (linux.length > LINUX_PLACES) {
-    // INF-1720's plan: the journeys run on the PC's Linux places, five at once,
-    // so it packs into at most one job per place, each repeating the setup
-    // once. Each lane takes places by its share of the work, one at least.
+  if (linux.length > places) {
+    // INF-1720's plan: journeys on the PC's Linux places, five at once, pack
+    // into at most one job per place, each repeating the setup once. GitHub's
+    // hosted Ubuntu has no such places, so a request there with no batch's
+    // readings starts up to HOSTED_PARTS: held to the PC's five, a part ran
+    // past its time limits (run 53042515234). Each lane takes places by its
+    // share of the work, one at least.
     const work = (lane: Bin["lane"]) =>
       ordered
         .filter((file) => laneOf(file) === lane)
@@ -608,9 +614,9 @@ export function budget(
     const first = lanes[0] as Bin["lane"];
     const share =
       lanes.length === 1
-        ? LINUX_PLACES
-        : Math.min(LINUX_PLACES - 1, Math.max(1, Math.round((LINUX_PLACES * work(first)) / total)));
-    linux = lanes.flatMap((lane) => pack(lane, lane === first ? share : LINUX_PLACES - share));
+        ? places
+        : Math.min(places - 1, Math.max(1, Math.round((places * work(first)) / total)));
+    linux = lanes.flatMap((lane) => pack(lane, lane === first ? share : places - share));
   }
   const calibrated = calibratedPlacement(linux, observations, edited);
   // Observations made on GitHub's hosted Ubuntu, passed only when the parts run there.
@@ -672,6 +678,7 @@ function main() {
       ? readLinuxObservations(value("--hosted-timings"), value("--hosted-jobs"))
       : [],
     edited,
+    process.argv.includes("--hosted") ? HOSTED_PARTS : LINUX_PLACES,
   );
   console.log(JSON.stringify(result, null, 2));
   if (process.env.GITHUB_OUTPUT)

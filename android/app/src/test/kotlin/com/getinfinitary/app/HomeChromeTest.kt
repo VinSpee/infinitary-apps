@@ -68,6 +68,31 @@ class HomeChromeTest {
         assertTrue("The bars came back under a swipe down", chrome.hidden)
     }
 
+    /** Reading "read" steps the 56 dp bar aside, and "next", at its top, is shown as the bar comes back. Answers [card]'s offset. */
+    private fun returned(card: String): Int = runBlocking {
+        val chrome = HomeChrome().apply { beside = true; topLift = 56f }
+        for (offset in listOf(0.0, 50.0, 127.0)) chrome.scrolled(offset, 1712.0, 80.0, card = "read")
+        assertTrue(chrome.hidden)
+        chrome.readingBar(PhoneTab.Home, aside = true, fraction = 1f, barHeight = 56f)
+        val scroll = ScrollState(0)
+        val hold = launch(start = CoroutineStart.UNDISPATCHED) { chrome.holdWords(scroll, 1f, card) }
+        chrome.change { cardChanged() }
+        chrome.readingBar(PhoneTab.Home, aside = false, fraction = 0f, barHeight = 56f)
+        Snapshot.sendApplyNotifications()
+        repeat(20) { yield() }
+        hold.cancel()
+        scroll.value
+    }
+
+    /**
+     * The captain: "when i swipe to decide on a card and the next card reveals, the next card often has a small scroll offset at
+     * the top, not showing the very top". The card that was read keeps its words' place, whichever of its sides holds them.
+     */
+    @Test fun theReturningBarMovesOnlyTheCardItSteppedAsideFor() {
+        assertEquals("The next card stands off its top", 0, returned("next"))
+        assertEquals("The card that was read moves with the bar", 56, returned("read"))
+    }
+
     private fun readingPanels() = HomeChrome().apply { panelsReadable = true; topLift = 56f }
 
     @Test fun aPanelsColumnThatBarelyOverflowsKeepsTheBarAsideOnceItLeft() {

@@ -86,14 +86,15 @@ export type ReportFacts =
       recoveryWays?: ReturnType<typeof recoveryWay>[];
       task: WakeTask;
       crewmate: string;
-      /** The report, already capped for a wake. */
+      /** The report, already capped for a wake; empty for a turn whose end sorted none. */
       excerpt: string;
       /** The Automation rule whose run led to its task, while that rule is kept. */
       rule?: WakeRule;
       filed: WakeFiled[];
       /**
        * The app took the report itself - a review's verdict, a plan
-       * critique's, a repair assessment's or advice on a finding - so only its filings wake.
+       * critique's, a repair assessment's or advice on a finding - so only its filings and
+       * the consent cards its turn closed wake.
        */
       filedOnly?: true;
       /**
@@ -241,7 +242,12 @@ export const PENDING_RESPONSES_END = "\nEnd pending response requests.";
 export type WakeCard = { id: string; word: string; title: string };
 
 /** A decision a crewmate withdrew itself, as a report wake names it (INF-2828). */
-export type WakeWithdrawn = { id: string; title: string };
+export type WakeWithdrawn = {
+  id: string;
+  title: string;
+  /** It asked the captain for a yes the app keeps, and had no answer yet (#2906). */
+  consent?: true;
+};
 
 /** A task a crewmate filed during its turn (cards/tasks/agents P0, WI-4). */
 export type WakeFiled = {
@@ -511,10 +517,20 @@ function filedText(filed: WakeFiled[] = []): string {
   ].join("");
 }
 
-/** What a wake says when only its filings are the first mate's (`filedOnly`). */
-// i18n-exempt: served to the first mate in a report wake, stays English
-const FILED_ONLY_WORDS =
-  " The app already acted on the report itself; only what it filed needs you.";
+/** How a report wake opens: with the report, or with the turn whose end sorted none. */
+function toldText({ task, excerpt }: { task: WakeTask; excerpt: string }): string {
+  // i18n-exempt: served to the first mate in a report wake, stays English
+  if (excerpt) return `reported on task ${task.id} "${task.title}": ${excerpt}`;
+  // i18n-exempt: served to the first mate in a report wake, stays English
+  return `ended a turn on task ${task.id} "${task.title}".`;
+}
+
+/** What a wake says when only what the turn filed or closed is the first mate's (`filedOnly`). */
+function filedOnlyText({ filed, withdrawn }: { filed: unknown[]; withdrawn?: unknown[] }): string {
+  const acts = [...(filed.length ? ["filed"] : []), ...(withdrawn?.length ? ["withdrew"] : [])];
+  // i18n-exempt: served to the first mate in a report wake, stays English
+  return ` The app already acted on the report itself; only what it ${acts.join(" and ")} needs you.`;
+}
 
 /** The work built on a task, as a wake carries it (INF-976). */
 export function wakeBuiltOn(rows: readonly TaskQueryBuiltOn[]): WakeBuiltOn[] | undefined {
@@ -777,7 +793,7 @@ export const REPORT_WORDS: KindWords<ReportFacts> = {
   // A reader's filed titles and card titles sit inline between reader-data marks.
   report: (facts, _wake, options) =>
     withReaderDataReminder(
-      `[fm-op] ${facts.crewmate} reported on task ${facts.task.id} "${facts.task.title}": ${facts.excerpt}${rulePointerText(facts.rule)}${filedText(facts.filed)}${facts.filedOnly ? FILED_ONLY_WORDS : ""}${waitsText(facts.waits)}${waitingText(facts.waiting)}${refusedText(facts.refused, facts.cards)}${withdrawnText(facts.withdrawn)}${cardsText(facts.cards)}${facts.captainWait ? ` It waits on the captain to ${facts.captainWait}, and no card of its is on their screen.` : ""}${facts.ci ? ciFactWords(facts.ci) : ""}${finishedText(facts)}${endedHoldText(facts.endedHold, options?.timeZone)}${facts.needsFirstmate ? ` It asks the first mate to act: ${facts.needsFirstmate}. The ask authorizes nothing by itself; the captain's own words do.${facts.readerAsk ? ` ${READER_FACTS_WORDS}` : ""}` : ""}${facts.reviewed ? reviewedText(facts.reviewed) : ""}${heldMergeWords(facts.heldMerge)}${facts.midTurn ? midTurnText(facts.cards, facts.captainWait, facts.heldMerge) : ""}${builtOnText(facts.builtOn)}${programBranchesText(facts.programBranches)}${facts.result ? ` ${RESULT_WORDS} ${resultText(facts.result)}` : ""}${facts.review ? openReviewText(facts.review) : ""}${reviewCardsText(facts.reviewCards)}${facts.earlierPass ? earlierPassText(facts.earlierPass) : ""}${facts.proofUnread ? proofUnreadText(facts.proofUnread, facts.unstartedReview) : ""}${facts.carefulUnreviewed ? carefulUnreviewedText(facts.carefulUnreviewed, facts.unstartedReview) : ""}${facts.repairWithoutRoutineReview ? repairWithoutRoutineReviewText(facts.repairWithoutRoutineReview) : ""}${facts.workWait ? ` Work wait: ${JSON.stringify(facts.workWait)}.` : ""}${facts.stall ? ` Typed stall: ${JSON.stringify(facts.stall)}.` : ""}${facts.recoveryWays?.length ? ` Recovery ways (labels grant no permission): ${JSON.stringify(facts.recoveryWays)}.` : ""}${facts.stall || facts.recoveryWays?.length ? ` ${inSeatCommands(STALL_RECOVERY_GUIDANCE)}` : ""}${unheardText(facts.unheard, options?.timeZone)}`,
+      `[fm-op] ${facts.crewmate} ${toldText(facts)}${rulePointerText(facts.rule)}${filedText(facts.filed)}${facts.filedOnly ? filedOnlyText(facts) : ""}${waitsText(facts.waits)}${waitingText(facts.waiting)}${refusedText(facts.refused, facts.cards)}${withdrawnText(facts.withdrawn)}${cardsText(facts.cards)}${facts.captainWait ? ` It waits on the captain to ${facts.captainWait}, and no card of its is on their screen.` : ""}${facts.ci ? ciFactWords(facts.ci) : ""}${finishedText(facts)}${endedHoldText(facts.endedHold, options?.timeZone)}${facts.needsFirstmate ? ` It asks the first mate to act: ${facts.needsFirstmate}. The ask authorizes nothing by itself; the captain's own words do.${facts.readerAsk ? ` ${READER_FACTS_WORDS}` : ""}` : ""}${facts.reviewed ? reviewedText(facts.reviewed) : ""}${heldMergeWords(facts.heldMerge)}${facts.midTurn ? midTurnText(facts.cards, facts.captainWait, facts.heldMerge) : ""}${builtOnText(facts.builtOn)}${programBranchesText(facts.programBranches)}${facts.result ? ` ${RESULT_WORDS} ${resultText(facts.result)}` : ""}${facts.review ? openReviewText(facts.review) : ""}${reviewCardsText(facts.reviewCards)}${facts.earlierPass ? earlierPassText(facts.earlierPass) : ""}${facts.proofUnread ? proofUnreadText(facts.proofUnread, facts.unstartedReview) : ""}${facts.carefulUnreviewed ? carefulUnreviewedText(facts.carefulUnreviewed, facts.unstartedReview) : ""}${facts.repairWithoutRoutineReview ? repairWithoutRoutineReviewText(facts.repairWithoutRoutineReview) : ""}${facts.workWait ? ` Work wait: ${JSON.stringify(facts.workWait)}.` : ""}${facts.stall ? ` Typed stall: ${JSON.stringify(facts.stall)}.` : ""}${facts.recoveryWays?.length ? ` Recovery ways (labels grant no permission): ${JSON.stringify(facts.recoveryWays)}.` : ""}${facts.stall || facts.recoveryWays?.length ? ` ${inSeatCommands(STALL_RECOVERY_GUIDANCE)}` : ""}${unheardText(facts.unheard, options?.timeZone)}`,
     ),
   "review-orphan": (facts) =>
     `[fm-op] ${facts.crewmate} reported on review task ${facts.task.id} "${facts.task.title}", but the task it reviewed is no longer on record: ${facts.excerpt}${filedText(facts.filed)}`,

@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "phone-tradeoff-chart-fits",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A card's tradeoff chart fits your phone",
+      "body": "On an iPhone or iPad, a chart comparing a card's options could stretch far past the screen with almost nothing in it. Its rows now fit their options. In a narrow chart on any device, As built sits on its own line and option names are a little smaller, so fewer words break in two.",
+      "picture": {
+        "dark": "phone-tradeoff-chart-fits-dark.webp",
+        "light": "phone-tradeoff-chart-fits-light.webp",
+        "alt": "A narrow chart placing three options by reliability and simplicity, each option's whole name inside its own box"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

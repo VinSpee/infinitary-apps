@@ -31,7 +31,7 @@ import { QuietRun } from "./quietRun";
 import { ResourcePressure } from "./resourcePressure";
 import type { WaitingMovesFeed } from "./waitingMoves";
 import type { WorkDevices } from "./workDevices";
-import { hoursOpen } from "./workHours";
+import { hoursOpenFor } from "./workHours";
 
 /**
  * Resource notices share the home's feed, independently of work admission.
@@ -192,7 +192,7 @@ export function attachComputerNotices(
     snapshot: () => feed.computerResourceFeed.snapshot(),
     readNext: async (id) => feed.computerResourceFeed.readNext?.([id]),
     takesWork: (id) => options.work.inReach(id) && options.work.takesCurrentWork(id),
-    inHours: (id) => hoursOpen(feed.pairing?.hours.of(id), Date.now()),
+    inHours: (id, lastMs = 0) => hoursOpenFor(feed.pairing?.hours.of(id), Date.now(), lastMs),
     moveDestinations: async (taskId, computers) => {
       const idOf = (computerId: string | null) => computerId ?? RUNS_ON_THIS_MAC;
       const move = await options.moves.readMoveOptions(

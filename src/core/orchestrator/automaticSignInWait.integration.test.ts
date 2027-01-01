@@ -324,6 +324,7 @@ async function commission(
       inOrder: orderPolicyOnlyRoute,
       preview: () => opus,
       commit: (_taskId: string, preview: RoutePreview) => preview.result,
+      propose: (_taskId: string, preview: RoutePreview) => preview.result,
     } as unknown as Router,
     repo: (id) => ctx.repos.get(id),
     catalog: () => [],

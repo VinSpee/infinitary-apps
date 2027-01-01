@@ -20,7 +20,7 @@ Tác vụ, ở bên phải cửa sổ, liệt kê các tác vụ của bạn the
 - **Kho chờ**: nó chờ bạn bắt đầu.
   Nhấn **Bắt đầu** trên hàng của nó khi bạn muốn nó bắt đầu.
   Một tác vụ được giao cho thuyền phó của bạn, chẳng hạn một bước thuyền phó tự làm sau khi gộp, cũng chờ ở đây: nút **Bắt đầu** của nó giao nó cho thuyền phó thay vì cho một thủy thủ. Khi thuyền phó đã nhận, nó chuyển sang **Đang làm**, ghi *Đang ở chỗ thuyền phó của bạn* và không có **Bắt đầu**, và nó ở đó cho đến khi thuyền phó đóng nó.
-- **Xong · 7 ng**: đã hoàn thành trong tuần này.
+- **Xong, 7 ng**: đã hoàn thành trong tuần này.
 
 Một hàng có thể thêm một từ sau tiêu đề, chẳng hạn “bị chặn”, “đang tạm giữ”, “các kiểm tra” hoặc “không khởi chạy được”.
 Một tác vụ không khởi chạy được sẽ có **Thử lại**.
@@ -93,7 +93,7 @@ Bảng hiển thị Đang chờ bạn ở trên cùng, rồi ba cột: Kho chờ
 <img class="picture-dark" src="/pictures/task-board-dark.webp" alt="Bảng tác vụ: một hàng nhãn của dự án, một tác vụ đang chờ bạn ở trên cùng, rồi các cột Kho chờ, Đang xếp hàng và Đang làm." width="876" height="493" />
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="Bảng tác vụ: một hàng nhãn của dự án, một tác vụ đang chờ bạn ở trên cùng, rồi các cột Kho chờ, Đang xếp hàng và Đang làm." width="876" height="493" />
 
-Các chế độ xem của bảng còn liệt kê toàn bộ kho chờ, Xong · 7 ng, và công việc đã bỏ qua trong tuần này.
+Các chế độ xem của bảng còn liệt kê toàn bộ kho chờ, **Xong, 7 ng**, và công việc đã bỏ qua trong tuần này.
 **Yêu cầu của bạn** liệt kê từng tin nhắn của bạn đã bắt đầu công việc trên bảng, mới nhất trước, kèm các tác vụ nó đã bắt đầu.
 Một tác vụ đã hợp nhất cho biết ứng dụng của bạn đã có nó chưa, và các tác vụ đã xong được gộp vào một dòng bạn có thể mở.
 Gõ từ vào **Tìm một tác vụ** để thu hẹp mọi làn theo mã hoặc tiêu đề; **Kết quả cũ hơn** liệt kê công việc đã xong từ lâu hơn có chứa các từ đó ở bất cứ đâu trong hồ sơ.
@@ -121,6 +121,7 @@ Mở một tác vụ để xem thẻ của nó.
 Dưới tiêu đề là một hàng thẻ mục:
 
 - **Thông tin**: những gì bạn đã yêu cầu, tác vụ đang ở đâu, các nhãn của nó, và cách nó được bàn giao.
+  Khi tác vụ dựa trên một tác vụ khác, chẳng hạn một kế hoạch bạn đã duyệt, **Dựa trên** mở kế hoạch đó đúng như lúc bạn trả lời.
 - **Dòng thời gian**: thời gian của tác vụ đã đi đâu, từ lúc tạo đến lúc đóng, hoặc đến bây giờ. Mỗi làn - Đang làm, Các kiểm tra, Rà soát, Đang chờ bạn, Đang chờ công việc khác, Đang chờ Bắt đầu, Đang xếp hàng, Gộp và Không có ghi nhận - hiện các đoạn của nó trên cùng một đồng hồ và tổng của nó. Các khoảng chờ trước khi bắt đầu cho biết vì sao tác vụ chưa bắt đầu: nó cần công việc khác xong trước, chưa ai yêu cầu bắt đầu nó, hoặc nó đang xếp hàng đợi đến lượt. Các làn có thể chồng lên nhau, nên tổng của chúng có thể lớn hơn toàn bộ. Di chuyển giữa các làn bằng phím mũi tên lên và xuống để nghe tổng của từng làn và xem các đoạn của nó. Khi một tác vụ đóng, ứng dụng giữ lại toàn bộ thời gian của nó và tổng của từng làn, nên bạn có thể hỏi thuyền phó thời gian của các tác vụ trong một tuần đã đi đâu, hoặc vẽ biểu đồ trong một bảng của riêng bạn.
 - **Thẻ**: các thẻ mà tác vụ đã cho bạn xem, kèm số lượng.
 - **Tệp**: mọi tệp, ảnh, bản ghi và đoạn âm thanh trên các thẻ của tác vụ, mỗi thứ một lần, kèm số lượng. Lưu hoặc mở các tệp, lưu tất cả cùng lúc, và mở ảnh cùng bản ghi trong trình xem ảnh. Một tệp là PDF, bản ghi, ảnh hoặc âm thanh có **Xem**, mở tệp trong trình xem riêng của ứng dụng.

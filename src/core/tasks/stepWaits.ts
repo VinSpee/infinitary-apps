@@ -1,4 +1,5 @@
 import type { CaptainAction, StepWayBack } from "@shared/requiredActions";
+import type { TerminalRun } from "@shared/terminals";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { ProjectShares } from "./tagProjects";
 import { TaskGraph } from "./taskGraph";
@@ -60,4 +61,10 @@ export function stepWayBack(graph: TaskGraph, row: TaskRecord | undefined): Step
     return { kind: "tag", ...(expression ? { tag: expression } : {}) };
   }
   return { kind: "work", work: keys };
+}
+
+/** The terminal a step's command runs in now, inside its card, and the computer that holds it. */
+export function openTerminalOf(row: TaskRecord): TerminalRun | undefined {
+  const run = row.status === "open" ? row.delivery?.captainAction?.opened : undefined;
+  return run?.here ? { id: run.runId, computer: run.computer } : undefined;
 }

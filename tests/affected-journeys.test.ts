@@ -1363,12 +1363,14 @@ describe("complete journey selection", () => {
       ["src/shared/i18n/messages/en/accounts.json", ["phase5-quota.spec.ts"]],
       ["src/shared/i18n/messages/en/settings.json", ["phase5-quota.spec.ts"]],
       // INF-9174, batch #573.
-      ...["src/core/pi/taskTools.ts", "src/core/tasks/taskQuery.ts"].map(
-        (file): [string, string[]] => [
-          file,
-          ["sequences.spec.ts", "filed-task-model.spec.ts", "sequences-claude.spec.ts"],
-        ],
-      ),
+      ...[
+        "src/core/pi/taskTools.ts",
+        "src/core/pi/taskOverview.ts",
+        "src/core/tasks/taskQuery.ts",
+      ].map((file): [string, string[]] => [
+        file,
+        ["sequences.spec.ts", "filed-task-model.spec.ts", "sequences-claude.spec.ts"],
+      ]),
       // INF-9996, sent back from batch #752.
       ["src/core/orchestrator/heldWords.ts", ["claude-account-switch.spec.ts"]],
       ["src/core/orchestrator/crewSteer.ts", ["claude-account-switch.spec.ts"]],

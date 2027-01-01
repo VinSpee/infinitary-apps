@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "project-hooks-in-every-copy",
+      "kind": "fix",
+      "title": "A pnpm project’s commit checks run in every task",
+      "body": "Checks a project runs on each commit, such as one that keeps secrets out, were missing from many tasks’ working copies, and nothing said so. For projects that use pnpm, they are now set up in every task, on every computer. In any project, if they are still missing, the task’s timeline says so and the crewmate is told to set them up; npm, Yarn and Bun projects rely on that.",
+      "area": "tasks",
+      "noPicture": "The checks run inside a working copy and show on no screen; only a missing one adds a line to the timeline.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

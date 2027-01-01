@@ -13,6 +13,7 @@ import {
   UPDATE_WORDS,
   UPDATE_WORK_WORDS,
 } from "../../src/shared/updateWords";
+import { keepNames } from "../helpers/keptNames";
 import { startDemo } from "./demo";
 import { launchApp } from "./launch";
 import { resizeWindow } from "./layout";
@@ -362,8 +363,10 @@ test("a Homebrew installation keeps its upgrade command and never offers native 
           value: { writeText: async (text: string) => void copied.push(text) },
         });
       });
-      await pressKey(panel.getByRole("button", { name: UPDATE_WORDS.copy }), "Enter");
-      await expect(panel.getByRole("button", { name: UPDATE_WORDS.copied })).toBeVisible();
+      const copy = panel.getByRole("button", { name: UPDATE_WORDS.copy });
+      const names = await keepNames(copy);
+      await pressKey(copy, "Enter");
+      await expect.poll(names).toContain(UPDATE_WORDS.copied);
       expect(await page.evaluate(() => (globalThis as { __copied?: string[] }).__copied)).toEqual([
         command,
       ]);

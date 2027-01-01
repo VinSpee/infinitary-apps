@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary không thể liên lạc với bản tải xuống. Hãy kiểm tra kết nối của bạn rồi thử lại.",
   "updateDownloading": "Đang tải {version}",
   "updateDownloadingButton": "Đang tải…",
+  "updateEndsTerminals": "Terminal sẽ kết thúc khi máy tính của nó cập nhật hoặc khởi động lại. Đang mở: {names}.",
   "updateFromTerminal": "Bản cài đặt này được cập nhật từ terminal.",
   "updateInstallAsksPassword": "“Cài đặt” sẽ hỏi mật khẩu của bạn, rồi Infinitary khởi động lại.",
   "updateInstallReplaces": "“Cài đặt” sẽ thay thế bản sao này, rồi Infinitary khởi động lại.",

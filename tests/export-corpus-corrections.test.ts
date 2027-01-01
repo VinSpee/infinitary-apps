@@ -13,6 +13,7 @@ import type { ForgeWriteAsk, WriteAskOutcome } from "@shared/writeAsk";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { main, type OverrideEntry } from "../scripts/export-corpus.ts";
 import { main as extractDispatchMain } from "../scripts/extract-dispatch-corpus.ts";
+import { CONFIRMED } from "./helpers/confirmedDirections";
 import {
   BACKUP_TURNS,
   buildFixture,
@@ -1074,7 +1075,7 @@ describe("corpus export - the R1 corrections", { timeout: 30_000 }, () => {
     // widened them on the same version, the captain clicked Merge anyway on
     // a later version, the first mate took that back, and a merge click was
     // then recorded as an override, as the app did before it refused them.
-    // Last, the first mate cited a heard direction of the project (INF-7021),
+    // Last, the first mate cited a confirmed direction of the project (INF-7021),
     // a third route the audit reads apart from words given on the task.
     let clock = Date.parse("2026-11-02T17:00:00.000Z");
     const db = openDatabase(dir);
@@ -1096,21 +1097,24 @@ describe("corpus export - the R1 corrections", { timeout: 30_000 }, () => {
     seedDelivery(tasks, "t-ship", { mode: "direct-pr", prNumber: 12, prUrl, headSha: first });
     // The first mate's own writer, so its rows and its take-back carry the
     // actor and the shape the app writes.
-    // The project's own direction, heard from the captain, that the last
+    // The project's own direction, confirmed by the captain, that the last
     // override cites; the collection lives in memory beside the record.
     const nimbus = { id: "repo-nimbus", name: "nimbus-api", path: dir };
     const knowledge = new KnowledgeService({
       projects: { get: (id) => (id === nimbus.id ? nimbus : undefined), list: () => [nimbus] },
     });
     const rule = "Release checks on Nimbus may run and merge without asking me.";
-    knowledge.directions.change({
-      op: "add",
-      id: "release-checks",
-      scope: nimbus.id,
-      text: rule,
-      reason: "The captain said so.",
-      heard: { from: "turn" },
-    });
+    knowledge.directions.change(
+      {
+        op: "add",
+        id: "release-checks",
+        scope: nimbus.id,
+        text: rule,
+        reason: "The captain said so.",
+        heard: { from: "turn" },
+      },
+      CONFIRMED,
+    );
     const overrides = new CaptainOverrides(
       { tasks, inbox: new InboxStore(db, { now: () => clock }), knowledge },
       {
@@ -1289,7 +1293,7 @@ describe("corpus export - the R1 corrections", { timeout: 30_000 }, () => {
       ...(yes === undefined ? {} : { yes }),
       at: clock,
     });
-    // How each ask ended: sent on a heard direction and answered, sent on a
+    // How each ask ended: sent on a confirmed direction and answered, sent on a
     // card yes with no answer heard, refused on a standing yes before it was
     // sent, and sent on the captain's click with no yes named.
     const sends: { task: string; yes?: string; outcome: WriteAskOutcome }[] = [

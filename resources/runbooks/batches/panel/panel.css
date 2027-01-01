@@ -37,8 +37,8 @@
   padding-block: 2px 4px;
   padding-inline: 20px 6px;
   color: var(--fg-3);
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
 }
 
 .fm-batches-panel-bar {
@@ -219,8 +219,8 @@
 }
 
 .fm-batches-details-mono {
-  font-family: var(--font-mono);
-  font-size: var(--text-xs);
+  font-family: var(--font-ui);
+  font-size: var(--text-sm);
   color: var(--fg-3);
 }
 

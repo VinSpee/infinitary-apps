@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "saved-commands-from-environment",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Your header, token and allowance commands start from their environment",
+      "body": "On a Mac or Linux, Infinitary now hands the shell three of your own commands in its environment: the one that prints headers for your company’s Claude Code reporting, a custom connection’s token command, and an allowance reader. Each runs as before. A header command that takes more than ten seconds now stops with everything it started.",
+      "noPicture": "Nothing on screen changes; only how these commands are started does.",
+      "noDocsSite": "No page says how these commands are started.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

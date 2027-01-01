@@ -1,7 +1,9 @@
 /**
  * Two rules of INF-20364's approved plan, part 1, that must hold in every order of events: GitHub's
  * script "posts one comment a version, only on an accepted pull request", with none on a version a
- * review gave back beside its run card (docs/outside-intake.md, "The review"), and the silence timer
+ * review gave back beside its run card (docs/outside-intake.md, "The review") and none on one a review
+ * passed that lacks only main, which the crew brings in so that "the pull request keeps its place in
+ * the line" (the ask for "Missing basics" there), and the silence timer
  * "reminds after 14 days and closes 14 days later" only while it is the author's turn, an idle draft
  * the same way, while "one that passed review never closes over a conflict: the crew brings main in
  * after 14 days". Each check runs the shipped scripts over every order of events up to a length, on
@@ -36,7 +38,7 @@ type Told = {
   requiredFails: boolean;
   /** When a request that still stands was made, in minutes, or null. */
   asked: number | null;
-  /** The request asks for main alone, on a version a review passed. */
+  /** The request asks for main alone, on a version a review passed since. */
   onlyMain: boolean;
   passed: boolean;
   /** The version a review gave back beside its run card, or null. */
@@ -241,7 +243,7 @@ function* orders<T>(
 }
 
 describe("GitHub's one comment a version", () => {
-  it("is posted exactly when every condition of the rule holds, in all 8,192 combinations", () => {
+  it("is posted exactly when every condition of the rule holds, in all 32,768 combinations", () => {
     const must: Required<AskFacts> = {
       on: true,
       open: true,
@@ -255,19 +257,25 @@ describe("GitHub's one comment a version", () => {
       said: false,
       crewUpdate: false,
       approved: false,
+      passed: false,
       lacks: true,
+      onlyMain: false,
     };
+    // Either may be true alone: a passed version is asked for more than main, and any other for main.
+    const free = ["passed", "onlyMain"];
     const names = Object.keys(must) as (keyof AskFacts)[];
     let posted = 0;
     for (let bits = 0; bits < 2 ** names.length; bits++) {
       const facts = Object.fromEntries(
         names.map((name, at) => [name, Boolean(bits & (2 ** at))]),
       ) as Required<AskFacts>;
-      const all = names.every((name) => facts[name] === must[name]);
+      const all =
+        names.every((name) => free.includes(name) || facts[name] === must[name]) &&
+        !(facts.passed && facts.onlyMain);
       if (all) posted++;
       expect(askVerdict(facts) === null, JSON.stringify(facts)).toBe(all);
     }
-    expect(posted).toBe(1);
+    expect(posted).toBe(3);
   });
 
   it("holds over every order of up to four events, with the script run after each on what it read before it", async () => {
@@ -295,6 +303,7 @@ describe("GitHub's one comment a version", () => {
             !told.requiredFails &&
             told.asked === null &&
             !told.crewPushed &&
+            !told.passed &&
             head === world.head.sha &&
             head !== told.givenBack &&
             askedOf(world).filter(({ body }) => versionOf(body) === head).length === made.length;
@@ -305,7 +314,7 @@ describe("GitHub's one comment a version", () => {
             if (versionOf(body) !== world.head.sha) wrong.push(`${at}: posted on an older version`);
             Object.assign(told, {
               asked: Date.parse(world.now) / 60_000,
-              onlyMain: told.passed,
+              onlyMain: false,
               words: false,
             });
             if (!world.labels.has("waiting on author")) wrong.push(`${at}: posted with no label`);
@@ -330,7 +339,7 @@ describe("the silence timer", () => {
     return told.draft && !told.words && at - told.news >= 14 * DAY ? told.news : null;
   };
 
-  it("holds over every order of up to four events a week apart, and five silent weeks after", async () => {
+  it("holds over every order of up to four events a week apart, or five that open with a request on an accepted version, and five silent weeks after", async () => {
     const wrong: string[] = [];
     const seen = { reminded: 0, closed: 0, handedBack: 0, open: 0 };
     let cases = 0;
@@ -340,11 +349,14 @@ describe("the silence timer", () => {
         const before = askedOf(world).length;
         await ask(world, world.head.sha);
         if (askedOf(world).length > before)
-          Object.assign(told, { asked: at, onlyMain: told.passed, words: false, news: at });
+          Object.assign(told, { asked: at, onlyMain: false, words: false, news: at });
       },
     };
     const silent: Step = { name: "nothing", happen: () => undefined };
-    for (const order of orders([...STEPS, asks], 4)) {
+    const all = [...STEPS, asks];
+    // A hand-back needs the ask before the pass, so orders of five that open that way reach it often.
+    const asked = [...orders(all, 3)].filter(({ length }) => length === 3);
+    for (const order of [...orders(all, 4), ...asked.map((order) => [STEPS[0]!, asks, ...order])]) {
       cases++;
       const { world, told } = start();
       told.news = told.failingSince = Date.parse(world.now) / 60_000;
@@ -410,7 +422,7 @@ describe("the silence timer", () => {
       }
     }
     expect(wrong.slice(0, 5), `${wrong.length} of ${cases}`).toEqual([]);
-    expect(cases).toBe(11 + 11 ** 2 + 11 ** 3 + 11 ** 4);
+    expect(cases).toBe(11 + 11 ** 2 + 11 ** 3 + 11 ** 4 + 11 ** 3);
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(50);
   }, 120_000);
 });

@@ -2,7 +2,7 @@ import { INTEGRATIONS_COMMAND } from "../../../src/core/integrations";
 import { WRITE_ANSWERED_LEAD } from "../../../src/core/orchestrator/deliveryWakes";
 import { browserShellMessages } from "../browserScript";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
-import { calledTool, providerMessages, sinceLastUser } from "../providerRequest";
+import { calledTool, providerMessages, providerToolCalls, sinceLastUser } from "../providerRequest";
 
 /**
  * A crewmate reads the captain's notes through an MCP server he added
@@ -19,6 +19,21 @@ export const MCP_NOTES_REASON = "Find the reminders you asked me to summarize.";
 export const MCP_NOTES_CHANGE_MARKER = "add my reminder through the Notes server";
 export const MCP_NOTES_REMINDER = "Return the library books by Friday";
 
+/**
+ * What a crewmate says once it has reported. On a loaded computer the report's
+ * command outlives the shell's wait, so the report lands between two turns, and
+ * the app takes the words that end the next one as the newer report. Those words
+ * therefore repeat what the server answered.
+ */
+function closing(tail: string): { text: string } {
+  const said = providerToolCalls(JSON.stringify({ messages: JSON.parse(tail) })).findLast(
+    (call) => call.name === "report",
+  )?.args.text;
+  return typeof said === "string" && said.startsWith(MCP_NOTES_REPORT_PREFIX)
+    ? { text: said }
+    : { text: "Waiting for the captain." };
+}
+
 export const mcpNotes: Scenario =
   () =>
   ({ body, isFirstmate, wantsStream }) => {
@@ -29,7 +44,7 @@ export const mcpNotes: Scenario =
     )
       return undefined;
     const current = sinceLastUser(body);
-    if (calledTool(current.tail, "report")) return { text: "Waiting for the captain." };
+    if (calledTool(current.tail, "report")) return closing(current.tail);
     if (
       current.user.includes(WRITE_ANSWERED_LEAD) ||
       current.user.startsWith("[fm-op] the captain's click on ask")
@@ -135,7 +150,7 @@ export const mcpNotesTwice: Scenario =
   ({ body, isFirstmate, wantsStream }) => {
     if (isFirstmate || !wantsStream || !body.includes(MCP_NOTES_TWICE_MARKER)) return undefined;
     const current = sinceLastUser(body);
-    if (calledTool(current.tail, "report")) return { text: "Waiting for the captain." };
+    if (calledTool(current.tail, "report")) return closing(current.tail);
     const addNote = (text: string): ScenarioAnswer => ({
       calls: [
         {
@@ -225,7 +240,7 @@ export function crewmateCallsInTurn({
     ({ body, isFirstmate, wantsStream }) => {
       if (isFirstmate || !wantsStream || !body.includes(marker)) return undefined;
       const current = sinceLastUser(body);
-      if (calledTool(current.tail, "report")) return { text: "Waiting for the captain." };
+      if (calledTool(current.tail, "report")) return closing(current.tail);
       if (current.user.includes(WRITE_ANSWERED_LEAD))
         return {
           calls: [{ name: "report", args: { text: `${MCP_NOTES_REPORT_PREFIX}${current.user}` } }],

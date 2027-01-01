@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "Si tu red de Tailscale pide que un administrador apruebe los dispositivos nuevos, aprueba allí esta computadora.",
+  "tailscaleCodeNotAway": "Un teléfono en otra red aún no puede llegar a esta computadora. Para permitirlo, ejecuta primero esto y luego crea un código nuevo:",
+  "tailscaleCodeNowhere": "Ningún teléfono puede llegar aún a esta computadora, porque no tiene una dirección en una red privada. Ejecuta primero esto y luego crea un código nuevo:",
+  "tailscaleCommandHelp": "Permite que un teléfono llegue a esta computadora desde cualquier lugar, por tu red de Tailscale.",
+  "tailscaleControls": "Ejecuta esto en esa computadora.",
+  "tailscaleGetApp": "En su lugar, instala la app de Tailscale en esta computadora e inicia sesión en ella:",
+  "tailscaleIsOff": "Tailscale integrado está desactivado en esta computadora.",
+  "tailscaleIsOn": "Esta computadora está en tu red de Tailscale como {name}.",
+  "tailscaleNoAccount": "Se necesita una cuenta gratuita de Tailscale.",
+  "tailscalePhoneNext": "En tu teléfono, activa Tailscale en Infinitary, o usa la app de Tailscale, con la misma cuenta. Para ver el código que escanea tu teléfono, ejecuta:",
+  "tailscaleSignInLeft": "Tailscale integrado está activado, pero esta computadora aún no ha iniciado sesión. Para terminar, ejecuta:",
+  "tailscaleSignInPage": "Para añadir esta computadora a tu red de Tailscale, abre esta página en cualquier dispositivo, o escanea su código, e inicia sesión:",
+  "tailscaleStillWaits": "Esta computadora aún no está en la red. Para continuar, vuelve a ejecutar esto.",
+  "tailscaleToTurnOn": "Para que un teléfono llegue a ella desde otra red, ejecuta:",
+  "tailscaleUsageHelp": "on añade esta computadora a tu red de Tailscale, para que un teléfono llegue a ella desde cualquier lugar. off la quita y status dice cómo está.",
+  "tailscaleWaits": "Esperando a que inicies sesión. Esto termina solo cuando esta computadora esté en la red."
+}

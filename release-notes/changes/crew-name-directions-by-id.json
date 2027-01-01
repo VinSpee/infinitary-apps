@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "crew-name-directions-by-id",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Your crew names a direction instead of quoting it",
+      "body": "When a card your first mate or a crewmate writes rests on one of your standing directions, it is now asked to name the direction by its id, which the app shows as a link, instead of copying its words onto the card. A card that asks you to confirm new wording for a direction still shows the old and the new words.",
+      "noPicture": "The change is in the words the crew writes on cards; the link itself looks as it did.",
+      "noDocsSite": "The Knowledge page already says a card names a direction by a link; this change is in how the crew words its cards.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

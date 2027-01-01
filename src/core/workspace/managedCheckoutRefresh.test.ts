@@ -1,4 +1,4 @@
-import { chmodSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
@@ -179,8 +179,88 @@ describe("refreshManagedCheckout", () => {
         cause: "dirty",
         branch: "main",
         remote: merged,
+        blocker: expect.any(String),
       });
       expect(await git(local, ["status", "--porcelain"])).toContain("draft.txt");
+    });
+
+    // #3276: a new edit must bring a new repair, so edits git status does not show name no blocker.
+    it("edits inside a repository of its own, with no blocker to compare", async () => {
+      const { workspace, local } = await behindOrigin();
+      await git(local, ["init", "vendored"]);
+      writeFileSync(join(local, "vendored", "draft.txt"), "the captain's draft\n");
+      const refusal = await workspace.refreshManagedCheckout(local);
+      expect(refusal).toMatchObject({ cause: "dirty" });
+      expect(refusal).not.toHaveProperty("blocker");
+    });
+
+    // #3276's review: "a git setting can turn the digest off", since status then prints a stash count too.
+    it("edits beside a stash that git status is set to count, with a blocker", async () => {
+      const { workspace, local } = await behindOrigin();
+      writeFileSync(join(local, "draft.txt"), "set aside\n");
+      await git(local, ["stash", "--include-untracked"]);
+      await git(local, ["config", "status.showStash", "true"]);
+      writeFileSync(join(local, "draft.txt"), "the captain's draft\n");
+      expect(await git(local, ["status", "--porcelain=v2"])).toContain("# stash 1");
+      expect(await workspace.refreshManagedCheckout(local)).toMatchObject({
+        cause: "dirty",
+        blocker: expect.any(String),
+      });
+    });
+
+    // #3276, "look again when the folder's branch or edits change": git status prints the same lines after each.
+    it.each([
+      {
+        change: "another hunk of a partly staged file is staged",
+        make: async (folder: string) => {
+          writeFileSync(join(folder, ".git", "hunk.txt"), "one\ntwo\n");
+          const id = await git(folder, ["hash-object", "-w", join(folder, ".git", "hunk.txt")]);
+          await git(folder, ["update-index", "--cacheinfo", `100644,${id},hours.txt`]);
+        },
+      },
+      {
+        change: "a file is rewritten at the same size with its write time put back",
+        make: async (folder: string) => {
+          const file = join(folder, "hours.txt");
+          const { atime, mtime } = statSync(file);
+          writeFileSync(file, "one\ntwo\nsix!!\n");
+          utimesSync(file, atime, mtime);
+        },
+      },
+      {
+        change: "the project's work goes into another branch at the same version",
+        make: async (_folder: string, workInto: (branch: string) => void) => workInto("staging"),
+      },
+    ])("names another blocker once $change", async ({ make }) => {
+      let branch = "main";
+      const workspace = new WorkspaceService(appPathsFor(scratchDir("infinitary-ws-blocker-")), {
+        workingBranch: () => branch,
+      });
+      const local = await workspace.ensureDefaultRepo();
+      await git(local, ["remote", "add", "origin", join(local, "nowhere.git")]);
+      await git(local, ["branch", "staging"]);
+      await git(local, ["switch", "-c", "spike"]);
+      const file = join(local, "hours.txt");
+      writeFileSync(file, "one\n");
+      await git(local, ["add", "hours.txt"]);
+      writeFileSync(file, "one\ntwo\nthree\n");
+      utimesSync(file, new Date(1_700_000_000_000), new Date(1_700_000_000_000));
+      const read = async () => {
+        const refusal = await workspace.refreshManagedCheckout(local);
+        if (refusal.refreshed) throw new Error("the folder was brought up to date");
+        return refusal.blocker;
+      };
+      const status = await git(local, ["status", "--porcelain"]);
+      const before = await read();
+      expect(before).toEqual(expect.any(String));
+      expect(await read()).toBe(before);
+      await make(local, (into) => {
+        branch = into;
+      });
+      expect(await git(local, ["status", "--porcelain"])).toBe(status);
+      const after = await read();
+      expect(after).toEqual(expect.any(String));
+      expect(after).not.toBe(before);
     });
 
     it("fast-forwards the working branch and does not treat a folder on it as another branch", async () => {
@@ -361,7 +441,13 @@ describe("refreshManagedCheckout", () => {
       writeFileSync(join(local, "draft.txt"), "the captain's draft\n");
       expect(await workspace.refreshAtStart(local)).toEqual({
         outcome: "refused",
-        refusal: { refreshed: false, cause: "dirty", branch: "main", remote: merged },
+        refusal: {
+          refreshed: false,
+          cause: "dirty",
+          branch: "main",
+          remote: merged,
+          blocker: expect.any(String),
+        },
       });
       expect(await git(local, ["rev-parse", "HEAD"])).toBe(before);
       rmSync(join(local, "draft.txt"));

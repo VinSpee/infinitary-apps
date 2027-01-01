@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { AddressSignIn, shellSignInTrust } from "@core/devices/addressSignIn";
 import { PhoneDoor } from "@core/devices/phoneDoor";
@@ -73,6 +73,34 @@ describe.runIf(SSH_SERVER_AVAILABLE)(
       expect(air.own.dispose).toHaveBeenCalledTimes(1);
       // The next ask goes straight to a link: the shell kept the yes.
       await expect(air.shell.joinAt(sshd.address)).resolves.toMatchObject({ asks: "join" });
+    });
+
+    it("names the kept first mate the account at the address works for, and no other", async () => {
+      stops.push(closeEach);
+      const pro = await otherMac();
+      const worker = join(scratchDir("infinitary-shell-worker-"), "data");
+      mkdirSync(join(worker, "work"), { recursive: true });
+      const works = (homeKey: string) =>
+        writeFileSync(join(worker, "work", "home.json"), JSON.stringify({ homeKey }));
+      const sshd = await server();
+      const signIn = new AddressSignIn({
+        ssh: sshd.ssh({ remote: { INFINITARY_USER_DATA_DIR: worker, HOME: worker } }),
+        trust: shellSignInTrust(join(scratchDir("infinitary-shell-sign-in-"), "sign-in"), () => {}),
+      });
+      const air = viewShell(undefined, undefined, { signIn: () => signIn });
+      await air.shell.start();
+      await expect(air.shell.join(await pro.link("mac"))).resolves.toEqual({ ok: true });
+      await air.until(() => air.shell.thisMac().role === "view");
+
+      works(pro.pairing.identity().pin);
+      const asked = await air.shell.joinAt(sshd.address);
+      if (!("asks" in asked) || asked.asks !== "confirm") throw new Error("No key line.");
+      await expect(air.shell.joinAt(sshd.address, { confirm: asked.line })).resolves.toEqual({
+        refused: "works-for",
+        worksFor: "MacBook Pro",
+      });
+      works("a-home-not-kept-here");
+      await expect(air.shell.joinAt(sshd.address)).resolves.toEqual({ refused: "works-for" });
     });
   },
 );

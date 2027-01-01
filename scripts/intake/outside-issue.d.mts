@@ -4,4 +4,5 @@ export type WorkLine = Omit<IssueLine, "number"> & { commit: string; committedAt
 export type Work = { lines: WorkLine[]; broken: boolean };
 export function readOutsideIssueLines(message: string | null | undefined): { lines: IssueLine[]; broken: number[] };
 export function isComplete(lines: readonly Pick<IssueLine, "part" | "of">[]): boolean;
+export function outsideMerges(options?: { cwd?: string; ref?: string }): Map<number, string>;
 export function outsideIssueWork(options?: { cwd?: string; ref?: string }): Map<number, Work>;

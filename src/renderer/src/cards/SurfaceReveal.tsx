@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { readingScrollTop } from "./cardKeys";
+import { bodyReadingTop } from "./bodyReadingTop";
 import { handleCardCursorKey } from "./cardVisual";
 import { messageDrawn, noteMessageDrawn } from "./drawnMessages";
 
@@ -118,11 +118,7 @@ function scrollBodyByKey(event: React.KeyboardEvent<HTMLDivElement>): void {
 export function scrollCardBody(entry: HTMLElement, key: string, shift = false): boolean {
   const body = entry.querySelector<HTMLElement>("[data-card-body]");
   if (!body) return false;
-  const top = readingScrollTop(key, shift, {
-    top: body.scrollTop,
-    height: body.clientHeight,
-    scrollHeight: body.scrollHeight,
-  });
+  const top = bodyReadingTop(body, key, shift);
   if (top === null) return false;
   body.scrollTo({ top });
   return true;

@@ -18,6 +18,10 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextInputSelection
 import androidx.compose.ui.text.TextRange
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneMessages
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.StandInComputer
@@ -112,6 +116,40 @@ class InterruptScreensTest : PhoneScreenFixture() {
         assertFalse("The shorter hint is whole", wordsCut(PhoneMessages.`shellPromptMessageShortest`()))
         picture("interrupt-small-phone")
     }
+
+    /** The window's insets as the system sends them while the software keyboard is up, which Robolectric never draws. */
+    private fun softwareKeyboard() {
+        val ime = WindowInsetsCompat.Type.ime()
+        val insets = WindowInsetsCompat.Builder().setVisible(ime, true).setInsets(ime, Insets.of(0, 0, 0, 900)).build()
+        compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets((compose as AndroidComposeTestRule<*, *>).activity.window.decorView, insets) }
+        compose.waitForIdle()
+    }
+
+    /**
+     * Beside a card's pager the box is small, and a finger meant for its words would press Interrupt, so it shows none
+     * there. Tapped, it takes the whole row, and Interrupt stands first of the buttons after the words.
+     */
+    private fun theSmallBoxLeavesInterruptOut(dark: Boolean, look: String) {
+        val computer = StandInComputer(CallScreensTest.OFFERS)
+        val session = inReach(computer, dark = dark, changes = listOf(PhoneContract.callsOffered))
+        computer.push("inf:event", mapOf("type" to "firstmate_state", "busy" to true))
+        computer.turn("offered" to true)
+        until { computer.answer(); session.firstmateTurn.value?.offered == true && showing("call-start") && showing("card-pager-pill") }
+        compose.waitForIdle()
+        picture("interrupt-small-box-$look")
+        assertFalse("The small box shows no Interrupt", showing("interrupt-first-mate"))
+
+        compose.onNodeWithTag("message-input").performClick()
+        softwareKeyboard()
+        until { !showing("card-pager-pill") && showing("interrupt-first-mate") && showing("hide-keyboard") }
+        val order = listOf("message-input", "interrupt-first-mate", "hide-keyboard", "call-start")
+        assertEquals("Interrupt is the first button after the words", order, order.sortedBy(::left))
+        picture("interrupt-open-box-$look")
+    }
+
+    @Test fun theSmallBoxShowsNoInterruptUntilItOpens() = theSmallBoxLeavesInterruptOut(dark = false, look = "light")
+
+    @Test fun theSmallBoxShowsNoInterruptUntilItOpensInDark() = theSmallBoxLeavesInterruptOut(dark = true, look = "dark")
 
     private fun quietLine(dark: Boolean, look: String) {
         val computer = working(dark)

@@ -206,8 +206,15 @@ test("a paired phone gets at most ten pictures a second, and a password field in
       const paste = { kind: "key", key: "v", code: "KeyV", keyCode: 86, modifiers: 4 } as const;
       await input({ ...paste, type: "down", command: "paste", clipboard: PASSWORD });
       await input({ ...paste, type: "up" });
-      await expect.poll(() => pictures(phone).length).toBeGreaterThan(before);
-      expect(pictures(phone).at(-1)?.field?.kind).toBe("password");
+      // A picture sent while the page was slow to answer says nothing of the field, so the first that does is read.
+      await expect
+        .poll(
+          () =>
+            pictures(phone)
+              .slice(before)
+              .find((frame) => frame.field !== undefined)?.field?.kind,
+        )
+        .toBe("password");
       const told = JSON.stringify([phone.lives, phone.pushes, other.lives, await detail()]);
       // Both folders are read for real: the task's own words are in each.
       for (const folder of [app.userDataDir, app.diagnosticsDir])

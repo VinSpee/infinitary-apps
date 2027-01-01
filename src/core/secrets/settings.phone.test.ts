@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CALENDAR, fixture, INPUT, TASK_TITLES, TOKEN } from "../../../tests/helpers/settingsHome";
 import { asAView } from "../askedFromAView";
 import { approvalCode, decisionMessage } from "./approvals";
+import { ProtectedSecrets } from "./protected";
 
 // Intent: INF-1109's approved scope, "device enrollment and the phone's approval
 // screen for remote decisions" (docs/secrets.md, "Remote decisions"), built by
@@ -296,6 +297,24 @@ describe("a phone's Secrets approvals", () => {
     expect(
       (await f.settings.view()).uses.find((one) => one.request === waiting.request)?.state,
     ).toBe("waiting");
+  });
+
+  // Intent: #2917 - a phone's list came late because every reading of it opened
+  // every kept secret, though they only tell a waiting use's names apart.
+  it("reads the kept secrets for a phone's list only while a use waits", async () => {
+    const f = fixture();
+    await f.settings.put(INPUT);
+    const metadata = vi.spyOn(ProtectedSecrets.prototype, "metadata");
+    try {
+      expect((await f.settings.approvals(PHONE)).waiting).toEqual([]);
+      expect(metadata).not.toHaveBeenCalled();
+      await f.request("phone-listed-read");
+      metadata.mockClear();
+      expect((await f.settings.approvals(PHONE)).waiting[0]?.secrets[0]?.label).toBe(INPUT.label);
+      expect(metadata).toHaveBeenCalled();
+    } finally {
+      metadata.mockRestore();
+    }
   });
 
   it("takes a phone's refusal without a key and withdraws the approval card", async () => {

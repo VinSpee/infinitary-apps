@@ -2,10 +2,11 @@
  * One version of an outside pull request as text for GitHub's review (docs/outside-intake.md,
  * "Reviewed on GitHub"): the whole diff against where it left main, each line numbered. It works on
  * git objects alone, as ../basics.ts does: a pull request's files are never checked out, imported or
- * run. What it cannot show whole as text it names in `blocked`, and no model then reads the change.
+ * run. What it cannot show whole as text of the change under review it names in `blocked`, and no model
+ * then reads that change. A related pull request's change is shown in part instead (`readBeside`).
  */
 
-import { Objects } from "../basics.ts";
+import { type Change, Objects } from "../basics.ts";
 
 /** The most one review's change may hold as text, about 115,000 tokens, so a reading never ends partway. */
 export const MOST_TEXT = 400_000;
@@ -30,11 +31,17 @@ export type ReadChange = {
   fresh: Lines | null;
   /** Its paths under `.github/`. */
   inGitHub: string[];
+  /** How many commits of main it lacks. */
+  behind: number;
   blocked: Blocked[];
 };
 
 const PICTURE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|icns|heic|svg|tiff?|mp4|mov|webm|pdf)$/i;
 const LICENSE = /(^|\/)(licen[sc]es?|notices?|copying|third[-_ ]?party[^/]*)([.-][^/]*)?$/i;
+/** Tests, pages, release notes and the word catalogs; any path not named here counts as code, a runbook or a prompt's own file included, and so does the one page whose sections go into the readers' prompts (../shadow/agent.mjs). */
+const NOT_CODE = /^(?!docs\/outside-intake\.md$)(tests|docs|release-notes|docs-site\/(words|reviews|fingerprints|src\/content\/i18n)|src\/shared\/i18n\/messages)\/|^(docs-site|primitives)\/.*\.md$|^(README[^/]*|CHANGELOG)\.md$|\.(test|spec)\.tsx?$|^android\/.*\/src\/(test|androidTest)\/|^ios\/.*Tests\//;
+/** Whether a path holds code or words a program runs or an agent reads, by `NOT_CODE`. */
+export const isCode = (path: string) => !NOT_CODE.test(path);
 const IN_GITHUB = /^\.github(\/|$)/i;
 /**
  * Characters that show as nothing, turn text around or break a line where git sees none, so a reader
@@ -87,6 +94,9 @@ export function numberedDiff(diff: string): { text: string; now: Range[]; was: R
   return { text: out.join("\n"), now, was };
 }
 
+/** The lines a change adds, from its text. */
+export const addedLines = (text: string) => text.split("\n").flatMap((line) => /^\+\d+\| (.*)$/.exec(line)?.[1] ?? []);
+
 /** Whether a line is inside the ranges `lines` holds for its file. */
 export const holds = (lines: Lines, file: string, line: number) =>
   Object.hasOwn(lines, file) && (lines[file] as readonly Range[]).some(([from, to]) => line >= from && line <= to);
@@ -112,6 +122,48 @@ async function changedSince(objects: Objects, previous: string, head: string, pa
   }
 }
 
+/** One changed file under its name and what became of it, its lines numbered, and the lines a finding may name there. */
+async function fileShown(objects: Objects, base: string, head: string, { path, status, mode }: Change): Promise<{ text: string; lines: Range[] }> {
+  const { text, now, was } = numberedDiff(await diffOf(objects, base, head, path, AROUND));
+  return { text: `${fileNamed({ path, status, mode })}\n${text}`, lines: status === "D" ? was : now };
+}
+const fileNamed = ({ path, status, mode }: Pick<Change, "path" | "status" | "mode">) =>
+  `File ${JSON.stringify(shown(path))}, ${{ A: "added", D: "deleted" }[status] ?? "changed"}${mode === "100755" ? ", executable" : ""}`;
+
+/** The bytes of each file before and after the change; undefined for a side too large to read. */
+async function sidesOf(objects: Objects, base: string, changed: readonly Change[]): Promise<(Buffer | undefined)[][]> {
+  const old = new Map((await objects.files(base, changed.map((file) => file.path))).map((file) => [file.path, file.oid]));
+  const oids = changed.map(({ path, oid, status }) => [...(status === "D" ? [] : [oid]), ...(old.has(path) ? [old.get(path) as string] : [])]);
+  await objects.fetch(oids.flat());
+  const bytes = await objects.blobs(oids.flat());
+  return oids.map((each) => each.map((oid) => bytes.get(oid)));
+}
+
+const isRegular = ({ mode, status }: Change) => status === "D" || mode.startsWith("100");
+
+/**
+ * Another version's change for a reader who weighs it beside the one they judge, up to about `most` characters:
+ * the files `first` names lead, and one that is not text is only named. Empty when it changes nothing.
+ */
+export async function readBeside(objects: Objects, { main, head, first, most }: { main: string; head: string; first: readonly string[]; most: number }): Promise<string> {
+  const base = (await objects.read("merge-base", main, head)).trim();
+  const changed = await objects.changes(base, head);
+  const leads = new Set(first);
+  const files = changed.toSorted((a, b) => Number(leads.has(b.path)) - Number(leads.has(a.path))).slice(0, MOST_FILES);
+  const readable = files.filter((file) => isRegular(file) && !PICTURE.test(file.path));
+  const sides = await sidesOf(objects, base, readable);
+  const asText = new Set(readable.filter((_, index) => sides[index]?.every((each) => each && isText(each))));
+  const parts: string[] = [];
+  let size = 0;
+  for (const file of files) {
+    if (size > most) break;
+    parts.push(asText.has(file) ? (await fileShown(objects, base, head, file)).text : `${fileNamed(file)}: not shown, since it is not text or is too large`);
+    size += (parts.at(-1) as string).length;
+  }
+  if (changed.length > files.length) parts.push(`(${changed.length - files.length} more files are left out)`);
+  return parts.join("\n\n");
+}
+
 /** Reads version `head` against `main`; `previous` is the version last read whole. */
 export async function readChange(objects: Objects, { main, head, previous = null }: { main: string; head: string; previous?: string | null }): Promise<ReadChange> {
   const base = (await objects.read("merge-base", main, head)).trim();
@@ -133,6 +185,7 @@ export async function readChange(objects: Objects, { main, head, previous = null
     lines: {},
     fresh: null,
     inGitHub: paths.filter((path) => IN_GITHUB.test(path)),
+    behind: Number(await objects.read("rev-list", "--count", `${base}..${main}`)),
     blocked,
   };
   if (files.length === 0) name("unreadable", "it changes nothing");
@@ -140,26 +193,22 @@ export async function readChange(objects: Objects, { main, head, previous = null
   const pictures = paths.filter((path) => PICTURE.test(path));
   if (pictures.length > 0) name("pictures", `it changes ${pictures.length} pictures or documents`);
   if (paths.some((path) => LICENSE.test(path))) name("licensing", "it changes a license or a notice");
-  if (changed.some(({ mode, status }) => status !== "D" && !mode.startsWith("100"))) name("unreadable", "it holds a link or a submodule");
+  if (!changed.every(isRegular)) name("unreadable", "it holds a link or a submodule");
   if (blocked.length > 0) return found;
 
-  const old = new Map((await objects.files(base, paths)).map((file) => [file.path, file.oid]));
-  const oids = changed.flatMap(({ path, oid, status }) => [...(status === "D" ? [] : [oid]), ...(old.has(path) ? [old.get(path) as string] : [])]);
-  await objects.fetch(oids);
-  const bytes = await objects.blobs(oids);
-  if (oids.some((oid) => !bytes.has(oid))) name("size", "a file is too large to read");
-  if ([...bytes.values()].some((each) => !isText(each))) name("unreadable", "a file is not text");
+  const sides = (await sidesOf(objects, base, changed)).flat();
+  if (sides.some((each) => !each)) name("size", "a file is too large to read");
+  if (sides.some((each) => each && !isText(each))) name("unreadable", "a file is not text");
   if (blocked.length > 0) return found;
 
   const lines: Record<string, readonly Range[]> = Object.create(null);
   const parts: string[] = [];
   let size = 0;
-  for (const { path, status, mode } of changed) {
-    const { text, now, was } = numberedDiff(await diffOf(objects, base, head, path, AROUND));
-    lines[path] = status === "D" ? was : now;
-    const what = { A: "added", D: "deleted" }[status] ?? "changed";
-    parts.push(`File ${JSON.stringify(shown(path))}, ${what}${mode === "100755" ? ", executable" : ""}\n${text}`);
-    size += (parts.at(-1) as string).length;
+  for (const file of changed) {
+    const { text, lines: named } = await fileShown(objects, base, head, file);
+    lines[file.path] = named;
+    parts.push(text);
+    size += text.length;
     if (size > MOST_TEXT) {
       name("size", `it holds more than ${MOST_TEXT.toLocaleString("en-US")} characters`);
       return found;

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "marked-off-key-test-on-a-slow-machine",
+      "reason": "Internal: the test of the journeys' key press keeps its button off in the cases that press at once, so it passes on a slow machine. Nothing a person sees in the app changes."
+    }
+  ]
+}

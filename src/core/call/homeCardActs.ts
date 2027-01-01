@@ -1,4 +1,5 @@
 import { emptyDraft } from "@shared/cardDrafts";
+import type { CardAnswer } from "@shared/cards";
 import { cardClickHolds } from "../orchestrator/automaticChoice";
 import type { CardDrafts } from "../orchestrator/cardDrafts";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
@@ -25,6 +26,13 @@ export function homeVoiceCardHost(input: {
   tasks: Pick<TaskService, "get">;
 }): VoiceCardHost {
   const { supervisor, drafts, tasks } = input;
+  // The voice presses the button as it stands, so the settings the card shows beside it go too.
+  const pressValue = (cardId: string, actionId: string, answers: readonly CardAnswer[]) => {
+    const picked = drafts.of(cardId).buildSettings;
+    const buildSettings = picked?.actionId === actionId ? picked.settings : undefined;
+    if (answers.length === 0 && !buildSettings) return null;
+    return { answers, ...(buildSettings ? { buildSettings } : {}) };
+  };
   return {
     card: (cardId) => supervisor.cards.shown(cardId),
     // An ended card's draft is the captain's alone (docs/card-authoring.md, "What you
@@ -39,7 +47,7 @@ export function homeVoiceCardHost(input: {
           cardId,
           actionId,
           "voice",
-          answers.length > 0 ? { answers } : null,
+          pressValue(cardId, actionId, answers),
           submission,
         );
         supervisor.cards.flushBroadcast();

@@ -139,6 +139,23 @@ describe("the watched bounds on the host's one clock", () => {
     expect(fake.aborts).toEqual([requestTimeoutErrorMessage(REQUEST_MS)]);
   });
 
+  // INF-7703: a cache warm has only an end, which lands while the model's own tool may still run.
+  it("keeps the per-inference clock stopped when a cache warm ends during a tool", async () => {
+    const { session, fake, ticks } = await watched();
+    void session.prompt("hello");
+    fake.emit({ type: "tool_start", taskId: "firstmate", callId: "c1", toolName: "tasks" });
+    fake.emit({
+      type: "tool_end",
+      taskId: "firstmate",
+      callId: "firstmate:warm:w1",
+      toolName: "cache_warm",
+      isError: false,
+      usage: { cacheRead: 150_000, output: 1, request: { kind: "warm" } },
+    });
+    ticks(10);
+    expect(fake.aborts).toEqual([]);
+  });
+
   it("holds a turn busy with tools to the whole-turn backstop", async () => {
     const { session, fake, ticks } = await watched();
     void session.prompt("hello");

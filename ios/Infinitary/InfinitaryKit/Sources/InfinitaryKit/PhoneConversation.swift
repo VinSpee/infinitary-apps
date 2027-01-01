@@ -61,8 +61,8 @@ public struct PhoneConversationRound: Decodable, Identifiable, Sendable, Equatab
     public internal(set) var takenBack: Bool
     /// The words of the message this one replaced, which the captain took back to send it.
     public let replaces: String?
-    /// The message's id and when the computer accepted it, from the last turn, which a take back names; nil on a round
-    /// the last turn does not hold, or from an older computer. A page names a message an interrupt set aside itself.
+    /// The message's id, which a take back and Try again name, and when the computer accepted it. A page names every
+    /// message's id, and an older computer's names few or none; the time comes from the last turn alone, nil elsewhere.
     public internal(set) var askId: String?
     public internal(set) var sentAt: Double?
     /// What the captain sent beside their words (`sent-pictures`, `sent-files`): the pictures, read one by one, and the

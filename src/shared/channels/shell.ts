@@ -134,6 +134,15 @@ export const shellChannels = {
     request: z.tuple([]),
     response: z.boolean(),
   },
+  // Restart from this copy, beside a first mate that runs from the work's kept
+  // copy (docs/run.md, "A first mate on the work's kept copy"): false where
+  // nothing offers it.
+  "inf:app:restart-here": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([]),
+    response: z.boolean(),
+  },
   // Stop, in Settings → General beside Infinitary started by a command
   // (docs/run.md, "Quit and Stop"): its first mate and crew stop cleanly
   // until the person starts Infinitary again; false where none runs beside.
@@ -349,6 +358,14 @@ export const shellChannels = {
     request: z.tuple([z.boolean()]),
     response: okSchema,
   },
+  // The person types in a terminal (docs/keyboard.md, "In a terminal"): its
+  // Control keys reach the shell instead of running a command, until they leave it.
+  "inf:keyboard:terminal": {
+    effect: "change",
+    surface: "host",
+    request: z.tuple([z.boolean()]),
+    response: okSchema,
+  },
   // The window's own buttons where the app draws them (design skill readme,
   // "Linux desktop conventions"): minimize, maximize or restore - one button
   // that toggles - and close. Answers the asking window's state after it.
@@ -425,6 +442,14 @@ export const shellChannels = {
     effect: "read",
     surface: "host",
     request: z.tuple([windowFenceSchema.shape.token]),
+    response: okSchema,
+  },
+  // The window sent what it still held as the app quits or shows another first mate
+  // (`inf:window:leaving`, src/main/leavingWindows.ts).
+  "inf:window:left": {
+    effect: "read",
+    surface: "host",
+    request: z.tuple([]),
     response: okSchema,
   },
   // The system's folder picker, opened at a starting folder when given:

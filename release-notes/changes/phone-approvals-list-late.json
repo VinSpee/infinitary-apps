@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "phone-approvals-list-late",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Your phone answers a secret's approval even when your computer is slow",
+      "body": "When a computer took long to send a phone what a use of a secret asks for, the card sent you to the computer to allow it, and the wait could start over again and again. The card now says the phone is still reading, Not now works at once, and the choices to allow open as soon as the request arrives. A read that fails is tried again by itself, and a computer that keeps many secrets answers much sooner.",
+      "noPicture": "The new line shows on a phone's card only until the computer's answer arrives; the card is the same as before from then on.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

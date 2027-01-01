@@ -382,6 +382,7 @@ describe("a root sign-in on a Linux computer", () => {
   it("stops where something already answers there with no link, so no second copy starts", async () => {
     for (const [none, refused] of [
       ["controls", "controls"],
+      ["works-for", "already-joined"],
       ["refused", "no-link"],
       ["unreadable", "no-link"],
     ] as const) {

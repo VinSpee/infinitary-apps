@@ -3,7 +3,11 @@ import type { CaptainAction } from "@shared/requiredActions";
 import { describe, expect, it } from "vitest";
 import { connectClient } from "../../../tests/helpers/connectionClient";
 import { home } from "../../../tests/helpers/connectionHome";
-import { REQUIRED_ACTION_TERMINAL, requiredActionCard } from "../orchestrator/requiredActionCard";
+import {
+  REQUIRED_ACTION_HERE,
+  REQUIRED_ACTION_TERMINAL,
+  requiredActionCard,
+} from "../orchestrator/requiredActionCard";
 import { CONTRACT_CHANGES, changesWithout } from "./contractChanges";
 
 // INF-15578's plan, part terminal-once: the home rewrites a push's terminal
@@ -72,8 +76,20 @@ describe("a terminal step pushed to windows that read it differently", () => {
     expect(inFrontRead).toEqual([card]);
     const withoutRun = card.actions.filter((action) => action.id !== REQUIRED_ACTION_TERMINAL);
     expect(withoutRun.length).toBe(card.actions.length - 1);
-    expect(elsewhereRead).toEqual([{ ...card, actions: withoutRun }]);
-    expect(beforeRead[0]?.actions).toEqual(withoutRun);
+    // Elsewhere, Run here takes its place as the usual choice; a window from before gets neither.
+    expect(elsewhereRead).toEqual([
+      {
+        ...card,
+        actions: withoutRun.map((action) =>
+          action.id === REQUIRED_ACTION_HERE
+            ? { ...action, variant: "primary", default: true }
+            : action,
+        ),
+      },
+    ]);
+    expect(beforeRead[0]?.actions).toEqual(
+      withoutRun.filter((action) => action.id !== REQUIRED_ACTION_HERE),
+    );
     expect(beforeRead[0]?.requiredActions?.[0]).toMatchObject({
       instructions: ["Press Run in Terminal and then Return.", COMMAND],
       completion: { kind: "manual", label: "I ran it myself" },

@@ -79,7 +79,7 @@ export type RecordedOverride = {
   head: string | null;
   /** The words were the captain's click on a merge (INF-1966): such an override never stands. */
   mergeClick: boolean;
-  /** The heard direction whose words it cites (INF-7021), as `d:<id>`; null when the captain's own words. */
+  /** The standing direction whose words it cites (INF-7021), as `d:<id>`; null when the captain's own words. */
   direction: string | null;
   /**
    * The override the task's record held when this one was written, which

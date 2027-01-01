@@ -37,6 +37,13 @@ struct PhoneSceneRoster {
                 }
             }
             retained.merge(live) { _, now in now }
+            // A cloud sandbox provider's group goes with its last crewmate, so a program between stages whose groups have
+            // all gone draws with the first mate, as the desktop's.
+            let crewed = Set(crew.map { grouped?.groups[$0.id] ?? PhoneSceneRoster.computerID($0) })
+            retained = retained.mapValues { at -> Set<String> in
+                let kept = at.filter { !$0.hasPrefix(PhoneCrewGroups.cloudPrefix) || crewed.contains($0) }
+                return kept.isEmpty ? [PhoneCrewGroups.home] : kept
+            }
             // A project group the plan does not have now (its project is the middle, or its crew finished) draws nothing,
             // as the desktop lists only the plan's groups: a program remembered there is not drawn in a group of its own,
             // and is kept in memory for when the group comes back, as the desktop keeps where it last drew.
@@ -177,10 +184,13 @@ struct PhoneSceneRoster {
         // The fixed stars, as the desktop's pinnedCrewOf reads them: the Tasks list's own Pinned rows, in its order.
         let pinnedOrder = Self.pinnedOrder(board)
         let held = Set(grouped.keys).union(retainedPrograms.values.flatMap { $0 })
-        // Grouped by project, as the desktop's: home, each project group in the board's order, then each away computer.
+        // As the desktop's: home, each project group in the board's order, each other computer, then each cloud sandbox
+        // provider in the order Settings lists them.
         let projectGroups = (plan?.plan.groups ?? []).map(\.id).filter { held.contains($0) }
-        let ids = ["home"] + projectGroups + held.filter { $0 != "home" && !projectGroups.contains($0) }.sorted()
-        let groupNames = Dictionary((plan?.plan.groups ?? []).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+        let providers = PhoneCrewGroups.providers.filter { held.contains($0.id) }
+        let placed = Set(["home"] + projectGroups + providers.map(\.id))
+        let ids = ["home"] + projectGroups + held.subtracting(placed).sorted() + providers.map(\.id)
+        let groupNames = Dictionary(((plan?.plan.groups ?? []) + providers).map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
         // Grouped by project, the first mate's ring holds crew from every computer, so it takes the name of the middle
         // project sitting there, or none, as the desktop's (the captain's answer on the review of INF-6955's build).
         let middle = plan?.plan.middle.flatMap { id in (grouped["home"] ?? []).contains { $0.projectId == id } ? id : nil }
@@ -233,13 +243,14 @@ struct PhoneSceneRoster {
         }
         return nil
     }
-    /// The group a crewmate sits in: its project's while grouped by project, else its computer's.
+    /// The group a crewmate sits in: its project's while grouped by project, else its computer's or cloud provider's.
     func groupID(_ task: PhoneTask) -> String { groups[task.id] ?? Self.computerID(task) }
-    /// The computer a crewmate runs on, whatever group it sits in.
+    /// The computer a crewmate runs on, or its cloud sandbox provider's group, whatever group it sits in.
     static func computerID(_ task: PhoneTask) -> String {
         if let id = task.executionDeviceId { return id }
         // An older home's named remote place is not this computer and its reach is unknown.
         if let place = task.place { return "legacy:" + (place.name ?? place.where) }
+        if let sandbox = task.sandbox, sandbox.name != nil { return PhoneCrewGroups.cloudPrefix + sandbox.provider }
         return "home"
     }
     /// The phone's orbits: the desktop's growing ring drawn at `ringScale`.
@@ -315,7 +326,7 @@ struct PhoneSceneRoster {
         return PhoneCrewWeb.blend((point, depth), toward: lit(at), k: orbit.web)
     }
     static func working(_ task: PhoneTask) -> Bool {
-        if let posture = task.workPosture { return posture.state == "active" }
+        if let posture = task.workPosture { return posture.state == "active" && !PhoneProjectFocus.waitsForTime(posture.state, posture.reason) }
         return task.activity == "running" || task.activity == "starting"
     }
     /// Its working is a background wait, as on the desktop (INF-676, INF-1777): the checks watch, or local work it left running.

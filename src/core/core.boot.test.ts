@@ -1,5 +1,15 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID, X509Certificate } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
 import { CONNECTION_PORT } from "@shared/connection";
@@ -35,7 +45,10 @@ import { WebSignIns } from "./browser/webSignIns";
 import { SYSTEM_DNS_SD } from "./devices/dnsSd";
 import { createKeyIdentity } from "./devices/identity";
 import { RemoteLoginRefusedError } from "./devices/remoteLogin";
+import { ArrivingHeldError } from "./homeMove/arrivingHeld";
 import { JOINING_FILE, JOINING_STEPS_FILE, JoinHeldError } from "./homeMove/joinHere";
+import { RecordLeftError } from "./homeMove/leaveRecord";
+import { RECORD_LEAVING } from "./homeMove/record";
 import { absentKeychain, type HostCapabilities, type HostTaskBrowser } from "./host";
 import { type Core, startCore } from "./index";
 import { KnowledgeService } from "./knowledge/knowledgeService";
@@ -207,7 +220,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
     const booted = await boot(false);
     const feed = await booted.dispatch("inf:feed:recent", []);
     expect(feed.map((line) => line.text)).toContain(LINE);
-    expect(feed.map((line) => line.text)).not.toContain(`First mate · note: ${LINE}`);
+    expect(feed.map((line) => line.text)).not.toContain(`First mate\u2003note: ${LINE}`);
     // No account, no custom provider in the app's own models.json - only
     // the seat can answer, and that closes the first-run gate.
     expect((await booted.dispatch("inf:app:first-run", [])).gateOpen).toBe(false);
@@ -734,7 +747,7 @@ describe("the dev-only local orchestrator (roadmap 1.7)", () => {
     expect(existsSync(join(userDataDir, "dev", "local-orchestrator", "models.json"))).toBe(true);
     const feedOn = await booted.dispatch("inf:feed:recent", []);
     expect(feedOn.map((line) => line.text)).toContain(LINE);
-    expect(feedOn.map((line) => line.text)).not.toContain(`First mate · note: ${LINE}`);
+    expect(feedOn.map((line) => line.text)).not.toContain(`First mate\u2003note: ${LINE}`);
     const off = await booted.dispatch("inf:settings:local-orchestrator:set", [
       { enabled: false, baseUrl: "http://127.0.0.1:9/v1/", model: "local-test" },
     ]);
@@ -968,8 +981,9 @@ describe("the knowledge browser's reads, gated at the protocol", () => {
 /**
  * Directions saved before Infinitary recorded where it heard the captain
  * (INF-6987's approved plan, piece P, and the captain's pick to confirm
- * them once on one card): the first start that finds them asks the first
- * mate once, through the real boot, and a later start does not ask again.
+ * them once on one card, which INF-23140 made the app's own): the first
+ * start that finds them asks once, none ticked, through the real boot, and a
+ * later start does not ask again.
  */
 describe("directions saved before heard marks", () => {
   let core: Core | undefined;
@@ -985,7 +999,7 @@ describe("directions saved before heard marks", () => {
     delete process.env.INFINITARY_QUOTA_FIXTURE_DIR;
   });
 
-  it("ask the first mate to confirm them at the first start, and not after a restart", async () => {
+  it("ask the captain to confirm them on the app's one card at the first start, and not after a restart", async () => {
     userDataDir = scratchDir("infinitary-core-heard-");
     quotaDir = quotaFixture("infinitary-core-heard-quota-");
     process.env.PI_OFFLINE = "1";
@@ -1001,46 +1015,40 @@ describe("directions saved before heard marks", () => {
     earlier.close();
     // The collection as a build before heard marks left it.
     const older = new Database(join(dir, "knowledge.db"));
-    older.exec(
-      "DROP TABLE direction_heard; DELETE FROM schema_migrations WHERE version IN (5, 7);",
-    );
+    older.exec(`DROP TABLE direction_heard; DROP TABLE direction_confirmed;
+      DROP TABLE direction_waiting; DROP TABLE direction_left;
+      DELETE FROM schema_migrations WHERE version IN (5, 7, 8);`);
     older.close();
     const asks = (booted: Core) =>
-      (
-        booted.services.recordDatabase
-          .prepare("SELECT id, payload FROM inbox ORDER BY id")
-          .all() as {
-          id: number;
-          payload: string;
-        }[]
-      )
-        .filter((row) => JSON.parse(row.payload).facts?.kind === "directions-to-confirm")
-        .map((row) => ({
-          id: row.id,
-          directions: JSON.parse(row.payload).facts.directions.sort(),
-        }));
+      booted.services.supervisor.cards
+        .snapshot()
+        .filter((card) => card.id.startsWith("app-direction"));
+    const yeses = (booted: Core) =>
+      booted.services.knowledge?.directions
+        .standing({ kind: "firstmate", origin: "agent", canCreate: false })
+        .filter((row) => row.confirmed)
+        .map((row) => row.id);
 
     const first = await startCore(fakeHost(userDataDir, true).host);
     core = first;
-    const asked = asks(first);
-    expect(asked).toEqual([{ id: expect.any(Number), directions: ["d:quiet", "d:squash"] }]);
-    await first.dispose();
-    // The captain ticked one on the confirm card; the other stays unmarked,
-    // and the next start still asks nothing.
-    const answered = new KnowledgeService({ dir, projects });
-    answered.directions.change({
-      op: "revise",
-      id: "d:squash",
-      expectedRevision: 1,
-      text: "Squash-merge every pull request.",
-      reason: "The captain ticked it.",
-      heard: { from: "card", card: "card-confirm-directions" },
+    const [asked, ...more] = asks(first);
+    expect(more).toEqual([]);
+    expect(asked?.body).toContain("Squash-merge every pull request.");
+    expect(asked?.body).toContain("Never post to the team channel.");
+    expect(asked?.body).not.toContain("checked");
+    expect(yeses(first)).toEqual([]);
+    const confirm = asked?.actions.find((action) => action.default);
+    if (!asked || !confirm) throw new Error("The upgrade raised no card to press.");
+    first.services.supervisor.cardActions.act(asked.id, confirm.id, "chrome", {
+      answers: [{ name: "directions", values: ["d:squash"], changed: true }],
     });
-    answered.close();
+    await expect.poll(() => yeses(first)).toEqual(["squash"]);
+    await first.dispose();
 
     const next = await startCore(fakeHost(userDataDir, true).host);
     core = next;
-    expect(asks(next)).toEqual(asked);
+    expect(asks(next)).toEqual([]);
+    expect(yeses(next)).toEqual(["squash"]);
   }, 60_000);
 });
 
@@ -1515,6 +1523,110 @@ describe("a join of the work beside the first mate held part way", () => {
     ).rejects.toBeInstanceOf(JoinHeldError);
     expect(existsSync(join(userData, "firstmate.db"))).toBe(false);
     expect(readFileSync(join(userData, JOINING_STEPS_FILE), "utf8")).toBe(steps);
+  });
+});
+
+// Outside issue #2774: the app opened on the computer a move goes to, while the move was placed or
+// taken back there, started a second first mate and stopped the work service that was undoing it.
+describe("a move placed or taken back on this computer", () => {
+  it.each([
+    [{ aside: true }, { doing: "placing" }],
+    [
+      {
+        aside: true,
+        starting: true,
+        undoing: true,
+        held: "/data/crewmates/t1/evidence/review.txt",
+      },
+      { doing: "undoing", held: "/data/crewmates/t1/evidence/review.txt" },
+    ],
+  ])("stops before the record opens or the work joins it, for %o", async (went, here) => {
+    const userData = scratchDir("fm-core-arriving-");
+    const move = join(userData, "work", "home-arriving", "7c0f4b52-3f0e-4e0f-9d53-1f8f5a4f2f10");
+    mkdirSync(move, { recursive: true, mode: 0o700 });
+    const mark = JSON.stringify({ homeNumber: null, clones: [], guarded: true, ...went });
+    writeFileSync(join(move, "arriving.json"), mark);
+    // The work service's own sign-ins, which a join would hand to this first mate.
+    const signIn = join(userData, "work", "forges", "gitlab.com", "sign-in.json");
+    mkdirSync(join(signIn, ".."), { recursive: true });
+    writeFileSync(signIn, "{}\n");
+
+    const refused = startCore(fakeHost(userData).host, {
+      joinWork: { version: "1.0.0", service: null, log: () => {} },
+    });
+    await expect(refused).rejects.toBeInstanceOf(ArrivingHeldError);
+    await expect(refused).rejects.toMatchObject({ here });
+    expect(existsSync(join(userData, "firstmate.db"))).toBe(false);
+    expect(existsSync(signIn)).toBe(true);
+    expect(existsSync(join(userData, JOINING_FILE))).toBe(false);
+    expect(readFileSync(join(move, "arriving.json"), "utf8")).toBe(mark);
+  });
+});
+
+// INF-24173, from outside issue 2774: a computer whose first mate moved away kept the old record,
+// and once it no longer followed the new home it opened that record as a first mate stuck mid-move.
+describe("a record a first mate that moved away left here", () => {
+  const MOVED = "7c0f4b52-3f0e-4e0f-9d53-1f8f5a4f2f10";
+  /** The files under a folder this process has open, as the system lists them. */
+  function openUnder(folder: string): string[] {
+    const root = `${realpathSync(folder)}/`;
+    const open =
+      process.platform === "linux"
+        ? readdirSync("/proc/self/fd").map((fd) => {
+            try {
+              return readlinkSync(`/proc/self/fd/${fd}`);
+            } catch {
+              return "";
+            }
+          })
+        : execFileSync("lsof", ["-nP", "-p", String(process.pid), "-Fn"], { encoding: "utf8" })
+            .split("\n")
+            .map((line) => line.slice(1));
+    return [
+      ...new Set(
+        open.filter((path) => path.startsWith(root)).map((path) => path.slice(root.length)),
+      ),
+    ].sort();
+  }
+
+  function leftRecord() {
+    const userData = scratchDir("fm-core-left-record-");
+    const db = openDatabase(userData);
+    db.close();
+    mkdirSync(join(userData, "home-moving"));
+    writeFileSync(join(userData, "home-moving", "pending.json"), "{}\n");
+    writeFileSync(join(userData, RECORD_LEAVING), JSON.stringify({ move: MOVED }));
+    return userData;
+  }
+
+  it("goes aside before a first mate starts here, which opens a record of its own", async () => {
+    const userData = leftRecord();
+    const core = await startCore(fakeHost(userData).host, { onHomeMoved: () => {} });
+    const aside = join(userData, "moved-away", MOVED);
+    expect(existsSync(join(aside, "firstmate.db"))).toBe(true);
+    expect(existsSync(join(aside, "home-moving", "pending.json"))).toBe(true);
+    expect(existsSync(join(userData, RECORD_LEAVING))).toBe(false);
+    // A collection is made and opened on first use, and stays open.
+    expect(core.services.knowledge?.availability()).toEqual({ state: "ready" });
+    await core.dispose();
+    expect(openUnder(userData)).toEqual(
+      expect.arrayContaining(["firstmate.db", "knowledge/knowledge.db"]),
+    );
+    // Windows refuses to set aside a file this program has open, so none of the record stays open.
+    core.closeRecord();
+    core.closeRecord();
+    expect(openUnder(userData)).toEqual([]);
+  });
+
+  it("starts no first mate over it while it cannot move, and names what is held", async () => {
+    const userData = leftRecord();
+    writeFileSync(join(userData, "moved-away"), "in the way");
+    const refused = startCore(fakeHost(userData).host, { onHomeMoved: () => {} });
+    await expect(refused).rejects.toBeInstanceOf(RecordLeftError);
+    await expect(refused).rejects.toMatchObject({
+      refusal: { message: expect.stringContaining(userData) },
+    });
+    expect(existsSync(join(userData, "home-moving", "pending.json"))).toBe(true);
   });
 });
 

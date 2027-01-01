@@ -11,6 +11,7 @@ import {
   customExactProfile,
   customNetworkLabel,
 } from "@shared/customApi";
+import { FACT_GAP } from "@shared/factGap";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShellStore } from "../app/store";
@@ -1074,9 +1075,9 @@ export function CustomApiForm({
                       {sendsAfter}
 
                       {approved("exception")
-                        ? ` · ${CUSTOM_EXCEPTION_WORDS.line}`
+                        ? `${FACT_GAP}${CUSTOM_EXCEPTION_WORDS.line}`
                         : network
-                          ? ` · ${customNetworkLabel(network, place?.who)}`
+                          ? `${FACT_GAP}${customNetworkLabel(network, place?.who)}`
                           : ""}
                     </>
                   ) : (

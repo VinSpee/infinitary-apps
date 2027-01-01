@@ -161,7 +161,7 @@ fun ActivityPane(session: PhoneSession, focus: ProjectFocus, frosted: Boolean, o
 private fun Fact(label: String, value: String) {
     val palette = LocalPalette.current
     Row {
-        Text(label.uppercase(), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.width(64.dp))
+        Text(label, style = PhoneFonts.caption, color = palette.muted, modifier = Modifier.width(64.dp))
         Spacer(Modifier.width(PhoneTheme.space3))
         Text(value, style = PhoneFonts.callout.ownDirectionFromLeading(), color = palette.secondary)
     }

@@ -247,6 +247,7 @@ export type OwnCore = {
   core: Core;
   dispatch: Mock<CoreDispatch>;
   dispose: Mock<() => Promise<void>>;
+  closeRecord: Mock<() => void>;
   attach: Mock<(_link: unknown) => Mock>;
   unreach: Mock;
   ssh: { start: Mock<() => Mock<() => Promise<void>>>; suspend: Mock; resume: Mock };
@@ -305,6 +306,7 @@ export function ownCore(): OwnCore {
     subscribe: () => () => {},
     dial: vi.fn(),
   };
+  const closeRecord = vi.fn();
   const core = {
     services: {
       preferences,
@@ -327,11 +329,13 @@ export function ownCore(): OwnCore {
     events: new CoreEventBus(),
     dispatch,
     dispose,
+    closeRecord,
   } as unknown as Core;
   return {
     core,
     dispatch,
     dispose,
+    closeRecord,
     attach,
     unreach,
     ssh,

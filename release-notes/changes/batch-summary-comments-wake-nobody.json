@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batch-summary-comments-wake-nobody",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Infinitary's own batch summary no longer counts as a new comment",
+      "body": "A batch too large for its pull request's description posts the remaining summaries in a comment. With the Pull request comments runbook on, crewmates were told of that comment as if someone had written to them. That comment no longer reaches them; what you and others write still does.",
+      "noPicture": "What changes is that a crewmate is no longer sent a notice; nothing on screen is drawn differently.",
+      "noDocsSite": "The docs site does not describe which pull request comments reach a crewmate.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

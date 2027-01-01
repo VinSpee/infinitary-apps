@@ -1,3 +1,4 @@
+import type { TimelineEntry } from "@shared/timeline";
 import { describe, expect, it } from "vitest";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import { diagnosticsLines } from "./diagnostics";
@@ -81,6 +82,33 @@ describe("the facts the home reads for a report", () => {
       task: { delivery: "queue-pr", care: "careful", ci: "red", checks: ["failure", "success"] },
     });
     expect(JSON.stringify(facts)).not.toContain("harbor-ledger");
+  });
+
+  // INF-25134: nothing typed or shown in a step's terminal reaches a feedback report.
+  it("carries a terminal step's entries by kind, never its command or what it wrote", () => {
+    const record = {
+      id: "task-2",
+      key: "INF-813",
+      kind: "captain",
+      status: "open",
+      createdAt: 0,
+      delivery: {
+        captainAction: { action: { terminal: { command: "harbor-command", on: ["this-mac"] } } },
+      },
+    } as unknown as TaskRecord;
+    const wrote = {
+      at: 60_000,
+      summary: "harbor-output",
+      quiet: false,
+      content: { kind: "card-message", words: "harbor-typed" },
+    } as unknown as TimelineEntry;
+    const facts = homeFeedbackHost({
+      ...deps(),
+      task: () => record,
+      timeline: () => [wrote],
+    }).diagnostics("INF-813");
+    expect(facts).toMatchObject({ task: { steps: [{ minute: 1, kind: "card-message" }] } });
+    expect(JSON.stringify(facts)).not.toContain("harbor-");
   });
 
   // The captain's choice on INF-7426's review: a report says how this computer's background first

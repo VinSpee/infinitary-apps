@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary nie udało się połączyć z serwerem pobierania. Sprawdź połączenie i spróbuj ponownie.",
   "updateDownloading": "Pobieranie wersji {version}",
   "updateDownloadingButton": "Pobieranie…",
+  "updateEndsTerminals": "Terminal kończy działanie, gdy jego komputer się aktualizuje lub uruchamia ponownie. Teraz otwarte: {names}.",
   "updateFromTerminal": "Ta instalacja aktualizuje się z terminala.",
   "updateInstallAsksPassword": "„Zainstaluj” poprosi o twoje hasło, a potem Infinitary uruchomi się ponownie.",
   "updateInstallReplaces": "„Zainstaluj” zastąpi tę kopię, a potem Infinitary uruchomi się ponownie.",

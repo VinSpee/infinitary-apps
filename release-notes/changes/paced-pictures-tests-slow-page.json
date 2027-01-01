@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "paced-pictures-tests-slow-page",
+      "reason": "Tests only: the check of a phone's paced pictures in Google Chrome has the page's own answer on its focused field before each picture, and the paired phone's journey reads the first picture that says where the focus is, so a computer too busy to answer in time fails neither; nothing in the app changes."
+    }
+  ]
+}

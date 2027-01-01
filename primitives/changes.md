@@ -48,6 +48,10 @@ A fact the task no longer names is kept, never erased, so the record accumulates
 The receipt closes it with the task's closed reason once the change is merged, discarded or closed, and the task's close reaches only the current change.
 Every change takes a merged receipt from its own merge on the record, never from the task's close.
 A merge that keeps the task open stays when the branch names its next pull request: the merged one keeps its handle and receipt as a change of its own, the own change follows the next one with every version the branch pushed, and leads the changes on its branch (INF-15132).
+A handle's number,
+name and link are one pull request's,
+written together,
+and a saved one whose number disagrees with its link is read by the link everywhere and saved so by the task's next write (outside request #3599).
 A batched change's merge is its batch's: the receipt names the change's own commit on the default branch where it could be read, and stays without one where it could not.
 A task's hard delete takes its change; a project removed keeps what its changes recorded.
 In this piece the record is still a projection: the delivery fields stay their writers' and readers' slot, and the change record keeps no second source (INF-1868 piece 5); dropping those fields waits for readers that read the change first.
@@ -102,6 +106,8 @@ A remote version the host has not seen pushed carries nothing until it is; a rev
 - [`../src/core/orchestrator/changePublication.test.ts`](../src/core/orchestrator/changePublication.test.ts) and [`../src/core/orchestrator/changePublication.stories.test.ts`](../src/core/orchestrator/changePublication.stories.test.ts): opening a change and the story at a version.
 - [`../src/core/orchestrator/changePublication.mergedStory.test.ts`](../src/core/orchestrator/changePublication.mergedStory.test.ts): the merge card of a story pull request merged outside the app, and its refusal where the story never reached the version that merged.
 - [`../src/core/orchestrator/changePublication.record.test.ts`](../src/core/orchestrator/changePublication.record.test.ts): the review record at the end of a published story, written only where the project's checks read it or a crewmate asked for it.
+- [`../src/core/orchestrator/changePublication.reviewed.test.ts`](../src/core/orchestrator/changePublication.reviewed.test.ts):
+  what a passed review and an approved prerequisite let a publication do as the change's version moves.
 - [`../src/core/orchestrator/mergeReviews.test.ts`](../src/core/orchestrator/mergeReviews.test.ts):
   a review of a pull request named by its number and the captain's click on it;
   [`mergeReviews.contributor.test.ts`](../src/core/orchestrator/mergeReviews.contributor.test.ts) holds a reviewed contributor's pull request,

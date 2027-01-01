@@ -57,7 +57,14 @@ const CARD: Card = {
   title: "Team hub reports 62% of its weekly allowance left", // i18n-exempt: test data
   meta: "crewmate",
   body: "<p>The reader read one weekly window, 62% left.</p>", // i18n-exempt: test data
-  actions: [{ id: "review", label: "Review the reader", default: true }], // i18n-exempt: test data
+  actions: [
+    {
+      id: "review",
+      label: "Review the reader", // i18n-exempt: test data
+      default: true,
+      effect: { kind: "open", target: "subscriptions" },
+    },
+  ],
   createdAt: 0,
 };
 

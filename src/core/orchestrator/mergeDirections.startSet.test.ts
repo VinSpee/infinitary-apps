@@ -1,17 +1,19 @@
 /**
  * INF-15301's approved plan, part start-merge-setting: while the merge
  * decision use is on, the first mate may set a task to merge by itself as it
- * starts when it cites a standing direction heard from the captain, with the
+ * starts when it cites a standing direction the captain confirmed, with the
  * item naming the task's kind. update_task and spawn_crewmate keep the
  * direction and item on the task's policy; a started task, or a direction the
  * captain was not heard for, is refused and nothing changes. Drives the first
  * mate's own tools over the real knowledge collection and task record.
  */
 import { expect, it, vi } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import { fakeClockEachTest, setup, tick, toolsOf } from "../../../tests/helpers/firstmateHarness";
 import type { KnowledgeService } from "../knowledge/knowledgeService";
 import { DecisionStore } from "../storage/decisionStore";
 import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
+import { startPlan } from "../tasks/planChain";
 import { seedTask } from "../tasks/seedTask";
 
 fakeClockEachTest();
@@ -34,22 +36,25 @@ async function harbor() {
   });
   const { repo } = await h.repos.setup({ kind: "init", name: "harbor" });
   const knowledge = h.knowledge as KnowledgeService;
-  const add = (id: string, text: string, heard: boolean) =>
-    knowledge.directions.change({
-      op: "add",
-      id,
-      scope: repo.id,
-      text,
-      reason: "The captain said so.",
-      ...(heard ? { heard: { from: "turn" as const } } : {}),
-    });
+  const add = (id: string, text: string, confirmed: boolean) =>
+    knowledge.directions.change(
+      {
+        op: "add",
+        id,
+        scope: repo.id,
+        text,
+        reason: "The captain said so.",
+        heard: { from: "turn" },
+      },
+      confirmed ? CONFIRMED : {},
+    );
   add("d-harbor-fixes", FIXES, true);
   add("d-harbor-guess", "In harbor, docs fixes merge on their own.", false);
   await h.agent.converse("Start the harbor fixes.");
   const tools = toolsOf(h.specs);
   const run = async (name: string, params: Record<string, unknown>) => {
     const tool = tools.get(name);
-    if (!tool) throw Error(`Missing tool ${name}`);
+    if (!tool) throw new Error(`Missing tool ${name}`);
     try {
       return (await tool.execute(name, params)).content[0]?.text ?? "";
     } catch (e) {
@@ -59,7 +64,7 @@ async function harbor() {
   return { h, repo: repo.id, run };
 }
 
-it("sets merging by itself on an unstarted task from a heard direction's item, and keeps both on its policy", async () => {
+it("sets merging by itself on an unstarted task from a confirmed direction's item, and keeps both on its policy", async () => {
   const { h, repo, run } = await harbor();
   seedTask(h.tasks, {
     id: "main-fix",
@@ -81,7 +86,7 @@ it("sets merging by itself on an unstarted task from a heard direction's item, a
   });
 });
 
-it("refuses a started task and a direction the captain was not heard for, changing nothing", async () => {
+it("refuses a started task and a direction the captain has not confirmed, changing nothing", async () => {
   const { h, repo, run } = await harbor();
   seedTask(h.tasks, { id: "split", title: "Split the harbor log", status: "idle", repoId: repo });
   seedTask(h.tasks, { id: "docs", title: "Fix the docs", status: "queued", repoId: repo });
@@ -94,7 +99,7 @@ it("refuses a started task and a direction the captain was not heard for, changi
   const docs = before("docs");
   expect(
     await run("update_task", { task: "docs", autonomy: "on", direction: "d:d-harbor-guess" }),
-  ).toContain("was not heard from the captain");
+  ).toContain("the captain has not confirmed its current words by a click");
   expect(before("docs")).toEqual(docs);
   const spawn = {
     title: "Fix the docs links",
@@ -103,8 +108,77 @@ it("refuses a started task and a direction the captain was not heard for, changi
     shape: { kind: "fix", autonomy_ask: true },
     direction: "d:d-harbor-guess",
   };
-  expect(await run("spawn_crewmate", spawn)).toContain("was not heard from the captain");
+  expect(await run("spawn_crewmate", spawn)).toContain(
+    "the captain has not confirmed its current words by a click",
+  );
   expect(h.tasks.list().map((t) => t.title)).not.toContain(spawn.title);
+});
+
+// INF-21588's approved plan, rule 3 of its settings menu: "none merges on its
+// own unless the press or a rule already in force said so", where Asks first
+// holds "Even where a rule of yours would let it merge".
+it("keeps a plan's build asking first where the approval's button said so, against the same heard direction that sets its neighbor", async () => {
+  const { h, repo, run } = await harbor();
+  const file = (id: string, merging: "asks" | undefined) => {
+    seedTask(h.tasks, {
+      id,
+      title: `Plan the ${id}`,
+      status: "completed",
+      repoId: repo,
+      shape: { kind: "plan", deliverable: "answer" },
+    });
+    h.tasks.delivery.declareRequiredActions(id, {
+      cardId: `card-${id}`,
+      offerId: `offer-${id}`,
+      actions: [],
+      chain: {
+        parts: [
+          {
+            id: "repair",
+            title: `Build the ${id}`,
+            goal: "Fix the failing check that holds the batch.",
+            kind: "implement",
+            needs: [],
+          },
+        ],
+        stepNeeds: {},
+      },
+    });
+    const started = startPlan(
+      {
+        tasks: h.tasks,
+        repos: h.repos,
+        computer: () => {
+          throw new Error("no computer was picked");
+        },
+        file: (filing) => h.supervisor.intake.plan(filing, undefined, true),
+      },
+      id,
+      { changes: [], answers: [], ...(merging ? { settings: { merging } } : {}) },
+    );
+    if ("refused" in started) throw new Error(started.refused);
+    const build = started.filed[0]?.task;
+    if (!build) throw new Error("the plan filed no build");
+    return build.id;
+  };
+  const cite = (task: string) =>
+    run("update_task", {
+      task,
+      autonomy: "on",
+      direction: "d:d-harbor-fixes",
+      direction_item: "1",
+    });
+  const merges = (id: string) => h.tasks.policiesOf(h.tasks.get(id))?.autonomy.value;
+
+  const usual = file("buoy lights", undefined);
+  expect(await cite(usual)).toContain("Merges on its own");
+  expect(merges(usual)).toBe(true);
+
+  const asks = file("tide tables", "asks");
+  expect(await cite(asks)).toContain(
+    "The captain set this plan's builds to ask before merging as they approved it",
+  );
+  expect(merges(asks)).toBe(false);
 });
 
 it("starts a crewmate merging by itself under the cited item, and tells it to ask first for that direction's exception", async () => {
@@ -135,7 +209,7 @@ it("starts a crewmate merging by itself under the cited item, and tells it to as
 // merging of its own started at once, so d:d-9yi5fx item 1 could no longer
 // set it and the repair asked before merging. The captain chose that the
 // spawn carry every citation itself, "so that we can save a wake and a turn".
-it("refuses a change spawned with its merging unset in a project that asks first while a heard direction is served, and starts the same call citing the direction for merging and care with no wake", async () => {
+it("refuses a change spawned with its merging unset in a project that asks first while a confirmed direction is served, and starts the same call citing the direction for merging and care with no wake", async () => {
   const { h, repo, run } = await harbor();
   // The project the held batch's repair ran in asks before merging.
   h.repos.configure(repo, { autonomy: false });

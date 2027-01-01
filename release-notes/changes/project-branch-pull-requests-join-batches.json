@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "project-branch-pull-requests-join-batches",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "Pull requests on your project's own branches join your batches",
+      "body": "In a GitHub project that merges in batches, a pull request you, a teammate or a bot opened from a branch of the project now goes into the next batch when you approve it on its merge card, as a pull request from outside already did. Its commits go in unchanged, so GitHub marks it merged with the batch. Your approval covers only the version the crew reviewed: a newer push needs a new review. This needs the project's rules to allow merge commits; anything else merges on its own as before.",
+      "noPicture": "The merge card looks the same as any batched change's; what changes is where the approved pull request goes.",
+      "docsSite": ["projects", "glossary"],
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

@@ -1,8 +1,9 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { RepoView } from "@shared/repos";
 import type { ProjectView } from "@shared/tasks";
 import type { KeyboardEvent } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button, Input } from "../design";
 import { useCutWords } from "../design/core/overflowTitle";
@@ -29,7 +30,7 @@ import {
 import { PROJECT_ROW_WORDS, projectRowWords } from "./projectsWords";
 import { runsOnWhere, useWorkComputers } from "./RunsOn";
 import { LABEL_GAP, SettingError } from "./settingRows";
-import type { SettingDraw } from "./settingSave";
+import { useListedProjects } from "./useListedProjects";
 import { useSettingSave } from "./useSettingSave";
 
 /**
@@ -121,19 +122,7 @@ const NOTHING_LISTED: ListedProjects = { repos: [], projects: [] };
 const LISTING = "listing";
 
 export function ProjectsTab() {
-  const projectsRead = useRef<ProjectView[]>([]);
-  // Arrivals open against both lists together. A repository-only result can
-  // open a provisional page whose key changes when its project arrives.
-  const readListed = async (): Promise<ListedProjects> => {
-    const [repos, projects] = await Promise.all([
-      window.infinitary.repos.list(),
-      window.infinitary.projects.list().catch(() => projectsRead.current),
-    ]);
-    projectsRead.current = projects;
-    return { repos, projects };
-  };
-  const listing = useSettingSave(readListed);
-  const { refresh } = listing;
+  const { listing, read: readListed, press } = useListedProjects();
   // The projects the repositories belong to (INF-4220), so a project of several is one line.
   const { repos, projects } = listing.value ?? NOTHING_LISTED;
   const [page, setPage] = useState<OpenPage | null>(null);
@@ -153,36 +142,6 @@ export function ProjectsTab() {
   const folder = useProjectsFolder();
   const folderPath = folder.value?.path ?? null;
 
-  useEffect(() => {
-    void refresh();
-    return window.infinitary.events.on((event) => {
-      if (
-        event.type === "repo_setup" ||
-        event.type === "repo_unregistered" ||
-        event.type === "repo_configured" ||
-        event.type === "repo_runs_on" ||
-        event.type === "repo_batch"
-      )
-        void refresh();
-    });
-  }, [refresh]);
-
-  /** Without a `draw` the press waits, marked, until the lists as it left them are in. */
-  const press = (
-    write: () => Promise<unknown>,
-    draw: SettingDraw<ListedProjects> | undefined,
-    at: string,
-  ): Promise<boolean> =>
-    draw
-      ? listing.send(write, draw, at)
-      : listing.save(
-          async () => {
-            await write();
-            return readListed();
-          },
-          undefined,
-          at,
-        );
   const words: PressWords = {
     error: (id, key) => listing.errors?.[pressPlace(id, key)],
     working: (id, key) => listing.working?.includes(pressPlace(id, key)) ?? false,
@@ -202,14 +161,14 @@ export function ProjectsTab() {
     return read.listed;
   };
 
-  const open = (next: OpenPage | null, heldBatch: string | null = null) => {
+  const open = useCallback((next: OpenPage | null, heldBatch: string | null = null) => {
     focusHold.current = heldBatch;
     focusWhole.current = false;
     setPage(next);
     setOnWhole(false);
     setAdding(false);
     setNotice(null);
-  };
+  }, []);
 
   // A project or repository just added. Its project is read first, so the
   // page it opens is its project's. Added from Add project, the new
@@ -240,7 +199,7 @@ export function ProjectsTab() {
     });
   };
 
-  const entries = projectEntries(repos, projects);
+  const entries = useMemo(() => projectEntries(repos, projects), [repos, projects]);
   const shown = page ? pageEntry(entries, page) : null;
   // A project a card or a panel named (`settingsItem`): its page opens, by
   // the project's id or key or a repository's id, once the list is read.
@@ -266,7 +225,7 @@ export function ProjectsTab() {
       setOnWhole(true);
       focusWhole.current = true;
     }
-  });
+  }, [arrival, repos, projects, entries, open]);
   // A held-batch or Whole project arrival takes precedence over the page's default Back target.
   // A render of the same page must not move focus after that handoff.
   useEffect(() => {
@@ -421,10 +380,8 @@ export function ProjectsTab() {
     <div>
       <div
         style={{
-          fontSize: "var(--text-xs)",
+          fontSize: "var(--text-sm)",
           fontWeight: 500,
-          letterSpacing: "var(--tracking-label)",
-          textTransform: "uppercase",
           color: "var(--fg-3)",
           marginBottom: LABEL_GAP,
           display: "flex",
@@ -542,7 +499,6 @@ function ProjectLine({
       <span style={{ display: "flex", alignItems: "baseline", gap: 12, minWidth: 0 }}>
         <span
           style={{
-            fontFamily: several ? undefined : "var(--font-mono)",
             fontSize: "var(--text-sm)",
             color: "var(--fg-1)",
             whiteSpace: "nowrap",
@@ -554,28 +510,30 @@ function ProjectLine({
           <span
             data-project-words
             style={{
-              fontFamily: "var(--font-mono)",
-              fontSize: "var(--text-xs)",
+              fontFamily: "var(--font-ui)",
+              fontSize: "var(--text-sm)",
               color: "var(--fg-3)",
               whiteSpace: "nowrap",
             }}
           >
-            {entry.project.key} · {m.settingsProjectsRepositoryCount({ count: entry.repos.length })}
+            <span className="inf-mono">{entry.project.key}</span>
+            {FACT_GAP}
+            {m.settingsProjectsRepositoryCount({ count: entry.repos.length })}
           </span>
         ) : (
           words.length > 0 && (
             <span
               data-project-words
               style={{
-                fontFamily: "var(--font-mono)",
-                fontSize: "var(--text-xs)",
+                fontFamily: "var(--font-ui)",
+                fontSize: "var(--text-sm)",
                 color: "var(--fg-3)",
                 whiteSpace: "nowrap",
               }}
             >
               {words.map((word, index) => (
                 <span key={word}>
-                  {index > 0 && " · "}
+                  {index > 0 && FACT_GAP}
                   <span data-project-word>{word}</span>
                 </span>
               ))}

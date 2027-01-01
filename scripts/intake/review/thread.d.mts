@@ -10,6 +10,8 @@ export type PullReview = Said & { submitted_at?: string | null; state?: string }
 export type InlineComment = Said & { created_at: string; updated_at?: string; path?: string; line?: number | null };
 export type Request = { id: string; by: "crew" | "github"; at: number; url?: string; text: string; stood: boolean };
 export type Words = { id: number; where: "comment" | "review" | "inline"; at: number; text: string; path: string | null; line: number | null };
+/** What the project said on a pull request, without its hidden lines. */
+export type Reply = { id: number; by: "crew" | "github" | "maintainer"; at: number; text: string };
 export type Thread = {
   author: string;
   open: Request[];
@@ -19,6 +21,7 @@ export type Thread = {
   lastRead: string | null;
   words: Words[];
   before: Words[];
+  replies: Reply[];
   others: { id: number; where: string; login: string; at: number }[];
 };
 export type ReviewMark = { sha: string; kind: "request" | "answer" | "pass" | "accept"; asks: number; settled: string[]; stands: string[] };

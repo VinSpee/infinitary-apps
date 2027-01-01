@@ -49,7 +49,7 @@ function namesOf(useOn: readonly string[], projects: readonly UseOnProject[]): s
 }
 
 const TAG: React.CSSProperties = {
-  fontFamily: "var(--font-mono)",
+  fontFamily: "var(--font-ui)",
   fontSize: 11,
   color: "var(--fg-3)",
   border: "1px solid var(--line-1)",

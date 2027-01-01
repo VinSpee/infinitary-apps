@@ -6,6 +6,7 @@ import { LOAD_ORDER, type LoadEndedRun, type LoadSnapshot } from "@shared/load";
 import {
   RESOURCE_MAX_AGE_MS,
   RESOURCE_READ_TIMEOUT_MS,
+  RESOURCE_REFRESH_MS,
   type ResourceObservation,
 } from "@shared/resources";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -756,6 +757,24 @@ describe("a computer's line ranked by the home's priorities", () => {
 // waits for its answer, and while any line holds ended runs the home has not
 // kept, and lets them stop once none holds.
 describe("whether a line still needs the feed's rounds", () => {
+  // The captain's words on the build menu's waits: "make sure it's performant".
+  it("asks a line for a shown plan only when no round read it just now", async () => {
+    const f = fixture();
+    const askNow = async () => {
+      f.reader.askNow("mini");
+      await new Promise((resolve) => setImmediate(resolve));
+      return f.ask.mock.calls.length;
+    };
+    expect(await askNow()).toBe(1);
+    f.age(RESOURCE_REFRESH_MS - 1);
+    expect(await askNow()).toBe(1);
+    f.age(RESOURCE_REFRESH_MS);
+    expect(await askNow()).toBe(2);
+    // A computer back in reach has no current reading, however new its last one is.
+    f.contact("in-reach");
+    expect(await askNow()).toBe(3);
+  });
+
   it("asks while its line lists a run or a move's order waits, and not once both end", async () => {
     const f = fixture();
     expect(f.reader.keepsAsking()).toBe(false);

@@ -52,6 +52,8 @@ const SLOTS: readonly CustodySlot[] = [
   "root",
   "authority-head",
   "task-uses-head",
+  "project-uses-head",
+  "standby-locks-head",
   "post-quantum",
   "forge-sign-ins",
 ];
@@ -187,7 +189,7 @@ export function clearPhoneKeys(input: {
 /**
  * This copy's own command, where Settings' link leads: inside the packaged
  * app, or the source's resources in a run from source, as the first mate
- * names it (`axiBinDir`, `src/core/services.ts`).
+ * names it (`axiBinDir`, `src/core/homeCrewReach.ts`).
  */
 export function ownCommand(app: {
   packaged: boolean;

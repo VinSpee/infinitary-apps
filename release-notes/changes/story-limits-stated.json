@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "story-limits-stated",
+      "reason": "Crewmate instructions only: the words for ending a change now state limits the app already held, so a crewmate's first try fits; nothing a person sees or does changes."
+    }
+  ]
+}

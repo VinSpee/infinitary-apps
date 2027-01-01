@@ -7,6 +7,7 @@ import { KnowledgeService } from "../../src/core/knowledge/knowledgeService";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { openDatabase } from "../../src/core/storage/db";
 import * as panelWords from "../../src/panels/knowledge/messages.generated";
+import { CONFIRMED } from "../helpers/confirmedDirections";
 import { scratchDir } from "../helpers/scratchDirs";
 import { waitForFirstmateIdle } from "./crew";
 import {
@@ -93,13 +94,16 @@ test("directions stay distinct from personal facts in the browser and in Firstma
       });
     }
     // The direction inspected below is the newest instruction on the first page.
-    knowledge.directions.change({
-      op: "revise",
-      id: `d:${DIRECTION.id}`,
-      expectedRevision: 1,
-      text: DIRECTION.text,
-      reason: DIRECTION.evidence,
-    });
+    knowledge.directions.change(
+      {
+        op: "revise",
+        id: `d:${DIRECTION.id}`,
+        expectedRevision: 1,
+        text: DIRECTION.text,
+        reason: DIRECTION.evidence,
+      },
+      CONFIRMED,
+    );
     const concept = await knowledge.record(actor, {
       action: "publish",
       requestId: "walks-concept",
@@ -153,8 +157,14 @@ test("directions stay distinct from personal facts in the browser and in Firstma
       await pressKey(row(app.page, DIRECTION.id), "Enter");
       await expect.poll(() => focusInBrowser(app.page)).toBe("section:overview");
       await expect(inspector(app.page)).toContainText(DIRECTION.text);
-      // INF-6987's approved plan, piece P: the inspector says of each revision
-      // whether the captain's own words for it were heard, and where.
+      // The approved plan for confirming directions by a click: the inspector
+      // says of each revision whether the captain confirmed it, and where
+      // their words for it came from (INF-6987's approved plan, piece P).
+      const confirmed = (revision: string) =>
+        inspector(app.page).locator(`${revision} [data-knowledge-direction-confirmed]`);
+      await expect(confirmed("[data-knowledge-section-body]")).toHaveText(
+        panelWords.knowledgePanelConfirmedCard({ title: CONFIRMED.confirm?.title ?? "" }),
+      );
       const heard = (revision: string) =>
         inspector(app.page).locator(`${revision} [data-knowledge-direction-heard]`);
       await expect(heard("[data-knowledge-section-body]")).toHaveText(
@@ -183,6 +193,12 @@ test("directions stay distinct from personal facts in the browser and in Firstma
       );
       await expect(heard('[data-knowledge-direction-revision="2"]')).toHaveText(
         panelWords.knowledgePanelNotHeard(),
+      );
+      await expect(confirmed('[data-knowledge-direction-revision="1"]')).toHaveText(
+        panelWords.knowledgePanelNotConfirmed(),
+      );
+      await expect(confirmed('[data-knowledge-direction-revision="2"]')).toHaveText(
+        panelWords.knowledgePanelConfirmedCard({ title: CONFIRMED.confirm?.title ?? "" }),
       );
       await app.page.keyboard.press("Escape");
       await app.page.keyboard.press("Escape");
@@ -290,7 +306,7 @@ test("a direction the captain chose on a crewmate's card is saved without him ty
     await expect.poll(() => seen.results.length, { timeout: 45_000 }).toBeGreaterThan(0);
     await waitForFirstmateIdle(app.page);
     // One Activity line, the trail every catalog change writes.
-    const kept = ACTIONS.direction.done({ op: "add", text: RELAYED_DIRECTION, heard: false });
+    const kept = ACTIONS.direction.done({ op: "add", text: RELAYED_DIRECTION });
     expect(
       (await app.page.evaluate(() => window.infinitary.feed.recent())).filter((line) =>
         line.text.endsWith(kept),

@@ -40,6 +40,8 @@ export type Saved = {
   pushes?: { head_sha: string; created_at: string }[];
   /** How many items each saved page holds, by file name; a saved permission counts 1. */
   pages?: Record<string, number>;
+  /** When the oldest saved page of open items was saved, in milliseconds; Infinity while none is. */
+  openReadAt?: number;
   /** GitHub's newest hand-off: its run, its artifact and the artifact's index; null where it holds none. */
   handoff?: { run?: number | null; artifact?: number | null; index?: HandoffIndexItem[] | null; lab?: LabNow | null };
   /** The recheck's newest index of whose turn each item is, the same way. */
@@ -66,6 +68,8 @@ export type OwedItems = {
   rested: number[];
   /** The listed items with no crew reply. */
   fresh: number[];
+  /** A local round's alone: the issues nobody answered that GitHub's side has had for too long. */
+  overdue: number[];
   acts: Record<number, string | null>;
   /** Since when each open item has been owed an answer. */
   owedSince: Record<number, string>;
@@ -73,8 +77,9 @@ export type OwedItems = {
   timedOut: number[];
 };
 export function loginsToRead(saved: Saved): string[];
-export function owedItems(input: Omit<Saved, "turns"> & { turns?: TurnIndex | null; since?: string | null; inFlight?: (number | Hold)[]; quiet?: number[]; local?: LocalSide | null; batchSize?: number }): OwedItems;
-export function quietItems(input: Pick<Saved, "open" | "pulls"> & { quiet?: Quiet[]; news?: { number: number; at: string }[] }): (Quiet & { head: string })[];
+export function owedItems(input: Omit<Saved, "turns"> & { turns?: TurnIndex | null; since?: string | null; inFlight?: (number | Hold)[]; quiet?: number[]; unreplied?: number[]; local?: LocalSide | null; batchSize?: number }): OwedItems;
+/** `head` is there for an open pull request alone, whose conflicts with `main` bring it back. */
+export function quietItems(input: Pick<Saved, "open" | "pulls"> & { closed?: SavedItem[]; turns?: TurnIndex | null; quiet?: Quiet[]; news?: { number: number; at: string }[] }): (Quiet & { head?: string })[];
 export function movedByMain(items: { number: number; head: string; since: number }[], cwd: string): Promise<{ moved: Set<number>; untold: Set<number> }>;
 export function reviewsOwed(items: Pick<Quiet, "number" | "review">[], reviews: Reviews, when: { now: number; firstToday: boolean }): number[];
 export function splitDigests<T extends Pick<OwedItems, "batches" | "acts">>(
@@ -83,6 +88,7 @@ export function splitDigests<T extends Pick<OwedItems, "batches" | "acts">>(
   batchSize?: number,
 ): T & { digests: { run: number; artifact: number; file: string; items: number[] }[] };
 export function labNews(index: HandoffIndexItem[] | null | undefined): IssueNews[];
+export function overdueLines(overdue: number[]): string[];
 export function labLines(lab: LabNow | null | undefined, when: { now: number; firstToday: boolean }): string[];
 export function botCommentsToRead(saved: Saved): number[];
 /** Each item and comment with what its Discord mark makes of it, from the words `bodyOf` gives. */

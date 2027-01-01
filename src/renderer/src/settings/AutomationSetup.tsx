@@ -10,6 +10,7 @@ import {
   automationZoneOf,
   automationZoneWords,
 } from "@shared/automationWords";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { ProjectView } from "@shared/tasks";
 import type React from "react";
@@ -285,7 +286,7 @@ export function AutomationSetup({
               : m.settingsAutomationPreviewNext({
                   dates: shownDates
                     .map((at) => automationDateWords(at, automationZoneOf(spec)))
-                    .join(" · "),
+                    .join(FACT_GAP),
                 });
   // A clock rule's cost sits under its next runs; a watch's is its caption.
   const cost =

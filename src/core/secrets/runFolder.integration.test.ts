@@ -91,6 +91,7 @@ function secretsOf(userData: string) {
       custody: disposableCustody(),
       authentication: { available: async () => true, confirm: async () => true },
     },
+    appDownload: "",
     userData,
     worktreesDir: join(userData, "worktrees"),
     beforeUse: async () => {},

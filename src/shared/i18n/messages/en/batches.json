@@ -16,8 +16,8 @@
   "batchesPanelBatchName": "Batch #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Batch #{number} · {count} change",
-    "other": "Batch #{number} · {count} changes"
+    "one": "Batch #{number}\u2003{count} change",
+    "other": "Batch #{number}\u2003{count} changes"
   },
   "batchesPanelChangeClashesKey": "Clashes with {key}",
   "batchesPanelChangeClashesTrial": "Clashes on #{number}’s early run",
@@ -59,7 +59,7 @@
   "batchesPanelCountQueued": "{count} waiting in its CI's queue",
   "batchesPanelCountQueuedFor": "waiting in its CI's queue for {duration}",
   "batchesPanelEmpty": "No batches in this project",
-  "batchesPanelEndedTook": "{time} · took {took}",
+  "batchesPanelEndedTook": "{time}\u2003took {took}",
   "batchesPanelFix": "fix {keys}",
   "batchesPanelFixRunFailed": "checks with fix {key} failed before its approval",
   "batchesPanelFixRunPassed": "checks with fix {key} passed before its approval",
@@ -67,6 +67,7 @@
   "batchesPanelHeld": "held {duration}",
   "batchesPanelHoldChecks": "Held since {time}: checks failed",
   "batchesPanelHoldMergeWay": "Held since {time}: your project's merge settings refuse this way to merge",
+  "batchesPanelHoldMergedUnknown": "Held since {time}: it merged where your project lives, at a version Infinitary does not know",
   "batchesPanelHoldRefused": "Held since {time}: the merge was refused ({detail})",
   "batchesPanelHoldRules": "Held since {time}: your project's branch rules refuse the merge",
   "batchesPanelHoldUnconfirmed": "Held since {time}: the merge was not confirmed where your project lives, and the pull request is still open",
@@ -103,8 +104,8 @@
   "batchesPanelNewBatch": "New batch",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "New batch · {count} change",
-    "other": "New batch · {count} changes"
+    "one": "New batch\u2003{count} change",
+    "other": "New batch\u2003{count} changes"
   },
   "batchesPanelNext": "next {time}",
   "batchesPanelNextAfter": "after {key}",
@@ -251,7 +252,7 @@
     "one": "{count} waiting",
     "other": "{count} waiting"
   },
-  "batchesPanelWaitingHeading": "waiting",
+  "batchesPanelWaitingHeading": "Waiting",
   "batchesPanelWaitsForWords": "waits for {key} {duration}",
   "batchesPanelWhoApprove": "{key} made a fix. Approve it to merge this batch.",
   "batchesPanelWhoCard": "{key} needs your answer to go on.",
@@ -260,6 +261,7 @@
   "batchesPanelWhoFixRunning": "The checks are running again with {key}’s fix.",
   "batchesPanelWhoFixRunningFailed": "The checks are running again with {key}’s fix, and some already failed.",
   "batchesPanelWhoFixing": "{key} made a fix. It joins this batch and the checks run again.",
+  "batchesPanelWhoMergedUnknown": "Infinitary cannot tell which changes went in. Try again puts them back in line for a new pull request, without any already merged.",
   "batchesPanelWhoNoWay": "Your project's merge settings refuse this way to merge.",
   "batchesPanelWhoNone": "No one is fixing this batch. Your first mate was told when it held.",
   "batchesPanelWhoOwn": "{key} is fixing its own change. Nothing is needed from you.",

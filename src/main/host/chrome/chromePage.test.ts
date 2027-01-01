@@ -1,5 +1,6 @@
 import type { HostPageEvents } from "@core/host";
 import { describe, expect, it } from "vitest";
+import { AskGrants } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
 import { type ChromePage, type ChromePageInput, driveChromePage } from "./chromePage";
 
@@ -56,6 +57,7 @@ async function chromeWithPage(
     events,
     open: { allow: () => true, onRefused: () => undefined },
     viewport: { width: 1280, height: 800 },
+    grants: new AskGrants(),
     pictureFromStream: false,
     claims: () => false,
     showWindow: async () => undefined,
@@ -122,6 +124,7 @@ async function waitingOn(requests: { url: string; type: string }[]) {
     events: new Proxy({}, { get: () => () => undefined }) as unknown as HostPageEvents,
     open: { allow: () => true, onRefused: (refusal: unknown) => refused.push(refusal) },
     viewport: { width: 1280, height: 800 },
+    grants: new AskGrants(),
     pictureFromStream: false,
     claims: () => false,
     showWindow: async () => undefined,

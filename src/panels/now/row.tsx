@@ -1,5 +1,6 @@
 import type { PanelFoundTask, PanelTaskRow } from "@infinitary/contracts";
 import {
+  FACT_GAP,
   PanelExpandChevron,
   PinGlyph,
   pinActionLabel,
@@ -59,6 +60,7 @@ export const Row = memo(function Row({
   startLabel,
   startReason = null,
   startBusy = false,
+  refusal,
   onStart,
   onFocusStart,
   onPin,
@@ -94,6 +96,8 @@ export const Row = memo(function Row({
   startReason?: string | null;
   /** A press on the Start waits for the app's answer. */
   startBusy?: boolean;
+  /** What the app answered the last press on its Start or pin with, until the row changes. */
+  refusal?: string | undefined;
   onStart?: (task: PanelTaskRow) => void;
   onFocusStart?: (start: HTMLElement, row: HTMLElement, task: PanelTaskRow) => void;
   /** The row's pin, on a panel that pins tasks and a row with a task behind it (`rowControlsOf`). */
@@ -122,16 +126,16 @@ export const Row = memo(function Row({
   const trailing = rowTrailing(task);
   const waitLine = rowWaitLine(task, group, home);
   const match = taskMatchLine(task.match);
-  const matchWords = match ? ` · ${match.place}: ${match.snippet}` : "";
-  const place = task.place ? ` · ${task.place.where}` : "";
+  const matchWords = match ? `, ${match.place}: ${match.snippet}` : "";
+  const place = task.place ? `, ${task.place.where}` : "";
   const waiting =
     task.blockedBy.length > 0
-      ? ` · ${m.nowPanelRowBlockedBy({ keys: task.blockedBy.join(", ") })}`
+      ? `, ${m.nowPanelRowBlockedBy({ keys: task.blockedBy.join(", ") })}`
       : "";
   const [closedParts = "", allParts = ""] = parts?.split("/") ?? [];
-  const partsWords = parts ? ` · ${partsCountWords(Number(closedParts), Number(allParts))}` : "";
-  const shutWords = shut ? ` · ${ROW_COLLAPSED_WORDS}` : "";
-  const label = `${task.key} · ${task.title} · ${projectName}${place} · ${taskStatusLabel(taskStatusOf(task))}${taskPriorityLabelPart(task)}${waiting}${partsWords}${shutWords}${matchWords}`;
+  const partsWords = parts ? `, ${partsCountWords(Number(closedParts), Number(allParts))}` : "";
+  const shutWords = shut ? `, ${ROW_COLLAPSED_WORDS}` : "";
+  const label = `${task.key}, ${task.title}, ${projectName}${place}, ${taskStatusLabel(taskStatusOf(task))}${taskPriorityLabelPart(task)}${waiting}${partsWords}${shutWords}${matchWords}`;
   const row = (
     <button
       type="button"
@@ -173,14 +177,21 @@ export const Row = memo(function Row({
         <span data-now-title-text="">{task.shortTitle ?? task.title}</span>
         {word && (
           <span className="word" data-now-word={word}>
-            {` · ${word}`}
+            {`${FACT_GAP}${word}`}
           </span>
         )}
       </span>
-      {waitLine !== undefined && <span data-now-queue-wait="">{waitLine}</span>}
-      {match && (
+      {refusal !== undefined ? (
+        // The refused press brought the row back from where it was drawn, away from the pointer.
+        <span data-now-queue-wait="" data-now-refusal="" role="alert">
+          {refusal}
+        </span>
+      ) : (
+        waitLine !== undefined && <span data-now-queue-wait="">{waitLine}</span>
+      )}
+      {match && refusal === undefined && (
         <span data-now-match="">
-          {`${match.place} · `}
+          {`${match.place}${FACT_GAP}`}
           <bdi>{match.snippet}</bdi>
         </span>
       )}

@@ -25,7 +25,7 @@ export const TEST_GROUPS = [
   ...[1, 2, 3].map((shard) => ({
     lane: `integration-${shard}`,
     tests: "Integration tests",
-    projects: "--project integration",
+    projects: "--project integration --project integration-alone",
     shard,
     shards: 3,
     chromium: true,

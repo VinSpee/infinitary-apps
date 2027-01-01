@@ -20,7 +20,7 @@ import {
   readSetting,
   SETTING_FILE,
 } from "../scripts/intake/sending.mjs";
-import { sinceFrom } from "../scripts/intake/shadow/cursor.mjs";
+import { type Cursor, nextCursor, sinceFrom } from "../scripts/intake/shadow/cursor.mjs";
 import {
   gateBatch,
   hashOf,
@@ -37,7 +37,7 @@ import {
   readLabeled,
   replyTimes,
 } from "../scripts/intake/shadow/handoff.mjs";
-import { githubTakes } from "../scripts/intake/shadow/list.mjs";
+import { githubList, githubTakes } from "../scripts/intake/shadow/list.mjs";
 import { isOwnRun } from "../scripts/intake/shadow/newest-artifact.mjs";
 import {
   type Decided,
@@ -398,7 +398,7 @@ describe("what GitHub's side takes of the list", () => {
     ...extra,
   });
 
-  it("takes issues with no crew reply until a local round may list them, labels later ones, and leaves pull requests, labeled and older issues", () => {
+  it("takes issues with no crew reply at any age, labels later ones until a local round may list them, and leaves pull requests and labeled issues", () => {
     const open = [
       item(1, HOUR),
       item(2, 5 * HOUR + 44 * MINUTE),
@@ -406,24 +406,190 @@ describe("what GitHub's side takes of the list", () => {
       item(4, HOUR, { pull_request: { url: "https://api.github.com/pulls/4" } }),
       item(5, HOUR, { labels: [{ name: NEEDS_REPRODUCE }] }),
       item(6, 30 * HOUR, { comments: 2 }),
+      item(7, 30 * HOUR, { comments: 2 }),
     ];
-    const comments = [
+    const answeredThenWritten = (number: number, age: number) => [
       {
-        issue_url: "https://api.github.com/issues/6",
+        issue_url: `https://api.github.com/issues/${number}`,
         created_at: iso(FILED - 20 * HOUR),
         user: { login: "github-actions[bot]", type: "Bot" },
         crewReply: true,
       },
       {
-        issue_url: "https://api.github.com/issues/6",
-        created_at: iso(FILED - HOUR),
-        user: { login: "reporter-6", type: "User" },
+        issue_url: `https://api.github.com/issues/${number}`,
+        created_at: iso(FILED - age),
+        user: { login: `reporter-${number}`, type: "User" },
         author_association: "NONE",
       },
     ];
+    const comments = [...answeredThenWritten(6, HOUR), ...answeredThenWritten(7, 6 * HOUR)];
     const taken = githubTakes(owedItems({ open, comments }), { open, now: FILED });
-    expect(taken.batches).toEqual([[2, 1]]);
+    expect(taken.batches).toEqual([[3, 2, 1]]);
     expect(taken.handOver).toEqual([{ number: 6, actAt: iso(FILED - HOUR) }]);
+  });
+
+  // INF-19712: no round lists an issue nobody answered while it has no label, so one the agents
+  // could not read would wait for good.
+  it("hands over an issue its agents went over with no answer once it is six hours old, and reads it again on new words", async () => {
+    const issue = untouched();
+    const api = fakeGitHub(issue);
+    const listAt = (now: number, cursor: Cursor | null) =>
+      githubList(
+        { open: [api.listed()], comments: api.commentsOf() },
+        { since: null, cursor, now },
+      );
+    const first = listAt(FILED + HOUR, null);
+    expect([first.batches, first.handOver]).toEqual([[[412]], []]);
+    const cursor = nextCursor(null, {
+      now: FILED + HOUR,
+      listedMetadata: true,
+      waiting: 0,
+      started: [412],
+      acts: first.acts,
+      finished: [412],
+    });
+    const early = listAt(FILED + 6 * HOUR - MINUTE, cursor);
+    expect([early.batches, early.handOver]).toEqual([[], []]);
+
+    const late = listAt(FILED + 6 * HOUR, cursor);
+    expect([late.batches, late.handOver]).toEqual([[], [{ number: 412, actAt: iso(FILED) }]]);
+    const listFile = join(scratch(), "list.json");
+    writeFileSync(listFile, JSON.stringify(late));
+    await post(api, readDecisions({ dir: join(scratch(), "none"), listFile }), FILED + 6 * HOUR);
+    expect(issue.comments).toEqual([]);
+    expect([...issue.labels]).toContain(NEEDS_MAINTAINER);
+    const labeled = listAt(FILED + 7 * HOUR, cursor);
+    expect([labeled.batches, labeled.handOver]).toEqual([[], []]);
+    const round = owedItems({
+      open: [api.listed()],
+      local: { now: FILED + 7 * HOUR, sends: true },
+    });
+    expect([round.batches, round.overdue]).toEqual([[[412]], []]);
+
+    issue.labels.delete(NEEDS_MAINTAINER);
+    issue.comments.push({
+      login: "octo-reporter",
+      type: "User",
+      body: "It happens on 0.8.20 too.",
+      at: FILED + 5 * HOUR,
+    });
+    const written = listAt(FILED + 7 * HOUR, cursor);
+    expect([written.batches, written.handOver]).toEqual([[[412]], []]);
+  });
+
+  /** Midnight in Los Angeles; a day's first run starts 5 minutes after it. */
+  const MIDNIGHT = Date.parse("2026-12-21T08:00:00Z");
+  const HALF_HOUR = 30 * MINUTE;
+  /**
+   * GitHub's list every half hour from `from` to `to`, each reading comments since the window the run
+   * before kept, as GitHub cuts them, and handing over through the real posting code. The agents
+   * never reach a decision; with `finishes` off, their batch does not even finish. Returns what each
+   * run did with the issue, by its start.
+   */
+  async function halfHours(
+    api: ReturnType<typeof fakeGitHub>,
+    {
+      from,
+      to,
+      finishes = true,
+      at = {},
+    }: { from: number; to: number; finishes?: boolean; at?: Record<number, () => void> },
+  ) {
+    const did: Record<string, string> = {};
+    let cursor: Cursor | null = null;
+    for (let now = from; now <= to; now += HALF_HOUR) {
+      const since = sinceFrom(cursor, now);
+      const seen = (c: { created_at: string }) => since === null || c.created_at >= since;
+      const listing = githubList(
+        {
+          open: [api.listed()],
+          comments: api.commentsOf().filter(seen),
+          permissions: { "maintainer-1": "admin" },
+        },
+        { since, cursor, now },
+      );
+      const started = listing.batches.flat();
+      if (started.length) did[iso(now)] = "read";
+      if (listing.handOver.length) {
+        const listFile = join(scratch(), "list.json");
+        writeFileSync(listFile, JSON.stringify(listing));
+        await post(api, readDecisions({ dir: join(scratch(), "none"), listFile }), now);
+        did[iso(now)] = "handed over";
+      }
+      at[now]?.();
+      const run = { now, listedMetadata: true, waiting: 0, started, acts: listing.acts };
+      const finished = finishes ? started : [];
+      cursor = nextCursor(cursor, { ...run, finished, fresh: listing.fresh });
+    }
+    return did;
+  }
+  const written = (at: number) => ({
+    login: "octo-reader",
+    type: "User",
+    body: "It happens here too.",
+    at,
+  });
+  const FIRST_RUN = MIDNIGHT + 5 * MINUTE;
+
+  // The review of INF-19712: the day's first run moves the window past an older comment, and an
+  // issue with a comment nobody could see read as answered, day after day, on neither side's list.
+  it.each([
+    {
+      name: "an older one with a comment, on the day's second run",
+      filed: MIDNIGHT - 3 * 24 * HOUR,
+      from: FIRST_RUN,
+      did: { [iso(FIRST_RUN)]: "read", [iso(FIRST_RUN + HALF_HOUR)]: "handed over" },
+    },
+    {
+      name: "one whose batch failed twice, on the run after",
+      filed: MIDNIGHT - 3 * 24 * HOUR,
+      from: FIRST_RUN,
+      finishes: false,
+      did: {
+        [iso(FIRST_RUN)]: "read",
+        [iso(FIRST_RUN + HALF_HOUR)]: "read",
+        [iso(FIRST_RUN + 2 * HALF_HOUR)]: "handed over",
+      },
+    },
+    {
+      name: "one that turns six hours old between a day's last run and the next day's first",
+      filed: MIDNIGHT - 6 * HOUR + MINUTE,
+      from: MIDNIGHT - 25 * MINUTE - 11 * HALF_HOUR,
+      did: {
+        [iso(MIDNIGHT - 25 * MINUTE - 11 * HALF_HOUR)]: "read",
+        [iso(FIRST_RUN)]: "read",
+        [iso(FIRST_RUN + HALF_HOUR)]: "handed over",
+      },
+    },
+  ])("hands over $name, once", async ({ filed, from, finishes, did }) => {
+    const issue = untouched();
+    issue.comments.push(written(filed + MINUTE));
+    const api = fakeGitHub(issue, { filed });
+    expect(await halfHours(api, { from, to: MIDNIGHT + 24 * HOUR, finishes })).toEqual(did);
+    expect([...issue.labels]).toContain(NEEDS_MAINTAINER);
+    expect(api.writes).toEqual([`+${NEEDS_MAINTAINER}`]);
+  });
+
+  it("never hands over an issue the crew answered by hand after its read, once the window hides that reply", async () => {
+    const issue = untouched();
+    const filed = FIRST_RUN - HOUR;
+    issue.comments.push(written(filed + MINUTE));
+    const api = fakeGitHub(issue, { filed });
+    const answer = () => {
+      issue.comments.push({
+        login: "maintainer-1",
+        type: "User",
+        body: "I will look at this myself.",
+        at: FIRST_RUN + MINUTE,
+      });
+    };
+    const did = await halfHours(api, {
+      from: FIRST_RUN,
+      to: MIDNIGHT + 23 * HOUR,
+      at: { [FIRST_RUN]: answer },
+    });
+    expect(did).toEqual({ [iso(FIRST_RUN)]: "read" });
+    expect(api.writes).toEqual([]);
   });
 
   // The review of INF-17646's rule: a reply there may carry no mark, so a hand-off label would never come off.
@@ -758,7 +924,7 @@ describe("Rule: a labeled issue gets no bot reply, two writers never answer one 
     "maintainer answers",
     "closed",
   ] as const;
-  // Just before GitHub stops posting, just after it, and once the local rounds may list the issue.
+  // Just before GitHub stops posting, just after it, and past the six hours it may leave an issue.
   const AGES = [5 * HOUR + 44 * MINUTE, 5 * HOUR + 46 * MINUTE, 6 * HOUR + MINUTE];
 
   /** Every way to merge the steps of the lists, each kept in its own order. */

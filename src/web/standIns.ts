@@ -326,6 +326,7 @@ const ANSWERS: Record<string, Answer> = {
   "inf:app:start-here": () => false,
   "inf:app:start-details": () => false,
   "inf:app:restart-command": () => false,
+  "inf:app:restart-here": () => false,
   "inf:app:stop-command": () => false,
   "inf:app:quit": () => ok,
 
@@ -354,6 +355,7 @@ const ANSWERS: Record<string, Answer> = {
   "inf:keyboard:letter-ran": () => ok,
   "inf:keyboard:send": () => ({ sent: false }),
   "inf:keyboard:record": () => ok,
+  "inf:keyboard:terminal": () => ok,
 
   // The card overlay is the desktop app's: its row says this window has none.
   "inf:overlay:settings": () => ({ ...DEFAULT_CARD_OVERLAY, problem: "unsupported" }),
@@ -468,6 +470,7 @@ const ANSWERS: Record<string, Answer> = {
     return ok;
   },
   "inf:devices:set-up-work": () => ok,
+  "inf:devices:set-record-aside": () => ok,
   "inf:local-yes:work-get": () => ({ state: null, failed: false }),
   "inf:local-yes:work-answer": () => ({ state: null, failed: false }),
   "inf:local-yes:work-end": () => ({ state: null, failed: false }),
@@ -487,6 +490,7 @@ export const HOST_NOT_ANSWERED_HERE: Readonly<Record<string, string>> = {
   "inf:composer:keep":
     "Only words a card overlay hands back are kept, and a browser has no overlay: inf:composer:take-kept answers null there.",
   "inf:window:fence": "The bridge answers it once every push before it was handed on.",
+  "inf:window:left": "Only the app itself asks first; a closing tab sends what it holds itself.",
   "inf:window:solid":
     "Only a page marked see-through asks it, and a browser's page is never marked so.",
   "inf:devices:first-mates":

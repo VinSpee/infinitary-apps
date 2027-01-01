@@ -15,6 +15,7 @@ import { CoreEventBus } from "../../src/core/events";
 import { serviceLabel } from "../../src/core/helper/background";
 import { HomeRoute } from "../../src/core/helper/route";
 import { hostEnv } from "../../src/core/hostEnv";
+import { ENGINE_SWITCH } from "../../src/main/host/engineChoice";
 import { DEV_USER_DATA_FOLDER } from "../../src/shared/userDataFolders";
 import { claimedPort } from "../helpers/claimedPort";
 import type { PlacedHome } from "../helpers/placedHome";
@@ -347,6 +348,8 @@ export function user(model?: MockProviderServer) {
       INFINITARY_DEVICE_NAME: "Studio Mac",
       ELECTRON_RENDERER_URL: "",
       PI_OFFLINE: "1",
+      // A task browser here never opens the installed Chrome (docs/testing/installed-browsers.md).
+      [ENGINE_SWITCH]: "built-in",
       ...(model
         ? {
             INFINITARY_CLAUDE_CLI: writeMockClaudeClient(homeDir, {

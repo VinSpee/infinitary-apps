@@ -14,6 +14,7 @@ import { standingApproval } from "../helpers/settleHarness";
 import { seedDelivery } from "../helpers/taskDelivery";
 import { seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
 import { launchApp } from "./launch";
+import { endLoadRun } from "./loadRunEnd";
 import { heroShot, regionShot } from "./pictures";
 import { homeSchedulerOn } from "./placementMemory";
 import { seedHostedOrigins, seedProject } from "./projectSeed";
@@ -219,7 +220,7 @@ test("an approved change's rebuild starts after an urgent run and before high an
       for (const [at, name] of order.entries()) {
         await expect.poll(() => started(name), { timeout: 30_000 }).toBe(true);
         expect(order.slice(at + 1).filter(started)).toEqual([]);
-        release(name);
+        await endLoadRun(userDataDir, `t-${name}`, join(work(name), LOAD_RUN_RELEASE));
       }
       const journal = readFileSync(join(userDataDir, "load", "journal.jsonl"), "utf8");
       if (evidence) writeFileSync(join(evidence, "rebuild-line-journal.txt"), journal);

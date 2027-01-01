@@ -1,0 +1,11 @@
+reviewed ar/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed de/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed es/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed fr/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed ja/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed ko/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed pt-br/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed ru/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed vi/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed zh-hans/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f
+reviewed zh-hant/your-other-computers.md #keep-several-first-mates read=6a3dd123f7f32ea6 lines=c58f6d0c,0d58b0c1,4405fcfb,a5bd8e85,aac7784f

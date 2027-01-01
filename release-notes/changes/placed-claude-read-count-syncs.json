@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "placed-claude-read-count-syncs",
+      "reason": "Test-only: the two placed Claude read-count tests no longer wait on the work computer's outbox sync, which flushes the drive's cache on macOS, so they finish inside their time limit on a Mac."
+    }
+  ]
+}

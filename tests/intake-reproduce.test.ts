@@ -7,7 +7,15 @@
  * touched the sign-in; and a bug counts only after a rerun with no model saw the same failure.
  */
 
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,6 +27,7 @@ import {
   claudeArgs,
   command,
   type Ended,
+  keepFolder,
   MODEL,
   outcome,
   PLANTED_TOKEN,
@@ -482,6 +491,61 @@ describe("a reproduction's folder", () => {
     symlinkSync("/etc/hosts", join(folder, "hosts"));
     expect(folderProblem(folder)).toBe("it holds a link to another file");
   });
+
+  // The rule, from INF-24790 and docs/outside-intake.md, "Reproduced on GitHub": a folder is stored
+  // only when every file in it was read and none holds the sign-in, the sign-in found in any file
+  // marks the log, and nothing in a folder ends the script. Lab run 52998382670 ended at a private
+  // server.key. Every pair of one thing at the top and one in a subfolder; root reads any file.
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "is stored only once all of it was read and clean, and never ends the script, in every pairing",
+    () => {
+      const secret = (text: string) => (path: string) => writeFileSync(path, text);
+      const things: Record<string, (path: string) => void> = {
+        nothing: () => {},
+        "a plain file": (path) => writeFileSync(path, "made-up"),
+        "the sign-in": secret(`key ${PLANTED_TOKEN}`),
+        "the sign-in encoded": secret(Buffer.from(PLANTED_TOKEN).toString("base64")),
+        "a private file": (path) => {
+          writeFileSync(path, "made-up");
+          chmodSync(path, 0o000);
+        },
+        "a private folder": (path) => {
+          mkdirSync(path);
+          writeFileSync(join(path, "server.key"), "made-up");
+          chmodSync(path, 0o000);
+        },
+        "a link out": (path) => symlinkSync("/etc/hosts", path),
+        "a dead link": (path) => symlinkSync("/no/such/file", path),
+      };
+      const names = Object.keys(things);
+      let cases = 0;
+      for (const top of names)
+        for (const inner of names)
+          for (const runnable of [true, false]) {
+            cases++;
+            const where = `${top} / ${inner} / ${runnable}`;
+            const folder = scratch();
+            const to = join(scratch(), "repro");
+            if (runnable) writeFileSync(join(folder, "run.mjs"), "process.exit(10);\n");
+            mkdirSync(join(folder, "z"));
+            things[top]!(join(folder, "a"));
+            things[inner]!(join(folder, "z", "b"));
+            const log: CommandLog = { finished: true, carried: false, calls: [] };
+            const reason = keepFolder({ folder, to, token: PLANTED_TOKEN, log });
+            for (const path of [join(folder, "a"), join(folder, "z", "b")])
+              if (path.endsWith("a") ? top === "a private folder" : inner === "a private folder")
+                chmodSync(path, 0o700);
+            const holds = (word: string) => top.startsWith(word) || inner.startsWith(word);
+            const clean = [top, inner].every((name) => ["nothing", "a plain file"].includes(name));
+            expect(log.carried, where).toBe(holds("the sign-in"));
+            expect(existsSync(to), where).toBe(runnable && clean);
+            expect(reason === null, where).toBe(runnable && clean);
+            if (holds("a private") && !holds("the sign-in"))
+              expect(reason, where).toBe("a file or folder in it cannot be read (EACCES)");
+          }
+      expect(cases).toBe(8 * 8 * 2);
+    },
+  );
 });
 
 const STARTED: LedgerEntry = {

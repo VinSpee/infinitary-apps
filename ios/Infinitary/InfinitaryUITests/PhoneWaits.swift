@@ -363,8 +363,8 @@ func phoneTargetCrop(frame: CGRect, screen: CGRect, scale: CGFloat, orientation:
 
 /// The native count includes every named answer, not only required questions.
 /// Match equal, nonzero observed counts rather than inventing a fixture-specific total.
-/// INF-1524: a card counts in the Mac's words, "picked", with "· N changed" once a pick moved; a preview counts the same (INF-8777).
-let phoneAnsweredFormPattern = #"([1-9][0-9]*) of \1 picked( · [1-9][0-9]* changed)?"#
+/// INF-1524: a card counts in the Mac's words, "picked", with ", N changed" once a pick moved; a preview counts the same (INF-8777).
+let phoneAnsweredFormPattern = #"([1-9][0-9]*) of \1 picked(, [1-9][0-9]* changed)?"#
 
 @MainActor func phoneFormCount(in app: XCUIApplication, matching pattern: String) -> XCUIElement {
     app.descendants(matching: .any).matching(identifier: "card-answers")

@@ -138,6 +138,7 @@ The card goes away, the crewmate carries on, and any words left in the card's fi
 
 When a crewmate asks you to sign in, or to create an account, what you sign in to stays in that computer's own browser profile.
 It covers the whole site, so a sign-in made on example.com's separate sign-in page also serves its other pages, such as developer.example.com.
+On a local page, such as localhost:5173, a kept sign-in works only on the exact port you kept it for, so a local app that changes its port needs a new sign-in.
 When you press **Return control**, a question above the page asks what later tasks may do, such as "Your example.com sign-in stays on this computer. Later tasks:":
 
 - **Use it without asking** leads and is picked for a new site.
@@ -150,7 +151,7 @@ A rule applies to tasks across all projects on that computer.
 A browser using a signed-in site opens only that site and the sign-in pages it passed through; any other site opens signed out.
 A task keeps the signed-in sites it may use when its browser stops on its own or the app restarts, until you press **Stop browser** or the task closes.
 When you sign in for any other reason, such as after pressing **Take control** yourself, the sign-in usually lasts only until that browser stops.
-The line under the page says which, such as "temporary · keeps what you signed in to until it stops".
+The line under the page says which, such as "temporary keeps what you signed in to until it stops".
 
 Each computer keeps its own sign-ins, and none is copied to another computer or to a file.
 They stay in that computer's browser profile, not in protected storage, so they are as safe as that computer's own login and disk.

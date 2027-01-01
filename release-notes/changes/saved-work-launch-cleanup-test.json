@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "saved-work-launch-cleanup-test",
+      "reason": "The test that a launch names saved work before any cleanup waits for the cleanup its own set-up asked for, so it no longer counts that one as the launch's. No shipped behavior changed."
+    }
+  ]
+}

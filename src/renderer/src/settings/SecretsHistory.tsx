@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatDate, formatDateTime, formatList, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { secretName } from "@shared/secretNames";
@@ -13,7 +14,8 @@ import { secretFailureWords } from "@shared/secretUseFailure";
 import { useState } from "react";
 import { Button } from "../design";
 import { SecretQuestion } from "./SecretQuestion";
-import { type Asking, answeringOf, dayOf, useThere } from "./secretsPage";
+import { dayOf } from "./secretDays";
+import { type Asking, answeringOf, useThere } from "./secretsPage";
 
 export function historySummary(history: SecretsView["history"]): string {
   if (history.length === 0) return SECRETS_WORDS.noHistory;
@@ -120,13 +122,15 @@ export function History({ asking, refresh }: { asking: Asking; refresh: () => Pr
                   <>
                     {item.copied && item.computer && item.state === "completed"
                       ? m.settingsSecretsCopyAuthorized()
-                      : SECRET_STATE_WORDS[item.state]}{" "}
+                      : SECRET_STATE_WORDS[item.state]}
                     {item.failure && (
                       <span data-secret-history-failure={item.failure.reason}>
-                        · {secretFailureWords(item.failure)}{" "}
+                        {FACT_GAP}
+                        {secretFailureWords(item.failure)}
                       </span>
                     )}
-                    · {dateOf(item.requestedAt)}
+                    {FACT_GAP}
+                    {dateOf(item.requestedAt)}
                   </>
                 )}
               </span>
@@ -158,24 +162,33 @@ export function History({ asking, refresh }: { asking: Asking; refresh: () => Pr
                 <span className="fm-secrets-mono">{item.program}</span>
               )}
               {item.bySetting
-                ? ` · ${m.settingsSecretsAllowedBySetting()}`
+                ? `${FACT_GAP}${m.settingsSecretsAllowedBySetting()}`
                 : item.approval
-                  ? ` · ${SECRET_APPROVAL_WORDS[item.approval]}`
+                  ? `${FACT_GAP}${SECRET_APPROVAL_WORDS[item.approval]}`
                   : ""}
-              {item.signIn ? ` · ${SECRETS_WORDS.yourSignIn}` : ""}
-              {item.given ? ` · ${m.settingsSecretsAddedWithProgram()}` : ""}
+              {item.signIn ? `${FACT_GAP}${SECRETS_WORDS.yourSignIn}` : ""}
+              {item.given ? `${FACT_GAP}${m.settingsSecretsAddedWithProgram()}` : ""}
               {item.forTask
-                ? ` · ${
+                ? `${FACT_GAP}${
                     item.computer
                       ? m.settingsSecretsAllowedForItsTaskOn({ computer: item.computer })
                       : m.settingsSecretsAllowedForItsTask()
                   }`
                 : ""}
-              {item.brought ? ` · ${m.settingsSecretsBroughtFrom({ tool: item.brought })}` : ""}
-              {item.reconciled && !item.recoveredFrom
-                ? ` · ${SECRETS_RECOVERY_WORDS.reconciledAfterRestart}`
+              {item.forProject
+                ? `${FACT_GAP}${
+                    item.computer
+                      ? m.settingsSecretsAllowedForItsProjectOn({ computer: item.computer })
+                      : m.settingsSecretsAllowedForItsProject()
+                  }`
                 : ""}
-              {item.counted ? ` · ${countedEnds(item.counted.states)}` : ""}
+              {item.brought
+                ? `${FACT_GAP}${m.settingsSecretsBroughtFrom({ tool: item.brought })}`
+                : ""}
+              {item.reconciled && !item.recoveredFrom
+                ? `${FACT_GAP}${SECRETS_RECOVERY_WORDS.reconciledAfterRestart}`
+                : ""}
+              {item.counted ? `${FACT_GAP}${countedEnds(item.counted.states)}` : ""}
             </p>
           </div>
         ))

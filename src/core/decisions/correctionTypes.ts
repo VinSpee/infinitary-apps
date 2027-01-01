@@ -41,6 +41,10 @@ export const correctionInputSchema = z.object({
   offer: correctionOfferSchema.optional(),
   previousOffers: z.array(correctionOfferSchema).optional(),
   choiceOfferId: z.string().optional(),
+  /**
+   * A keep an earlier build took from the captain's written words. Only a click keeps an
+   * offer now, so an unsaved case that carries it goes back to waiting (`CorrectionCases.sweep`).
+   */
   explicitSourceId: z.string().optional(),
 });
 export type CorrectionInput = z.infer<typeof correctionInputSchema>;

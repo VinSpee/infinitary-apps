@@ -25,7 +25,7 @@ inputs:
     description: Comparison ref for directly edited files that run extra rounds
     default: origin/main
   hosted-timings:
-    description: "'true' where the Linux parts run on GitHub's hosted Ubuntu, so the parts are cut by the times the journeys took there"
+    description: "'true' where the Linux parts run on GitHub's hosted Ubuntu, so the parts are cut by the times the journeys took there and the PC's five places do not bound them"
     default: 'false'
 outputs:
   count:
@@ -186,12 +186,13 @@ runs:
     # its job (scripts/journey-budget.ts). Parts on the PC keep its five
     # places. The plain run list, never the search by result (INF-850),
     # asked again after a server error as the steps around it are.
-    # Run 47240112184: GitHub answered 502 Server Error for batch run
-    # 47224689116's second attempt's jobs past the retries, the step failed,
-    # and the request ran no journey. A job list GitHub cannot serve
-    # leaves the request on the PC's placement, as a missing archive does;
-    # an unreadable run or artifact list still fails the step after the
-    # retries, as in the steps around it.
+    # Runs 47240112184 and 53042515234: GitHub answered 502 Server Error for
+    # a batch's second attempt's jobs past the retries. It answers that for
+    # 100 of a rerun's jobs in one page each time and serves the same jobs 30
+    # to a page, so the step asks for 30. A job list it still cannot serve
+    # sends the step to the passing batch before it, and with none the parts
+    # are cut by the Mac's times; an unreadable run or artifact list still
+    # fails the step after the retries, as in the steps around it.
     - id: hosted-timing-run
       name: Find the newest passing batch's hosted Linux timings
       if: inputs.hosted-timings == 'true'
@@ -215,21 +216,21 @@ runs:
             try {
               for (let attempt = 1; attempt <= run.run_attempt; attempt++)
                 jobs.push(...await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
-                  ...context.repo, run_id: run.id, attempt_number: attempt, per_page: 100
+                  ...context.repo, run_id: run.id, attempt_number: attempt, per_page: 30
                 }));
             } catch (error) {
               core.warning(`GitHub could not list batch run ${run.id}'s jobs: ${error.message}`);
-              await core.summary.addRaw(`GitHub could not list the jobs of [passing batch run ${run.id}](${run.html_url}): parts are placed as on the PC.\n`).write();
-              return;
+              await core.summary.addRaw(`GitHub could not list the jobs of [passing batch run ${run.id}](${run.html_url}): looking for the passing batch before it.\n`).write();
+              continue;
             }
             fs.writeFileSync(`${process.env.RUNNER_TEMP}/hosted-journey-jobs.json`, JSON.stringify(jobs));
             core.setOutput('id', run.id);
             await core.summary.addRaw(`Hosted Linux journey times: [passing batch run ${run.id}](${run.html_url})\n`).write();
             return;
           }
-          await core.summary.addRaw('No passing batch kept hosted Linux journey times: parts are placed as on the PC.\n').write();
-    # A missing archive leaves the request on the PC's placement, never
-    # without a journey it named.
+          await core.summary.addRaw('No passing batch has hosted Linux journey times to read: parts are cut by the Mac\'s times.\n').write();
+    # A missing archive leaves the parts cut by the Mac's times, never the
+    # request without a journey it named.
     - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
       if: steps.hosted-timing-run.outputs.id != ''
       continue-on-error: true
@@ -269,7 +270,7 @@ runs:
                   break;
                 }
                 jobs.push(...await github.paginate(github.rest.actions.listJobsForWorkflowRunAttempt, {
-                  ...context.repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
+                  ...context.repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 30
                 }));
                 core.setOutput(key, run.id);
                 found = true;
@@ -307,12 +308,14 @@ runs:
       working-directory: ${{ inputs.working-directory }}
       run: |
         node scripts/affected-journeys.ts --named "$NAMED" --json > "$RUNNER_TEMP/affected.json"
-        node scripts/journey-budget.ts --base "$REPEAT_BASE" --selection "$RUNNER_TEMP/affected.json" --timings "$RUNNER_TEMP/journey-times" --linux-timings "$RUNNER_TEMP/linux-journey-times" --linux-jobs "$RUNNER_TEMP/linux-journey-jobs.json" --hosted-timings "$RUNNER_TEMP/hosted-journey-times" --hosted-jobs "$RUNNER_TEMP/hosted-journey-jobs.json" --platforms "$PLATFORMS" $EVERY > "$RUNNER_TEMP/placement.json"
+        node scripts/journey-budget.ts --base "$REPEAT_BASE" --selection "$RUNNER_TEMP/affected.json" --timings "$RUNNER_TEMP/journey-times" --linux-timings "$RUNNER_TEMP/linux-journey-times" --linux-jobs "$RUNNER_TEMP/linux-journey-jobs.json" --hosted-timings "$RUNNER_TEMP/hosted-journey-times" --hosted-jobs "$RUNNER_TEMP/hosted-journey-jobs.json" --platforms "$PLATFORMS" $EVERY $HOSTED > "$RUNNER_TEMP/placement.json"
       env:
         NAMED: ${{ inputs.files }}
         PLATFORMS: ${{ inputs.platforms || 'linux' }}
         REPEAT_BASE: ${{ inputs.repeat-base }}
         EVERY: ${{ inputs.every-on-mac == 'true' && '--every-on-mac' || '' }}
+        # Hosted parts take no PC place, so its five do not bound them.
+        HOSTED: ${{ inputs.hosted-timings == 'true' && '--hosted' || '' }}
     # Whether this request's Linux files hold every journey the branch's
     # chooser lists, so journeys.yml's mark-the-change-proved can post the
     # branch check's status "Journeys the change requests" success

@@ -1,5 +1,6 @@
 import { chipWords, HERE, SYSTEM_WORDS } from "@shared/deviceNames";
 import type { DeviceChip, DeviceSystem } from "@shared/devices";
+import type { MessageName } from "@shared/i18n/messages.generated";
 import { type Said, type SaidPart, said, saidLine, saidPart } from "@shared/i18n/said";
 import { toolName } from "@shared/runsIn";
 import type { MoveRefusal } from "./automaticPlacement";
@@ -162,6 +163,18 @@ export function noReadingWaiting(there: string | null): SaidPart {
     (computer) => saidPart("crewmateMoveNoReadingWaiting", { computer }),
     saidPart("crewmateMoveNoReadingWaitingHere"),
   );
+}
+
+const WAITS_TO_HEAR: ReadonlySet<string> = new Set([
+  "crewmateMoveNoAnswerWaiting",
+  "crewmateMoveNoAnswerWaitingHere",
+  "crewmateMoveNoReadingWaiting",
+  "crewmateMoveNoReadingWaitingHere",
+] satisfies MessageName[]);
+
+/** Whether a move waits only for its destination to answer, as the two reasons above say. */
+export function waitsToHear(why: Said | undefined): boolean {
+  return why !== undefined && WAITS_TO_HEAR.has(why.m);
 }
 
 /** A task the app was moving off it was kept there meanwhile. */

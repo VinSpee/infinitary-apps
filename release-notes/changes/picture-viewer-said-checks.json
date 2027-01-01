@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "picture-viewer-said-checks",
+      "reason": "Checks only: the picture viewer's test keeps the words Copied and Saved its line shows for four seconds, so a slow runner no longer misses them; nothing in the app changes."
+    }
+  ]
+}

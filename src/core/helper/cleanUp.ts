@@ -1,15 +1,24 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
+import { copyFileSync, type Dirent, existsSync, mkdirSync, readdirSync, renameSync } from "node:fs";
+import { access, readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import type { MachineLoginOutcome } from "@shared/accounts";
 import { CLAUDE_PROVIDER_ID } from "@shared/providers";
+import { placedTaskIdSchema } from "@shared/workIdentity";
 import { CLAUDE_FOLDER_FILE, MADE_LOGIN_FILE } from "../claude/claudeAuth";
 import { HOME_ADDRESSES_FILE, JoinedHome } from "../devices/joinedHome";
 import { DISPLAY_KEY_FILE, isDisplayKeyPart } from "../displayKey";
-import { ENVIRONMENTS_DIR, endEveryContainer } from "../environments/computerEnvironments";
+import { endEveryContainer } from "../environments/computerEnvironments";
+import { ENVIRONMENTS_DIR } from "../environments/environmentFolders";
+import { folderEntries, holdsNoFiles, isFindersNote } from "../files/holdsNoFiles";
+import { refuseMounts } from "../folderMounts";
 import { HOME_ARRIVING_DIR } from "../homeMove/arriving";
 import { removeUnlocking } from "../removePastRefusals";
 import { workSecretRunsDir, workSecretRunsLeft } from "../secrets/runFolder";
 import { STANDBY_DIR } from "../standby/keeper";
+import { KEPT_INDEX_DIR } from "../tasks/leftBehind";
+import { CLONE_SETTINGS_FOLDER } from "../workspace/cloneSettings";
+import { COPY_NOTES_DIR, copyNoteName } from "../workspace/copyNote";
+import { taskCloneAt, taskCloneFile } from "../workspace/taskCloneFile";
 import { holdsUnmergedWork } from "../workspace/unmergedWork";
 import {
   type BackgroundContext,
@@ -19,6 +28,7 @@ import {
   stopInBackground,
 } from "./background";
 import { HomeRoute, ROUTE_FILE } from "./route";
+import { isTaskFolder, recordsOpenTask, removeTaskFolder } from "./taskFolders";
 import { cancelTrialForRemoval, packageRoutePath, trialPathOf } from "./updateTrial";
 import { isWindowsCopy, removeCopyAfterExit, sweepWindowsCopies } from "./windowsCopy";
 import { WorkingCopies } from "./workingCopies";
@@ -36,7 +46,15 @@ import { WorkingCopies } from "./workingCopies";
  * was out of reach could not: a working copy that still holds edits or
  * commits that never merged stays, with the clone it belongs to, and the
  * answer names where. So does one whose history cannot be read, and the
- * whole working-copies folder when it cannot be listed.
+ * whole working-copies folder when it cannot be listed. A task's commits
+ * that never merged keep their clone with no copy of the task's there too.
+ *
+ * The folder of working copies and the folder of tasks are looked through
+ * entry by entry, since a person can keep something of their own in either.
+ * What Firstmate cannot tell it made stays, unless it is a folder with no
+ * files in it, and the answer names it (`left`). It does not hold back the
+ * end of the removal, but the clones stay, and are named (`needed`), while a
+ * folder left there is a worktree of one.
  *
  * Nothing it cannot delete stops the rest: each piece goes on its own, and a
  * folder a build left read-only is made writable to its owner first. What
@@ -93,7 +111,6 @@ const ALWAYS = [
   "forges",
   "pi-agent",
   "pi-base",
-  "tasks",
   // A closed task's working files kept apart; no home sends their removal order after this one lets go.
   "kept-files",
   "bundles",
@@ -109,7 +126,7 @@ const ALWAYS = [
   STANDBY_DIR,
 ] as const;
 
-/** Folders a kept working copy needs: the clones it is a working copy of. */
+/** Folders a kept working copy needs, or one left that is a worktree of a clone in them. */
 const CLONES = ["repos", "default-workspace"] as const;
 
 /**
@@ -142,14 +159,18 @@ export type CleanUpOptions = {
 };
 
 /**
- * What a removal left: `kept` the working copies kept for their unmerged work
- * or unreadable history, `unreadable` the latter, and `unremoved` what it
- * meant to remove and could not yet, which its next try removes. `claude`
+ * What a removal left: `kept` the working copies and clones kept for their
+ * unmerged work or unreadable history, `unreadable` the latter, and
+ * `unremoved` what it meant to remove and could not yet, which its next try
+ * removes. `left` is what it cannot tell it made, which no try removes, and
+ * `needed` the clones' folders that stay for a worktree among it. `claude`
  * is what became of the Claude logins Firstmate made here, `later` when the
  * work's run signs them out.
  */
 export type CleanUpResult = {
   kept: string[];
+  left?: string[];
+  needed?: string[];
   unreadable?: string[];
   unremoved?: string[];
   claude?: MachineLoginOutcome | "later";
@@ -180,23 +201,50 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   // What an earlier try found it could remove and could not: a copy it began
   // to delete reads as unreadable now, so it is never read again.
   const begun = new Set(joinedHome.unfinished() ?? []);
-  let listed: string[] | null = [];
-  if (!begun.has(copies.worktreesDir)) {
-    try {
-      listed = copies.list();
-    } catch {
-      // Nobody can tell what any copy in it holds: the folder stays whole, with every clone.
-      listed = null;
-      kept.push(copies.worktreesDir);
-      unreadable.push(copies.worktreesDir);
-    }
+  const tasksDir = join(dataDir, "tasks");
+  const left: string[] = [];
+  /** The working copies and empty folders that go, and the notes beside them that go once no copy is kept. */
+  const going: string[] = [];
+  const beside: string[] = [];
+  let clonesNeeded = false;
+  let inCopies: Dirent[] = [];
+  let unlisted = false;
+  try {
+    inCopies = await entriesOf(copies.worktreesDir);
+  } catch {
+    // Nobody can tell what any copy in it holds: the folder stays whole, with every clone.
+    unlisted = true;
+    kept.push(copies.worktreesDir);
+    unreadable.push(copies.worktreesDir);
   }
-  for (const task of listed ?? []) {
-    if (begun.has(copies.dir(task))) continue;
-    // One that cannot be read is kept: nobody can tell it holds nothing.
-    const status = await copies.status(task).catch(() => null);
-    if (!status) unreadable.push(copies.dir(task));
-    if (!status || (status.present && holdsUnmergedWork(status))) kept.push(copies.dir(task));
+  // Read before anything goes: the tasks' folders and the notes of the copies help tell whose each is.
+  for (const entry of inCopies) {
+    const path = join(copies.worktreesDir, entry.name);
+    if (isFindersNote(entry.name)) continue;
+    if (begun.has(path)) going.push(path);
+    else if (entry.name === CLONE_SETTINGS_FOLDER || isCloneNote(path)) beside.push(path);
+    else if (entry.isDirectory() && isTaskName(entry.name)) {
+      const place = await copyAt(copies, entry.name, join(tasksDir, entry.name));
+      if (place === "left") left.push(path);
+      else if (place === "goes") going.push(path);
+      else {
+        kept.push(path);
+        if (place === "unreadable") unreadable.push(path);
+      }
+    } else if (entry.isDirectory() && holdsNoFiles(path)) going.push(path);
+    else left.push(path);
+  }
+  for (const path of left) clonesNeeded ||= await copies.needsClones(path);
+  // A task whose folder is gone, or another's, can still have commits in a clone.
+  if (!unlisted) {
+    try {
+      const work = await copies.repositoriesWithWork(new Set(kept.map((p) => basename(p))), begun);
+      kept.push(...work.held, ...work.unread);
+      unreadable.push(...work.unread);
+    } catch {
+      kept.push(join(dataDir, "repos"));
+      unreadable.push(join(dataDir, "repos"));
+    }
   }
   // Before its account's folder goes with the rest.
   const claude = await claudeLogin(dataDir, options.signOutClaude);
@@ -206,13 +254,35 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   else unremoved.push(environments);
   for (const folder of ALWAYS) await remove(join(dataDir, folder));
   for (const left of workSecretRunsLeft(dataDir, workSecretRunsDir(dataDir))) await remove(left);
+  for (const path of going) await remove(path);
   if (kept.length === 0) {
-    for (const folder of CLONES) await remove(join(dataDir, folder));
-    await remove(copies.worktreesDir);
-  } else {
-    for (const task of listed ?? [])
-      if (!kept.includes(copies.dir(task))) await remove(copies.dir(task));
+    for (const path of beside) await remove(path);
+    if (!clonesNeeded) for (const folder of CLONES) await remove(join(dataDir, folder));
   }
+  await removeEmptied(copies.worktreesDir, remove);
+  let inTasks: Dirent[] = [];
+  try {
+    inTasks = await entriesOf(tasksDir);
+  } catch {
+    unremoved.push(tasksDir);
+  }
+  for (const entry of inTasks) {
+    const path = join(tasksDir, entry.name);
+    if (isFindersNote(entry.name)) continue;
+    if (entry.name === KEPT_INDEX_DIR) await remove(path);
+    else if (entry.isDirectory() && isTaskName(entry.name) && isTaskFolder(path)) {
+      if ((await removeTaskFolder(path)).length > 0) unremoved.push(path);
+    } else if (entry.isDirectory() && holdsNoFiles(path)) await remove(path);
+    else left.push(path);
+  }
+  await removeEmptied(tasksDir, remove);
+  // The note stays for a copy kept and a folder left, and each note while nobody can list them:
+  // the next removal tells by it whose each is.
+  const notes = join(dataDir, COPY_NOTES_DIR);
+  const keptNotes = new Set([...kept, ...left].map((path) => copyNoteName(basename(path))));
+  for (const name of unlisted ? [] : namesIn(notes))
+    if (!keptNotes.has(name)) await remove(join(notes, name));
+  await removeEmptied(notes, remove);
   // The route, the logs and Electron's files are Firstmate's too. A failure
   // to take one joins the unfinished list, so the next run tries again. The
   // route goes under its write lock (`HomeRoute.remove`): the home's SSH
@@ -269,8 +339,14 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
     await remove(join(dataDir, HOME_ADDRESSES_FILE));
     if (!finished()) joinedHome.setUnfinished(unremoved);
   }
+  const needed: string[] = [];
+  if (clonesNeeded)
+    for (const dir of CLONES.map((folder) => join(dataDir, folder)))
+      if (await isThere(dir)) needed.push(dir);
   const result = {
     kept,
+    ...(left.length > 0 ? { left } : {}),
+    ...(clonesNeeded ? { needed } : {}),
     ...(unreadable.length > 0 ? { unreadable } : {}),
     ...(unremoved.length > 0 ? { unremoved } : {}),
     ...(claude.outcome ? { claude: claude.outcome } : {}),
@@ -281,6 +357,66 @@ export async function cleanUp(options: CleanUpOptions): Promise<CleanUpResult> {
   if (installed.service && options.background)
     await stopInBackground(options.background, installed.service);
   return result;
+}
+
+async function isThere(path: string): Promise<boolean> {
+  return access(path).then(
+    () => true,
+    () => false,
+  );
+}
+
+/** What the folder holds; nothing when it is not there. One that cannot be listed throws. */
+async function entriesOf(dir: string): Promise<Dirent[]> {
+  try {
+    return await readdir(dir, { withFileTypes: true });
+  } catch (caught) {
+    if ((caught as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw caught;
+  }
+}
+
+/** Removes one of the app's own folders once nothing is left in it. */
+async function removeEmptied(dir: string, remove: (path: string) => Promise<void>): Promise<void> {
+  if (holdsNoFiles(dir)) await remove(dir);
+}
+
+function isTaskName(name: string): boolean {
+  return placedTaskIdSchema.safeParse(name).success;
+}
+
+/** Whether the file is the app's note of a task's own clone, which it keeps beside the folder. */
+function isCloneNote(path: string): boolean {
+  const copy = path.replace(/\.clone\.json$/, "");
+  try {
+    return (
+      copy !== path && taskCloneFile(copy) === path && taskCloneAt(copy)?.taskId === basename(copy)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * What becomes of the folder at a task's place among the working copies.
+ * One that cannot be read is kept when it is the task's: nobody can tell it
+ * holds nothing.
+ */
+async function copyAt(
+  copies: WorkingCopies,
+  task: string,
+  record: string,
+): Promise<"goes" | "kept" | "unreadable" | "left"> {
+  const dir = copies.dir(task);
+  try {
+    await refuseMounts(dir);
+    if (holdsNoFiles(dir)) return "goes";
+    if (await copies.leftAt(task, recordsOpenTask(record))) return "left";
+    const status = await copies.copyStatus(task);
+    return status.present && holdsUnmergedWork(status) ? "kept" : "goes";
+  } catch {
+    return "unreadable";
+  }
 }
 
 /**
@@ -379,9 +515,5 @@ function holdsRecords(dir: string): boolean {
 const RECORDS = [MADE_LOGIN_FILE, CLAUDE_FOLDER_FILE] as const;
 
 function namesIn(dir: string): string[] {
-  try {
-    return readdirSync(dir);
-  } catch {
-    return [];
-  }
+  return (folderEntries(dir) ?? []).map((entry) => entry.name);
 }

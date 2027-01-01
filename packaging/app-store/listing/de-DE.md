@@ -38,13 +38,8 @@ Noch kein Computer? Tippe auf Ein Beispiel ansehen, um die App mit erfundener Ar
 
 ## What's New
 
-- Die App friert im Leerlauf nicht mehr etwa einmal pro Minute ein.
-- Finde geteilte Runbooks und Panels im Bereich „Community“ in den Einstellungen und füge sie hinzu.
-- Finde frühere Aufgaben anhand von Wörtern in ihren Nachrichten, Karten und Berichten.
-- Wenn du per Wischgeste auf eine Merge-Karte antwortest, bleibt deine Auswahl erhalten, solange sich nur der Status der Prüfungen ändert.
-- Wenn du eine Notiz abbrichst, wird die Textauswahl auf der Karte aufgehoben.
-
-Einige dieser Änderungen erfordern die neueste Version von Infinitary auf deinem Computer.
+- Beim schnellen Scrollen gelangen Sie jetzt bis ganz ans Ende einer Karte.
+- Wenn Sie eine Karte per Wischgeste beantworten, öffnet sich die nächste Karte ganz oben.
 
 ## URLs
 

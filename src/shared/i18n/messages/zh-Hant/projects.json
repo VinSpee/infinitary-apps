@@ -1,6 +1,19 @@
 {
   "projectsAddressDiffers": "應用程式在此專案的資料夾中發現了與已儲存位址不同的位址。",
   "projectsAddressKept": "在你套用此變更之前，專案會保留已儲存的位址。",
+  "projectsAddressKeyCopies": "在 {version} 版之前，Infinitary 會將這類位址連同金鑰一起儲存，你的模型可以讀取金鑰。現在 Infinitary 不再儲存金鑰，但過去的對話和備份中可能仍留有舊副本。",
+  "projectsAddressKeyFolder": "該資料夾中的 Git 使用同一把金鑰登入，因此也請更新那裡的位址。",
+  "projectsAddressKeyFolderMany": "如果某個資料夾仍包含金鑰，Git 會用它登入，因此也請更新那裡的位址。",
+  "projectsAddressKeyInFolder": "{project} 資料夾中的位址包含密碼或存取權杖。",
+  "projectsAddressKeyMany": "這些專案的位址曾包含密碼或存取權杖。",
+  "projectsAddressKeyReplace": "在 {place} 上更換金鑰後，這些副本就無害了。",
+  "projectsAddressKeyReplaceEach": "在託管各專案的網站上更換對應的金鑰後，這些副本就無害了。",
+  "projectsAddressKeyTitle": "更換 {project} 位址中的金鑰",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "other": "更換 {count} 個專案位址中的金鑰"
+  },
+  "projectsAddressKeyWasSaved": "為 {project} 儲存的位址曾包含密碼或存取權杖。",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "other": "{project} 中的 {count} 個任務現在改為在本機建置，不建立 pull request。"
@@ -19,6 +32,7 @@
   "projectsFolderNotBundled": "無法打包 {path}：{reason}。",
   "projectsForgeAccountUpdate": "必須先更新 {name}，它才能處理在程式碼主機上使用多個帳號之一的專案。",
   "projectsHost": "專案的主機",
+  "projectsLeftCopyStays": "這個任務留在 {copy} 的工作副本屬於另一個存放庫，無法先儲存並移除，所以任務沒有開始：{error}",
   "projectsMoveAfterNew": "單獨的專案（{key}）",
   "projectsMoveAfterRevive": "重新成為單獨的專案（{key}）",
   "projectsMoveApply": "套用移動",
@@ -110,7 +124,7 @@
   "projectsSetupWorkLead": "按下「開始」會將 {name} 新增到你的專案，並由船員開始這項工作。在你按下「開始」之前，不會變更任何內容。",
   "projectsSetupWorkLeadInto": "按下「開始」會將存放庫 {name} 新增到 {project}（代號 {key}），並由船員開始這項工作。在你按下「開始」之前，不會變更任何內容。",
   "projectsSetupWorkStart": "開始",
-  "projectsSetupWorkSuggested": "建議設定 · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "建議設定\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "在 {name} 的複製本中{work}？",
   "projectsSetupWorkTitleFolder": "在 {name} 中{work}？",
   "projectsSetupWorkTitleNew": "在新專案中{work}？",

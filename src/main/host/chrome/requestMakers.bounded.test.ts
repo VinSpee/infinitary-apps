@@ -1,6 +1,7 @@
 import { decidePageRequest } from "@core/browser/destinations";
 import type { HostPageEvents } from "@core/host";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { AskGrants } from "../pageProtocol";
 import type { CdpPipe } from "./cdpPipe";
 import { type ChromePage, type ChromePageInput, driveChromePage } from "./chromePage";
 import { MAKER_WAIT_MS } from "./requestMakers";
@@ -118,6 +119,7 @@ async function answers(
       onRefused: () => undefined,
     },
     viewport: { width: 1280, height: 800 },
+    grants: new AskGrants(),
     pictureFromStream: false,
     claims: () => false,
     showWindow: async () => undefined,

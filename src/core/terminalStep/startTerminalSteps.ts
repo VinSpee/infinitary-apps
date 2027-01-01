@@ -5,7 +5,7 @@ import {
   terminalStepResultSchema,
 } from "@shared/terminalStep";
 import { listsChange } from "../connection/contractChanges";
-import { TERMINAL_STEP } from "../connection/terminalStepCompatibility";
+import { STEP_TERMINAL_HERE, TERMINAL_STEP } from "../connection/terminalStepCompatibility";
 import { askedInFrontOf } from "../devices/askedInFrontOf";
 import type { DevicePairing } from "../devices/pairing";
 import type { CrewSupervisor } from "../orchestrator/crewSupervisor";
@@ -14,6 +14,7 @@ import type { WorkDevices } from "../placed/workDevices";
 import { hostPlatform } from "../platform";
 import type { StandIns } from "../standIns";
 import type { TaskService } from "../tasks/taskService";
+import type { TerminalRoutes } from "../terminals/terminalRoutes";
 import { runInTerminal } from "./opener";
 import { type TerminalStepComputer, TerminalSteps } from "./terminalSteps";
 
@@ -30,26 +31,35 @@ export function startTerminalSteps({
   devices,
   workDevices,
   standIns,
+  terminals,
   tell,
 }: {
   homeName: () => string;
   tasks: TaskService;
   supervisor: Pick<CrewSupervisor, "cards" | "hostOps">;
   devices: Pick<DevicePairing, "list">;
-  workDevices: Pick<WorkDevices, "ask" | "version">;
+  workDevices: Pick<WorkDevices, "ask" | "version" | "inReach">;
   standIns: Pick<StandIns, "terminalOpener">;
+  terminals: Pick<TerminalRoutes, "start" | "ended">;
   tell: (wake: TypedWake) => void;
 }): TerminalSteps {
   const computers = (): TerminalStepComputer[] => [
-    { id: TERMINAL_HOME_ID, name: homeName(), opens: true },
+    { id: TERMINAL_HOME_ID, name: homeName(), opens: true, terminals: "here" },
     ...devices
       .list()
       .filter((device) => deviceRunsWork(device.kind) && !isPhone(device))
-      .map((device) => ({
-        id: device.id,
-        name: device.name,
-        opens: listsChange(workDevices.version(device.id)?.changes, TERMINAL_STEP),
-      })),
+      .map(
+        (device): TerminalStepComputer => ({
+          id: device.id,
+          name: device.name,
+          opens: listsChange(workDevices.version(device.id)?.changes, TERMINAL_STEP),
+          terminals: !workDevices.inReach(device.id)
+            ? "away"
+            : listsChange(workDevices.version(device.id)?.changes, STEP_TERMINAL_HERE)
+              ? "here"
+              : "older",
+        }),
+      ),
   ];
   tasks.delivery.terminalComputers.set(computers);
   const steps = new TerminalSteps({
@@ -70,7 +80,11 @@ export function startTerminalSteps({
     },
     opened: (id, run) =>
       run
-        ? tasks.delivery.deferCaptainAction(id, { state: "deferred", opened: run })
+        ? // A run inside the card leaves it up; any other start puts it away until the end is heard.
+          tasks.delivery.deferCaptainAction(id, {
+            state: run.here ? "ready" : "deferred",
+            opened: run,
+          })
         : tasks.delivery.dropTerminalRun(id),
     offerAgain: (id) => {
       supervisor.cards.presentRequiredAction(id);
@@ -90,6 +104,8 @@ export function startTerminalSteps({
         await workDevices.ask(computerId, TERMINAL_STEP_ORDER, [run]),
       );
     },
+    startHere: (computerId, run, size) => terminals.start(computerId, { run, ...size }),
+    endedHere: (computerId, runId) => terminals.ended(computerId, runId),
     tell,
   });
   supervisor.hostOps.setTerminalSteps(steps);

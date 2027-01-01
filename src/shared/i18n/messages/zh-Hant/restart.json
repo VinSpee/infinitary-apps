@@ -5,6 +5,7 @@
   "restartWaiting": "應用程式重新開啟後未繼續：{reason}。",
   "restartWhyComputerReopened": "它的電腦已重新開啟，但還沒有確認新的請求",
   "restartWhyComputerUpdate": "需要先更新它的電腦",
+  "restartWhyFolderGone": "你的大副所在的電腦上沒有它的資料夾",
   "restartWhyMustUpdateOn": "需要先更新 {computer} 上的 Infinitary",
   "restartWhyNewGuidance": "自動復原確認之前收到了新的指示",
   "restartWhyNoConversation": "它儲存的對話無法使用",

@@ -6,6 +6,7 @@ import type { TaskView } from "../../src/shared/tasks";
 import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import { type GitHubStub, seedGitHubSignIn, seedRepo, startGitHubStub } from "./githubStub";
+import { keepHighlights } from "./highlights";
 import { type LaunchedApp, launchApp } from "./launch";
 import { resizeWindow } from "./layout";
 import { SPAWN_PROMPT_MARKER } from "./mockProvider";
@@ -146,11 +147,10 @@ test("the keys untick one check of three, and the yes covers the other two alone
   await row(CLAUDE_CHECK).press("Tab");
   await untilFocused(row(CODEX_CHECK));
   // A step shows the row it lands on, never the whole list.
+  const highlighted = await keepHighlights(frame);
   await pressWindowKey(app, "J", ["meta"]);
   await untilFocused(row(TARIFF_CHECK));
-  await expect(frame.locator("[data-inf-revision-highlight]")).toHaveAccessibleName(
-    TARIFF_CHECK.action,
-  );
+  await expect(highlighted.place).toHaveAccessibleName(TARIFF_CHECK.action);
 
   // With no row ticked there is nothing to approve, so the click is refused and the card stays.
   for (const check of LISTED_CHECKS) await pressKey(row(check), "Space");

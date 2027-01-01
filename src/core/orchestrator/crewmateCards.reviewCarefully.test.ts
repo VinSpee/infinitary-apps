@@ -12,6 +12,7 @@
 import type { Rigor } from "@shared/rigor";
 import type { TaskPolicyEdits } from "@shared/taskPolicies";
 import { describe, expect, it, vi } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import {
   completionBody,
   fakeCrewmate,
@@ -169,13 +170,16 @@ async function meterTask(setting: (typeof SETTINGS)[number]) {
     h.supervisor.closeCard(up, { kind: "crewmate", taskId: h.taskId }, "replaced");
     await h.supervisor.steer.steerCrewmate(h.taskId, "show the merge card again");
     if (offer.unread) {
-      knowledge?.directions.change({
-        op: "add",
-        ...NEW,
-        scope: h.tasks.get(h.taskId)?.repoId ?? "",
-        reason: "The captain said so.",
-        heard: { from: "turn" },
-      });
+      knowledge?.directions.change(
+        {
+          op: "add",
+          ...NEW,
+          scope: h.tasks.get(h.taskId)?.repoId ?? "",
+          reason: "The captain said so.",
+          heard: { from: "turn" },
+        },
+        CONFIRMED,
+      );
       await tick();
     }
     settling = held ? h.supervisor.settling.locks.claim(h.taskId, "merge-pr") : undefined;

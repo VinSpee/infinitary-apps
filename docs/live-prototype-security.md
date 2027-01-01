@@ -323,18 +323,36 @@ a part's place of at most 4,096 bytes,
 a link,
 a draft,
 a task key and a live read's ask,
+a pressed direction's words,
 never a caller-chosen action source;
 the only IPC channel it carries is a read's,
 inside that ask.
 A link, a draft and a picture leave only on the captain's own press in the body; a link must pass `isSafeCardHref` in the parent and a web scheme in native code, and then opens in the device's default browser, never inside the card.
 A finger held on the body is still the captain's own press (INF-1337): the bridge clicks what the finger went down on as its trusted touch ends, and a body's script cannot start that click, since it can make no trusted touch.
-A picture still opens only inside a press's user activation, so the bridge leaves a picture press whose release holds none to WebKit's own click, which brings one; the phone's frames keep a picture from being dragged or selected so that click comes.
+The bridge still opens a picture only inside a press's user activation,
+so it leaves a picture press whose release holds none to WebKit's own click,
+which brings one;
+the phone's frames keep a picture from being dragged or selected so that click comes.
 A phone's host tells the frame `press-moved` when its own scroller or swipe takes the finger, so that press clicks nothing; the frame hears it only from its parent, so a body's script cannot send it, and it can only keep a press from acting.
 The sandbox and the policy are unchanged, the message vocabulary gains only that host-to-frame word, and `FRAME_BRIDGE_SHA256` moved with the bridge.
 A draft only fills the message box, which sends nothing until the captain does, and a task key opens a record only when it names a task the phone was given.
 A settle card's fact strip is drawn by a second host of the same kind, read-only and with no actions.
 An open card's live reads, the crewmate's or the first mate's (INF-5531 piece 2, INF-16652), cross the same boundary as a panel's on the phone: the sandboxed body still asks only its parent, through bridge v2's `subscribe` and `unsubscribe`, and the parent answers with the Mac's own subscription owner (`FrameSubscriptions`), catalog and `ReadExecutor`, held to the reads and views the card declared.
 The parent's one new native word is `ask`, which native code passes only while the card grants a read and only on a read's channel (`PhonePanelRequest.cardReads`: the panels' reads, the record's `sql` read and the card list its board read is presented against), never a change, a panel's store, files, background work or integrations.
+One read is the page's own and needs no grant:
+`inf:knowledge:refs`,
+for the standing directions the body names (`docs/knowledge.md`,
+"Directions a card names"),
+which native code passes for an open card's body,
+past ones included,
+and never for a fact strip or a cover.
+The body is told only which ids to link;
+the page keeps the words and hands them to native code only for an id and revision it was answered,
+and only right after a press by the captain in the card.
+Any such press counts, as it does for a link or a draft,
+so a body's script can bring up the words of a direction its body names after a tap elsewhere in it,
+though it never reads them;
+the page keeps the place it names inside the body's view.
 Native code decides the grant from the card itself (`CardWebHost.liveReads`): the declaration of the card's author, the crewmate or the first mate, while the card is neither past nor ended, and none for a fact strip or a cover; when a card ends, its body loses each subscription at once, whether it is shown or kept loaded beside the shown card (`PhoneCardBodies.declare`).
 Android's card page holds the same grant and passes `ask` on the same channels (the kit's `PhoneCardReads`, `CardBody`), admitting messages only from its own origin's main frame (`docs/android.md`, "Home").
 The body's network, sandbox tokens, CSP and bridge are unchanged, and a value it reads can leave it only as the Mac's can, through one of its declared effect-free actions.
@@ -557,6 +575,7 @@ and each app's `CardCapture` (`CardCapture.swift`, `CardCapture.kt`) draws the r
 - A press in the body, which what may leave waits for, is counted in native code, where the page's script cannot reach:
   a finger lifted on the page, a key, words from the on-screen keyboard or its dictation, the text menu's Paste, or a screen reader's click.
   An iPhone also counts an option picked from the system's list, which Android's WebView does not tell the app of.
+  An iPhone hears these on every card body and panel page, one that may not capture included, since WebKit can drop the page's own activation (`docs/ios.md`).
   An answer changed with no press the app heard is held back, and the newest one goes with the next press.
   On the iPhone all but the finger are heard in a world of their own beside the body (`CardPresses`), which tells a person's click and words from those a script makes WebKit send (`CardPressesTests`);
   on Android from the view itself (`PressWebView`), whose input connection brings the on-screen keyboard's words with no key, and from the text menu it opens (`CardBody`).
@@ -873,6 +892,7 @@ While visual selection or cursor typing holds frame focus, the bridge moves or a
 The bridge's `visual-exit` and `visual-moved` messages carry only the box and closed cursor state (`mode`, bounded option count 0–9, field flag, carry flag, and focus-return signal `frame`/`buttons`/`card`), never card words; the window ignores `visual-moved` whenever focus rests outside that card, and honors `focus` and `mode` at most once for its own latest unexpired cursor request (and only a `focus` value that request can produce, never an accumulating credit, with visual starts never unlocking button focus, or while that frame already holds focus in active visual or cursor-typing mode), so a card's own script can never pull focus from the main message or another control, put the window into cursor mode at rest, or move focus onto a card's buttons unsolicited.
 While that frame holds the window's active cursor or visual mode in the same mode, a focus-less `visual-moved` may still refresh the strip's option/field state and scroll the card.
 The `annotate` message's `keys` flag only moves focus back to that card's body after Queue, instead of to Point at.
+Its `selected`, at most 240 characters, holds the words selected when the app's own lines are among them, for Copy and the Share panel's Hide selected words alone; no note keeps it.
 The messages add no frame permission, network access or host action declaration; sandbox tokens and CSP sources stay unchanged, and the bridge hash is repinned with its script.
 
 ## Personal details on screen

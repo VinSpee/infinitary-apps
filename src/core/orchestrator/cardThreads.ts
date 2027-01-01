@@ -31,7 +31,7 @@ import {
 import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import * as m from "@shared/i18n/messages.generated";
 import type { Said } from "@shared/i18n/said";
-import type { PutOffUntil } from "@shared/putOff";
+import { type PutOffUntil, savesToBacklog } from "@shared/putOff";
 import type { RequiredActionText } from "@shared/requiredActions";
 import { cutText } from "@shared/textCut";
 import { appTool } from "../axi/appToolWords";
@@ -57,6 +57,8 @@ import {
   signOffRefusal,
 } from "./cardSignOff";
 import type { CardAuthorRef, CardServiceHost, CardStack } from "./cardStackTypes";
+import { type ServedChoiceNotes, servedChoiceNotes } from "./choiceNotes";
+import { ConsentCards, type ConsentStanding } from "./consentStanding";
 import { authorOnlyRefusal, taskOwnedRefusal } from "./contributionFields";
 import { FIRSTMATE_DOWN_CARD_IDS } from "./hostCards";
 import { waitingCardWords } from "./idleWakes";
@@ -83,6 +85,7 @@ import type { WakeCard } from "./reportWakes";
 import { requiredActionCard, requiredActionProvenance } from "./requiredActionCard";
 import { openReviewQuestions } from "./reviewCard";
 import { revisionLine } from "./revisionLine";
+import { droppedWordsNotice } from "./unsentWords";
 import { requestNames, waitingRequestsOn } from "./validationQuestion";
 
 /**
@@ -183,11 +186,21 @@ type ReplyInput = {
 };
 
 export class CardThreads {
+  /** Where each consent card stands, for every read that serves one. */
+  readonly consents: ConsentCards;
+
   constructor(
     private readonly host: CardServiceHost,
     private readonly stack: CardStack,
     private readonly putOffs: Pick<PutOffs, "check" | "keep">,
-  ) {}
+  ) {
+    this.consents = new ConsentCards({
+      tasks: host.tasks,
+      cardStore: host.cardStore,
+      openCard: (cardId) => stack.cards.get(cardId),
+      mark: (card, words) => this.servedCardLine(card, words),
+    });
+  }
 
   /**
    * A card's thread as it stands (cards-as-threads phase 1), oldest first.
@@ -436,7 +449,7 @@ export class CardThreads {
   }
 
   /** Whether the card's task keeps a consent on it outside its actions (`cardConsents`). */
-  private consentOn(card: Card): boolean {
+  consentOn(card: Card): boolean {
     const record = card.taskId ? this.host.tasks.get(card.taskId) : undefined;
     const { allowance, validationDecision } = cardConsents(record?.delivery, card.id);
     return allowance || validationDecision;
@@ -638,6 +651,7 @@ export class CardThreads {
       putOffCheckHostOf(this.host, this.putOffs),
       "puts_off",
       card?.taskId,
+      caller.actor === "crewmate" ? "crewmate" : "firstmate",
     );
     return "refusal" in checked ? checked.refusal : checked;
   }
@@ -668,9 +682,11 @@ export class CardThreads {
       () => this.putOffs.keep(card, PUT_OFF_BY_REPLY_ACTION_ID, until, draft, stood),
       { by, putOff: putOffLineOf(until, this.host.now(), task) },
     );
+    if (card.taskId && savesToBacklog(until)) this.host.planSaved?.(card.taskId);
     // i18n-exempt: part of a tool answer served only to a model
-    const back =
-      until.kind === "word"
+    const back = savesToBacklog(until)
+      ? "this task is back in the backlog as a saved plan, and its start brings the same card back with what the captain picked."
+      : until.kind === "word"
         ? "it comes back only on the captain's word, through the first mate's raise_put_off."
         : "an Automation rule brings the same card back, with its body and choices, at that moment.";
     // i18n-exempt: a tool answer served only to a model
@@ -794,6 +810,11 @@ export class CardThreads {
     return servedReply(this.host.tasks, card, reply);
   }
 
+  /** The notes the captain sent with each choice on a card, as an agent reads them (`servedChoiceNotes`). */
+  choiceNotes(card: ReplyCard): ServedChoiceNotes[] {
+    return servedChoiceNotes(this.host, card, (on, words) => this.servedCardWords(on, words));
+  }
+
   /**
    * The words a first mate ask saved, as an agent reads them: written again
    * with the card's words marked when it was typed under a reader's card,
@@ -814,6 +835,14 @@ export class CardThreads {
    */
   servedCardWords(card: Pick<Card, "id" | "author" | "taskId">, words: string): string {
     return this.readerCard(card) ? readerSavedAnswer(`card:${card.id}`, words) : words;
+  }
+
+  /** A card's body, or its `words`, as an agent reads it: a consent card's says where it stands now. */
+  servedCardBody(
+    card: Pick<Card, "id" | "author" | "taskId" | "body">,
+    words: (body: string) => string = (body) => body,
+  ): string {
+    return this.servedCardWords(card, words(this.consents.body(card)));
   }
 
   /**
@@ -954,6 +983,8 @@ export class CardThreads {
     // A closed card's read says how it ended (INF-6523 part 1): a reviewer
     // that read only "open": false raised the captain's answered question again.
     const past = open ? undefined : this.host.cardStore.past(id);
+    const choiceNotes = this.choiceNotes(card);
+    const consent = this.consents.of(card);
     return {
       id: card.id,
       title: this.servedCardWords(card, card.title),
@@ -985,6 +1016,7 @@ export class CardThreads {
             },
           }
         : {}),
+      ...(consent ? { consent } : {}),
       ...(card.lifecycleId ? { lifecycle: card.lifecycleId } : {}),
       ...(card.offerId ? { revision: card.offerId } : {}),
       ...(question
@@ -995,7 +1027,7 @@ export class CardThreads {
         label: this.servedCardWords(card, action.label),
         ...(action.effect ? { effect: action.effect.kind } : {}),
       })),
-      body: this.servedCardWords(card, card.body),
+      body: this.servedCardBody(card),
       thread: this.host.cardStore.messages(id).map((message) => ({
         id: message.id,
         who: message.who,
@@ -1005,6 +1037,7 @@ export class CardThreads {
         ...(message.answersMessage !== undefined ? { answers: message.answersMessage } : {}),
         ...(message.clarification ? { clarification: true } : {}),
       })),
+      ...(choiceNotes.length > 0 ? { choiceNotes } : {}),
       ...(captainAction && captainAction.cardId === id
         ? {
             requiredAction: {
@@ -1126,6 +1159,11 @@ export class CardThreads {
     }
     const stamped = this.stack.evidence.stamp(revised);
     const updated = stamped.card;
+    const droppedWords = droppedWordsNotice(
+      card.body,
+      revised.body,
+      this.host.unsentWords?.(card.id),
+    ).trim();
     // The stage keeps what it showed until the writer's own turn ends: a
     // crewmate's always, the first mate's while the card waits on its
     // author. A card not yet on the stage takes the write with it.
@@ -1172,6 +1210,7 @@ export class CardThreads {
         effect: "revised",
         unchanged: ["author", "task", "lifecycle", "answerer"],
         display: staged ? "held" : "available",
+        ...(droppedWords ? { droppedWords } : {}),
         ...(replyLine ? this.lineResult(replyLine, answerFacts) : {}),
       };
       this.recordContribution(facts, card.id, caller, result);
@@ -1725,6 +1764,8 @@ export type CardRead = {
   };
   /** Where the card stands for the captain, open or ended (`cardPlaceWords`). */
   place?: string;
+  /** Whether the yes a consent card asks for stands, and who said so (`ConsentCards`). */
+  consent?: ConsentStanding;
   lifecycle?: string;
   revision?: string;
   waitingOn?: { messageId: number; text: string };
@@ -1739,6 +1780,8 @@ export type CardRead = {
     answers?: number;
     clarification?: boolean;
   }[];
+  /** The notes the captain sent with a choice, on any opening of the card. */
+  choiceNotes?: ServedChoiceNotes[];
   requiredAction?: {
     task?: string;
     generation: number;

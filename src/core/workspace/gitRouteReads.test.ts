@@ -101,6 +101,7 @@ it("reads the route's hosts once for each start of the app's own git, which stil
         "'commit.gpgsign=false'",
         `'core.hooksPath=${hooksPath}'`,
         ...HOOKS_OFF,
+        "'maintenance.auto=false'",
         ...ROUTE_SETTINGS,
       ].join(" "),
     );

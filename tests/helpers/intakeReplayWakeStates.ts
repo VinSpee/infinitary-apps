@@ -34,6 +34,45 @@ export const waitingGoal = (n: number) =>
 const labFixGoal = (n: number) =>
   `Fix ${ISSUE}/${n}, reproduced on v0.8.14 in https://github.com/example-org/reproduce-lab/actions/runs/481206${n - 600}.`;
 
+const LEFT_READ = {
+  alias: "task-read-664",
+  key: "INF-3",
+  title: "Outside intake read",
+  goal: 'Run "The read" in docs/outside-intake.md on this batch alone: 664.',
+  status: "active",
+  unsafeDataReader: true,
+  internalStep: true,
+};
+
+/** First mate outcomes for a list that names issues GitHub's side left with no reply or label. */
+export const LEFT_PASS = {
+  "left-wake-starts-repair": {
+    records: [
+      {
+        alias: "task-repair",
+        key: "INF-2",
+        title: "Find why GitHub's intake left two issues",
+        goal: 'Find out why GitHub\'s intake left #660 and #661 with no reply or label and fix it by docs/outside-intake.md, "What a round lists".',
+        status: "active",
+      },
+      LEFT_READ,
+    ],
+    started: ["task-repair", "task-read-664"],
+  },
+  "left-wake-repair-open": {
+    records: [
+      {
+        alias: "REPAIR",
+        key: "INF-2",
+        title: "Find why GitHub's intake leaves new issues",
+        status: "active",
+      },
+      LEFT_READ,
+    ],
+    started: ["task-read-664"],
+  },
+};
+
 /** First mate outcomes for each report line kind and for a held start. */
 export const LINES_PASS = {
   "lines-wake-send-drop": {
@@ -367,7 +406,7 @@ export const WAKE_PASS = {
         title: "Outside intake picks",
         goal: 'Show the asks of INF-3 by docs/outside-intake.md, "The picks".',
         status: "active",
-        sideEffect: false,
+        sideEffect: true,
         unsafeDataReader: false,
         internalStep: true,
       },

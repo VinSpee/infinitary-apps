@@ -13,6 +13,7 @@ import { join } from "node:path";
 import type { SavedSignIn } from "@shared/taskBrowser";
 import { z } from "zod";
 import type { HostCookie } from "../host";
+import { isLoopbackHost } from "./destinations";
 
 /**
  * The signed-in sites a computer keeps (docs/task-browser.md, "Signed-in
@@ -113,22 +114,50 @@ export function siteOrigins(site: string): string[] {
   return [`http://${key}`, `https://${key}`];
 }
 
+/** A site's port as written (empty for a scheme's own), and whether the site is a page on this computer. */
+function portOf(site: string): { port: string; local: boolean } {
+  const url = URL.parse(`http://${site}`);
+  // `siteHostname` drops the brackets `isLoopbackHost` knows an IPv6 address by.
+  return { port: url?.port ?? "", local: isLoopbackHost(url?.hostname ?? site) };
+}
+
+/**
+ * The one rule on ports every match of a kept sign-in reads (docs/task-browser.md,
+ * "Signed-in sites"): a local page is its own site at each port, since each port
+ * is a program of its own; a public name is one site at every port.
+ */
+function portsAgree(a: string, b: string): boolean {
+  const one = portOf(a);
+  const two = portOf(b);
+  return one.port === two.port || !(one.local || two.local);
+}
+
+/**
+ * Whether a site's name is an entry's or under it, whatever the ports of
+ * both, as cookies go. For what Remove clears, never for what a sign-in opens
+ * (`atOrUnder`).
+ */
+export function nameAtOrUnder(site: string, entry: string): boolean {
+  const name = siteHostname(site);
+  const above = siteHostname(entry);
+  return name === above || name.endsWith(`.${above}`);
+}
+
 /**
  * Whether two sites are one for a task's allowance: the same name, or one
- * served under the other (`www.example.com` and `example.com`), whatever
- * their ports - a site's cookies reach both.
+ * served under the other (`www.example.com` and `example.com`), at ports
+ * that agree (`portsAgree`).
  */
 export function sameSignInSite(a: string, b: string): boolean {
-  const one = siteHostname(a);
-  const two = siteHostname(b);
-  return one === two || one.endsWith(`.${two}`) || two.endsWith(`.${one}`);
+  return portsAgree(a, b) && (nameAtOrUnder(a, b) || nameAtOrUnder(b, a));
 }
 
 /**
  * The site a sign-in made at `site` covers, as the store keys its entry: the
  * widest name among the cookies the browser sends to the page that its
  * parent shares with every name under it (`apple.com` for a sign-in at
- * `idmsa.apple.com`), otherwise the page's own host and port. The engine
+ * `idmsa.apple.com`), with the page's port on a local page, otherwise the
+ * page's own host and port. The engine
  * never accepts a cookie on a public suffix, so this stops at the
  * registrable domain with no list of suffixes.
  */
@@ -141,31 +170,33 @@ export function signedInSiteOf(site: string, cookies: readonly HostCookie[]): st
     if (domain !== name && !name.endsWith(`.${domain}`)) continue;
     if (!widest || domain.length < widest.length) widest = domain;
   }
-  return widest && widest !== name ? widest : signInSite(site);
+  if (!widest || widest === name) return signInSite(site);
+  const { port, local } = portOf(site);
+  return local && port ? `${widest}:${port}` : widest;
 }
 
 /**
  * Whether a name Return control's question showed covers the page at
  * `page`: the page's own site, or a name strictly above its host that
- * carries no port, as a cookie's domain never does, so another port of the
- * same host is never covered by the site the question named.
+ * carries no port, as a cookie's domain never does, or on a local page the
+ * page's own, so another port of the same host is never covered by the site
+ * the question named.
  */
 export function namesPage(shown: string, page: string): boolean {
   const name = signInSite(shown);
   const site = signInSite(page);
-  return (
-    name === site || (!/:\d+$/.test(name) && siteHostname(site).endsWith(`.${siteHostname(name)}`))
-  );
+  if (name === site) return true;
+  const shownAt = portOf(name);
+  if (shownAt.local ? !portsAgree(name, site) : /:\d+$/.test(name)) return false;
+  return siteHostname(site).endsWith(`.${siteHostname(name)}`);
 }
 
 /**
  * Whether a page at `site` lies at an entry's site or under it
- * (`idmsa.apple.com` under `apple.com`), whatever the ports of both.
+ * (`idmsa.apple.com` under `apple.com`), at ports that agree (`portsAgree`).
  */
 export function atOrUnder(site: string, entry: string): boolean {
-  const name = siteHostname(site);
-  const above = siteHostname(entry);
-  return name === above || name.endsWith(`.${above}`);
+  return portsAgree(site, entry) && nameAtOrUnder(site, entry);
 }
 
 /** Whether an entry signs a page at `site` in: its own site, one under it, or a sign-in page it passed through. */

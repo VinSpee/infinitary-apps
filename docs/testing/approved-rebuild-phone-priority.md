@@ -2,7 +2,6 @@
 
 When a batch rebuild keeps its approval and needs a fresh iPhone check, dispatch `phone.yml` on the rebuilt branch version with `priority: "urgent"`, regardless of the task's priority.
 Keep the inputs that select the required check.
-Windows requests still use the task's priority.
 
 If that version already has a lower-priority request for the same selection, read its jobs before sending another request.
 Send it again as `urgent` only while it is waiting and none of its phone jobs has started.

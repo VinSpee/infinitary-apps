@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "board-paint-counts-press-and-save",
+      "reason": "A test only: the Tasks list's paint count expects a moved task's row to be drawn as it is pressed and again as it is saved, and still no other row; nothing in the app changes."
+    }
+  ]
+}

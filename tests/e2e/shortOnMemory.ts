@@ -49,6 +49,9 @@ export async function placementState(detail: () => Promise<TaskDetail>): Promise
  * provider (retrieval-routing.spec.ts seeds its lookup model the same way).
  *
  * @journey-area src/core/pi/accountVault.ts
+ * @journey-area src/core/pi/accountVaultCutOffs.ts
+ * @journey-area src/core/pi/accountVaultModelPool.ts
+ * @journey-area src/core/pi/accountVaultSettings.ts
  */
 export function seedGrokCrew(userDataDir: string): Pick<LaunchOptions, "env" | "modelsJson"> {
   const model = starterFor("xai", "medium");

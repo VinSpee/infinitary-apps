@@ -1,4 +1,5 @@
 import { HERE } from "@shared/deviceNames";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { loadRunUnavailableWords, loadRunWords } from "@shared/load";
 import { RESOURCE_DEMAND_RENEW_MS } from "@shared/panelResources";
@@ -57,7 +58,9 @@ export function TaskResourceUse({ taskId }: { taskId: string }) {
         ? [
             <Fragment key={computer.computerId ?? "home"}>
               {/* Isolated, or a Latin name pulls the figure after it out of place in Arabic. */}
-              <bdi>{computer.label}</bdi> · {taskResourceWords(share)}
+              <bdi>{computer.label}</bdi>
+              {FACT_GAP}
+              {taskResourceWords(share)}
             </Fragment>,
           ]
         : [];

@@ -495,6 +495,7 @@ describe("local direct unit reach", () => {
     for (const [imported, readers] of [
       ["src/core/orchestrator/crewSupervisorOptions.ts", sorting],
       ["src/core/orchestrator/reportSort.ts", sorting],
+      ["src/core/workspace/taskClone.ts", sorting],
       ["src/core/workspace/git.ts", commits],
     ] as const) {
       expect(directUnitReach([imported], readers, root)).toEqual(readers);

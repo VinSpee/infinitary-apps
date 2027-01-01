@@ -106,3 +106,9 @@ export function saveNoneInFlight(dir: string): void {
   const none = "matching: 0\ntasks: 0 matching tasks\n";
   for (const kind of ["items", "news"]) writeFileSync(join(dir, `tasks-${kind}-1`), none);
 }
+
+/** Saves the record's answer that no earlier round named an item it owes nothing. */
+export function saveNoRounds(dir: string): void {
+  writeFileSync(join(dir, "tasks-rounds-1"), "written: 0\n");
+  writeFileSync(join(dir, "rounds-1.jsonl"), "");
+}

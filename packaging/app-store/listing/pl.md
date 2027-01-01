@@ -38,13 +38,8 @@ Nie masz jeszcze komputera? Stuknij „Rozejrzyj się po przykładzie”, aby wy
 
 ## What's New
 
-- Usunęliśmy problem, przez który nieużywana aplikacja mogła się zawieszać mniej więcej raz na minutę.
-- W ustawieniach, w sekcji Społeczność, możesz znajdować i dodawać udostępnione instrukcje i panele.
-- Znajduj wcześniejsze zadania po słowach z ich wiadomości, kart i raportów.
-- Jeśli odpowiesz na kartę scalenia przesunięciem palca, wybór zostanie zachowany, gdy zmieni się tylko stan kontroli.
-- Anulowanie notatki usuwa teraz zaznaczenie tekstu na karcie.
-
-Niektóre z tych zmian wymagają najnowszej wersji Infinitary na komputerze.
+- Szybkie przewijanie dociera teraz do samego dołu karty.
+- Po udzieleniu odpowiedzi przesunięciem karty następna karta otwiera się od góry.
 
 ## URLs
 

@@ -30,6 +30,8 @@ export type SettingSearchFacts = {
   grouping: boolean;
   /** This computer watches whether you are away (`usePresence().watched`). */
   presence: boolean;
+  /** This window is the app's own, never a paired web browser's (`thisDesktop().inBrowser`). */
+  appWindow: boolean;
   /** This window can turn speech into text: every one but a paired web browser's (`thisDesktop().inBrowser`). */
   dictation: boolean;
   /**
@@ -64,6 +66,8 @@ export function drawsPlace(place: SettingsPlace, facts: SettingSearchFacts): boo
       return facts.grouping;
     case "presence":
       return facts.presence;
+    case "app-window":
+      return facts.appWindow;
     case "dictation":
       return facts.dictation;
     case "state":

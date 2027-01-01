@@ -503,7 +503,7 @@ function routingFacts(
     kindSource: task.shape?.kind_source ?? null,
     rigor: task.shape?.rigor ?? null,
     deliverable: task.shape?.deliverable ?? null,
-    review: verdict ? `${verdict}${risk ? ` · risk ${risk}` : ""}` : null,
+    review: verdict ? `${verdict}${risk ? `, risk ${risk}` : ""}` : null,
     reviewOf:
       task.shape?.kind === "review" && task.parentId ? (builder?.title ?? task.parentId) : null,
   };

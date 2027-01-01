@@ -32,10 +32,16 @@ A desktop looks for an icon only in the size folders that index lists, and none 
 Each package carries only Linux's own speech library and koffi's Linux addon, unpacked from the archive.
 The electron fuses are the Mac's (`docs/architecture.md` section 4).
 The build rebuilds no native module for Electron (`npmRebuild: false` in `electron-builder.linux.yml`).
-The one native module the app ships with a `binding.gyp`, better-sqlite3, carries Node-API builds for Linux x64 and arm64 that Electron loads as they are, and its `binding.gyp` builds nothing beside those builds.
+Two native modules the app ships have a `binding.gyp`.
+The terminals' node-pty (`docs/terminals.md`) comes without a Linux build,
+so the install compiles its Node-API addon for the chip it runs on (`scripts/ready-node-pty.ts`).
+The database's better-sqlite3 carries Node-API builds for Linux x64 and arm64 that Electron loads as they are,
+and its `binding.gyp` builds nothing beside those builds.
 So a rebuild would only download Electron's headers to build nothing, and that download fails when the network stalls for half a second.
 Its client, node-gyp, gives each of the server's IPv4 addresses a quarter of a second (Node's address-family autoselection), the IPv6 addresses fail at once on a machine with no IPv6 route, such as the PC's virtual machines, and it does not try again after a connection times out.
-`tests/linux-native-modules.test.ts` holds every production dependency with a `binding.gyp` to a Node-API build of its own for Linux x64 and arm64, since one built for a single Node's ABI would load in Node and fail in the packaged app, and checks that `electron-builder.linux.yml` keeps only the target chip's Linux glibc native files.
+`tests/linux-native-modules.test.ts` holds node-pty's addon to that install step and every other production dependency with a `binding.gyp` to a Node-API build of its own for Linux x64 and arm64,
+since one built for a single Node's ABI would load in Node and fail in the packaged app,
+and checks that `electron-builder.linux.yml` keeps only the target chip's Linux glibc native files.
 
 ## The old program path
 
@@ -149,7 +155,8 @@ These libraries bring the TPM device rule on Ubuntu, not membership in `tss`, wh
 A newer systemd serves user credentials through its own socket.
 The restart card names the libraries when they are missing, including on AppImage and Nix installs.
 
-A session store is the only option without a usable TPM and keeps the recovery copy when both are available.
+A session store is the only option without a usable TPM.
+It keeps the recovery copy when both are in use; a computer with no person's screen, a usable TPM and no keyring yet uses the TPM alone and keeps no copy.
 So each package names the stores its system's package manager knows, GNOME Keyring first: the Ubuntu package recommends `gnome-keyring | kwallet6 | libkf5wallet-bin | keepassxc-full | keepassxc (<< 2.7.7)`, the Fedora package carries `(gnome-keyring or kf6-kwallet or keepassxc)` as a weak dependency and suggests `gnome-keyring`, and the Arch recipe lists `gnome-keyring`, `kwallet` and `keepassxc` as optional dependencies.
 KWallet's store is `kwallet6` on Ubuntu 26.04 and Debian 13 and `libkf5wallet-bin` on Ubuntu 24.04.
 Debian splits KeePassXC from 2.7.7 into `keepassxc-full` and `keepassxc-minimal`, whose minimal build has no Secret Service, so only the full build or an older unsplit `keepassxc`, such as Ubuntu 24.04's, counts as a store.
@@ -194,6 +201,24 @@ It stops that run as the app's own service does, by a signal to the app's proces
 A computer added by its address on any other Linux system gets the AppImage, with nobody there to ask, so the home refuses to add one where the sandbox would be off and points to the package and a link instead (`docs/devices.md`, "Adding, step by step").
 The command for another computer gets the AppImage too, so on such a computer it stops before it asks or gets anything, with the same pointer to the package and a link (`docs/devices.md`, "Joining by a command").
 Ubuntu 24.04 and 26.04 added by address get this package instead: the home installs it over SSH, so the profile loads and the sandbox stays on (`docs/devices.md`, "The Ubuntu package").
+
+## The profile over an upgrade
+
+An upgrade of the Ubuntu package leaves its AppArmor profile loaded, so the running app and its tasks keep what the profile allows them (issue #3845).
+On an upgrade, dpkg runs the old package's removal script between unpacking the new package and running its install script.
+A program already running does not get back a profile that was unloaded.
+So the removal script (`packaging/linux/scripts/after-remove.tpl`) takes the profile away only on a removal or a purge, and the install script replaces the loaded profile in place.
+
+The upgrade from 0.8.24 or older still runs that version's removal script,
+which unloads the profile its file holds and deletes the file. dpkg runs the new package's pre-install script before that one,
+so the pre-install script (`packaging/linux/scripts/before-install.sh`) copies the profile to `/etc/apparmor.d/infinitary-upgrade` and empties `/etc/apparmor.d/infinitary`.
+A file that names no profile unloads none, so the kernel keeps the profile through the whole upgrade.
+The install script then writes the profile's own file again and deletes the second one.
+In between, the system loads the second file when it starts, and the launcher takes either file for the profile.
+An upgrade dpkg gives up puts the file back, and a removal takes both.
+
+`tests/linux-profile-upgrade.test.ts` runs the package's scripts in dpkg's order, cut off at every command, and the removal script with every word dpkg and rpm start it with.
+`scripts/linux-upgrade-case.sh` upgrades the published 0.8.24 while it runs, on the Ubuntu machines of the package checks ("The checks" below).
 
 ## What the AppImage needs
 
@@ -275,7 +300,16 @@ The install, open and crew-turn step has a 30-minute limit on x64 and arm64, sep
 On each, `tests/installed/installed-package.spec.ts` opens the installed app as its desktop entry does, on the runner's virtual screen with a throwaway HOME, profile and mock model provider (`playwright.installed.config.ts`, never the journey suite's).
 The release's fuses turn off the Node inspector Playwright's Electron launcher needs, so it reaches the window through Chromium's debugging port (`tests/installed/installedApp.ts`).
 It checks that no process of the app runs with `--no-sandbox`, that the app reports the package's version, and that a crewmate takes a task on a project in a worktree the system's git made and reports.
-Before it, on every system but the AppImage and Nix, the check reads the system's own hicolor index and requires each installed picture of the desktop entry's icon to sit in a folder the index lists, the 48-pixel one among them.
+`tests/installed/installed-terminal.spec.ts` then runs a step in a terminal inside its card (`docs/terminals.md`, "The installed app").
+Before them,
+on every system but the AppImage and Nix,
+the check reads the system's own hicolor index and requires each installed picture of the desktop entry's icon to sit in a folder the index lists,
+the 48-pixel one among them.
+After the journey, the Ubuntu machine jobs upgrade the package while the app runs (`scripts/linux-upgrade-case.sh`; "The profile over an upgrade" above).
+They unpack it over the published 0.8.24, pinned by its checksum since its removal script takes the profile away on an upgrade.
+The running app must keep the profile, and a run and the menu entry's program started before the package is configured must have it, as must the run once it starts again for the new version.
+They then upgrade the package over itself, which must leave the running app its profile, and load the system's profiles afresh with the package unpacked, as a start of the computer does.
+A system with no profile must still start the app, and a removal and a purge must each take the profile.
 Each job keeps its pictures, the app's output and the results as its own artifact.
 After the journey, the Ubuntu and Fedora containers check updates with no password (below) as a test account, under each release's own `sudo`: the classic one on Ubuntu 24.04 and Fedora, `sudo-rs` on Ubuntu 26.04: the updater's files are root's alone with mode 755; the yes, given as the app gives it, writes a rule root owns with mode 440 that `visudo` accepts, keeping its requiretty line under the classic `sudo` and leaving it out under `sudo-rs`, and that lets the account run the updater with its check word or a channel and a version and nothing else, while the yes refuses root, no account and an account whose name a sudoers line cannot hold; the updater refuses a word added after the version; Turn off removes it with no password; installing the package over itself, as an upgrade does, keeps the rule; removing the package removes a rule left on; and, installed again and allowed, the updater runs with no password, says a version not newer than its own is not newer, refuses a newer version the release source does not publish, and installs a published version newer than its own that is no longer its channel's newest, or with none its channel's newest, or says nothing is newer.
 
@@ -317,6 +351,12 @@ Each zypper, dnf and pacman call in the install checks, including Fedora's store
 The check retries once after a failed or timed-out call and fails if the retry fails; it does not treat a failed Fedora query as a missing store.
 The download hosts of openSUSE, `download.opensuse.org` and `cdn.opensuse.org`, send each file on to a mirror they list for it, and a listed mirror can answer 404 for a file the repository's own index names while the hosts keep sending the same country to it for five minutes.
 So before a zypper retry the check points every openSUSE repository at `downloadcontent.opensuse.org`, which serves the same files itself, in the repositories' own files and in the index of Leap's openSUSE service, which rewrites them on every zypper call (`scripts/package-check-attempts.sh`); the first try reads the repositories the image ships, as a person's would.
+That retry also turns off openSUSE's H.264 codec repository,
+which `codecs.opensuse.org` alone serves:
+`zypper refresh` fails when one repository cannot be read,
+so an outage of that host would fail every fill,
+while the package takes nothing from it,
+and a requirement only it could meet still fails the install.
 A pacman call the limit ends leaves its database lock, `/var/lib/pacman/db.lck`, behind, since pacman catches only SIGINT and SIGHUP, and a retry would stop at once on that lock.
 So before a pacman retry after the limit ended the call, the check removes that lock; the limit signals the call's whole process group, so nothing of the ended call still holds it.
 A slow mirror is what runs a pacman call past the limit, and pacman moves to the next mirror only when one fails: Arch Linux ARM's `mirror.archlinuxarm.org` sends most requests from GitHub's hosted runners to one mirror, which has served a few hundred kB/s while the others it lists served 10 MB/s.

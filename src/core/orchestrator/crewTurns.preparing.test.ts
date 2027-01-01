@@ -12,6 +12,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { deferred } from "../../../tests/helpers/deferred";
+import type { DependencyInstall } from "../workspace/workspaceService";
 
 fakeCrewTimersEachTest();
 
@@ -19,7 +20,7 @@ describe("a crewmate preparing its first turn (audit row 1)", () => {
   async function preparing() {
     const crewmate = fakeCrewmate();
     const h = setup(crewmate);
-    const install = deferred<{ outcome: "skipped" }>();
+    const install = deferred<DependencyInstall>();
     vi.mocked(h.workspace.installDependencies).mockReturnValue(install.promise);
     const { taskId } = await h.supervisor.intake.commission({
       title: "Repair the dependency install",
@@ -139,5 +140,45 @@ describe("a crewmate preparing its first turn (audit row 1)", () => {
       status: h.tasks.get(h.taskId)?.status,
       unserved: h.tasks.timeline(h.taskId).find((event) => event.data?.undelivered)?.data,
     });
+  });
+
+  // #2875's fix, point 4: Git skips a missing hook in silence, so the timeline and the
+  // crewmate's first turn both say it, once.
+  it("says on the timeline and to the crewmate, once, that the install failed and hooks are missing", async () => {
+    const h = await preparing();
+    h.install.resolve({
+      outcome: "failed",
+      ms: 900,
+      error: "cannot set up hooks",
+      hooks: { names: [], missing: ".hooks" },
+    });
+    await tick();
+    expect(h.tasks.timeline(h.taskId).map((event) => event.text)).toEqual(
+      expect.arrayContaining([
+        "could not install the project's dependencies - cannot set up hooks; the crewmate can do it itself",
+        "Git hooks of the project are missing from this working copy, so a commit or push here skips their checks; the crewmate is told to set them up",
+      ]),
+    );
+    const [first = ""] = h.crewmate.servedPrompts;
+    expect(first).toContain("your working copy: cannot set up hooks");
+    expect(first).toContain("Git hooks of the project are missing from your working copy");
+    expect(first).toContain("the folder .hooks");
+    h.crewmate.finishPrompt();
+    await tick();
+    await h.supervisor.steer.steerCrewmate(h.taskId, "Go on");
+    await tick();
+    expect(h.crewmate.servedPrompts).toHaveLength(2);
+    expect(h.crewmate.servedPrompts[1]).not.toContain("Git hooks of the project");
+  });
+
+  // A quit closes the task record while an install still runs; reading it then failed
+  // placedWorkingCopies.test.ts with an unhandled rejection.
+  it("reads no task record for an install that ends after a quit", async () => {
+    const h = await preparing();
+    await h.supervisor.disposeAll();
+    const read = vi.spyOn(h.tasks, "get");
+    h.install.resolve({ outcome: "skipped", hooks: { names: [] } });
+    await tick();
+    expect(read).not.toHaveBeenCalled();
   });
 });

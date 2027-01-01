@@ -33,7 +33,8 @@ export const TAILSCALE_HELPER_STAMP = ".infinitary-source";
 
 export function sourceStamp(helperDir: string): string {
   const hash = createHash("sha256");
-  const files = readdirSync(helperDir)
+  const files = readdirSync(helperDir, { recursive: true, encoding: "utf8" })
+    .map((name) => name.replaceAll("\\", "/"))
     .filter((name) => name === "go.mod" || name === "go.sum" || (name.endsWith(".go") && !name.endsWith("_test.go")))
     .sort();
   for (const name of files) {

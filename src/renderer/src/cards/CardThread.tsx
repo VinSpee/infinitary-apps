@@ -14,12 +14,14 @@ import {
   type PastedText,
 } from "@shared/composer";
 import { endedLineWords } from "@shared/endedCard";
+import { FACT_GAP } from "@shared/factGap";
 import { formatTime } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { wordedLine } from "@shared/i18n/said";
 import { hasNotTypingKeys } from "@shared/keyboard";
 import { questionSendKeyLabel } from "@shared/questionSend";
 import { hostLineShown } from "@shared/threadLines";
+import type { ThreadWaitCard } from "@shared/threadWait";
 import { CAPTAIN_COMMAND, THROUGH_THE_VOICE } from "@shared/through";
 import {
   type CSSProperties,
@@ -150,7 +152,7 @@ function WhoCell({ who, color }: { who: CardMessageWho; color: string }) {
       data-thread-who-sizes={Object.values(WHO)
         .map((each) => each.label)
         .join("\n")}
-      style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-xs)", color, paddingTop: 1 }}
+      style={{ fontFamily: "var(--font-ui)", fontSize: "var(--text-sm)", color, paddingTop: 1 }}
     >
       {WHO[who].label}
     </span>
@@ -770,7 +772,7 @@ export function ThreadCue({
   onOpen,
 }: {
   cardId: string;
-  card: Pick<Card, "author" | "awaiting" | "taskId">;
+  card: ThreadWaitCard;
   working?: boolean;
   /** Opens the thread; `byKey` when a key pressed the row. */
   onOpen: (byKey: boolean) => void;
@@ -893,8 +895,7 @@ export function LiveMessageList({
 }
 
 /** What a thread reads of its card; an ended card's line needs its id and offer too. */
-type ThreadCard = Pick<Card, "author" | "awaiting" | "taskId" | "sentBackAt"> &
-  Partial<Pick<Card, "id" | "ended" | "lifecycleId" | "offerId">>;
+type ThreadCard = ThreadWaitCard & Partial<Pick<Card, "id" | "ended" | "lifecycleId" | "offerId">>;
 
 /**
  * An ended card's app line (INF-3071): who ended it, its reason and that
@@ -1207,10 +1208,11 @@ function StatusLine({ version, children }: { version: string; children: ReactNod
   useLayoutEffect(() => setHeld(0), [version]);
   // The row's layout height, never its drawn box, which its entrance moves.
   useLayoutEffect(() => {
-    const row = ref.current?.firstElementChild;
+    const row = children ? ref.current?.firstElementChild : null;
     const tall = row instanceof HTMLElement ? row.offsetHeight : 0;
-    setHeld((was) => Math.max(was, tall));
-  });
+    // `held` read here measures the row again after a hold started over.
+    if (tall > held) setHeld(tall);
+  }, [children, held]);
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -1286,7 +1288,7 @@ function WorkingRow({ entrance, doing }: { entrance: boolean; doing?: string | u
         color: "var(--fg-3)",
       }}
     >
-      <span style={{ fontFamily: "var(--font-mono)", flex: "none" }}>{m.cardThreadWorking()}</span>
+      <span style={{ fontFamily: "var(--font-ui)", flex: "none" }}>{m.cardThreadWorking()}</span>
       {doing && (
         <span
           data-thread-doing=""
@@ -1540,7 +1542,10 @@ function SettingsRowView({ row }: { row: SettingsRow }) {
       <dd>
         {row.value}
         {row.state && (
-          <span data-thread-settings-state=""> · {SETTING_STATE_WORDS[row.state]()}</span>
+          <span data-thread-settings-state="">
+            {FACT_GAP}
+            {SETTING_STATE_WORDS[row.state]()}
+          </span>
         )}
       </dd>
     </>
@@ -1573,8 +1578,8 @@ export function ThreadSegments({
         border: "1px solid var(--line-1)",
         borderRadius: "var(--radius-s)",
         overflow: "hidden",
-        fontFamily: "var(--font-mono)",
-        fontSize: "var(--text-xs)",
+        fontFamily: "var(--font-ui)",
+        fontSize: "var(--text-sm)",
         flexShrink: 0,
       }}
     >

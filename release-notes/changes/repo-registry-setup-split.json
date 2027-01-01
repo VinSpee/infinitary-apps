@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "repo-registry-setup-split",
+      "reason": "Internal: adding a project moves out of the project registry's file into one of its own, with every call and answer unchanged; nothing a person sees changes."
+    }
+  ]
+}

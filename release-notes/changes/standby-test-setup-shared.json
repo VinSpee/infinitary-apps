@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "standby-test-setup-shared",
+      "reason": "The standby copy tests' own setup moves to a shared test helper, so more test files can use it. No app code changes, so a person sees no difference."
+    }
+  ]
+}

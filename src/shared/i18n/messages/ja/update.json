@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary がダウンロード先に接続できませんでした。接続を確認して、もう一度お試しください。",
   "updateDownloading": "{version} をダウンロードしています",
   "updateDownloadingButton": "ダウンロード中…",
+  "updateEndsTerminals": "ターミナルは、そのコンピューターがアップデートまたは再起動すると終了します。現在開いているもの: {names}",
   "updateFromTerminal": "このインストールはターミナルからアップデートします。",
   "updateInstallAsksPassword": "「インストール」を押すとパスワードを求められ、その後 Infinitary がもう一度起動します。",
   "updateInstallReplaces": "「インストール」を押すとこのコピーが置き換えられ、その後 Infinitary がもう一度起動します。",

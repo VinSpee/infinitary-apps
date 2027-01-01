@@ -5,6 +5,7 @@ import type { HookCallback, McpSdkServerConfigWithInstance } from "@anthropic-ai
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
 import { sniffImageType } from "@shared/attachments";
+import { straightMarks } from "@shared/straightMarks";
 import { cutText } from "@shared/textCut";
 import { Type } from "typebox";
 import { readFileInside, writeFileInside } from "../../../worker-environments/lib/files.ts";
@@ -600,12 +601,11 @@ function replaced(whole: string, actual: string, fresh: string): string {
   return whole.replace(new RegExp(words, "g"), () => said);
 }
 
-const straight = (text: string) =>
-  text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
-
 /** The words to replace as the file has them: a model writes a curly quote straight. */
 function findIn(text: string, old: string): { actual: string; count: number } | undefined {
-  const at = text.includes(old) ? text.indexOf(old) : straight(text).indexOf(straight(old));
+  const at = text.includes(old)
+    ? text.indexOf(old)
+    : straightMarks(text).indexOf(straightMarks(old));
   if (at < 0) return undefined;
   const actual = text.slice(at, at + old.length);
   return { actual, count: text.split(actual).length - 1 };

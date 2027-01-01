@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "Để nó tiếp tục chạy và khởi động cùng máy tính này, quản trị viên chạy lệnh này một lần:",
+  "bootMissing": "Ở đây chưa có thiết lập nào khởi động Infinitary khi máy tính này khởi động. Nếu bạn không khởi động nó theo cách khác, hãy chạy:",
+  "bootMissingAtLogin": "Ở đây chưa có thiết lập nào khởi động Infinitary khi {user} đăng nhập. Nếu bạn không khởi động nó theo cách khác, hãy chạy:",
   "bootOffRunAgain": "Chạy lại lệnh này để dừng.",
   "bootOffStopRefusedLinux": "Infinitary không còn khởi động cùng hệ thống dưới tên người dùng {user}, nhưng systemd không dừng lần chạy hiện tại: {reason}",
-  "bootOffStopRefusedMac": "launchd không dừng lần chạy của Infinitary, nên ứng dụng vẫn khởi động cùng hệ thống dưới tên người dùng {user}: {reason}"
+  "bootOffStopRefusedMac": "launchd không dừng lần chạy của Infinitary, nên ứng dụng vẫn khởi động cùng hệ thống dưới tên người dùng {user}: {reason}",
+  "bootStopsAfterLogout": "Infinitary dừng khoảng mười giây sau khi {user} đăng xuất, và không có gì khởi động nó khi máy tính này khởi động."
 }

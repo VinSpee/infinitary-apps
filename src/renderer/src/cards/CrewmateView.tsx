@@ -8,19 +8,23 @@ import {
   elapsedWords,
   CREWMATE_WORDS as WORDS,
 } from "@shared/crewTranscript";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
 import { messagePicturesGo, picturesBytes, toTurnFile } from "@shared/pictureSets";
 import { browserDriverOf } from "@shared/taskBrowser";
 import { taskFactsOf } from "@shared/taskFacts";
+import { type ShownTask, unreadTranscript } from "@shared/taskIntents";
 import type { TaskDetail } from "@shared/tasks";
 import type React from "react";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { bringForwardHeld } from "../app/bringForwardHeld";
 import { ComposerNoticeView } from "../app/ComposerNotice";
+import { backInBox, takenFromBox } from "../app/cardActions";
 import { picturesRefusal, takesAnyFiles, takesPictureSets } from "../app/composer";
 import { useDictationField } from "../app/dictationField";
 import { useCommandKeys } from "../app/keyHints";
+import { drawnSteers, sendChange, sendPress } from "../app/predictedCards";
 import { useShellStore } from "../app/store";
 import { useModelNames } from "../app/useModelNames";
 import { VoiceNotice } from "../app/VoiceNotice";
@@ -96,6 +100,7 @@ const PROMPT_LINE_CAP = 6;
 const NO_PASTES: PastedText[] = [];
 const NO_FILES: AttachedFile[] = [];
 const NO_IMAGES: ImageAttachment[] = [];
+const NO_LINES: CrewTranscript["lines"] = [];
 
 /**
  * One task's read, kept current by the app's read executor: null until it
@@ -346,16 +351,21 @@ const Composer = memo(function Composer({
       held.showReplyNotice(pageNotes, holdNotice);
       return;
     }
-    useShellStore.setState((s) => ({
-      sendingReplies: { ...s.sendingReplies, [pageNotes]: true },
-      replyErrors: Object.fromEntries(
-        Object.entries(s.replyErrors).filter(([key]) => key !== pageNotes),
-      ),
-    }));
+    // Each marked picture of the page rides the line as one picture, drawn as it was marked,
+    // after the pictures given to the box; drawn before the queue is cleared.
+    const drawing = queued.length ? markedPictures(pageNotes, queued) : [];
+    const putBack = () =>
+      useShellStore.setState((s) =>
+        backInBox(s, pageNotes, text, {
+          notes: queued,
+          pastes: pasted,
+          files: keptFiles,
+          images: chosen,
+        }),
+      );
+    useShellStore.setState((s) => takenFromBox(s, pageNotes));
     try {
-      // Each marked picture of the page rides the line as one picture, drawn as it was marked,
-      // after the pictures given to the box.
-      const marked = queued.length ? await markedPictures(pageNotes, queued) : [];
+      const marked = await drawing;
       const pictures = [
         ...chosen.map((image) => ({
           mimeType: image.mimeType,
@@ -379,42 +389,28 @@ const Composer = memo(function Composer({
       // stay, and the box says why.
       const drawnSets = takesPictureSets(useShellStore.getState());
       if (!messagePicturesGo(pictures.length, picturesBytes(pictures), drawnSets)) {
+        putBack();
         useShellStore.getState().showReplyNotice(pageNotes, picturesRefusal(drawnSets));
         return;
       }
-      const result = await window.infinitary.task.steer(taskId, text, more);
-      if (result.ok) {
-        change("");
-        // What left with the line leaves the box; anything given while it was leaving stays.
-        useShellStore.setState((s) => ({
-          replyImages: {
-            ...s.replyImages,
-            [pageNotes]: (s.replyImages[pageNotes] ?? []).filter((one) => !chosen.includes(one)),
-          },
-          replyPastes: {
-            ...s.replyPastes,
-            [pageNotes]: (s.replyPastes[pageNotes] ?? []).filter((one) => !pasted.includes(one)),
-          },
-          replyFiles: {
-            ...s.replyFiles,
-            [pageNotes]: (s.replyFiles[pageNotes] ?? []).filter((one) => !keptFiles.includes(one)),
-          },
-          replyNotices: Object.fromEntries(
-            Object.entries(s.replyNotices).filter(([key]) => key !== pageNotes),
-          ),
-        }));
-        if (queued.length) {
-          useShellStore.setState((s) => ({
-            replyNotes: {
-              ...s.replyNotes,
-              [pageNotes]: (s.replyNotes[pageNotes] ?? []).filter((note) => !queued.includes(note)),
-            },
-          }));
-          // The line left with its marked pictures: this window keeps none of them.
-          forgetMarked(pageNotes, []);
-        }
-      } else setRefusal(result.text);
+      const sent = await sendPress(
+        () => window.infinitary.task.steer(taskId, text, more),
+        () => {
+          putBack();
+          setRefusal(m.phoneJoinUnconfirmed());
+        },
+      );
+      // Its line stays in the transcript until a reading says whether it arrived.
+      if ("lost" in sent) return;
+      if (sent.answer.ok) {
+        // The line left with its marked pictures: this window keeps none of them.
+        if (queued.length) forgetMarked(pageNotes, []);
+      } else {
+        putBack();
+        setRefusal(sent.answer.text);
+      }
     } catch (caught) {
+      putBack();
       // The home's own reason, such as an update it needs, says more than a general failure.
       setRefusal((caught instanceof Error && caught.message) || m.cardCrewmateSendFailed());
     } finally {
@@ -549,7 +545,8 @@ const Composer = memo(function Composer({
             </span>
           )}
           <span className="to" data-crew-sends="">
-            {notes.length > 0 ? sendNotesLabel(notes.length) : WORDS.sendsTo} ·{" "}
+            {notes.length > 0 ? sendNotesLabel(notes.length) : WORDS.sendsTo}
+            {FACT_GAP}
             <KeyCap>{thisDesktop().mac ? "↩" : "Enter"}</KeyCap>
           </span>
         </div>
@@ -603,10 +600,16 @@ export function CrewmateView({
   onDrawn?: () => void;
   dock?: BrowserDock;
 }) {
-  const { value: detail, failures } = useTaskRead<TaskDetail>("tasks.detail", taskId);
-  const { value: transcript, failures: transcriptFailures } = useTaskRead<CrewTranscript>(
+  const { value: detail, failures } = useTaskRead<TaskDetail & ShownTask>("tasks.detail", taskId);
+  const { value: read, failures: transcriptFailures } = useTaskRead<CrewTranscript>(
     "tasks.crewmate",
     taskId,
+  );
+  const steers = useShellStore(drawnSteers);
+  // The read draws the lines on their way over what it holds; until it has landed they stand alone.
+  const transcript = useMemo(
+    () => read ?? unreadTranscript(taskId, steers),
+    [read, taskId, steers],
   );
   const { value: live } = useTaskRead<CrewLive>("tasks.crewmate.live", taskId);
   const modelName = useModelNames();
@@ -616,7 +619,7 @@ export function CrewmateView({
   );
   const state: CrewState = detail ? crewStateOf(detail, live) : "idle";
   const working = state === "working";
-  const lines = transcript?.lines ?? [];
+  const lines = transcript?.lines ?? NO_LINES;
   const running = useMemo(() => runningCalls(lines, working), [lines, working]);
   const words = working || dock ? liveWords(transcript, live) : "";
   const [opened, setOpened] = useState<ReadonlySet<string>>(() => new Set());
@@ -625,7 +628,6 @@ export function CrewmateView({
     () => new Set(stageCards.filter(cardOnStage).map((card) => card.id)),
     [stageCards],
   );
-  const [stopping, setStopping] = useState(false);
   const surface = useRef<HTMLElement | null>(null);
   const foot = useRef<HTMLDivElement | null>(null);
 
@@ -635,11 +637,6 @@ export function CrewmateView({
   useEffect(() => {
     onDrawn?.();
   }, [onDrawn]);
-  // A new turn, or its end, settles a stop in flight.
-  useEffect(() => {
-    if (!working) setStopping(false);
-  }, [working]);
-
   // The transcript follows its end while the captain reads at the end; their
   // own scroll up, however short, leaves it (docs/renderer.md, "Long lists").
   const log = useRef<HTMLDivElement | null>(null);
@@ -668,13 +665,14 @@ export function CrewmateView({
   }, []);
 
   const interrupt = useCallback(() => {
-    setStopping(true);
-    void window.infinitary.task
-      .interrupt(taskId)
-      .then((result) => {
-        if (!result.ok) setStopping(false);
-      })
-      .catch(() => setStopping(false));
+    const refused = (words: string) =>
+      useShellStore.getState().showPressNotice({ task: taskId, words });
+    sendChange(() => window.infinitary.task.interrupt(taskId)).then(
+      (result) => {
+        if (!result.ok) refused(result.text);
+      },
+      (caught: unknown) => refused(caught instanceof Error ? caught.message : String(caught)),
+    );
   }, [taskId]);
   const awayCardId = detail?.awayCardId;
   const showCard = useCallback(
@@ -761,7 +759,12 @@ export function CrewmateView({
   );
   const composer = (
     <div ref={foot} className="fm-crew-foot">
-      <StatusLine state={state} since={live?.since} stopping={stopping} onStop={interrupt} />
+      <StatusLine
+        state={state}
+        since={live?.since}
+        stopping={detail?.stopping === true}
+        onStop={interrupt}
+      />
       {state === "closed" ? (
         <div className="fm-crew-closed" data-crew-closed="">
           {WORDS.closed}

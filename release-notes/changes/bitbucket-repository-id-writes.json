@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "bitbucket-repository-id-writes",
+      "reason": "The gateway applies the merge card and default-branch limits to a crewmate's Bitbucket write that names its repository by UUID, and decodes a path's repository on every host; no view, wording or merge from a card changes."
+    }
+  ]
+}

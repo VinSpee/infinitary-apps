@@ -16,7 +16,7 @@ The shape and the merge are `src/shared/managedPolicy.ts`; the reader is `src/co
 | `disableDiagnostics` | switch | `true` turns off Diagnostics: its install ID, the events waiting and every paired phone's events are dropped, and nothing is kept or sent, an add from Community included (`docs/sharing.md`, "The administrator's policy"). |
 | `disableCardSharing` | switch | `true` turns off sharing cards as links: no card offers Share, the panel refuses Create link and Update link, and Settings > General says so under Card links, where the open links stay listed to copy or end (`docs/card-links.md`, "Which cards offer Share"). |
 | `disableUsageConnection` | switch | `true` turns off the person's own reporting connection in Settings > Intelligence: none can be added or edited, and a saved one sends nothing and drops what waits, while it stays saved with Remove still offered (`docs/usage-report.md`, "Under an administrator's policy"). A company's Claude Code reporting setup is not this connection and keeps reporting. |
-| `disableSecretsWithoutAsking` | switch | `true` turns off Always allowed for kept secrets: Settings > Secrets shows the choice off, the Secrets card offers no Always allow, and every secret set to Always allowed asks before each use again, while the setting stays saved for when the policy is lifted (`docs/secrets.md`, "Always allowed"). |
+| `disableSecretsWithoutAsking` | switch | `true` turns off Always allowed and For this project for kept secrets: Settings > Secrets shows the choice off, the Secrets card offers neither, and every secret set to Always allowed or allowed in a project asks before each use again, while both stay saved for when the policy is lifted (`docs/secrets.md`, "Always allowed" and "For this project"). |
 | `disablePersonalResources` | switch | `true` turns off the person's own global instructions and skills, and their own runbooks, copies of built-ins included (`docs/personal-resources.md`, `docs/runbooks.md`). |
 | `disableClaudePluginSkills` | switch | `true` turns off skills from the person's turned-on Claude Code plugins (`docs/personal-resources.md`, "Claude Code plugins"). |
 | `disableRepositorySkills` | switch | `true` turns off skills from a working copy's own folders and runbooks and panels from a project's own `.infinitary` folder, panels its runbooks list included; its `AGENTS.md` or `CLAUDE.md` still loads (`docs/claude-client.md`, `docs/antigravity-client.md`, `docs/runbooks.md` "From a project", `docs/project-files.md` "Panels"). |
@@ -106,7 +106,12 @@ A source on the computer may also name a policy address, which is read and merge
 
 A list, and a key's locks, hold at most 256 items of at most 2,048 characters each, as does a choice; a longer list is not cut, since a shorter block list would loosen it, so the source is unreadable.
 A source's hooks hold at most 256 hooks in all, 256 events and 256 matcher groups per event, an event name of at most 64 characters, a matcher of at most 1,024 and a command of at most 8,192; past them, or a hook that is not an object with a string `type`, makes the source unreadable rather than dropping a hook.
-A hook keeps only `type`, `command`, `timeout`, `args` and `if`; other fields Claude Code knows, such as `statusMessage`, are left out.
+A hook keeps only `type`, `command`, `timeout`, `args`, `shell` and `if`; other fields Claude Code knows, such as `statusMessage`, are left out.
+A hook whose `shell` is not `bash` stops every call it covers (`docs/hooks.md`,
+"An organization's hooks");
+a `shell` that is not text is kept as its JSON text,
+so that hook stops its calls rather than making the source unreadable,
+which would add no hook.
 Infinitary does not read `if`, Claude Code's permission-rule filter: the hook runs on every call its matcher covers, and Settings shows the rule beside it saying so.
 An item a list repeats counts once.
 A list whose items are entries (`allowedMcpServers`, `deniedMcpTools`) holds each as an object where the source can, a profile's `<dict>` or a JSON object, or as that object's JSON text in any source, the registry's one way; either is read as one canonical text (`policyEntryText`, `src/shared/mcpPolicy.ts`), so an entry written both ways counts once, and an entry of a shape the key does not know is listed as an unknown item.
@@ -286,6 +291,11 @@ The phone door and `infinitary link` stay while any network kind is allowed, sin
 While no network kind is allowed, `infinitary link` refuses before asking and prints the kinds the organization still allows, as Settings names them (`remotePolicyLine`).
 The home announces itself on the local network for the paired devices the list still lets in over the network, and looks for computers nearby only while `work-computers` is allowed.
 A device's Can control and Can take work switches of a closed kind read off, fixed with the reason `policy`, and Settings → Devices names the allowed kinds and offers only their ways to pair.
+With `computer-windows` closed,
+its Add another first mate says what the organization allows in place of the ways to connect (`docs/view.md`,
+"Several first mates"),
+and a computer that asks this one for a link by its address hears that the organization does not allow it (`docs/devices.md`,
+"A computer that joins by its address").
 The first launch offers only the choices of where the first mate lives that the allowed kinds leave open, with the organization's line in place of the rest (`docs/first-launch.md`, "What a fresh install shows").
 When the policy changes while the app runs, each connection of a kind no longer allowed closes at once, the work held for that kind is cancelled (`remoteAccessSignal`), and listening follows.
 A computer that runs work reads its own kind from its grant (`workKindsOf`, `src/core/helper/homePlace.ts`), so its run waits while that kind is closed, and before it joins reads the kind from the link's own address (`linkWorkKinds`), refusing a link whose kind is closed before it dials.
@@ -484,7 +494,9 @@ Only these keys apply: Claude Code's own managed `allowedMcpServers` and `denied
 - A saved server the lists do not allow keeps its keys and sign-in, never starts, and reads `blocked: true`: Settings → Integrations shows it as Blocked by your organization with Remove, and the crew's list says why (`HELD_ROSTER_WORDS`).
   Every start, call, look and sign-in again checks the lists as it happens, and a policy change stops each running server they no longer allow (`policyChanged`).
 - A tool an entry denies stays among its server's actions, marked `blocked` in the action's view and `denied` in the crew's list and `show`, and a call to it is refused at the integrations service, when a kept ask is sent and again at the binding, so nothing reaches the server.
-- Google's row reads `blocked: true` while the home's lists allow none of the services its sign-in reaches - all five, or Gmail and Calendar for a sign-in without Drive - and a new Google sign-in is refused before the browser opens; the sign-in already made is kept, and a list allowing any of them leaves the row as it is.
+- Google's row reads `blocked: true` while the home's lists allow none of the services its sign-in reaches - every one,
+  or fewer for a sign-in without Drive or Chat - and a new Google sign-in is refused before the browser opens; the sign-in already made is kept,
+  and a list allowing any of them leaves the row as it is.
 - Google's binding checks each request its actions make, the tool list it reads first included (`googleIntegration.ts`): an action that calls several tools stops at the first one refused, after the requests before it were sent, and Google's actions are not marked, since one action can call several tools.
 
 ## Install sources

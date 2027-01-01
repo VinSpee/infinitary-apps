@@ -10,14 +10,15 @@ Nó chứa ba loại:
 - Ngữ cảnh cá nhân: những gì bạn kể với thuyền phó về bản thân.
 - Nguồn đã lưu: các bài viết và trang bạn đã nhờ thủy thủ đoàn giữ lại, cùng nội dung của chúng.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: bốn chỉ dẫn bằng lời của chính bạn, một cho Mọi nơi, một chỉ cho thuyền phó của bạn và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang được chọn." width="876" height="493" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: bốn chỉ dẫn bằng lời của chính bạn, một cho Mọi nơi, một chỉ cho thuyền phó của bạn và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang được chọn." width="876" height="493" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: bốn chỉ dẫn bằng lời của chính bạn, một cho Mọi nơi, một chỉ cho thuyền phó của bạn và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang được chọn." width="1047" height="589" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="Thẻ Kiến thức ở thẻ mục Chỉ dẫn: bốn chỉ dẫn bằng lời của chính bạn, một cho Mọi nơi, một chỉ cho thuyền phó của bạn và mỗi cái một cho dự án harbor và website, với chỉ dẫn phát hành Harbor đang được chọn." width="1047" height="589" />
 
 ## Đưa ra một chỉ dẫn cố định {#give-a-standing-direction}
 
 Hãy nói với thuyền phó, bằng lời của chính bạn, bạn muốn một việc được làm thế nào từ nay về sau.
 Chẳng hạn, “từ nay, hãy hỏi tôi trước khi gộp bất cứ thứ gì trong website”, hoặc “dùng Claude cho mọi tác vụ trong dự án docs”.
 Thuyền phó quyết định khi nào lời bạn nói được dùng lâu dài, và giữ chúng thành một chỉ dẫn.
+Sau đó một thẻ cho bạn xem đúng từng lời của nó và hỏi quy tắc đó có phải là lời đồng ý của bạn không.
 Nó cũng có thể giữ một chỉ dẫn từ một lựa chọn bạn đưa ra trên thẻ, khi lựa chọn đó nên áp dụng cho công việc về sau.
 Khi bạn chỉnh thủy thủ đoàn trong một câu trả lời, thuyền phó có thể đề nghị, trên một thẻ có tiêu đề **Giữ điều này cho công việc sau này?**, giữ chỉnh sửa của bạn ở nơi phù hợp: cho một dự án, ở mọi nơi, hoặc chỉ cho thuyền phó.
 Thẻ hỏi về nơi thuyền phó đề xuất, chẳng hạn **Giữ cho Harbor**, và có thể đưa thêm một nơi nữa, chẳng hạn **Giữ ở mọi nơi**; quy tắc được giữ ở nơi nút bạn bấm cho biết.
@@ -51,10 +52,10 @@ Thuyền phó nhờ một thủy thủ viết nó vào tài liệu riêng của 
 Một chỉ dẫn bằng lời của chính bạn được đánh dấu **Chỉ thị**, và thủy thủ đoàn làm theo nó như chỉ thị của bạn.
 Một chỉ dẫn được giữ từ bất kỳ nguồn nào khác được đánh dấu **Lời khuyên**, mà thủy thủ đoàn sẽ cân nhắc.
 Không chỉ dẫn nào cho phép nhiều hơn những gì chính lời của nó nói.
-Một chỉ dẫn chỉ cho phép một điều gì đó, chẳng hạn một bước không cần hỏi, khi lời lẽ hiện tại của nó được nghe từ chính bạn: trong lời bạn nói với thuyền phó, trên một thẻ, hoặc trong thẻ mục **Thủy thủ** của một tác vụ.
-Một chỉ dẫn mà thuyền phó giữ hoặc diễn đạt lại không có lời của bạn sẽ hướng dẫn thủy thủ đoàn, nhưng tự nó không cho phép điều gì.
-Thuyền phó cũng có thể để một tác vụ tiếp tục mà không hỏi bạn, trong phạm vi một chỉ dẫn bạn đã nói cho dự án của nó hoặc cho **Mọi nơi**; khi bạn thay đổi hoặc ngừng dùng chỉ dẫn đó, tác vụ sẽ hỏi lại bạn.
-Sau khi cập nhật từ một phiên bản chưa ghi nhận điều này, thuyền phó hỏi bạn một lần, trên một thẻ, những chỉ dẫn nào của bạn là do bạn đã nói, và những chỉ dẫn bạn đánh dấu sẽ được tính là đã nghe từ bạn.
+Một chỉ dẫn chỉ cho phép một điều gì đó, chẳng hạn một bước không cần hỏi, khi bạn đã nhấp vào một thẻ cho thấy đúng từng lời của nó và nó dành cho ai.
+Cho đến lúc đó, nó hướng dẫn thủy thủ đoàn, nhưng tự nó không cho phép điều gì.
+Thuyền phó cũng có thể để một tác vụ tiếp tục mà không hỏi bạn, trong phạm vi một chỉ dẫn bạn đã xác nhận cho dự án của nó hoặc cho **Mọi nơi**; khi bạn thay đổi, tạm dừng hoặc ngừng dùng chỉ dẫn đó, tác vụ sẽ hỏi lại bạn.
+Sau khi cập nhật từ một phiên bản chưa cần cú nhấp đó, một thẻ liệt kê một lần những chỉ dẫn vẫn cần nó, và những chỉ dẫn bạn đánh dấu sẽ được tính.
 
 ## Xem, thay đổi hoặc ngừng dùng một chỉ dẫn {#see-change-or-retire-a-direction}
 
@@ -64,7 +65,12 @@ Bên cạnh mỗi chỉ dẫn, bảng ghi chỉ dẫn đó dành cho ai, chẳng
 Một chỉ dẫn **Mọi nơi** không có tên bên cạnh, vì ai cũng đọc nó.
 Nhấn vào một chỉ dẫn để đọc nó, hoặc vào liên kết đếm chúng, chẳng hạn **Tất cả 6 chỉ dẫn**, để xem tất cả.
 
+Thẻ nhắc đến một chỉ dẫn hiển thị mã của chỉ dẫn đó, chẳng hạn `d:release-review`, dưới dạng liên kết: đặt con trỏ hoặc bàn phím lên đó để đọc chỉ dẫn, hoặc nhấn vào để mở chỉ dẫn trong **Kiến thức**.
+Trên iPhone, iPad hoặc điện thoại Android, chạm vào mã để đọc chỉ dẫn, rồi nhấn **Mở trong Kiến thức** để mở chỉ dẫn đó ở **Trang chủ**.
+
 Để thay đổi hoặc ngừng dùng một chỉ dẫn, hãy nói với thuyền phó, chẳng hạn “đừng hỏi tôi trước khi gộp trong website nữa”.
+Khi bạn đã xác nhận chỉ dẫn đó, một thẻ cho thấy lời cũ và lời mới của nó, và lời cũ vẫn có hiệu lực cho đến khi bạn nhấp.
+Bạn cũng có thể bảo thuyền phó tạm dừng nó: từ lúc đó nó không cho phép điều gì, và chỉ cú nhấp của bạn mới cho nó tiếp tục.
 Kiến thức không có nút nào tự thay đổi một chỉ dẫn.
 Khi thuyền phó biết rằng một chỉ dẫn có thể không còn áp dụng, nó có thể đề nghị ngừng dùng chỉ dẫn đó trên một thẻ, và bạn chọn.
 Khi bạn đã đưa cùng một chỉ dẫn cho nhiều dự án, nó đề nghị một lần, trên một thẻ, giữ chỉ dẫn đó thành một chỉ dẫn **Mọi nơi** duy nhất.
@@ -133,7 +139,9 @@ Kiến thức mở trên thẻ riêng của nó, với bốn thẻ mục:
 **Tìm** tìm kiếm trong thẻ mục bạn đang mở.
 Chọn bất kỳ mục nào để đọc nó bên cạnh danh sách, dưới **Tổng quan**, **Bằng chứng**, **Lịch sử** và **Được dùng trong**.
 Một chỉ dẫn hiện **Tổng quan** và **Lịch sử**, nơi giữ từng lời lẽ trước đây.
+Dưới **Lời đồng ý của bạn**, một chỉ dẫn cho biết bạn đã xác nhận lời lẽ hiện tại của nó hay chưa, và **Lịch sử** cho biết điều tương tự về từng lời lẽ trước đây.
 Dưới **Nơi bạn đã nói điều này**, một chỉ dẫn cho biết lời lẽ hiện tại của nó có được nghe từ bạn hay không, và ở đâu, và **Lịch sử** cho biết điều tương tự về từng lời lẽ trước đây.
+Khi đó chính là thẻ mà bạn đã xác nhận chỉ dẫn, chỉ **Lời đồng ý của bạn** nêu tên thẻ.
 
 **Hỏi về mục này**, dưới mỗi phần, bắt đầu tin nhắn tiếp theo của bạn gửi thuyền phó bằng một câu hỏi về những gì bạn đang đọc.
 Không có gì được gửi cho đến khi bạn gửi.

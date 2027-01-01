@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "purge-test-old-folder-race",
+      "reason": "The purge test waits for the start's own clean-up of an old folder before it writes a file there, and a case that fails no longer fails the ones after it. No shipped behavior changed."
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { DeviceGrant } from "@shared/devices";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -87,6 +87,7 @@ function setUp(options: {
       homeNumber = next;
     },
     homeNumber: () => homeNumber,
+    neverSent: (since: number | null) => neverSentLines(db, since),
   };
 }
 
@@ -148,6 +149,45 @@ describe("an old home that returns", () => {
     home.watch.look();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(home.steppedDown).toHaveLength(1);
+  });
+
+  // #2613: the note said nothing was left behind while a started task's commits were only there.
+  it("leads its note with each started task whose work is only in a folder there, however old, and none whose work was pushed", async () => {
+    const home = setUp({ copies: [studio()], answers: {} });
+    const seed = (id: string, title: string, unpushed: number, pushed = true) => {
+      const worktreeDir = join(home.userData, "worktrees", id);
+      mkdirSync(worktreeDir, { recursive: true });
+      seedTask(home.tasks, { id, title, status: "idle", worktreeDir, branch: `inf/${id}` });
+      const headSha = "a".repeat(40);
+      const commits = Array.from({ length: unpushed }, (_, n) => String(n + 1).repeat(40));
+      if (pushed)
+        home.tasks.delivery.recordChangeEvidence(id, {
+          headSha,
+          ...(commits.length
+            ? { unpushed: { pushed: headSha, head: commits.at(-1) as string, commits } }
+            : {}),
+        });
+      return worktreeDir;
+    };
+    home.at(1_000);
+    seed("t-pushed", "All pushed", 0);
+    home.at(2_000);
+    const ahead = seed("t-ahead", "Two commits ahead", 2);
+    home.at(3_000);
+    const never = seed("t-never", "Never pushed", 0, false);
+    home.at(6_000);
+    home.tasks.note("t-pushed", "Merged", { news: false, feed: true });
+
+    const lines = home.neverSent(5_000);
+
+    expect(lines.map((line) => [line.task, line.text])).toEqual([
+      [
+        "Never pushed",
+        `No pushed version of this task is on record. Its work is in ${never} on this computer.`,
+      ],
+      ["Two commits ahead", `2 commits were never pushed. They are in ${ahead} on this computer.`],
+      ["All pushed", "Merged"],
+    ]);
   });
 
   it("dials no copy in its reach, and keeps its place when no copy answers as a home", async () => {

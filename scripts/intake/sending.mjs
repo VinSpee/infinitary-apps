@@ -1,8 +1,9 @@
 /**
  * What GitHub's side of intake does, and the clock that keeps it and the local rounds apart
  * (docs/outside-intake.md, "On GitHub"). Both sides read this one file, so they change over at the
- * same moment: GitHub has an issue until it was owed a reply for `LOCAL_AFTER`, the local rounds from
- * then on, and an issue with a hand-off label the local rounds at once.
+ * same moment: GitHub has an issue nobody answered until it answers or labels it, and one owed a
+ * later reply until that was owed for `LOCAL_AFTER`; an issue with a hand-off label is the local
+ * rounds' at once.
  */
 
 const MINUTE = 60_000;
@@ -51,33 +52,39 @@ export const GITHUB_REVIEWS = false;
 /** GITHUB_REVIEWS in another version of this file, given as text and read as `readSetting` reads the others. */
 export const readReviewsSetting = (text) => /^export const GITHUB_REVIEWS = true;$/m.test(text);
 
-/** How long GitHub alone has an issue that carries no hand-off label. */
+/**
+ * How long GitHub alone has an unlabeled issue owed a later reply, and how long it may leave one
+ * nobody answered before a round's list names it.
+ */
 export const LOCAL_AFTER = 6 * 60 * MINUTE;
 
 /**
- * GitHub posts nothing this long before the local rounds start, longer than one post can take to
- * land. It still reads and drafts an issue in that time, and hands it over with its draft.
+ * How long before an issue is `LOCAL_AFTER` old GitHub stops posting on it, longer than one post can
+ * take to land. A round may list an unlabeled issue nobody answered by its newer words, but only one
+ * at least that old (`onGitHubsList`), so the two never answer it at once. GitHub still reads and
+ * drafts a later one, and hands it over with its draft.
  */
 export const POST_MARGIN = 15 * MINUTE;
 
-/** When a local round may list an unlabeled issue owed an answer since `iso`, in milliseconds. */
+/** When GitHub has left an unlabeled issue owed an answer since `iso` for too long, in milliseconds. */
 export const localFrom = (iso) => Date.parse(iso) + LOCAL_AFTER;
 
 /**
  * Whether an unlabeled issue owed an answer since `iso` is on GitHub's list, and so not on a local
- * round's. Each list asks this one question, so an issue both date alike is on exactly one. One
+ * round's: always while the crew never `answered` it, so its first reply has one author. Each list
+ * asks this one question, so an issue both date alike is on exactly one. One
  * whose oldest unanswered words come before the comments a side read is dated there by its newer
  * words, or not at all: until that side's next full sweep it can be on both lists or on neither.
  * GitHub posts nothing there, since `postsUntil` counts from its filing.
  */
-export const onGitHubsList = (iso, now) => now < localFrom(iso);
+export const onGitHubsList = (iso, now, { answered }) => !answered || now < localFrom(iso);
 
 /** The moment from which GitHub posts no first reply on an issue filed at `iso`, in milliseconds. */
 export const postsUntil = (iso) => localFrom(iso) - POST_MARGIN;
 
 /**
  * The start of either side's window, from when its previous one started. While GitHub's side hands over,
- * an issue may stay unanswered for `LOCAL_AFTER` before the local rounds take it, so both look that
+ * a later reply may stay owed for `LOCAL_AFTER` before the local rounds take it, so both look that
  * much further back: else an older issue's new comment would read as owed a later reply.
  */
 export const windowOf = (since, sends = GITHUB_HANDS_OVER) => (since === null || !sends ? since : new Date(Date.parse(since) - LOCAL_AFTER).toISOString());

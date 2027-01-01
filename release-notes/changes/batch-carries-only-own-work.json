@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "batch-carries-only-own-work",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A batch no longer merges a waiting change under another one",
+      "body": "When a crewmate built its change on the waiting batch, which holds other changes still waiting to merge, approving the first change could put their work into the next batch under its name. The batch now takes only the change you approved, or leaves it out and tells its crewmate why.",
+      "noPicture": "This changes which work a batch carries, not how any view looks.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -407,7 +407,7 @@ test("the Batches panel shows a held batch, its line and its last day, and point
       // trailing datum keeps only the minutes, so its name carries the held state.
       await expect(
         body.getByRole("button", {
-          name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })} · ${words.batchesPanelHeld({ duration: "" }).trim()}`,
+          name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })}, ${words.batchesPanelHeld({ duration: "" }).trim()}`,
         }),
       ).toBeVisible();
       // No repair is recorded, so the panel says no one has the hold yet and leads with Try again
@@ -516,7 +516,7 @@ test("a held batch whose repair is working names it and asks nothing of the capt
     await test.step("the panel says the repair is working, with its latest report, and no answer", async () => {
       await expect(
         body.getByRole("button", {
-          name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })} · ${words.batchesPanelRepairing({ duration: "" }).trim()}`,
+          name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })}, ${words.batchesPanelRepairing({ duration: "" }).trim()}`,
         }),
       ).toBeVisible();
       // The row says what is happening, as the collapsed header does, not only that it is held.
@@ -789,7 +789,7 @@ test("a held batch that nothing moves reads stuck and leads with Try again", asy
       );
       await expect(
         body.getByRole("button", {
-          name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })} · ${words.batchesPanelHeld({ duration: "" }).trim()}`,
+          name: `${words.batchesPanelBatchTitle({ number: "31", count: 2 })}, ${words.batchesPanelHeld({ duration: "" }).trim()}`,
         }),
       ).toBeVisible();
       if (evidence) {

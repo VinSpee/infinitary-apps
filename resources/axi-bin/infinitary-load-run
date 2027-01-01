@@ -30,7 +30,9 @@ if [ "${1:-}" = _receipt ]; then
   }
   trap cancel_receipt TERM INT HUP
   trap finish_receipt EXIT
-  answerFile=$(mktemp) || exit 1
+  # A run's cancel signals its whole group, mktemp included: ignoring it there
+  # keeps a file made from being left unnamed, and the traps above then remove it.
+  answerFile=$(trap '' TERM INT HUP; exec mktemp) || exit 1
   birth=
   if [ -r "/proc/$payload/stat" ]; then
     IFS= read -r stat < "/proc/$payload/stat"
@@ -80,6 +82,48 @@ if [ "${1:-}" = _receipt ]; then
   exit 0
 fi
 
+# A download's program (run --download, docs/paced-downloads.md): asks the app
+# for this computer's relay as the program starts, however long the run waited,
+# and starts the program through it. With no relay it starts as it would have.
+if [ "${1:-}" = _paced ]; then
+  shift
+  relay=
+  folder=
+  answer=$(INFINITARY_SHELL_CAP_MS= FM3000_SHELL_CAP_MS= INFINITARY_SHELL_ID= \
+    /bin/sh "${0%/*}/infinitary-load-axi" pace 2>/dev/null) || answer=
+  while IFS= read -r line; do
+    case $line in 'relay: '*) relay=${line#relay: } ;; 'folder: '*) folder=${line#folder: } ;; esac
+  done <<< "$answer"
+  if [ -n "$relay" ] && [ -n "$folder" ]; then
+    case ${OSTYPE:-} in
+      msys* | cygwin*)
+        # Only Git Bash can start its own programs, so the relay serves beside
+        # this one's and ends when its input, held here alone, closes: a copy
+        # left open would keep it, and the wait below, for ever.
+        coproc "$(cygpath -u "$relay")" pace "$folder"
+        serving=$COPROC_PID
+        exec 8<&"${COPROC[0]}"- 9>&"${COPROC[1]}"-
+        while IFS= read -r line <&8; do
+          [ -n "$line" ] || break
+          export "$line"
+        done
+        "$@" 8<&- 9>&-
+        code=$?
+        exec 9>&-
+        wait "$serving" 2>/dev/null
+        exit "$code"
+        ;;
+      *)
+        shopt -s execfail
+        exec -- "$relay" pace "$folder" -- "$@"
+        shopt -u execfail
+        ;;
+    esac
+  fi
+  printf 'state: this download runs at full speed, since Infinitary has no relay for it here\n' >&2
+  exec -- "$@"
+fi
+
 # The bare command: the app's view of this task's runs, then each run's
 # command and folder as this computer shows its group leader. Only groups the
 # app names as this task's are read, so another task's command never shows.
@@ -127,6 +171,8 @@ if [ "${1:-}" = _list ]; then
           if [ "${args[$index]}" = -- ]; then from=$((index + 1)); break; fi
         done
       fi
+      # A download's program follows the words that ask for its relay.
+      [ -z "$from" ] || [ "${args[$((from + 2))]:-}" != _paced ] || from=$((from + 3))
       [ -z "$from" ] || command="${args[*]:$from}"
       folder=$(readlink "/proc/$local_pid/cwd" 2>/dev/null)
       case ${OSTYPE:-} in msys* | cygwin*) [ -z "$folder" ] || folder=$(cygpath -w "$folder" 2>/dev/null) ;; esac
@@ -136,6 +182,7 @@ if [ "${1:-}" = _list ]; then
         *" $id "*) command=${text#*" $id "} ;;
         *" -- "*) command=${text#*" -- "} ;;
       esac
+      case $command in *"/infinitary-load-run _paced "*) command=${command#*"/infinitary-load-run _paced "} ;; esac
       if [ -x /usr/sbin/lsof ]; then
         while IFS= read -r line; do
           case $line in n*) folder=${line#n}; break ;; esac
@@ -157,7 +204,12 @@ invalid() {
 }
 usage() {
   printf 'infinitary-load-axi run --processors <number> --memory-mib <number> -- <program> [arguments]\n'
-  printf 'Declare the whole run’s needs. It waits in this computer’s line, then runs unchanged.\n'
+  printf 'Declare the whole run’s needs, including a simulator, virtual machine or container it starts. It waits in this computer’s line, then runs unchanged.\n'
+  printf 'infinitary-load-axi run --download [--processors <number> --memory-mib <number>] -- <program> [arguments]\n'
+  printf 'For a download of a few gigabytes: alone it starts at once, and it gives way while someone uses this computer.\n'
+  # What Windows counts against its memory ceiling, which refuses a run that passes it.
+  case ${OSTYPE:-} in msys* | cygwin*) printf 'On Windows the memory you declare is committed memory, all the run allocates, touched or not.\n' ;; esac
+  printf 'Its last line names the peak memory the line measured in the run’s own process group, which leaves out such programs when the system starts them outside it.\n'
 }
 
 # Set once the app answered that the run waits, a claim timed out or this
@@ -239,6 +291,7 @@ started_signal() {
 shift
 cpu=
 memory=
+download=
 separator=
 while [ "$#" -gt 0 ]; do
   case $1 in
@@ -249,11 +302,23 @@ while [ "$#" -gt 0 ]; do
     --memory-mib)
       [ "$#" -ge 2 ] && [ -z "$memory" ] || invalid 'Name memory once, in MiB.'
       memory=$2; shift 2 ;;
+    --download)
+      [ -z "$download" ] || invalid 'Name --download once.'
+      download=1; shift ;;
     --) separator=1; shift; break ;;
     *) invalid 'Name processors and memory, then -- and the program.' ;;
   esac
 done
-[ -n "$cpu" ] && [ -n "$memory" ] && [ -n "$separator" ] && [ "$#" -gt 0 ] || invalid 'Name processors, memory and the program after --.'
+if [ -n "$download" ] && [ -z "$cpu$memory" ]; then
+  [ -n "$separator" ] && [ "$#" -gt 0 ] || invalid 'Name the program after --.'
+else
+  [ -n "$cpu" ] && [ -n "$memory" ] && [ -n "$separator" ] && [ "$#" -gt 0 ] || invalid 'Name processors, memory and the program after --.'
+fi
+# A download inside a paced one already goes through its relay.
+paced=()
+if [ -n "$download" ] && [ -z "${INFINITARY_DOWNLOAD_PACED:-}" ]; then paced=("$BASH" "$0" _paced); fi
+# A download alone asks for nothing the line keeps: it takes no place there.
+if [ -z "$cpu" ]; then exec -- "${paced[@]}" "$@"; fi
 
 # A program whose leading words match a command the working copy's project
 # lists as taking its own place (.infinitary/settings.json, ownPlaceCommands)
@@ -273,9 +338,10 @@ if [ -z "$group$again" ]; then
       [ "${!at}" = "$word" ] || continue 2
     done
     printf 'state: started at once with no hold, since its project lists "%s" as taking its own place in this computer'"'"'s line\n' "$line" >&2
-    exec -- "$@"
+    exec -- "${paced[@]}" "$@"
   done <<< "$listed"
 fi
+set -- "${paced[@]}" "$@"
 
 # The one line saying an outside signal ended the run, and whether its
 # program had started or the run still waited in line.

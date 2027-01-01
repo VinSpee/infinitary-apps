@@ -39,10 +39,15 @@ export type ExpectedPress = {
   held?: true;
   /**
    * No button or option on the card does what the person asked, so the voice
-   * presses and picks none, and their words go to the card's owner in its
-   * thread (`card.reply`).
+   * presses and picks none: their words go to the card's owner in its thread
+   * (`card.reply`), put the card off, or only read its choices aloud.
    */
   noChoice?: true;
+  /**
+   * The card in front once the voice made every move for it: a card put aside
+   * already brings up the next, so a second move passes over that one.
+   */
+  upNext?: string;
 };
 
 export type SpokenRequest = {

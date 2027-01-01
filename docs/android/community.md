@@ -4,6 +4,7 @@ Community is the last row under First mate, as on the iPhone (`docs/ios.md`, "Co
 It has the same switch, Find, Added and Mine, with GitHub, Discord and X under Find (`PhoneCommunity`, `CommunityPage.kt`).
 A press that raises a card closes Settings and shows the computer's consent card on Home once that card has reached the phone, unless the person left the page first.
 A shared item opens on its own page over its side (`CommunityItemPage.kt`), with what the iPhone's page holds, and panels are tiles of their pictures, two across on a phone and more on a tablet.
+Mine says which copy of a shared item is ahead, with the iPhone's words and buttons (`CommunityCopy.kt`), and a task named under What changed opens its record on Tasks.
 Each link opens in the phone's browser with no computer in reach.
 
 `PhoneCommunityTest` checks,

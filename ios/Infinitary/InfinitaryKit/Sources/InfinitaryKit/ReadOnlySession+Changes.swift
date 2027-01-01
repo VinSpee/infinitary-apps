@@ -102,7 +102,7 @@ extension ReadOnlySession {
     /// The home accepted it. The snapshot that holds the change retires it; one that never comes lets it go quietly.
     func accept(_ id: Int) {
         ledger.accept(id)
-        guard ledger.intent(id)?.state == .accepted else { restorers.removeValue(forKey: id); return }
+        guard ledger.intent(id)?.state == .accepted else { forget(id); return }
         // Ids are never reused, so a reconnect in between leaves the wait to end as it would have.
         Task { [weak self] in
             try? await Task.sleep(for: Self.acceptedWait)
@@ -112,24 +112,33 @@ extension ReadOnlySession {
     }
 
     private func settle(_ id: Int, after error: Error) {
-        guard ledger.intent(id)?.state == .sent else { return }
+        guard ledger.intent(id)?.state == .sent || unanswered[id] != nil else { return }
         switch error {
-        case PhoneError.unconfirmed, is CancellationError: ledger.lose(id, welcome: welcomes)
+        case PhoneError.unconfirmed, is CancellationError:
+            ledger.lose(id, welcome: welcomes)
+            if unanswered[id] != nil { forget(id) }
         case PhoneError.unavailable: refuse(id, changeRefusal ?? error.localizedDescription)
         default: refuse(id, error.localizedDescription)
         }
     }
 
+    private func forget(_ id: Int) { restorers.removeValue(forKey: id); unanswered.removeValue(forKey: id) }
+
     private func refuse(_ id: Int, _ words: String) {
-        guard let intent = ledger.drop(id) else { return }
+        guard let intent = ledger.drop(id) ?? unanswered.removeValue(forKey: id) else { return }
         restorers.removeValue(forKey: id)?()
         say(words, at: intent)
         refold()
     }
 
+    /// A press whose question is gone is said at the message box, where what it carried went.
     func say(_ words: String, at intent: PhoneIntent) {
-        changeNotice = PhoneChangeNotice(words: words, place: intent.place)
-        if let place = intent.place { takenBack[place] = words }
+        say(words, place: stands(intent.kind) ? intent.place : PhoneIntent.messagePlace)
+    }
+
+    public func say(_ words: String, place: String?) {
+        changeNotice = PhoneChangeNotice(words: words, place: place)
+        if let place { takenBack[place] = words }
     }
 
     /// `save-unconfirmed`: the change is made, but the computer's disk did not confirm its save.

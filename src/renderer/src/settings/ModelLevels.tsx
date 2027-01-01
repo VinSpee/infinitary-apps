@@ -571,6 +571,7 @@ export function ModelLevels({
                 mono
                 autoFocus
                 aria-label={m.settingsLevelsPickerFindLabel({ level: levelList([slot]) })}
+                wordHint
                 placeholder={m.settingsLevelsPickerFind()}
                 value={pickerQuery}
                 onChange={(event) => setPickerQuery(event.target.value)}

@@ -79,7 +79,7 @@ internal fun CardBar(
             // INF-4344: the app's Quick answer mark on a crewmate's card from a task sorted as a quick answer.
             if (card.value["quick"].flag) {
                 Text(
-                    PhoneMessages.`cardQuickAnswer`(), style = PhoneFonts.micro, color = palette.secondary, maxLines = 1,
+                    PhoneMessages.`cardQuickAnswer`(), style = PhoneFonts.caption, color = palette.secondary, maxLines = 1,
                     modifier = Modifier.border(1.dp, palette.line, CircleShape).padding(horizontal = 6.dp, vertical = 2.dp).testTag("card-quick"),
                 )
             }
@@ -95,7 +95,7 @@ internal fun CardBar(
             }
             card.value["place"].text?.let {
                 Text(
-                    it, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false).testTag("card-place"),
                 )
             }
@@ -127,7 +127,7 @@ internal fun CardBar(
 internal fun CardTheirsChip(theirs: PhoneTheirs, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     Text(
-        theirs.label, style = PhoneFonts.micro, color = palette.secondary, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
+        theirs.label, style = PhoneFonts.caption, color = palette.secondary, maxLines = 1, overflow = TextOverflow.MiddleEllipsis,
         modifier = modifier.border(1.dp, palette.line, CircleShape).padding(horizontal = 6.dp, vertical = 2.dp)
             .semantics { contentDescription = "${theirs.label}. ${theirs.rest}" }.testTag("card-theirs"),
     )
@@ -152,7 +152,7 @@ private fun CardKind(card: PhoneCard) {
         else -> palette.accent
     }
     Text(
-        words, style = PhoneFonts.micro, color = color, maxLines = 1,
+        words, style = PhoneFonts.caption, color = color, maxLines = 1,
         modifier = Modifier.background(palette.background, RoundedCornerShape(PhoneTheme.controlRadius))
             .padding(horizontal = PhoneTheme.space2, vertical = 4.dp).testTag("card-kind"),
     )

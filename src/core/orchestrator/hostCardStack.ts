@@ -1,5 +1,4 @@
 import type { Card } from "@shared/cards";
-import type { ClaudeAccessSource } from "@shared/claudeAccess";
 import type { CardServiceHost } from "./cardStackTypes";
 import { isWaitingSignInCard } from "./forgeSignInWaits";
 import {
@@ -109,21 +108,24 @@ export class HostCardStack {
     this.takeDown(id, reason);
   }
 
-  /** An app-raised auth decision card (`authDecisionCard`). */
+  /**
+   * An app-raised auth decision card (`authDecisionCard`). One already up
+   * stays as it is, unless `reviseOnly` puts new words and actions on it in
+   * place, which never raises a card the captain has answered.
+   */
   addAuthDecisionCard(
     id: string,
     meta: string,
     body: string,
-    options?: {
-      restoreAccountId?: string;
-      account?: string;
-      taskId?: string;
-      move?: { arg: string; modelName: string };
-      access?: ClaudeAccessSource;
-    },
+    options?: Parameters<typeof authDecisionCard>[3],
+    { reviseOnly = false }: { reviseOnly?: boolean } = {},
   ): void {
-    if (this.cards.has(id)) return;
-    this.put({ ...authDecisionCard(id, meta, body, options), createdAt: this.host.now() });
+    const previous = this.cards.get(id);
+    if (Boolean(previous) !== reviseOnly) return;
+    this.put({
+      ...authDecisionCard(id, meta, body, options),
+      createdAt: previous?.createdAt ?? this.host.now(),
+    });
   }
 
   /**
@@ -219,8 +221,8 @@ export class HostCardStack {
    * (a provider outage across several turns) revises it in place rather
    * than stacking copies.
    */
-  addFirstmateFailureCard(body: string): void {
-    this.putFailureCard(firstmateFailureCard(body));
+  addFirstmateFailureCard(body: string, serverReason?: string): void {
+    this.putFailureCard(firstmateFailureCard(body, serverReason));
   }
 
   /** The failure card once its lane is stuck at its provider (`firstmateRefusedCard`), in the same place. */

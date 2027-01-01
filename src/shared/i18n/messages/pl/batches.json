@@ -16,10 +16,10 @@
   "batchesPanelBatchName": "Pakiet #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Pakiet #{number} · {count} zmiana",
-    "few": "Pakiet #{number} · {count} zmiany",
-    "many": "Pakiet #{number} · {count} zmian",
-    "other": "Pakiet #{number} · {count} zmiany"
+    "one": "Pakiet #{number}\u2003{count} zmiana",
+    "few": "Pakiet #{number}\u2003{count} zmiany",
+    "many": "Pakiet #{number}\u2003{count} zmian",
+    "other": "Pakiet #{number}\u2003{count} zmiany"
   },
   "batchesPanelChangeClashesKey": "Koliduje z zadaniem {key}",
   "batchesPanelChangeClashesTrial": "Koliduje na wczesnym przebiegu pakietu #{number}",
@@ -63,7 +63,7 @@
   "batchesPanelCountQueued": "{count} czeka w kolejce swojego CI",
   "batchesPanelCountQueuedFor": "czeka w kolejce swojego CI od {duration}",
   "batchesPanelEmpty": "Brak pakietów w tym projekcie",
-  "batchesPanelEndedTook": "{time} · trwało {took}",
+  "batchesPanelEndedTook": "{time}\u2003trwało {took}",
   "batchesPanelFix": "poprawka {keys}",
   "batchesPanelFixRunFailed": "kontrole z poprawką {key} niezaliczone przed jej zatwierdzeniem",
   "batchesPanelFixRunPassed": "kontrole z poprawką {key} zaliczone przed jej zatwierdzeniem",
@@ -71,6 +71,7 @@
   "batchesPanelHeld": "wstrzymany {duration}",
   "batchesPanelHoldChecks": "Wstrzymany od {time}: kontrole niezaliczone",
   "batchesPanelHoldMergeWay": "Wstrzymany od {time}: ustawienia scalania twojego projektu nie pozwalają na ten sposób scalania",
+  "batchesPanelHoldMergedUnknown": "Wstrzymany od {time}: tam, gdzie znajduje się twój projekt, scalono go w wersji, której Infinitary nie zna",
   "batchesPanelHoldRefused": "Wstrzymany od {time}: scalenie odrzucono ({detail})",
   "batchesPanelHoldRules": "Wstrzymany od {time}: reguły gałęzi twojego projektu nie pozwalają na scalenie",
   "batchesPanelHoldUnconfirmed": "Wstrzymany od {time}: tam, gdzie znajduje się twój projekt, nie potwierdzono scalenia, a pull request jest nadal otwarty",
@@ -111,10 +112,10 @@
   "batchesPanelNewBatch": "Nowy pakiet",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "Nowy pakiet · {count} zmiana",
-    "few": "Nowy pakiet · {count} zmiany",
-    "many": "Nowy pakiet · {count} zmian",
-    "other": "Nowy pakiet · {count} zmiany"
+    "one": "Nowy pakiet\u2003{count} zmiana",
+    "few": "Nowy pakiet\u2003{count} zmiany",
+    "many": "Nowy pakiet\u2003{count} zmian",
+    "other": "Nowy pakiet\u2003{count} zmiany"
   },
   "batchesPanelNext": "następny {time}",
   "batchesPanelNextAfter": "po zadaniu {key}",
@@ -295,7 +296,7 @@
     "many": "{count} czeka",
     "other": "{count} czeka"
   },
-  "batchesPanelWaitingHeading": "oczekujące",
+  "batchesPanelWaitingHeading": "Oczekujące",
   "batchesPanelWaitsForWords": "czeka na zadanie {key} {duration}",
   "batchesPanelWhoApprove": "Zadanie {key} przygotowało poprawkę. Zatwierdź ją, aby scalić ten pakiet.",
   "batchesPanelWhoCard": "Zadanie {key} potrzebuje twojej odpowiedzi, aby iść dalej.",
@@ -304,6 +305,7 @@
   "batchesPanelWhoFixRunning": "Kontrole trwają ponownie z poprawką zadania {key}.",
   "batchesPanelWhoFixRunningFailed": "Kontrole trwają ponownie z poprawką zadania {key}, a część jest już niezaliczona.",
   "batchesPanelWhoFixing": "Zadanie {key} przygotowało poprawkę. Dołączy ona do tego pakietu, a kontrole ruszą ponownie.",
+  "batchesPanelWhoMergedUnknown": "Infinitary nie wie, które zmiany weszły. „Spróbuj ponownie” przywróci je do kolejki na nowy pull request, bez tych już scalonych.",
   "batchesPanelWhoNoWay": "Ustawienia scalania twojego projektu nie pozwalają na ten sposób scalania.",
   "batchesPanelWhoNone": "Nikt nie naprawia tego pakietu. Twój pierwszy oficer dostał wiadomość, gdy pakiet się wstrzymał.",
   "batchesPanelWhoOwn": "Zadanie {key} naprawia własną zmianę. Nie musisz nic robić.",

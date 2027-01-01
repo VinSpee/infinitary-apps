@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "reviewed-publication-test-split",
+      "reason": "Gives the tests of a reviewed change's publication a file of their own without changing app behavior or any case."
+    }
+  ]
+}

@@ -5,6 +5,7 @@
   "restartWaiting": "アプリを再び開いた後、続行していません：{reason}。",
   "restartWhyComputerReopened": "実行先のコンピューターが再び開き、まだ新しいリクエストを確認していません",
   "restartWhyComputerUpdate": "実行先のコンピューターを先に更新する必要があります",
+  "restartWhyFolderGone": "一等航海士がいるコンピューターに、このタスクのフォルダがありません",
   "restartWhyMustUpdateOn": "{computer} の Infinitary を先に更新する必要があります",
   "restartWhyNewGuidance": "自動復旧が確認される前に新しい指示が届きました",
   "restartWhyNoConversation": "保存された会話を利用できません",

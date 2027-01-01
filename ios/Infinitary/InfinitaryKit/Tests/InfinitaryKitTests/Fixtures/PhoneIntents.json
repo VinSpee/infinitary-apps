@@ -1,5 +1,5 @@
 {
-  "about": "INF-2553: the intent table's fixture (src/shared/intents.ts). The phone's fold (PhoneIntentsTests.swift) and the shared one (src/shared/intents.test.ts) replay it. A snapshot lists cards of `home` by id, each with fields `with` replaces.",
+  "about": "INF-2553: the intent table's fixture (src/shared/intents.ts). The phone's fold (PhoneIntentsTests.swift) and the shared one (src/shared/intents.test.ts) replay it. `turns`, `tasks` and `crew` hold the window's kinds, which the shared one replays. A snapshot lists cards of `home` by id, each with fields `with` replaces.",
   "home": [
     {
       "id": "c-chart",
@@ -182,5 +182,124 @@
       "snapshot": [{ "of": "c-buoys" }],
       "says": "void"
     }
-  ]
+  ],
+  "turns": {
+    "about": "The last turn above the message box with a message or a take back drawn over it (src/shared/turnIntents.ts). `shows` lists the drawn rounds newest first, each [words, state]; state is sending, reverted or said.",
+    "home": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": "It left at first light.", "previous": {"you": "Count the buoys again", "askId": "ask-buoys", "reply": "Forty-two are on station."}},
+    "folds": [
+      {"name": "nothing pending shows the home's turn", "intents": [], "shows": [["Has the survey boat left?", "said"], ["Count the buoys again", "said"]]},
+      {"name": "a sent message is the last turn at once, marked sending", "intents": [{"kind": "send", "round": {"you": "Call it back"}, "before": {"you": "Has the survey boat left?", "ask": "ask-boat"}}], "shows": [["Call it back", "sending"], ["Has the survey boat left?", "said"]]},
+      {"name": "two sent messages stand in the order sent", "intents": [{"kind": "send", "round": {"you": "Call it back"}, "before": {"you": "Has the survey boat left?", "ask": "ask-boat"}}, {"kind": "send", "round": {"you": "And log the hour"}, "before": {"you": "Has the survey boat left?", "ask": "ask-boat"}}], "shows": [["And log the hour", "sending"], ["Call it back", "sending"]]},
+      {"name": "a take back strikes its message at once", "intents": [{"kind": "takeBack", "ask": "ask-boat"}], "shows": [["Has the survey boat left?", "reverted"], ["Count the buoys again", "said"]]},
+      {"name": "a replacement strikes the message it takes the place of", "intents": [{"kind": "send", "round": {"you": "Has the pilot boat left?"}, "before": {"you": "Has the survey boat left?", "ask": "ask-boat"}, "replaces": "ask-boat"}], "shows": [["Has the pilot boat left?", "sending"], ["Has the survey boat left?", "reverted"]]},
+      {"name": "a Try again puts the message set aside on its way at once", "with": {"reply": {"text": "Interrupted", "interrupted": true}}, "intents": [{"kind": "tryAgain", "ask": "ask-boat"}], "shows": [["Has the survey boat left?", "sending"], ["Count the buoys again", "said"]]},
+      {"name": "a Try again on a message already answered draws nothing", "intents": [{"kind": "tryAgain", "ask": "ask-boat"}], "shows": [["Has the survey boat left?", "said"], ["Count the buoys again", "said"]]}
+    ],
+    "evidence": [
+      {"name": "a turn that follows the one at the press holds a send", "intent": {"kind": "send", "round": {"you": "Call it back"}, "before": {"you": "Has the survey boat left?", "ask": "ask-boat"}}, "turn": {"you": "Call it back", "askId": "ask-back", "reply": null, "previous": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": null}}, "says": "holds"},
+      {"name": "the turn as it stood at the press lacks a send", "intent": {"kind": "send", "round": {"you": "Call it back"}, "before": {"you": "Has the survey boat left?", "ask": "ask-boat"}}, "turn": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": "It left at first light.", "previous": null}, "says": "lacks"},
+      {"name": "the same words sent again are told apart by the message's id", "intent": {"kind": "send", "round": {"you": "Has the survey boat left?"}, "before": {"you": "Has the survey boat left?", "ask": "ask-boat"}}, "turn": {"you": "Has the survey boat left?", "askId": "ask-again", "reply": null, "previous": null}, "says": "holds"},
+      {"name": "the first message of all holds a send with nothing before it", "intent": {"kind": "send", "round": {"you": "Good morning"}, "before": null}, "turn": {"you": "Good morning", "askId": "ask-first", "reply": null, "previous": null}, "says": "holds"},
+      {"name": "a turn with the message taken back holds a take back", "intent": {"kind": "takeBack", "ask": "ask-boat"}, "turn": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": null, "takenBack": true, "previous": null}, "says": "holds"},
+      {"name": "a turn still showing the message lacks a take back", "intent": {"kind": "takeBack", "ask": "ask-boat"}, "turn": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": null, "previous": null}, "says": "lacks"},
+      {"name": "a turn without the message voids a take back", "intent": {"kind": "takeBack", "ask": "ask-boat"}, "turn": {"you": "Good night", "askId": "ask-night", "reply": null, "previous": null}, "says": "void"},
+      {"name": "a message no longer marked interrupted holds a Try again", "intent": {"kind": "tryAgain", "ask": "ask-boat"}, "turn": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": null, "previous": null}, "says": "holds"},
+      {"name": "a message still marked interrupted lacks a Try again", "intent": {"kind": "tryAgain", "ask": "ask-boat"}, "turn": {"you": "Good night", "askId": "ask-night", "reply": null, "previous": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": {"text": "Interrupted", "interrupted": true}}}, "says": "lacks"},
+      {"name": "a message taken back meanwhile voids a Try again", "intent": {"kind": "tryAgain", "ask": "ask-boat"}, "turn": {"you": "Has the survey boat left?", "askId": "ask-boat", "reply": {"text": "Interrupted", "interrupted": true}, "takenBack": true, "previous": null}, "says": "void"},
+      {"name": "a page of the conversation holds a Try again on an older message", "intent": {"kind": "tryAgain", "ask": "ask-lamps"}, "turn": {"you": "Good night", "askId": "ask-night", "reply": null, "previous": null}, "pages": [{"kind": "message", "id": "a:0000000000000000042", "askId": "ask-lamps", "at": 1791200000000, "you": "Trim the lamps", "reply": null}], "says": "holds"},
+      {"name": "no page read yet lacks a Try again on an older message", "intent": {"kind": "tryAgain", "ask": "ask-lamps"}, "turn": {"you": "Good night", "askId": "ask-night", "reply": null, "previous": null}, "says": "lacks"}
+    ]
+  },
+  "running": {
+    "about": "The turn the first mate runs with an interrupt drawn over it (src/shared/turnIntents.ts), which the phones send without drawing it at the press. `shows` is the turn as drawn and `says` what the turn told says of the press.",
+    "cases": [
+      {"name": "an interrupt reads as ending at once, and its quiet line goes", "intent": {"kind": "interruptTurn", "turn": "turn-boat"}, "running": {"id": "turn-boat", "offered": false, "quietMinutes": 3}, "shows": {"id": "turn-boat", "offered": true, "stopping": true}, "says": "lacks"},
+      {"name": "a turn told as ending holds the interrupt", "intent": {"kind": "interruptTurn", "turn": "turn-boat"}, "running": {"id": "turn-boat", "offered": true, "stopping": true}, "shows": {"id": "turn-boat", "offered": true, "stopping": true}, "says": "holds"},
+      {"name": "no turn any more voids the interrupt", "intent": {"kind": "interruptTurn", "turn": "turn-boat"}, "running": null, "shows": null, "says": "void"},
+      {"name": "a late interrupt moves no later turn", "intent": {"kind": "interruptTurn", "turn": "turn-boat"}, "running": {"id": "turn-lamps", "offered": true}, "shows": {"id": "turn-lamps", "offered": true}, "says": "void"}
+    ]
+  },
+  "tasks": {
+    "about": "A task with a press drawn over it (src/shared/taskIntents.ts), each press made at `at`. `shows` names the fields the press moves; null says the field is gone. Start, Done, Decline and Stop settle as the phones settle them, except Done with a `note`, whose task stays open for another card: there the answer leaving settles it, where the phones wait for the task to close.",
+    "at": 1791210000000,
+    "home": [
+      {"id": "t-chart", "projectId": "p-harbor", "key": "HAR-1", "title": "Chart the northern entrance", "status": "open", "activity": "idle", "startPolicy": "on-request", "priority": 2, "parentId": null, "blockedBy": [], "flags": {"blocked": false, "held": false, "needsYou": false}, "waitingCardId": null, "children": {"total": 0, "closed": 0}, "closedReason": null, "createdAt": 1791200000000, "updatedAt": 1791203600000, "startNotice": {"reason": "The chart room was locked"}, "queueWait": {"line": "Could not start: The chart room was locked"}, "waits": [{"id": "backlog", "kind": "backlog", "label": "Waiting for Start"}]},
+      {"id": "t-buoys", "projectId": "p-harbor", "key": "HAR-2", "title": "Relight three buoys", "status": "active", "activity": "running", "startPolicy": "when-ready", "priority": 2, "parentId": null, "blockedBy": [], "flags": {"blocked": false, "held": false, "needsYou": false}, "waitingCardId": null, "children": {"total": 0, "closed": 0}, "closedReason": null, "createdAt": 1791200000000, "updatedAt": 1791203600000, "model": "tide-large"},
+      {"id": "t-tide", "projectId": "p-harbor", "key": "HAR-3", "title": "Draft next week's tide tables", "status": "open", "activity": "idle", "startPolicy": "when-ready", "priority": 2, "parentId": null, "blockedBy": [], "flags": {"blocked": false, "held": false, "needsYou": false}, "waitingCardId": null, "children": {"total": 0, "closed": 0}, "closedReason": null, "createdAt": 1791200000000, "updatedAt": 1791203600000, "tags": [{"id": "tag-tides", "name": "tides", "by": "captain"}], "pinnedAt": 1791201000000},
+      {"id": "t-pier", "projectId": "p-harbor", "key": "HAR-4", "title": "Inspect the old pier", "status": "active", "activity": "idle", "startPolicy": "when-ready", "priority": 2, "parentId": null, "blockedBy": [], "flags": {"blocked": false, "held": false, "needsYou": false}, "waitingCardId": null, "children": {"total": 0, "closed": 0}, "closedReason": null, "createdAt": 1791200000000, "updatedAt": 1791203600000, "modelSwitch": {"to": "Tide Small", "running": "Tide Large", "state": "waiting"}, "effortSwitch": {"to": "high", "state": "waiting"}, "modelSwitchable": true, "movable": true},
+      {"id": "t-lamps", "projectId": "p-harbor", "key": "HAR-5", "title": "Which lamps does the breakwater take?", "status": "active", "activity": "idle", "startPolicy": "when-ready", "priority": 2, "parentId": null, "blockedBy": [], "flags": {"blocked": false, "held": false, "needsYou": false}, "waitingCardId": null, "children": {"total": 0, "closed": 0}, "closedReason": null, "createdAt": 1791200000000, "updatedAt": 1791203600000, "answerNoteId": "note-lamps", "answerSince": 1791203600000},
+      {"id": "t-horn", "projectId": "p-harbor", "key": "HAR-6", "title": "Test the fog horn", "status": "open", "activity": "idle", "startPolicy": "on-request", "priority": 2, "parentId": null, "blockedBy": ["HAR-2"], "flags": {"blocked": true, "held": false, "needsYou": false}, "waitingCardId": null, "children": {"total": 0, "closed": 0}, "closedReason": null, "createdAt": 1791200000000, "updatedAt": 1791203600000, "queueWait": {"line": "Waits on HAR-2"}, "waits": [{"id": "dependency:t-buoys", "kind": "dependency", "label": "HAR-2", "taskKeys": ["HAR-2"]}, {"id": "backlog", "kind": "backlog", "label": "Waiting for Start"}]},
+      {"id": "t-rope", "projectId": "p-harbor", "key": "HAR-7", "title": "Splice the spare rope", "status": "open", "activity": "idle", "startPolicy": "on-request", "priority": 2, "parentId": null, "blockedBy": [], "flags": {"blocked": false, "held": false, "needsYou": false}, "waitingCardId": null, "children": {"total": 0, "closed": 0}, "closedReason": null, "createdAt": 1791200000000, "updatedAt": 1791203600000, "crewFiling": {"state": "yours", "verdict": "Worth doing before winter"}, "queueWait": {"line": "Waiting for your Start"}, "waits": [{"id": "backlog", "kind": "backlog", "label": "Waiting for Start"}]}
+    ],
+    "folds": [
+      {"name": "nothing pending shows the home's task", "intents": [], "task": "t-chart", "shows": {"status": "open", "startAttempt": null}},
+      {"name": "a start reads Starting at once", "intents": [{"task": "t-chart", "kind": "start", "move": "start-task"}], "task": "t-chart", "shows": {"status": "open", "startAttempt": {"phase": "preparing", "since": 1791210000000}}},
+      {"name": "Start now on a task that waits for room reads Starting at once", "intents": [{"task": "t-tide", "kind": "start", "move": "start-anyway"}], "task": "t-tide", "shows": {"status": "open", "startAttempt": {"phase": "preparing", "since": 1791210000000}, "queueWait": null}},
+      {"name": "Done closes the task as answered", "intents": [{"task": "t-tide", "kind": "finish", "ending": "answer-done"}], "task": "t-tide", "shows": {"status": "done", "closedReason": "answered"}},
+      {"name": "Done on an answer whose task another card holds open takes the answer away alone", "intents": [{"task": "t-lamps", "kind": "finish", "ending": "answer-done", "note": "note-lamps"}], "task": "t-lamps", "shows": {"status": "active", "closedReason": null, "answerNoteId": null, "answerSince": null}},
+      {"name": "close as done closes the task as finished", "intents": [{"task": "t-buoys", "kind": "closeDone"}], "task": "t-buoys", "shows": {"status": "done", "closedReason": "finished"}},
+      {"name": "a drop closes the task as dropped, and its failed start and wait for Start go with it", "intents": [{"task": "t-chart", "kind": "drop"}], "task": "t-chart", "shows": {"status": "dropped", "closedReason": "cancelled", "startNotice": null, "queueWait": null, "waits": []}},
+      {"name": "a drop leaves nothing the task waited on", "intents": [{"task": "t-horn", "kind": "drop"}], "task": "t-horn", "shows": {"status": "dropped", "closedReason": "cancelled", "queueWait": null, "waits": [], "blockedBy": []}},
+      {"name": "Done on an answer that closes its task leaves no answer to wait on", "intents": [{"task": "t-lamps", "kind": "finish", "ending": "answer-done"}], "task": "t-lamps", "shows": {"status": "done", "closedReason": "answered", "answerNoteId": null, "answerSince": null}},
+      {"name": "a drop takes a filing's verdict off", "intents": [{"task": "t-rope", "kind": "drop"}], "task": "t-rope", "shows": {"status": "dropped", "crewFiling": null, "queueWait": null, "waits": []}},
+      {"name": "a drop ends a waiting switch and effort change and offers no move", "intents": [{"task": "t-pier", "kind": "drop"}], "task": "t-pier", "shows": {"status": "dropped", "modelSwitch": null, "effortSwitch": null, "modelSwitchable": null, "movable": null}},
+      {"name": "a drop leaves a switch already running to the home", "intents": [{"task": "t-pier", "kind": "modelSwitch", "now": true}, {"task": "t-pier", "kind": "drop"}], "task": "t-pier", "shows": {"status": "dropped", "modelSwitch": {"to": "Tide Small", "running": "Tide Large", "state": "switching"}}},
+      {"name": "a stop reads Stopping while the turn runs", "intents": [{"task": "t-buoys", "kind": "interrupt"}], "task": "t-buoys", "shows": {"status": "active", "activity": "running", "stopping": true}},
+      {"name": "queue lets it start when ready", "intents": [{"task": "t-chart", "kind": "queue"}], "task": "t-chart", "shows": {"startPolicy": "when-ready", "startNotice": null, "queueWait": null, "waits": []}},
+      {"name": "queue ends the wait for Start alone, and other work still holds the task", "intents": [{"task": "t-horn", "kind": "queue"}], "task": "t-horn", "shows": {"startPolicy": "when-ready", "blockedBy": ["HAR-2"], "queueWait": {"line": "Waits on HAR-2"}, "waits": [{"id": "dependency:t-buoys", "kind": "dependency", "label": "HAR-2", "taskKeys": ["HAR-2"]}]}},
+      {"name": "queue takes a filing's verdict off", "intents": [{"task": "t-rope", "kind": "queue"}], "task": "t-rope", "shows": {"startPolicy": "when-ready", "crewFiling": null, "queueWait": null, "waits": []}},
+      {"name": "unqueue keeps the line naming the work it waits on", "intents": [{"task": "t-horn", "kind": "queue"}, {"task": "t-horn", "kind": "unqueue"}], "task": "t-horn", "shows": {"startPolicy": "on-request", "queueWait": {"line": "Waits on HAR-2"}}},
+      {"name": "unqueue holds it for the person's word", "intents": [{"task": "t-tide", "kind": "unqueue"}], "task": "t-tide", "shows": {"startPolicy": "on-request"}},
+      {"name": "unqueue puts started work back in the backlog", "intents": [{"task": "t-buoys", "kind": "unqueue"}], "task": "t-buoys", "shows": {"status": "active", "backlogSince": 1791210000000}},
+      {"name": "a pin pins the task", "intents": [{"task": "t-chart", "kind": "pin", "on": true}], "task": "t-chart", "shows": {"pinnedAt": 1791210000000}},
+      {"name": "a pressed pin comes off", "intents": [{"task": "t-tide", "kind": "pin", "on": false}], "task": "t-tide", "shows": {"pinnedAt": null}},
+      {"name": "a tick adds its tag", "intents": [{"task": "t-chart", "kind": "tags", "ids": ["tag-tides"], "tags": [{"id": "tag-tides", "name": "tides", "by": "captain"}]}], "task": "t-chart", "shows": {"tags": [{"id": "tag-tides", "name": "tides", "by": "captain"}]}},
+      {"name": "the last tick taken off leaves no tags", "intents": [{"task": "t-tide", "kind": "tags", "ids": [], "tags": []}], "task": "t-tide", "shows": {"tags": null}},
+      {"name": "another model waits for the running turn", "intents": [{"task": "t-buoys", "kind": "model", "to": {"model": "tide-small", "name": "Tide Small"}, "running": "Tide Large"}], "task": "t-buoys", "shows": {"modelSwitch": {"to": "Tide Small", "running": "Tide Large", "state": "waiting"}}},
+      {"name": "Switch now runs the waiting switch", "intents": [{"task": "t-pier", "kind": "modelSwitch", "now": true}], "task": "t-pier", "shows": {"modelSwitch": {"to": "Tide Small", "running": "Tide Large", "state": "switching"}}},
+      {"name": "Keep ends the waiting switch", "intents": [{"task": "t-pier", "kind": "modelSwitch", "now": false}], "task": "t-pier", "shows": {"modelSwitch": null}},
+      {"name": "a press on another task moves nothing here", "intents": [{"task": "t-chart", "kind": "start", "move": "start-task"}], "task": "t-tide", "shows": {"startAttempt": null, "startPolicy": "when-ready"}}
+    ],
+    "evidence": [
+      {"name": "a task starting holds a start", "intent": {"task": "t-chart", "kind": "start", "move": "start-task"}, "with": {"startAttempt": {"phase": "preparing", "since": 1791210000000}}, "says": "holds"},
+      {"name": "a task as it stood lacks a start", "intent": {"task": "t-chart", "kind": "start", "move": "start-task"}, "with": {}, "says": "lacks"},
+      {"name": "a task closed meanwhile voids a start", "intent": {"task": "t-chart", "kind": "start", "move": "start-task"}, "with": {"status": "dropped", "closedReason": "cancelled"}, "says": "void"},
+      {"name": "a task closed as answered holds a Done", "intent": {"task": "t-chart", "kind": "finish", "ending": "answer-done"}, "with": {"status": "done", "closedReason": "answered"}, "says": "holds"},
+      {"name": "a task dropped meanwhile voids a Done", "intent": {"task": "t-chart", "kind": "finish", "ending": "answer-done"}, "with": {"status": "dropped", "closedReason": "cancelled"}, "says": "void"},
+      {"name": "a task still showing the answer lacks a Done that leaves it open", "intent": {"task": "t-lamps", "kind": "finish", "ending": "answer-done", "note": "note-lamps"}, "with": {}, "says": "lacks"},
+      {"name": "a newer answer holds a Done of the one before", "intent": {"task": "t-lamps", "kind": "finish", "ending": "answer-done", "note": "note-lamps"}, "with": {"answerNoteId": "note-spare-lamps"}, "says": "holds"},
+      {"name": "a task closed as answered holds a Done that would have left it open", "intent": {"task": "t-lamps", "kind": "finish", "ending": "answer-done", "note": "note-lamps"}, "with": {"status": "done", "closedReason": "answered"}, "says": "holds"},
+      {"name": "a task done holds a close as done", "intent": {"task": "t-buoys", "kind": "closeDone"}, "with": {"status": "done", "closedReason": "finished"}, "says": "holds"},
+      {"name": "a task dropped holds a drop", "intent": {"task": "t-chart", "kind": "drop"}, "with": {"status": "dropped", "closedReason": "cancelled"}, "says": "holds"},
+      {"name": "a task done meanwhile voids a drop", "intent": {"task": "t-chart", "kind": "drop"}, "with": {"status": "done", "closedReason": "finished"}, "says": "void"},
+      {"name": "a task no longer running holds a stop", "intent": {"task": "t-buoys", "kind": "interrupt"}, "with": {"activity": "idle"}, "says": "holds"},
+      {"name": "a task still running lacks a stop", "intent": {"task": "t-buoys", "kind": "interrupt"}, "with": {}, "says": "lacks"},
+      {"name": "a task that starts when ready holds a queue", "intent": {"task": "t-chart", "kind": "queue"}, "with": {"startPolicy": "when-ready"}, "says": "holds"},
+      {"name": "a task waiting for the person's word holds an unqueue", "intent": {"task": "t-tide", "kind": "unqueue"}, "with": {"startPolicy": "on-request"}, "says": "holds"},
+      {"name": "a pinned task holds a pin", "intent": {"task": "t-chart", "kind": "pin", "on": true}, "with": {"pinnedAt": 1791210000000}, "says": "holds"},
+      {"name": "a pinned task lacks an unpin", "intent": {"task": "t-tide", "kind": "pin", "on": false}, "with": {}, "says": "lacks"},
+      {"name": "a task with one more tag lacks the ticks", "intent": {"task": "t-chart", "kind": "tags", "ids": ["tag-tides"], "tags": [{"id": "tag-tides", "name": "tides", "by": "captain"}]}, "with": {"tags": [{"id": "tag-tides", "name": "tides", "by": "captain"}, {"id": "tag-pilot", "name": "pilot", "by": "captain"}]}, "says": "lacks"},
+      {"name": "a task with the ticked tags holds them", "intent": {"task": "t-chart", "kind": "tags", "ids": ["tag-tides"], "tags": [{"id": "tag-tides", "name": "tides", "by": "captain"}]}, "with": {"tags": [{"id": "tag-tides", "name": "tides", "by": "crew"}]}, "says": "holds"},
+      {"name": "the switch waiting holds the pick", "intent": {"task": "t-buoys", "kind": "model", "to": {"model": "tide-small", "name": "Tide Small"}, "running": "Tide Large"}, "with": {"modelSwitch": {"to": "Tide Small", "running": "Tide Large", "state": "waiting"}}, "says": "holds"},
+      {"name": "another switch waiting lacks the pick", "intent": {"task": "t-buoys", "kind": "model", "to": {"model": "tide-small", "name": "Tide Small"}, "running": "Tide Large"}, "with": {"modelSwitch": {"to": "Tide Middle", "running": "Tide Large", "state": "waiting"}}, "says": "lacks"},
+      {"name": "running on the pick holds it", "intent": {"task": "t-buoys", "kind": "model", "to": {"model": "tide-small", "name": "Tide Small"}, "running": "Tide Large"}, "with": {"model": "tide-small"}, "says": "holds"},
+      {"name": "no switch any more holds a Keep", "intent": {"task": "t-buoys", "kind": "modelSwitch", "now": false}, "with": {}, "says": "holds"},
+      {"name": "the switch run meanwhile voids a Keep", "intent": {"task": "t-pier", "kind": "modelSwitch", "now": false}, "with": {"modelSwitch": {"to": "Tide Small", "running": "Tide Large", "state": "switching"}}, "says": "void"}
+    ]
+  },
+  "crew": {
+    "about": "A crewmate's transcript with a line on its way to it (src/shared/taskIntents.ts). `shows` lists the person's lines, each [words, sending].",
+    "at": 1791210000000,
+    "home": {"taskId": "t-buoys", "earlier": 0, "revision": "1", "lines": [{"kind": "sent", "id": "s-1", "at": 1791203000000, "from": "captain", "text": "Start with the outer buoy", "queued": false}]},
+    "folds": [
+      {"name": "nothing pending shows the home's transcript", "intents": [], "shows": [["Start with the outer buoy", false]]},
+      {"name": "a line joins the end of the transcript, marked sending", "intents": [{"kind": "steer", "task": "t-buoys", "line": {"text": "Take the spare lamps"}, "before": 1}], "shows": [["Start with the outer buoy", false], ["Take the spare lamps", true]]},
+      {"name": "a line to another crewmate is not drawn here", "intents": [{"kind": "steer", "task": "t-tide", "line": {"text": "Take the spare lamps"}, "before": 1}], "shows": [["Start with the outer buoy", false]]}
+    ],
+    "evidence": [
+      {"name": "one more of the person's lines holds a steer", "intent": {"kind": "steer", "task": "t-buoys", "line": {"text": "Take the spare lamps"}, "before": 1}, "lines": [{"kind": "sent", "id": "s-1", "at": 1791203000000, "from": "captain", "text": "Start with the outer buoy", "queued": false}, {"kind": "sent", "id": "s-2", "at": 1791203000000, "from": "captain", "text": "Take the spare lamps", "queued": true}], "says": "holds"},
+      {"name": "the transcript as it stood lacks a steer", "intent": {"kind": "steer", "task": "t-buoys", "line": {"text": "Take the spare lamps"}, "before": 1}, "lines": [{"kind": "sent", "id": "s-1", "at": 1791203000000, "from": "captain", "text": "Start with the outer buoy", "queued": false}], "says": "lacks"},
+      {"name": "a line from the first mate is not the person's", "intent": {"kind": "steer", "task": "t-buoys", "line": {"text": "Take the spare lamps"}, "before": 1}, "lines": [{"kind": "sent", "id": "s-1", "at": 1791203000000, "from": "captain", "text": "Start with the outer buoy", "queued": false}, {"kind": "sent", "id": "s-2", "at": 1791203000000, "from": "firstmate", "text": "Mind the tide", "queued": false}], "says": "lacks"}
+    ]
+  }
 }

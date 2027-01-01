@@ -11,8 +11,9 @@ import { openSize, openWindow } from "./window";
 /**
  * A task keeps one draft and one send, whichever of its boxes is on screen, the Crewmate tab's or
  * the one docked beside the task's browser page: a line still leaving from one box cannot leave
- * again from the other, and a refusal comes back to both with the line's words, pictures, files and
- * reason, so the box the captain returns to never offers a second copy of a line already sent.
+ * again from the other. The line shows in the transcript, marked Sending, from the press, and a
+ * refusal comes back to both with its words, pictures, files and reason, so the box the captain
+ * returns to never offers a second copy of a line already sent (`primitives/predicted-changes.md`).
  */
 
 const NOTES = "# Settings, Appearance\n\n- The Theme row sits under Layout.\n";
@@ -86,13 +87,21 @@ test("a line still leaving holds the one send in the Crewmate tab and the browse
   await expect.poll(dock).not.toBeNull();
   await stageAtRest();
   const docked = page.getByRole("textbox", { name: CREWMATE_WORDS.field });
-  await expect.element(docked).toHaveValue("Match this picture");
-  expect(pictures(dock())).toBe(1);
-  expect(fileChips(dock())).toBe(1);
-  // A second press from the other box sends nothing while the first line is still leaving.
-  await expect.element(docked).toHaveAttribute("readonly");
+  const leaving = () =>
+    [...document.querySelectorAll("[data-browser-crew] [data-crew-sending]")].map(
+      (mark) => mark.textContent,
+    );
+  await expect.poll(leaving).toEqual([m.phoneCommonSendingEllipsis()]);
+  await expect.element(docked).toHaveValue("");
+  expect(pictures(dock())).toBe(0);
+  expect(fileChips(dock())).toBe(0);
+  // A second line written in the other box is neither taken nor sent while the first is still leaving.
   await userEvent.click(docked);
-  await userEvent.keyboard("{Enter}");
+  await userEvent.keyboard("Use the dark one{Enter}");
+  await expect.element(docked).toHaveValue("");
+  expect(steers()).toHaveLength(1);
+  await expect.element(docked).toHaveAttribute("readonly");
+  await expect.element(page.getByRole("button", { name: m.cardCrewmateAddFiles() })).toBeDisabled();
 
   const why = "This task's crewmate has not started yet.";
   release({ ok: false, text: why });
@@ -100,6 +109,7 @@ test("a line still leaving holds the one send in the Crewmate tab and the browse
   await expect.element(docked).toHaveValue("Match this picture");
   expect(pictures(dock())).toBe(1);
   expect(fileChips(dock())).toBe(1);
+  expect(leaving()).toEqual([]);
 
   // Back on the Crewmate tab the refused line waits whole, with its reason.
   useShellStore.getState().openCrewmateView(TASK_ID);

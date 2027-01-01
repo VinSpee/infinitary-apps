@@ -172,7 +172,45 @@ Hãy tự cài ứng dụng container và giữ nó chạy trên mỗi máy tín
 Antigravity chạy các lệnh ngay trên máy tính, nên không nhận tác vụ trong dự án như vậy.
 Trên máy Mac có Apple silicon, danh sách còn có máy ảo Linux hoặc macOS trên **Tart**, ứng dụng bạn tự cài. Máy ảo macOS có sẵn Xcode.
 Máy ảo đầu tiên của mỗi máy tính tải hệ thống của nó, thường hàng chục gigabyte, và macOS cho một máy Mac chạy tối đa hai máy ảo macOS cùng lúc.
+Trên máy tính Windows, **WSL** và **Hyper-V** thay vào đó cho mỗi tác vụ một Linux riêng, với bản sao của tác vụ nằm bên trong.
+Nếu Windows chưa bật một trong hai, hoặc chưa cho tài khoản của bạn dùng Hyper-V, tác vụ sẽ không bắt đầu và cho biết lệnh cần chạy trong PowerShell.
+Claude cũng không nhận tác vụ ở đó, vì công cụ riêng của Claude làm việc với tệp trên máy tính.
 Tác vụ đã bắt đầu vẫn ở nguyên chỗ khi bạn thay đổi mục này.
+
+### Sandbox đám mây {#cloud-sandboxes}
+
+Sandbox đám mây chạy các lệnh của thủy thủ đoàn trên máy tính của một nhà cung cấp, qua tài khoản của chính bạn ở đó.
+Kết nối E2B, boat.dev hoặc Agent37 một lần trong **Cài đặt → Tích hợp**, và dự án nào của bạn cũng dùng được (xem [cách kết nối](/vi/integrations/#cloud-sandboxes)).
+
+Để gửi mọi tác vụ mới của một dự án đến đó, chọn **Sandbox đám mây** ở mục **Chạy trên**, trên trang của dự án trong **Cài đặt → Dự án**.
+Để gửi một tác vụ, hãy bảo thuyền phó trước khi tác vụ bắt đầu, chẳng hạn "chạy phần sửa tài liệu trong một sandbox đám mây".
+Khi bạn duyệt một kế hoạch, menu bên cạnh nút cũng có lựa chọn này, ở mục **Máy tính**.
+
+Để gửi một loại công việc đến đó, hãy đưa cho thuyền phó một chỉ dẫn cố định, chẳng hạn “việc tài liệu chạy trong sandbox đám mây”.
+Khi **Chạy trên** của dự án là **Tự động**, tác vụ như vậy bắt đầu trong sandbox nếu mô hình đọc chỉ dẫn của bạn thấy sandbox làm được, còn không thì bắt đầu trên một máy tính.
+Chỉ riêng việc máy tính đang bận không bao giờ đưa tác vụ đến đó.
+
+Khi bạn chọn **Sandbox đám mây** cho một dự án, Infinitary nêu tên các nhà cung cấp mà mã của dự án sẽ được gửi đến, và họ tính tiền vào tài khoản của bạn ở đó trong lúc sandbox chạy.
+Infinitary không gửi gì đến đó trước khi bạn nhấn **Cho phép**, và nhà cung cấp bạn kết nối sau này cần một lần cho phép riêng.
+Khi một tác vụ là tác vụ đầu tiên đến đó, một thẻ sẽ hỏi bạn thay vào đó.
+Thẻ nêu giới hạn hằng tháng và giới hạn đó đủ cho khoảng bao nhiêu tác vụ.
+**Cho phép** cũng áp dụng cho các tác vụ sau này của dự án, còn **Chạy trên máy tính** bắt đầu tác vụ trên một máy tính.
+Tác vụ mới đến nhà cung cấp đầu tiên trong số đó, theo thứ tự của bạn, có khóa dùng được và còn chỗ trong giới hạn hằng tháng.
+Tác vụ mà không nhà cung cấp nào nhận được sẽ chờ, chẳng hạn khi đã chạm giới hạn hằng tháng hoặc nhà cung cấp đang tạm dừng, và không bao giờ chạy trên máy tính thay vào đó.
+Điều đó áp dụng cho tác vụ mà bạn hoặc dự án của nó đã gửi đến đó.
+Tác vụ mà một chỉ dẫn cố định gửi đến đó thì bắt đầu trên một máy tính thay vào đó, kể cả khi dự án của nó còn cần bạn nhấn **Cho phép**.
+Thẻ hỏi việc này trích dẫn chỉ dẫn đó, và **Chạy trên máy tính** cũng khiến thẻ thôi hỏi về dự án đó cho đến khi một chỉ dẫn khác gửi công việc đến đó.
+Phần chi tiết của tác vụ cho biết vì sao tác vụ chờ, rồi sau đó nhà cung cấp nào đang chạy và đến giờ đã tốn bao nhiêu.
+Trong hoạt ảnh thủy thủ đoàn, khi nhóm theo máy tính, các thành viên ở mỗi nhà cung cấp quay cùng nhau dưới tên của nhà cung cấp đó, và phần tóm tắt của một thành viên cho biết khi nào sandbox của họ đã dừng.
+Tác vụ đã bắt đầu ở lại với nhà cung cấp của nó cho đến khi bạn chuyển nó ra.
+Để chuyển, nhấn **Chuyển sang một máy tính** trong hồ sơ của tác vụ, hoặc bảo thuyền phó.
+Các tệp và commit của tác vụ về máy tính nơi thuyền phó của bạn sống, sandbox bị xóa sau khi chúng đến nơi, và cuộc trò chuyện đó tiếp tục ở đấy.
+Khi một thủy thủ nói sandbox của mình thiếu thứ mà công việc cần, chẳng hạn Xcode, một thẻ sẽ hỏi có chuyển tác vụ hay không.
+Tác vụ mà một chỉ dẫn cố định đã gửi đến đó sẽ tự chuyển.
+
+Khóa API ở lại trong [Bí mật](/vi/secrets/) trên máy tính nơi thuyền phó của bạn sống, nên máy tính đó chạy các tác vụ này.
+Hiện tại, máy đó phải là máy Mac hoặc máy tính Linux.
+Các mô hình Antigravity không thể làm việc ở đó.
 
 ## Tập trung vào một dự án {#focus-on-one-project}
 
@@ -217,12 +255,14 @@ Một máy tính đã ghép nối được yêu cầu cập nhật trước khi 
 Một tên không phải là nhánh tại nơi lưu trữ dự án sẽ bị từ chối, và công việc không bắt đầu từ một nhánh khác thay thế.
 Một pull request bạn nhắm vào một nhánh khác vẫn được nhắm vào nhánh đó.
 Khi bạn chỉ định một nhánh cho một phần việc, tác vụ đó bắt đầu từ nhánh ấy và thay đổi của nó đi vào nhánh ấy.
+Kế hoạch bạn duyệt có thể chỉ định một nhánh cho từng phần: thẻ kế hoạch hiện nhánh đó dưới phần ấy, và khi bạn duyệt, nhánh mà kế hoạch nói là mới sẽ được tạo.
 Thay đổi đó mở pull request riêng và được gộp riêng khi bạn duyệt, kể cả khi dự án gộp theo lô.
-Phần chi tiết của tác vụ và thẻ gộp của nó ghi tên nhánh đó.
+Phần chi tiết của tác vụ ghi tên nhánh đó, và mọi thẻ gộp đều ghi tên nhánh mà thay đổi của nó đi vào.
 **Nơi chuyển các thay đổi** có các lựa chọn:
 
 - **Pull request**: mỗi thay đổi được đề xuất dưới dạng một pull request trên GitHub, GitLab hoặc Bitbucket.
 - **Pull request theo lô**: các thay đổi bạn đã duyệt được kết hợp vào một pull request theo lô, mỗi thay đổi một commit, và được gộp khi các kiểm tra của nó đạt.
+  Trên GitHub, một pull request đang mở mà thủy thủ đoàn của bạn đã rà soát sẽ vào lô khi bạn duyệt, giữ nguyên các commit của nó, nếu quy tắc của dự án cho phép commit gộp.
 - **Gộp cục bộ**: thay đổi được gộp vào dự án trên máy tính nơi thuyền phó của bạn sống, không có pull request.
 
 Một dự án chỉ nằm trên máy tính nơi thuyền phó của bạn sống chỉ có lựa chọn **Gộp cục bộ**.
@@ -240,11 +280,13 @@ Các nút này hoạt động như vậy trong cửa sổ Infinitary trên một
 Các kiểm tra của lô còn đang chạy tại nơi lưu trữ dự án sẽ bị hủy, trừ trên Bitbucket Data Center, nơi các kiểm tra do một dịch vụ khác chạy.
 **Thử lại** xuất hiện đầu tiên trên một lô đang tạm giữ khi một cài đặt chặn việc gộp, không có tác vụ sửa chữa nào đang xử lý lô, hoặc không có gì đang đẩy lô tiến lên (tác vụ sửa chữa đã dừng, không có kiểm tra nào đang chạy và không có bản sửa nào đang đến); nút này kết hợp lại lô và chạy lại mọi kiểm tra từ đầu.
 Khi không có gì đang đẩy một lô đang tạm giữ tiến lên, thuyền phó của bạn được báo một lần và làm cho lô chạy lại: nhắc tác vụ sửa chữa, thử lại lô, hoặc cho bạn biết điều gì đang chặn nó.
+Khi một bản sửa đã được phê duyệt dừng lại trên đường vào một lô đang tạm giữ, vì ghép chúng thất bại hoặc không có gì tiến triển trong năm phút, thuyền phó của bạn và tác vụ sửa chữa được báo một lần, kèm lý do.
 Một lô chờ các kiểm tra mà pull request của chính nó chạy, kể cả khi nhánh của từng thay đổi không chạy kiểm tra nào.
 Khi một lô chờ hai giờ mà không có kiểm tra nào bắt đầu, thuyền phó của bạn được báo một lần và đưa ra một lối ra, chẳng hạn tắt **Yêu cầu các kiểm tra pull request** cho một dự án mà pull request không chạy kiểm tra nào.
 Khi các kiểm tra của một lô đã đạt, bảng **Lô** ghi **đang gộp** thay vì **đang kiểm tra**.
 Nếu việc gộp thất bại tại nơi lưu trữ dự án, chẳng hạn khi nơi đó gặp sự cố, Infinitary thử lại ở mỗi lần xem, và phần chi tiết của lô cho biết bao nhiêu lần thử đã thất bại cùng câu trả lời gần nhất nhận được.
 Khi một lô đã đạt kiểm tra mà nửa giờ sau vẫn chưa được gộp, thuyền phó của bạn được báo một lần và cho bạn biết lối ra phù hợp, chẳng hạn chờ, dừng lô rồi bắt đầu lại, hoặc tự gộp nó tại nơi lưu trữ dự án.
+Nếu pull request của một lô được gộp tại nơi lưu trữ dự án, bằng tay hoặc từ hàng đợi gộp, trong khi Infinitary đang kết hợp một phiên bản mới hơn, các thay đổi nó mang theo được ghi là đã gộp và phần còn lại quay lại hàng chờ cùng phê duyệt của chúng; khi Infinitary không biết phiên bản đã gộp, lô được tạm giữ và **Thử lại** đưa các thay đổi quay lại hàng chờ cho một pull request mới.
 Trong khi một tác vụ sửa chữa đang xử lý hoặc một bản sửa đang chờ bạn phê duyệt, bảng **Lô** chỉ hiển thị trạng thái (với **Xem bản sửa** hoặc **Mở thẻ** khi có một thẻ đang chờ bạn), và các thao tác can thiệp bằng tay vẫn nằm trong **Cài đặt → Dự án** dưới **Tự can thiệp**.
 Bảng cho biết điều đang diễn ra, như **đang sửa 14 phút** hoặc **đang chờ bạn 14 phút**, ai giữ bước tiếp theo và dòng báo cáo mới nhất của tác vụ sửa chữa, và chỉ hiện thanh kiểm tra trong khi các bước kiểm tra đang chạy.
 Dưới các thay đổi đang chờ, một dòng đếm bao nhiêu thay đổi khớp với lô tiếp theo, đang xây dựng lại, đang chờ sửa chữa, đang chờ một thay đổi khác mà nó được xây dựng trên đó (nêu theo mã của thay đổi đó) hoặc chưa kiểm tra, và nêu tên bản sửa của lô đang tạm giữ đang chờ ở đó, nên các con số cộng lại bằng số thay đổi đang chờ.
@@ -263,6 +305,7 @@ Tuỳ chọn này bật trong dự án mới.
 Khi có đề nghị gộp, mô hình quyết định đối chiếu thẻ và danh sách tệp đã đổi với các chỉ dẫn thường trực của bạn, không đọc nội dung thay đổi.
 Nó cũng đọc hình vẽ rủi ro của thẻ, nên một chỉ dẫn có thể nêu các điểm trong đó, chẳng hạn “gộp mà không hỏi một thay đổi được chấm thấp ở mọi khía cạnh” hoặc “hỏi tôi trước về bất kỳ thay đổi nào bị chấm cao ở Hoàn tác”; một điểm mà thủy thủ bỏ trống không bao giờ được tính là thấp.
 Trước hết, mô hình đọc xem chính mỗi chỉ dẫn nói gì về việc gộp, nên một chỉ dẫn về cách làm việc, chẳng hạn thứ tự ảnh chụp màn hình, không cho phép lần gộp nào.
+Một chỉ dẫn chỉ cho phép gộp thay đổi vào một nhánh mà nó nêu tên, chẳng hạn staging, không cho phép lần gộp nào vào nhánh khác, và cũng không cho phép gộp vào nhánh đó, trừ khi đó là main, master, trunk hoặc develop.
 Nếu một chỉ dẫn cho phép gộp thay đổi mà không cần bạn bao gồm thay đổi này, ứng dụng gộp phiên bản được đề nghị và cho biết đã làm theo chỉ dẫn nào.
 Nếu các chỉ dẫn của bạn bảo hỏi bạn, hoặc cấm ứng dụng gộp thay đổi này, việc gộp chờ bạn nhấn.
 Một chỉ dẫn cấm một số lần gộp, chẳng hạn “đừng bao giờ tự gộp thay đổi về thanh toán”, cũng giữ chúng lại trong dự án tự gộp, và ở đó một thay đổi cũng chờ bạn khi mô hình quyết định không thể biết chỉ dẫn đó có bao gồm nó hay không.
@@ -279,6 +322,7 @@ Việc bị lỗi hoặc cần đến bạn vẫn đến dưới dạng thẻ, v
 
 **Gộp cần được rà soát** tự bật khi các quy tắc của dự án, hoặc pull request đầu tiên của dự án, cho thấy việc gộp phải chờ một người rà soát, và bạn có thể tự bật hoặc tắt nó.
 Khi tùy chọn này bật, mỗi pull request được mở dưới dạng bản nháp, và **Gửi đi rà soát** trên thẻ gộp của nó đánh dấu pull request là sẵn sàng để rà soát.
+Sau đó việc gộp chờ đến khi Infinitary đọc được một phê duyệt, ngay cả khi máy chủ của dự án không bắt buộc, trừ khi bạn nhấp **Gộp mà không cần phê duyệt**.
 Nơi máy chủ dự án từ chối bản nháp, pull request sẽ không mở cho đến khi bạn tắt tùy chọn này.
 
 Khi tắt tùy chọn này, bạn vẫn có thể gửi bản nháp hiện có của tác vụ để rà soát mà không phê duyệt việc gộp.

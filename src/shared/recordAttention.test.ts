@@ -426,11 +426,11 @@ describe("the record's attention sentence", () => {
     );
     expect(failed?.title).toBe("Work was interrupted");
     expect(failed?.guidance).toMatch(/^The computer disconnected\./);
-    expect(failed?.guidance).toContain("Waiting on WEB-41 · wait recorded");
+    expect(failed?.guidance).toContain("Waiting on WEB-41\u2003wait recorded");
     expect(failed?.guidance).toContain("start time was due");
     expect(failed?.guidance).not.toContain("Website checks");
     const waiting = say(task({ blockedBy: ["WEB-41"], waits }));
-    expect(waiting?.title).toContain("Waiting on WEB-41 · wait recorded");
+    expect(waiting?.title).toContain("Waiting on WEB-41\u2003wait recorded");
     expect(waiting?.title).toContain("start time was due");
   });
 
@@ -459,12 +459,12 @@ describe("the record's attention sentence", () => {
     ];
     const said = say(task({ blockedBy, waits }));
     expect(said?.title).toMatch(
-      /^Waiting on WEB-41, WEB-42, WEB-43 and 2 more; Scheduled start · start time was due /,
+      /^Waiting on WEB-41, WEB-42, WEB-43 and 2 more; Scheduled start\u2003start time was due /,
     );
     // Three named and 2 more are the five rows; the start time was told whole, so it is no row.
     expect(said?.rows).toHaveLength(5);
     blockedBy.forEach((key, at) => {
-      expect(said?.rows?.[at]).toMatch(new RegExp(`^${key} · wait recorded `));
+      expect(said?.rows?.[at]).toMatch(new RegExp(`^${key}\u2003wait recorded `));
     });
     expect(say(task({ blockedBy: blockedBy.slice(0, 3) }))).not.toHaveProperty("rows");
   });
@@ -473,7 +473,7 @@ describe("the record's attention sentence", () => {
   // starts again by itself, so the attention sentence says neither its wait line nor Waiting for Start.
   it("leaves a failed start's wait line and Waiting for Start to the bar's notice", () => {
     const queueWait = {
-      line: "Could not start. No crewmate could start · since Sep 16, 7:00 AM",
+      line: "Could not start. No crewmate could start\u2003since Sep 16, 7:00 AM",
       since: now - 60_000,
     };
     const waits: NonNullable<TaskDetail["waits"]> = [
@@ -541,14 +541,14 @@ describe("the record's attention sentence", () => {
       ["Ihre 3 Teile erledigen die Arbeit", "1 geschlossen, 2 noch offen."],
       ["Wartet auf Starten", ""],
     ]);
-    expect(de[6]?.[0]).toMatch(/^Geplanter Start · Startzeit war fällig /);
+    expect(de[6]?.[0]).toMatch(/^Geplanter Start\u2003Startzeit war fällig /);
     expect(de[6]?.[1]).toBe(
       "Die festgehaltene Startzeit verspricht nicht, dass die Arbeit wieder aufgenommen wurde.",
     );
     const ja = titles("ja");
     expect(ja[0]?.[0]).toBe("タスクが失敗しました");
     expect(ja[5]).toEqual(["開始待ち", ""]);
-    expect(ja[6]?.[0]).toMatch(/^開始予定 · 開始は .+ の予定でした$/);
+    expect(ja[6]?.[0]).toMatch(/^開始予定\u2003開始は .+ の予定でした$/);
     expect(titles("ar")[5]).toEqual(["بانتظار «بدء»", ""]);
     expect(titles("en").slice(0, 6)).toEqual([
       ["Task failed", "Ask your first mate how to continue."],
@@ -580,7 +580,7 @@ describe("the record's attention sentence", () => {
       { on: "WEB-41", until: now + 3_600_000 },
     ]) {
       const title = say(task({ activity: "idle", blockedBy: ["WEB-41"], waits, waitChain }))?.title;
-      expect(title?.startsWith(`${waitChainWords(waitChain, now)} · wait recorded `)).toBe(true);
+      expect(title?.startsWith(`${waitChainWords(waitChain, now)}\u2003wait recorded `)).toBe(true);
       expect(title).not.toContain("time unknown");
     }
     // A line that stops at the task waited on, with no hold, keeps the wait's own words.
@@ -592,7 +592,7 @@ describe("the record's attention sentence", () => {
         waitChain: { on: "WEB-41" },
       }),
     );
-    expect(plain?.title).toMatch(/^Waiting on WEB-41 · wait recorded/);
+    expect(plain?.title).toMatch(/^Waiting on WEB-41\swait recorded/);
   });
 });
 

@@ -13,6 +13,16 @@ struct PhoneSwipePreparedSend: Equatable, Sendable {
     let photos: [PhonePhoto]
     let notes: [PhoneJSON]
     let clearsDraft: Bool
+    /// All it carries but its photos, as a message reads it (`PhoneRefusedPress`).
+    var message = ""
+
+    /// Puts all it carried in the message box once its question is gone, since that card's field left with it; false
+    /// while the question stands, whose field takes it back.
+    @MainActor func goesToMessageBox(_ session: ReadOnlySession, _ box: PhoneMessageContext) -> Bool {
+        guard clearsDraft, !session.stands(intent) else { return false }
+        box.takeBack(message, photos)
+        return true
+    }
 
     static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.cardID == rhs.cardID && lhs.label == rhs.label && lhs.channel == rhs.channel && lhs.args == rhs.args
@@ -47,6 +57,9 @@ struct PhoneCardDeckSlot: Identifiable {
     var prepareSend: ((PhoneSwipeThrowTarget) async -> PhoneSwipePreparedSend?)?
     var runDirectAction: ((PhoneJSON) -> Void)?
     var flushBeforeTap: (() -> Void)?
+    /// Holds a tapped choice, Got it or an ended card's Close for Undo, as a throw's, whether Swipe to decide is on or
+    /// off; false when the phone cannot change its computer, whose refusal the press then hears by going at once.
+    var holdTap: ((PhoneSwipePreparedSend, PhoneSwipeCardVersion, PhoneSwipeTapDirection) async -> Bool)?
     /// Flies the shown card off before a tapped button's press goes; false when Undo, a chevron, the count's menu, the
     /// switch or a close took the deck meanwhile, and the press must not go.
     var tapFlyOff: ((String, PhoneSwipeTapDirection) async -> Bool)?
@@ -108,8 +121,12 @@ struct PhoneCardDeckSlot: Identifiable {
     @ObservationIgnored var resting: Task<Void, Never>?
     /// The deck lies still this many milliseconds before it prepares the next card.
     static let settles = 450
-    /// The way the held card flew, so Undo, or its return when it changed, flies it back from that side.
-    var heldSide: CGFloat = 1
+    /// The way the held card flew, so Undo, or its return when it changed, flies it back from that side; nil when a tap
+    /// took it down or no card flies, as in the row.
+    var heldSide: CGFloat?
+    /// The card that came up as the held one left the row. Still shown, the person went on to nothing else, so a choice
+    /// that could not be sent brings its card back in front.
+    var heldNext: String?
     /// A held card dropped while a finger or a flight held the deck, brought back once the deck rests.
     var returning: String?
     /// The card flying back in from a side: a tapped button on it ends the fly-in rather than waiting on it.
@@ -134,7 +151,7 @@ struct PhoneCardDeckSlot: Identifiable {
     var holdStartedAt: Date?
     var holdTask: Task<Void, Never>?
 
-    /// The thrown choice waiting in the 4-second Undo hold, whose card the deck leaves out.
+    /// The choice waiting in the 4-second Undo hold, whose card the deck and the row leave out.
     var heldEntry: PhoneSwipeHold<PhoneSwipePreparedSend>.Entry? { hold.current }
     var menuCardID: String? { menuCardVersion?.cardID }
     /// True while a finger, a flight or the parked menu holds the deck: the depth-1 card is a real pane, and nothing
@@ -580,7 +597,7 @@ struct PhoneSwipeMenuPopover: View {
 }
 
 /// Undo capsule taking the count's place in the pager during the 4-second hold:
-/// revert icon (`arrow.uturn.backward`), `Undo · <choice>`, or `Undo` alone in the pill beside the message box, and a
+/// revert icon (`arrow.uturn.backward`), `Undo`, a gap and the choice, or `Undo` alone in the pill beside the message box, and a
 /// draining ring.
 struct PhoneSwipeUndoCapsule: View {
     let label: String
@@ -669,9 +686,9 @@ extension PhoneCards {
     var swipeToDecide: Bool { appearance?.swipeToDecide == true }
     var isRightToLeft: Bool { layoutDirection == .rightToLeft }
 
-    /// Cards currently on the stage. When Swipe to decide is on, a card waiting in the 4-second Undo hold leaves the deck
-    /// at once and returns if Undo is pressed or the hold is dropped; INF-11143: a card whose choice went to be sent stays
-    /// out until the stack drops it or its send settles.
+    /// Cards currently on the stage. A card waiting in the 4-second Undo hold leaves it at once and returns if Undo is
+    /// pressed or the hold is dropped; INF-11143: a card whose choice went to be sent stays out until the stack drops it or
+    /// its send settles.
     var visibleStack: [PhoneCard] {
         let hidden = deck.hold.hidden
         guard !hidden.isEmpty else { return stack }
@@ -757,7 +774,7 @@ extension PhoneCards {
     /// thread, and a finger that comes sooner builds the pane at its touch.
     func keepDeckBodies() {
         deck.preparing?.cancel()
-        guard !moving, !deck.holdsDeck, !stack.isEmpty, past == nil else { return }
+        guard swipeToDecide, !moving, !deck.holdsDeck, !stack.isEmpty, past == nil else { return }
         bodies.setAside(except: card)
         deck.preparing = Task { @MainActor in
             @MainActor func turn(_ milliseconds: Int) async -> Bool {
@@ -985,14 +1002,21 @@ extension PhoneCards {
         return (deck.flights.begin(), landing)
     }
 
-    /// Flies the shown card off the deck before a tapped footer button removes it from the stack:
-    /// main choice toward the main side, no toward the other side, any other choice downward. INF-11143: false when Undo,
-    /// a chevron, the count's menu, the switch or a close took the deck meanwhile, and the press must not go; otherwise
-    /// the card drawn underneath comes up and the tapped card stays out until its press settles. A card flying back in
-    /// lands at once and flies off; a tapped card that is no longer the shown one, as when another card came up while
-    /// its button read the card, sends its press without flying the shown card.
-    func playTapFlyOff(_ tapped: String, _ direction: PhoneSwipeTapDirection) async -> Bool {
-        guard swipeToDecide, past == nil else { return true }
+    /// What became of a tapped card's fly-off.
+    private enum TapFlight {
+        /// Undo, a chevron, the count's menu, the switch or a close took the deck meanwhile, and the press must not go.
+        case taken
+        /// No card flies: the row shows it, or it is no longer the shown one, as when another card came up while its
+        /// button read the card.
+        case stays
+        /// It is off the deck, which stood as `previous` with `drawn` underneath as it left.
+        case landed(drawn: String?, previous: [String])
+    }
+
+    /// Flies the shown card off the deck: main choice toward the main side, no toward the other side, any other choice
+    /// downward. A card flying back in lands at once and flies off.
+    private func flyTapped(_ tapped: String, _ direction: PhoneSwipeTapDirection) async -> TapFlight {
+        guard swipeToDecide, past == nil else { return .stays }
         if deck.flyingIn {
             driver.stop()
             moves += 1
@@ -1000,8 +1024,8 @@ extension PhoneCards {
             deck.resetDrag()
         }
         // A throw or another fly-off already takes this card off the deck.
-        guard !deck.inFlight else { return false }
-        guard let card, card.id == tapped else { return true }
+        guard !deck.inFlight else { return .taken }
+        guard let card, card.id == tapped else { return .stays }
         deck.closeMenuState()
         let previous = stack.map(\.id)
         // Drawn now, as a touch draws it, so a card arriving in flight changes neither the card underneath nor the landing.
@@ -1026,14 +1050,55 @@ extension PhoneCards {
             }
         }
         await landing.wait()
-        guard deck.flights.land(token) else { return false }
+        guard deck.flights.land(token) else { return .taken }
         deck.landing = nil
-        deck.hold.leave(card.id)
-        selected = PhoneCardDeckOrder.comesUp(after: card.id, drawn: drawn, previous: previous, ids: stack.map(\.id),
-                                              fresh: newCards, hidden: deck.hold.hidden)
-        standDeck()
-        deck.resetDrag()
-        deckRested()
+        return .landed(drawn: drawn, previous: previous)
+    }
+
+    /// Flies the shown card off the deck before a press that goes at once. INF-11143: false when the press must not go;
+    /// otherwise the card drawn underneath comes up and the tapped card stays out until its press settles.
+    func playTapFlyOff(_ tapped: String, _ direction: PhoneSwipeTapDirection) async -> Bool {
+        switch await flyTapped(tapped, direction) {
+        case .taken: return false
+        case .stays: return true
+        case .landed(let drawn, let previous):
+            deck.hold.leave(tapped)
+            selected = PhoneCardDeckOrder.comesUp(after: tapped, drawn: drawn, previous: previous, ids: stack.map(\.id),
+                                                  fresh: newCards, hidden: deck.hold.hidden)
+            standDeck()
+            deck.resetDrag()
+            deckRested()
+            return true
+        }
+    }
+
+    /// Holds a tapped choice for Undo, as a throw's (primitives/predicted-changes.md, "The wait before a send"): with Swipe
+    /// to decide on its card flies off first, and in the row it leaves at once. False when the phone cannot change its
+    /// computer, before anything moved.
+    func holdTap(_ prepared: PhoneSwipePreparedSend, version: PhoneSwipeCardVersion, direction: PhoneSwipeTapDirection) async -> Bool {
+        guard session.canChange else { return false }
+        let id = version.cardID
+        guard !deck.hold.holds(id) else { return true }
+        let flight = await flyTapped(id, direction)
+        if case .taken = flight { return true }
+        // The card did not change or close, and the computer is still in reach, while its answers were read and it flew.
+        let live = openCards.first { $0.id == id }.map(PhoneSwipeCardVersion.init)
+        guard session.canChange, live == version else {
+            giveBack(prepared)
+            if let words = notSent(version) { deck.showNotSent(words) }
+            if case .landed = flight { deck.resetDrag(); deckRested() }
+            return true
+        }
+        let side: CGFloat? = switch direction {
+        case .towardMain: CGFloat(PhoneSwipeSide.towardMain.physicalDirection(rightToLeft: isRightToLeft))
+        case .towardOther: CGFloat(PhoneSwipeSide.towardOther.physicalDirection(rightToLeft: isRightToLeft))
+        case .downward: nil
+        }
+        if case .landed(let drawn, let previous) = flight {
+            hold(prepared, version: version, side: side, landed: true, drawn: drawn, previous: previous)
+        } else {
+            hold(prepared, version: version, side: side, landed: false, drawn: nil, previous: stack.map(\.id))
+        }
         return true
     }
 
@@ -1129,7 +1194,7 @@ extension PhoneCards {
         deckRested()
     }
 
-    /// Brings `id` back on top of the deck, flying in from the side it was thrown to.
+    /// Brings `id` back on top of the deck, flying in from the side it went to.
     private func flyIn(_ id: String) {
         guard stack.contains(where: { $0.id == id }) else { keepDeckBodies(); return }
         let shown = card?.id
@@ -1146,15 +1211,29 @@ extension PhoneCards {
         if let shown, shown != id { deck.under = [shown] }
         let (token, landing) = beginDeckFlight()
         deck.flyingIn = true
+        let side = deck.heldSide
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) {
             deck.resetDrag()
-            deck.offset = deck.heldSide * flyDistance
-            deck.lean = Double(deck.heldSide) * PhoneSwipeDecideMotion.leanDeg * 1.8
             deck.progress = 1
+            if let side {
+                deck.offset = side * flyDistance
+                deck.lean = Double(side) * PhoneSwipeDecideMotion.leanDeg * 1.8
+            } else {
+                deck.offsetY = 36
+                deck.tapOpacity = 0
+            }
         }
-        flyDeck(to: 0, lean: 0, progress: 0, speed: nil, landing: landing)
+        if side != nil {
+            flyDeck(to: 0, lean: 0, progress: 0, speed: nil, landing: landing)
+        } else {
+            withAnimation(.easeOut(duration: PhoneSwipeDecideMotion.flySeconds)) {
+                deck.offsetY = 0
+                deck.tapOpacity = 1
+                deck.progress = 0
+            } completion: { landing.finish() }
+        }
         Task { @MainActor in
             await landing.wait()
             guard deck.flights.land(token) else { return }
@@ -1166,10 +1245,15 @@ extension PhoneCards {
     }
 
     /// A held choice that will not be sent: the pager says why for the length of a hold, and a card still on the stack
-    /// comes back on top, flying in, once no finger or flight holds the deck.
+    /// comes back in front, in the deck flying in once no finger or flight holds it. A person who went on, typing in
+    /// another card or in the row showing one, keeps what they are at, and the card stands in its place again.
     private func bringBack(_ id: String, words: String?) {
         if let words { deck.showNotSent(words) }
-        guard stack.contains(where: { $0.id == id }) else { return }
+        guard stack.contains(where: { $0.id == id }), !messageContext.keyboardUp else { return }
+        guard swipeToDecide else {
+            if past == nil, selected == deck.heldNext { showInRow(id) }
+            return
+        }
         if deck.holdsDeck { deck.returning = id } else { flyIn(id) }
     }
 
@@ -1279,9 +1363,10 @@ extension PhoneCards {
             await landing.wait()
             guard deck.flights.isCurrent(token) else { return }
             // The card did not change or close, and the computer is still in reach, while it flew.
-            guard session.canChange,
-                  let live = stack.first(where: { $0.id == card.id }),
-                  PhoneSwipeCardVersion(live) == version else {
+            let live = openCards.first { $0.id == card.id }.map(PhoneSwipeCardVersion.init)
+            guard session.canChange, live == version else {
+                giveBack(prepared)
+                if let words = notSent(version) { deck.showNotSent(words) }
                 if stack.contains(where: { $0.id == card.id }) {
                     glideDeckBack(speed: nil)
                 } else {
@@ -1293,55 +1378,81 @@ extension PhoneCards {
             }
             guard deck.flights.land(token) else { return }
             deck.landing = nil
-            let held = deck.hold.hold(version: version, label: label, payload: prepared)
-            deck.heldSide = dir
-            selected = PhoneCardDeckOrder.comesUp(after: card.id, drawn: drawn, previous: previous, ids: stack.map(\.id),
-                                                  fresh: newCards, hidden: deck.hold.hidden)
-            past = nil
+            hold(prepared, version: version, side: dir, landed: true, drawn: drawn, previous: previous)
+        }
+    }
+
+    /// Holds a choice whose card left for 4 seconds with Undo, brings up the next card, and sends the choice held before it.
+    /// `landed` says its card flew off the deck; `previous` is the stack as it left, with `drawn` underneath in the deck.
+    private func hold(_ prepared: PhoneSwipePreparedSend, version: PhoneSwipeCardVersion, side: CGFloat?, landed: Bool, drawn: String?, previous: [String]) {
+        let id = version.cardID
+        let wasShown = past == nil && card?.id == id
+        let held = deck.hold.hold(version: version, label: prepared.label, payload: prepared)
+        deck.heldSide = side
+        if swipeToDecide {
+            if landed || wasShown {
+                selected = PhoneCardDeckOrder.comesUp(after: id, drawn: drawn, previous: previous, ids: stack.map(\.id),
+                                                      fresh: newCards, hidden: deck.hold.hidden)
+                past = nil
+            }
             standDeck()
             deck.resetDrag()
-            deck.cancelHoldTimer()
-            deck.holdStartedAt = Date()
-            if case .send(let earlier) = held.effect {
-                sendVerified(earlier)
+        } else {
+            rowLoses(id)
+            if wasShown {
+                let unread = Set(visibleStack.filter { !hasSeen($0) }.map(\.id))
+                selected = PhoneCardDeparture.comesUp(after: id, previous: previous, ids: visibleStack.map(\.id), unread: unread.contains)
             }
-            deckRested()
+        }
+        deck.heldNext = selected
+        // The last-card fidget: the crew scene this uncovers fidgets once.
+        if visibleStack.isEmpty { CharacterCues.fidgetOnNextSight() }
+        deck.clearNotSent()
+        deck.cancelHoldTimer()
+        deck.holdStartedAt = Date()
+        if case .send(let earlier) = held.effect {
+            sendVerified(earlier)
+        }
+        if swipeToDecide { deckRested() }
 
-            let holding = held.token
-            deck.holdTask = Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(Int(PhoneSwipeDecideMotion.undoHoldSeconds * 1000)))
-                guard !Task.isCancelled else { return }
-                let effect = deck.hold.timerFired(token: holding)
-                deck.holdStartedAt = nil
-                deck.holdTask = nil
-                if case .send(let entry) = effect {
-                    sendVerified(entry)
-                }
+        let holding = held.token
+        deck.holdTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(Int(PhoneSwipeDecideMotion.undoHoldSeconds * 1000)))
+            guard !Task.isCancelled else { return }
+            let effect = deck.hold.timerFired(token: holding)
+            deck.holdStartedAt = nil
+            deck.holdTask = nil
+            if case .send(let entry) = effect {
+                sendVerified(entry)
             }
         }
     }
 
-    /// Cancels the currently held thrown choice and flies its card back onto the top of the deck; a throw in flight is
-    /// taken over and does nothing when it lands.
+    /// Takes the held choice back and shows its card again, flying in from where it went when the deck shows it; a throw in
+    /// flight is taken over and does nothing when it lands.
     func undoHeld() {
         deck.cancelHoldTimer()
         let effect = deck.hold.undo()
         guard case .undone(let entry) = effect else { return }
-        releaseDeck()
         deck.clearNotSent()
+        guard swipeToDecide else { showInRow(entry.version.cardID); return }
+        releaseDeck()
         flyIn(entry.version.cardID)
     }
 
-    /// Immediately sends any held choice (e.g. on next throw, button tap, app leaving front, or switch turned off).
-    func flushHeld() {
+    /// Sends any held choice now: before a press that goes at once or the menu, when the app leaves the front, the phone
+    /// turns to another computer or the switch goes off. Its task ends once the computer answered.
+    @discardableResult func flushHeld() -> Task<Void, Never>? {
         deck.cancelHoldTimer()
         let effect = deck.hold.flush()
         if case .send(let entry) = effect {
-            sendVerified(entry)
+            return sendVerified(entry)
         }
+        return nil
     }
 
-    /// Reconciles menu and hold state when any card in the stack changes (`PhoneSwipeCardVersion`).
+    /// Closes the swipe menu when its card changes or leaves the stack, and drops the held choice when its card changes or
+    /// closes on the computer (`PhoneSwipeCardVersion`).
     func reconcileDeckStack() {
         if let menuVersion = deck.menuCardVersion {
             let stillSame = stack.first(where: { $0.id == menuVersion.cardID }).map(PhoneSwipeCardVersion.init) == menuVersion
@@ -1349,20 +1460,35 @@ extension PhoneCards {
         }
         // Set only when it changed: a change made in place draws the cards again even when it left the hold as it was.
         var hold = deck.hold
-        let effect = hold.stackChanged(stack.map(PhoneSwipeCardVersion.init))
+        let effect = hold.stackChanged(openCards.map(PhoneSwipeCardVersion.init))
         if hold != deck.hold { deck.hold = hold }
-        if case .dropped(let entry) = effect {
+        if case .dropped(let entry, let why) = effect {
             deck.cancelHoldTimer()
-            let open = stack.contains(where: { $0.id == entry.version.cardID })
-            bringBack(entry.version.cardID,
-                      words: open ? PhoneMessages.phoneCardsSwipeNotSentChanged() : PhoneMessages.phoneCardsSwipeNotSentClosed())
+            giveBack(entry.payload)
+            bringBack(entry.version.cardID, words: words(for: why))
         }
+    }
+
+    /// A held choice that never went took nothing from its card's field, whose words and notes went with the question.
+    private func giveBack(_ prepared: PhoneSwipePreparedSend) {
+        guard prepared.goesToMessageBox(session, messageContext) else { return }
+        desks.desk(prepared.cardID, session).photos.removeAll { photo in prepared.photos.contains { $0.id == photo.id } }
     }
 
     /// Why a held choice did not go when the phone cannot change: out of reach, or nothing for a phone in reach that may
     /// only read, as before.
     private var notSentForReach: String? {
         session.contact == "in-reach" ? nil : PhoneMessages.phoneCardsSwipeNotSentOutOfReach(computer: session.mac.name)
+    }
+
+    /// Why a choice made on `version` did not go, in words.
+    private func notSent(_ version: PhoneSwipeCardVersion) -> String? {
+        guard session.canChange else { return notSentForReach }
+        return words(for: version.gone(from: openCards.map(PhoneSwipeCardVersion.init)))
+    }
+
+    private func words(for why: PhoneSwipeDropReason?) -> String {
+        why == .changed ? PhoneMessages.phoneCardsSwipeNotSentChanged() : PhoneMessages.phoneCardsSwipeNotSentClosed()
     }
 
     /// A card asked for by "N new", a notification's or notice's tap or a Tasks row: while a finger, a flight or the
@@ -1382,7 +1508,7 @@ extension PhoneCards {
         var hold = deck.hold
         let effect = hold.reachChanged(canChange: session.canChange)
         if hold != deck.hold { deck.hold = hold }
-        if case .dropped(let entry) = effect {
+        if case .dropped(let entry, _) = effect {
             deck.cancelHoldTimer()
             bringBack(entry.version.cardID, words: notSentForReach)
         }
@@ -1390,21 +1516,20 @@ extension PhoneCards {
 
     /// Verifies right before dispatch that the computer is still in reach and the held card has not changed or closed,
     /// then sends through `session.change`; a choice that cannot go is not sent, and the pager says why.
-    private func sendVerified(_ entry: PhoneSwipeHold<PhoneSwipePreparedSend>.Entry) {
+    @discardableResult private func sendVerified(_ entry: PhoneSwipeHold<PhoneSwipePreparedSend>.Entry) -> Task<Void, Never>? {
         let id = entry.version.cardID
-        let live = stack.first(where: { $0.id == id })
-        guard session.canChange, let live, PhoneSwipeCardVersion(live) == entry.version else {
+        let live = openCards.first { $0.id == id }.map(PhoneSwipeCardVersion.init)
+        guard session.canChange, live == entry.version else {
             deck.hold.settled(id)
-            let words = !session.canChange ? notSentForReach
-                : live == nil ? PhoneMessages.phoneCardsSwipeNotSentClosed() : PhoneMessages.phoneCardsSwipeNotSentChanged()
-            bringBack(id, words: words)
-            return
+            giveBack(entry.payload)
+            bringBack(id, words: notSent(entry.version))
+            return nil
         }
-        executePreparedSend(entry.payload)
+        return executePreparedSend(entry.payload)
     }
 
     /// Dispatches the prepared send through `session.change`, matching `PhoneCardActions.swift`.
-    private func executePreparedSend(_ prepared: PhoneSwipePreparedSend) {
+    private func executePreparedSend(_ prepared: PhoneSwipePreparedSend) -> Task<Void, Never> {
         let cardID = prepared.cardID
         if prepared.clearsDraft {
             if session.cardDrafts.words[cardID]?.trimmingCharacters(in: .whitespacesAndNewlines) == prepared.words {
@@ -1413,7 +1538,9 @@ extension PhoneCards {
             if !prepared.photos.isEmpty { desks.desk(cardID, session).photos = [] }
             if !prepared.notes.isEmpty { session.cardDrafts.note(cardID, notes: []) }
         }
+        let box = messageContext
         let restore: (@MainActor () -> Void)? = prepared.clearsDraft ? { @MainActor in
+            if prepared.goesToMessageBox(session, box) { return }
             if !prepared.words.isEmpty && (session.cardDrafts.words[cardID]?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) {
                 session.cardDrafts.type(cardID, words: prepared.words)
             }
@@ -1425,7 +1552,7 @@ extension PhoneCards {
             }
         } : nil
 
-        Task { @MainActor in
+        return Task { @MainActor in
             do {
                 if prepared.channel != .reply { CharacterCues.pressed(cardID) }
                 try await session.change(prepared.intent, prepared.channel, prepared.args, restore: restore)

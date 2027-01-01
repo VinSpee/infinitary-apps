@@ -1,0 +1,11 @@
+reviewed ar/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed de/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed es/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed fr/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed ja/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed ko/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed pt-br/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed ru/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed vi/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed zh-hans/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3
+reviewed zh-hant/subscriptions-and-quota.md #your-google-ai-plan-through-antigravity read=c75488b9b3e0d1f2 lines=edeeace5,c1011a81,20f03ed3

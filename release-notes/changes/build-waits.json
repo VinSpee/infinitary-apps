@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "id": "build-waits",
+      "kind": "feature",
+      "area": "cards",
+      "title": "See each computer's wait before you approve a plan",
+      "body": "The Computer row in the menu beside Approve and build now shows how many heavy runs wait on each computer. When a plan's tasks would run on another computer than the plan did, a line above the buttons says so, with both waits. A wait that is not known yet says so. The menu opens as fast as before, and nothing moves unless you pick.",
+      "picture": {
+        "dark": "build-waits-dark.webp",
+        "light": "build-waits-light.webp",
+        "alt": "A plan card with the Computer choices open beside its approve button: one computer has 14 heavy runs waiting, and the picked one has 2"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

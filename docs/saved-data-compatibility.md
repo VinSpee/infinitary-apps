@@ -25,7 +25,10 @@ The migration history guard refuses a build that predates the new column before 
 
 The guard checks `saved-data-format.json` and the database migration history.
 Every recorded migration must be an integer in this build's embedded migration list.
-Unknown migrations, unreadable history, and databases with tables but no recognized history are refused.
+Unknown migrations,
+unreadable history,
+and databases with tables but no recognized history are refused;
+a check that could not run is not a refusal of the data (`docs/saved-data/temporary-folder.md`).
 Fresh state and known older/current history remain supported; forward migrations still run normally after the guard.
 
 SQLite can create WAL/SHM sidecars even on a read-only connection.
@@ -41,7 +44,14 @@ The snapshot includes committed WAL state after an unclean shutdown; checking on
 `pnpm dev` opens the person's own folder, `<appData>/infinitary`, as the installed app does (`runFlavor`, `src/main/userDataDir.ts`).
 A newer source may migrate the record past what the installed app opens, and the guard above then refuses that app.
 So before a run from source first opens the record, and again before any run whose build would change how the record is saved, it keeps a copy to go back to in `before-source-run/` inside the folder (`keepRecordBeforeSourceRun`, `src/core/storage/sourceRunCopy.ts`): the database and its write-ahead log, the knowledge collection's, and the format marker, made while the run holds the single-instance lock and before services start.
-A build changes how the record is saved when it has a database migration the record or the knowledge collection has not had, or the record has no format marker yet (`formatChangeDue`); a database it cannot read is not one, since the guard refuses it and nothing migrates it, so it never replaces a good copy; a newer copy replaces the older one, so the copy is the record as it stood just before the newest such change.
+A build changes how the record is saved when it has a database migration the record or the knowledge collection has not had,
+or the record has no format marker yet (`formatChangeDue`);
+a database that is damaged is not one,
+since the guard refuses it and nothing migrates it,
+so it never replaces a good copy,
+while one whose check could not run stops the start (`docs/saved-data/temporary-folder.md`);
+a newer copy replaces the older one,
+so the copy is the record as it stood just before the newest such change.
 A folder with no record yet keeps no copy.
 The copy is made beside its place and moved there whole, so a start that ends partway keeps the older copy and the next start copies again; while a build changes nothing in how the record is saved, no later run from source copies again.
 The run says in its terminal where the copy is and that going back means quitting Infinitary and copying those files back into the folder.
@@ -121,7 +131,7 @@ The move runs in this order, and writes its record, `folder-move.json`, before e
    Electron's own `chromium/`,
    `service.log`,
    `work.log`,
-   the guard's `guard.log` and `silence-guard.json`,
+   the guard's `guard.log`, `silence-guard.json` and `memory-stops.json`,
    the route and its lock,
    `running.lock`,
    the display's key,
@@ -207,7 +217,7 @@ Knowledge (`docs/knowledge.md`) runs in every build and owns `knowledge/knowledg
 Its first read inspects a private snapshot; a newer or unreadable collection stays unchanged, and no new agent work runs without its standing directions.
 Knowledge schema 4 adds current directions and their future edit history, not a notes archive.
 Knowledge schema 5 adds `direction_heard`, one mark for each direction revision saved since: where the captain's words for it were heard, or null when they were not.
-A revision with no mark was saved before marks were kept, and reads as not heard until the captain confirms it once (`docs/knowledge.md`, "Heard from the captain").
+A revision with no mark was saved before marks were kept; a mark says where a rule came from and is no yes (`docs/knowledge.md`, "Where a direction was heard").
 An earlier build refuses a schema 5 collection as it refuses any newer one, so its new agent work pauses until a build that knows the schema opens it.
 Knowledge schema 6 adds `direction_until`, the task whose finish retires a direction, kept per revision; a revision with no row names none, and an earlier build refuses a schema 6 collection the same way.
 Main database schema 81 refuses earlier notes-writing builds.
@@ -274,7 +284,13 @@ No persisted format revision changes.
 
 A GitHub host's `forges/<host>/sign-in.json` may name the way `cli` and GitHub CLI's `program` and hold no `token` (`docs/forge.md`, "GitHub CLI's sign-in").
 Files written before it read the same.
-An older build reads such a file as unreadable, because it has no token: the row reads "signed in · checking", git gets no answer and fails at once, and the sign-in card asks for GitHub; nothing is rewritten or deleted, so the sign-in works again in a build that knows the way.
+An older build reads such a file as unreadable,
+because it has no token:
+the row reads "signed in checking",
+git gets no answer and fails at once,
+and the sign-in card asks for GitHub;
+nothing is rewritten or deleted,
+so the sign-in works again in a build that knows the way.
 The format revision therefore stays at 1.
 
 ## Linux TPM credentials and the keyring copy
@@ -291,7 +307,14 @@ Neither the TPM credentials nor the keyring item is part of the database copy ke
 Where Secrets is offered, `forges/<host>/sign-in.json` holds no `token` or `refreshToken`: it names the sign-in's hidden Secrets entry (`secret`) beside its own `id`, the host's user number (`user`) and `renews` for one that renews; on a computer that runs work with a native store it holds the value sealed (`sealed`) instead (`docs/forge.md`, "Where a sign-in is kept").
 `forges/forgetting.json` lists entries a sign-out could not forget yet.
 A file written before holds its tokens and reads the same; at launch it moves once and loses its token fields, and a computer without a native store keeps writing files as before.
-An older build reads a moved file as unreadable, because it has no token: the row reads "signed in · checking", git gets no answer and fails at once, and the sign-in card asks for the host, as for GitHub CLI's way above; nothing is rewritten or deleted, so the sign-in works again in a build that knows the fields.
+An older build reads a moved file as unreadable,
+because it has no token:
+the row reads "signed in checking",
+git gets no answer and fails at once,
+and the sign-in card asks for the host,
+as for GitHub CLI's way above;
+nothing is rewritten or deleted,
+so the sign-in works again in a build that knows the fields.
 A sign-in made again in that older build writes a whole file with its token, which the next newer launch moves into a new entry; the entry the earlier file named stays hidden in Secrets until Reset Infinitary.
 An older build ignores `forgetting.json`.
 The vault record carries nothing new, so an older build opens it and lists it as a kept sign-in.
@@ -993,7 +1016,11 @@ An older build ignores `readerHolds` and serves no `web_read`.
 
 ## An override citing a direction
 
-A task's standing override (`HoldOverride`, `docs/delivery-rigor.md`, "The override") may carry `direction`, the id and revision of the heard direction its words are; it rides the existing JSON and adds no migration.
+A task's standing override (`HoldOverride`,
+`docs/delivery-rigor.md`,
+"The override") may carry `direction`,
+the id and revision of the confirmed direction its words are;
+it rides the existing JSON and adds no migration.
 An older build ignores `direction` and reads such an override as one the captain's words gave, so it never ends it when the direction is revised or retired; downgrading while one stands is unsupported.
 The next start of a build that knows the field ends it if the direction changed meanwhile.
 Its Activity lines name the holds it passes as a list fill (`docs/i18n.md`, "Saved facts"), which an older build or phone cannot word, so it shows those lines in their saved English.
@@ -1015,7 +1042,8 @@ A home without it, or with `saved` false, ties every entry of the panels loaded 
 
 An integration ask among a task's `writeAsks` may carry an optional `confirm`: a place's own question about that call, its choices and the state that answers it (`docs/integrations.md`, "Google"); it rides the existing JSON and adds no migration.
 An older build shows such an ask as an ordinary approval card, and its Only this time runs the call without the answer, so Google asks again and the call stays unrun.
-`confirm` may also carry `question`, Google's question line, and `asker`, the service that asks (Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets); a question kept before them lacks both, and its card names the place and shows no question line.
+`confirm` may also carry `question`, Google's question line, and `asker`, the service that asks (Gmail, Google Calendar, Google Drive, Google Docs, Google Sheets, Google Chat);
+a question kept before them lacks both, and its card names the place and shows no question line.
 `confirm` may also carry `tool`, the call the place asks about, and `unasked`, set when that call ran with no card of the app's own; a question kept before them lacks both, and its card keeps Allow once the default; an older build ignores them.
 The Always choices sent to a place live in their own file, `place-keeps.json`, in the integrations folder, which an older build never reads (`docs/integrations.md`, "Google").
 A card action's `request_write` effect may carry `pick`, the one Google choice its button sends; it rides the card's existing JSON.
@@ -1350,7 +1378,7 @@ An answer recorded before the question read the radar names the earlier question
 `merge1`,
 so it is never reused;
 the current version names each question's version,
-such as `merge16+reading11+words2`,
+such as `merge17+reading11+words3`,
 the merge question's served-bytes hash beside the first,
 so a change to either asks again;
 raising the reading version from `reading5` leaves earlier kept readings unread,
@@ -1452,14 +1480,17 @@ The format revision therefore stays at 1.
 
 ## A kept job its task's close decides
 
-A job a task left running on a computer that runs work while still open,
+A job still waiting for a close to decide it,
+one a task left running on a computer that runs work while still open,
 as after a move off it,
+or one of a task another carries on,
+on the home or on a computer that runs work,
 is saved in `kept/jobs.json` beside the task folders with the optional `untilClose: true` (`KeptJobs`,
 `src/core/tasks/keptJobs.ts`,
 its one writer while a first mate runs;
 docs/leftover-programs.md,
 "A job the captain asked to keep").
-The task's close takes the field off, hands the job to the task that carries its work on, or removes the job; a job saved before it has none and reads as before.
+The close of the task it names takes the field off, hands the job to the task that carries its work on, or removes the job; a job saved before it has none and reads as before.
 An older build's schema strips the field on read, so it lists the job under Kept running as any kept job, its Remove still works, and its task's close leaves it running; its next write of the file drops the field.
 The format revision stays at 1.
 
@@ -1506,8 +1537,14 @@ No published view reads the columns; undoing it drops both columns and removes t
 
 ## A task's stay
 
-`task_execution` has `stay`, an integer that is never null and defaults to 0, and `stay_on`, the computer the stay is on, null for the first mate's computer (docs/helper.md, "A task's stay").
-Only `TaskExecutionStore` writes them, through `advanceStay`, and no published view reads them.
+`task_execution` has `stay`,
+an integer that is never null and defaults to 0,
+and `stay_on`,
+the computer the stay is on,
+null for the first mate's computer and empty while it has none yet (docs/helper.md,
+"A task's stay";
+[the empty value](saved-data/stay-with-no-computer-yet.md)).
+Only `TaskExecutionStore` writes them, through `advanceStay` and `placeStay`, and no published view reads them.
 The migration that adds them numbers every task already there as in its first stay, on the computer it runs on now (`addTaskStays`, `src/core/storage/taskStayMigration.ts`); a task a record import brings in has 0, no number, until its next start.
 The home's place in a computer's events keeps its stay in a `stay` file in the task's `placed` folder; one kept before has none and reads as the first stay.
 A computer keeps the stay in the task's `state.json` as an optional `stay`; one written before has none, and the computer takes the first stay its home names as its own.

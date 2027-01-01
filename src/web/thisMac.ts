@@ -24,6 +24,7 @@ export const BROWSER_NEVER_SAYS = {
   takesWork: "A browser runs no work.",
   takeOver: "A browser keeps no copy of the record.",
   steppedDown: "A browser was never the first mate's home.",
+  recordLeft: "A browser was never the first mate's home.",
   twoHomes: "A browser knows its home by the door's address, not by a home number.",
   reachesAnother: "A page reaches only the address it was opened at.",
   needsUpdateThere: "The home serves the page, so the page is never newer than its home.",
@@ -46,6 +47,8 @@ export type BrowserStanding = {
   heardAt: number | null;
   caughtUp: number;
   linkBack: number;
+  /** An answer went ahead of updates still on their way (`DoorLinkOptions.onBehind`). */
+  behind: boolean;
   /** The sign-in there whose return is pasted in Settings, since a page cannot listen for it. */
   signIn: string | null;
 };
@@ -73,6 +76,7 @@ export function browserThisMac(at: BrowserStanding): ViewMac {
     caughtUp: at.caughtUp,
     ...(at.signIn ? { signInReturn: { id: at.signIn, caught: false } } : {}),
     ...(at.linkBack > 0 ? { linkBack: at.linkBack } : {}),
+    ...(at.behind ? { behind: true } : {}),
   };
   return Object.fromEntries(
     Object.entries(said).filter(([field]) => !(field in BROWSER_NEVER_SAYS)),

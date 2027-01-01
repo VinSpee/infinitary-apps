@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import {
+  type KnowledgeDirectionConfirmed,
   type KnowledgeDirectionHeard,
   type KnowledgeDirectionUntil,
   knowledgeDirectionHeardSchema,
@@ -8,6 +9,7 @@ import {
 import Database from "better-sqlite3";
 import { type AppDatabase, readDatabaseSnapshot, schemaHistoryKnown } from "./db";
 import { limitLogFile, syncFoldsFully } from "./logFold";
+import { type PathFault, SavedDataCopyError } from "./temporaryFolder";
 
 /**
  * userData/knowledge/knowledge.db (docs/knowledge.md, "Where it is kept"):
@@ -220,6 +222,38 @@ const MIGRATIONS: readonly string[] = [
   `
   ALTER TABLE direction_heard ADD COLUMN heard_at INTEGER;
   `,
+  // The person's click on a revision's exact words, which alone makes it
+  // their yes, and when the first mate paused it; what a direction waits on
+  // their click for, one ask at a time; and the words they left as guidance,
+  // which are not asked about again.
+  // i18n-exempt: SQL, never shown to a person
+  `
+  CREATE TABLE direction_confirmed (
+    id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    by TEXT NOT NULL CHECK (by IN ('card', 'window')),
+    card TEXT,
+    title TEXT,
+    at INTEGER NOT NULL,
+    paused_at INTEGER,
+    PRIMARY KEY (id, revision)
+  );
+  CREATE TABLE direction_waiting (
+    id TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('confirm', 'change', 'retire', 'resume')),
+    change TEXT NOT NULL,
+    card TEXT NOT NULL,
+    at INTEGER NOT NULL
+  );
+  CREATE TABLE direction_left (
+    id TEXT NOT NULL,
+    words TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('confirm', 'change', 'resume')),
+    at INTEGER NOT NULL,
+    PRIMARY KEY (id, words, kind)
+  );
+  `,
 ];
 
 export const KNOWLEDGE_DB_FILE = "knowledge.db";
@@ -250,6 +284,28 @@ export type DirectionRevision = {
   at: number;
   heard: DirectionMark;
   until?: KnowledgeDirectionUntil;
+  confirmed?: KnowledgeDirectionConfirmed;
+  paused?: number;
+};
+/** The words, reach and end a waiting change would save; `scope` and `text` only on a `change`. */
+export type DirectionAsk = {
+  kind: "confirm" | "change" | "retire" | "resume";
+  text?: string;
+  scope?: string;
+  until?: KnowledgeDirectionUntil;
+  reason: string;
+};
+/** A direction's one waiting ask: the revision it was asked of and the card that asks. */
+export type DirectionWaiting = DirectionAsk & { revision: number; card: string; at: number };
+/** A current direction with every mark its current revision carries. */
+export type MarkedDirection = DirectionRow & {
+  heard: DirectionMark;
+  /** When the captain gave the heard words, where the record kept it. */
+  heardAt?: number;
+  until?: KnowledgeDirectionUntil;
+  confirmed?: KnowledgeDirectionConfirmed;
+  paused?: number;
+  waiting?: DirectionWaiting;
 };
 
 export type KnowledgeKind = "concept" | "finding";
@@ -404,11 +460,18 @@ export type SearchHit = { id: string; rank: number };
 
 /** Why this build cannot use the collection; knowledge alone is refused. */
 export class KnowledgeUnavailableError extends Error {
-  constructor(readonly reason: "newer" | "unreadable") {
+  /** `unchecked`: the check could not run, for `fault`, which may be gone at the next try. */
+  constructor(
+    readonly reason: "newer" | "unreadable" | "unchecked",
+    fault?: PathFault,
+  ) {
     super(
       reason === "newer"
         ? "Knowledge was saved by a newer version of the app, so this version leaves it untouched."
-        : "Knowledge could not be read, so this version leaves it untouched.",
+        : fault
+          ? // i18n-exempt: served to the agents, whose text stays English.
+            `Knowledge could not be checked at ${fault.path} (${fault.detail}). It is left untouched and tried again at its next use.`
+          : "Knowledge could not be read, so this version leaves it untouched.",
     );
     this.name = "KnowledgeUnavailableError";
   }
@@ -482,7 +545,9 @@ export class KnowledgeStore {
       let known: boolean;
       try {
         known = readDatabaseSnapshot(path, (db) => schemaHistoryKnown(db, MIGRATIONS.length));
-      } catch {
+      } catch (error) {
+        if (error instanceof SavedDataCopyError)
+          throw new KnowledgeUnavailableError("unchecked", error.fault);
         throw new KnowledgeUnavailableError("unreadable");
       }
       if (!known) throw new KnowledgeUnavailableError("newer");
@@ -526,61 +591,153 @@ export class KnowledgeStore {
 
   /**
    * The current directions, each with its current revision's heard mark, when
-   * the marked words were given and the task whose finish retires it, when it
-   * names one.
+   * the marked words were given, the
+   * task whose finish retires it, the person's click on it and what it
+   * waits on their click for.
    */
-  directions(): (DirectionRow & {
-    heard: DirectionMark;
-    heardAt?: number;
-    until?: KnowledgeDirectionUntil;
-  })[] {
-    return this.db
-      .prepare(`SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired,
+  directions(): MarkedDirection[] {
+    return (
+      this.db
+        // i18n-exempt: SQL, never shown to a person
+        .prepare(`SELECT d.id, d.scope, d.text, d.origin, d.revision, d.retired,
       d.created_at AS createdAt, d.updated_at AS updatedAt,
       h.revision AS marked, h.heard AS heard, h.heard_at AS heardAt,
-      u.task_id AS untilTask, u.task_key AS untilKey
+      u.task_id AS untilTask, u.task_key AS untilKey,
+      c.by AS confirmedBy, c.card AS confirmedCard, c.title AS confirmedTitle,
+      c.at AS confirmedAt, c.paused_at AS pausedAt,
+      w.revision AS askedOf, w.kind AS askKind, w.change AS askChange, w.card AS askCard, w.at AS askedAt
       FROM directions d LEFT JOIN direction_heard h ON h.id = d.id AND h.revision = d.revision
       LEFT JOIN direction_until u ON u.id = d.id AND u.revision = d.revision
+      LEFT JOIN direction_confirmed c ON c.id = d.id AND c.revision = d.revision
+      LEFT JOIN direction_waiting w ON w.id = d.id
       ORDER BY d.created_at, d.id`)
-      .all()
-      .map((row) => {
-        const { marked, heard, heardAt, retired, untilTask, untilKey, ...entry } = row as Omit<
-          DirectionRow,
-          "retired"
-        > &
-          MarkColumns &
-          UntilColumns & { retired: number; heardAt: number | null };
-        return {
-          ...entry,
-          retired: Boolean(retired),
-          heard: markOf({ marked, heard }),
-          ...(heardAt === null ? {} : { heardAt }),
-          ...untilOf({ untilTask, untilKey }),
-        };
-      });
+        .all()
+        .map((found) => {
+          const row = found as Omit<DirectionRow, "retired"> &
+            MarkColumns &
+            UntilColumns &
+            ConfirmedColumns &
+            AskColumns & { retired: number; heardAt: number | null };
+          const { id, scope, text, origin, revision, createdAt, updatedAt } = row;
+          return {
+            id,
+            scope,
+            text,
+            origin,
+            revision,
+            createdAt,
+            updatedAt,
+            retired: Boolean(row.retired),
+            heard: markOf(row),
+            ...(row.heardAt === null ? {} : { heardAt: row.heardAt }),
+            ...untilOf(row),
+            ...confirmedOf(row),
+            ...(row.pausedAt === null ? {} : { paused: row.pausedAt }),
+            ...askOf(row),
+          };
+        })
+    );
   }
 
   directionHistory(id: string): DirectionRevision[] {
-    return this.db
-      .prepare(`SELECT r.revision, r.text, r.origin, r.scope, r.op, r.evidence, r.at,
-      h.revision AS marked, h.heard AS heard, u.task_id AS untilTask, u.task_key AS untilKey
+    return (
+      this.db
+        // i18n-exempt: SQL, never shown to a person
+        .prepare(`SELECT r.revision, r.text, r.origin, r.scope, r.op, r.evidence, r.at,
+      h.revision AS marked, h.heard AS heard, u.task_id AS untilTask, u.task_key AS untilKey,
+      c.by AS confirmedBy, c.card AS confirmedCard, c.title AS confirmedTitle, c.at AS confirmedAt,
+      c.paused_at AS pausedAt
       FROM direction_history r LEFT JOIN direction_heard h ON h.id = r.id AND h.revision = r.revision
       LEFT JOIN direction_until u ON u.id = r.id AND u.revision = r.revision
+      LEFT JOIN direction_confirmed c ON c.id = r.id AND c.revision = r.revision
       WHERE r.id = ? ORDER BY r.revision DESC`)
-      .all(id)
-      .map((row) => {
-        const { marked, heard, untilTask, untilKey, ...revision } = row as Omit<
-          DirectionRevision,
-          "heard" | "until"
-        > &
-          MarkColumns &
-          UntilColumns;
-        return {
-          ...revision,
-          heard: markOf({ marked, heard }),
-          ...untilOf({ untilTask, untilKey }),
-        };
-      });
+        .all(id)
+        .map((found) => {
+          const row = found as Omit<DirectionRevision, "heard" | "until" | "confirmed" | "paused"> &
+            MarkColumns &
+            UntilColumns &
+            ConfirmedColumns;
+          const { revision, text, origin, scope, op, evidence, at } = row;
+          return {
+            revision,
+            text,
+            origin,
+            scope,
+            op,
+            evidence,
+            at,
+            heard: markOf(row),
+            ...untilOf(row),
+            ...confirmedOf(row),
+            ...(row.pausedAt === null ? {} : { paused: row.pausedAt }),
+          };
+        })
+    );
+  }
+
+  /** Mark a direction's revision as the person's yes, or its paused yes as resumed. */
+  confirmDirection(id: string, revision: number, by: KnowledgeDirectionConfirmed): void {
+    this.db
+      // i18n-exempt: SQL, never shown to a person
+      .prepare(`INSERT INTO direction_confirmed VALUES (?, ?, ?, ?, ?, ?, NULL)
+      ON CONFLICT(id, revision) DO UPDATE SET by=excluded.by, card=excluded.card,
+      title=excluded.title, at=excluded.at, paused_at=NULL`)
+      .run(id, revision, by.from, by.card ?? null, by.title ?? null, by.at);
+  }
+
+  pauseDirection(id: string, revision: number, at: number): void {
+    this.db
+      .prepare(
+        // i18n-exempt: SQL, never shown to a person
+        "UPDATE direction_confirmed SET paused_at = ? WHERE id = ? AND revision = ? AND paused_at IS NULL",
+      )
+      .run(at, id, revision);
+  }
+
+  /** The one ask a direction waits on, replacing any earlier one; absent takes it down. */
+  askDirection(id: string, ask?: DirectionWaiting): void {
+    if (!ask) {
+      // i18n-exempt: SQL, never shown to a person
+      this.db.prepare("DELETE FROM direction_waiting WHERE id = ?").run(id);
+      return;
+    }
+    const { kind, revision, card, at, ...change } = ask;
+    this.db
+      // i18n-exempt: SQL, never shown to a person
+      .prepare("INSERT OR REPLACE INTO direction_waiting VALUES (?, ?, ?, ?, ?, ?)")
+      .run(id, revision, kind, JSON.stringify(change), card, at);
+  }
+
+  /** The person said no to these words, to the ask of this kind. */
+  leaveDirection(
+    id: string,
+    words: string,
+    kind: Exclude<DirectionWaiting["kind"], "retire">,
+    at: number,
+  ): void {
+    this.db
+      // i18n-exempt: SQL, never shown to a person
+      .prepare("INSERT OR REPLACE INTO direction_left VALUES (?, ?, ?, ?)")
+      .run(id, words, kind, at);
+  }
+
+  /** Whether they left these words as guidance; a change kept out or a yes left paused is another no. */
+  leftDirection(id: string, words: string): boolean {
+    return (
+      this.db
+        // i18n-exempt: SQL, never shown to a person
+        .prepare("SELECT 1 FROM direction_left WHERE id = ? AND words = ? AND kind = 'confirm'")
+        .get(id, words) !== undefined
+    );
+  }
+
+  /** Every wording the person turned down, for any direction, and when they last did. */
+  leftWords(): { words: string; at: number }[] {
+    // i18n-exempt: SQL, never shown to a person
+    return this.db.prepare("SELECT words, at FROM direction_left").all() as {
+      words: string;
+      at: number;
+    }[];
   }
 
   /**
@@ -1120,6 +1277,48 @@ type UntilColumns = { untilTask: string | null; untilKey: string | null };
 
 function untilOf({ untilTask, untilKey }: UntilColumns): { until?: KnowledgeDirectionUntil } {
   return untilTask && untilKey ? { until: { taskId: untilTask, key: untilKey } } : {};
+}
+
+type ConfirmedColumns = {
+  confirmedBy: "card" | "window" | null;
+  confirmedCard: string | null;
+  confirmedTitle: string | null;
+  confirmedAt: number;
+  pausedAt: number | null;
+};
+
+function confirmedOf(row: ConfirmedColumns): { confirmed?: KnowledgeDirectionConfirmed } {
+  if (row.confirmedBy === null) return {};
+  return {
+    confirmed: {
+      from: row.confirmedBy,
+      ...(row.confirmedCard === null ? {} : { card: row.confirmedCard }),
+      ...(row.confirmedTitle === null ? {} : { title: row.confirmedTitle }),
+      at: row.confirmedAt,
+    },
+  };
+}
+
+type AskColumns = {
+  askedOf: number | null;
+  askKind: DirectionAsk["kind"];
+  askChange: string;
+  askCard: string;
+  askedAt: number;
+};
+
+function askOf(row: AskColumns): { waiting?: DirectionWaiting } {
+  if (row.askedOf === null) return {};
+  const change = JSON.parse(row.askChange) as Omit<DirectionAsk, "kind">;
+  return {
+    waiting: {
+      ...change,
+      kind: row.askKind,
+      revision: row.askedOf,
+      card: row.askCard,
+      at: row.askedAt,
+    },
+  };
 }
 
 /** A revision's mark as the join reads it: no row is no mark, a null column is unheard. */

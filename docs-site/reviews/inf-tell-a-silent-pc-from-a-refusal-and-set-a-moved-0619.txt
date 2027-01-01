@@ -1,0 +1,11 @@
+reviewed ar/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed de/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed es/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed fr/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed ja/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed ko/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed pt-br/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed ru/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed vi/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed zh-hans/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4
+reviewed zh-hant/your-other-computers.md #move-your-first-mate read=6549b808774c0e21 lines=436a6483,d08753cf,a09d95d4

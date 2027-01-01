@@ -6,6 +6,7 @@ import { DevicePairing } from "../core/devices/pairing";
 import { PhoneDoor } from "../core/devices/phoneDoor";
 import { CONNECTION_PORT } from "../shared/connection";
 import {
+  buildPairingLink,
   firewallWords,
   LINK_SAY,
   PAIRING_LINK_PREFIX,
@@ -22,6 +23,7 @@ import {
   linkAsked,
   linkCommand,
   linkOutput,
+  phoneReach,
   runLinkCommand,
   terminalCode,
 } from "./linkCommand";
@@ -141,7 +143,7 @@ describe("asking the app running here", () => {
     expect(said).toEqual({
       code: 1,
       out: "",
-      error: `${m.settingsPolicyHeading()} · ${m.settingsPolicyRemote()}: ${m.settingsPolicyListAllowedOnly({ items: m.settingsPolicyRemoteKindUsers() })}\n`,
+      error: `${m.settingsPolicyHeading()}\u2003${m.settingsPolicyRemote()}: ${m.settingsPolicyListAllowedOnly({ items: m.settingsPolicyRemoteKindUsers() })}\n`,
     });
   });
 
@@ -246,6 +248,79 @@ describe("what it prints", () => {
       `${LINK_WORDS.lasts(PAIRING_LINK_TTL_MS)} ${phoneRouteWords(invite.link)}`,
       "",
     ]);
+  });
+
+  /**
+   * Formal verification (bounded check), from the ask that `link --phone`
+   * "says when no address on this computer can be reached from a phone away
+   * from its network, with the command to run". The rule: the warning stands
+   * above the code exactly when no address the link names is one a phone on
+   * another network can reach. Every link of up to three of these addresses,
+   * in every order, runs through the real link and the real output.
+   */
+  it("warns above a phone's code exactly when none of its addresses is reached from another network", () => {
+    const at = [
+      { address: "100.64.0.42:47000", from: "away" },
+      { address: "server.tail1234.ts.net:47000", from: "away" },
+      { address: "vpn.example.com:47000", from: "away" },
+      { address: "192.168.1.20:47000", from: "near" },
+      { address: "10.0.0.5:47000", from: "near" },
+      { address: "172.17.0.1:47000", from: "near" },
+      { address: "server.local:47000", from: "near" },
+      { address: "127.0.0.1:47000", from: "nowhere" },
+      { address: "localhost:47000", from: "nowhere" },
+    ] as const;
+    const base = link(true);
+    const left = { turnOn: "infinitary tailscale on", start: ["Start it."] };
+    const lists = at.flatMap((a) => [
+      [a],
+      ...at.flatMap((b) => [[a, b], ...at.map((c) => [a, b, c])]),
+    ]);
+    for (const list of lists) {
+      const [first, ...also] = list.map((one) => one.address) as [string, ...string[]];
+      const text = buildPairingLink({
+        ...parsePairingLink(base.link),
+        at: first,
+        ...(also.length > 0 ? { also } : { also: undefined }),
+      });
+      const from = list.map((one) => one.from as string);
+      const reach = from.includes("away") ? "away" : from.includes("near") ? "near" : "nowhere";
+      expect(phoneReach(text), list.map((one) => one.address).join(" ")).toBe(reach);
+      const { out } = linkOutput(
+        { for: "phone", json: false },
+        { ...base, link: text },
+        0,
+        null,
+        left,
+      );
+      const said = {
+        away: LINK_SAY.phone[0],
+        near: m.tailscaleCodeNotAway(),
+        nowhere: m.tailscaleCodeNowhere(),
+      }[reach];
+      expect(out.split("\n")[0]).toBe(said);
+      expect(out.includes("  infinitary tailscale on\n")).toBe(reach !== "away");
+      expect(out.endsWith("\n\nStart it.\n")).toBe(true);
+    }
+    expect(lists).toHaveLength(9 + 81 + 729);
+  });
+
+  it("keeps what is left to a phone's own words: neither the JSON nor a computer's link asks or says it", async () => {
+    const { data } = await answering();
+    let read = 0;
+    const left = async () => {
+      read += 1;
+      return { turnOn: "infinitary tailscale on", start: ["Start it."] };
+    };
+    const none = async () => null;
+    for (const words of [[], ["--json"], ["--phone", "--json"]])
+      expect((await runLinkCommand(words, data, none, undefined, left)).out).not.toContain(
+        "Start it.",
+      );
+    expect(read).toBe(0);
+    const phone = await runLinkCommand(["--phone"], data, none, undefined, left);
+    expect(phone.out).toContain("  infinitary tailscale on\n");
+    expect(phone.out).toContain("Start it.");
   });
 
   it("prints a computer's words and link, or one JSON object for a script", () => {

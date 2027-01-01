@@ -28,6 +28,7 @@ import {
   holderIsWindow,
   keepsStarterBesideGrant,
   lastUnaskedStop,
+  lockHeldByAnother,
   lockHolder,
   lockHolderKind,
   markRunning,
@@ -270,6 +271,23 @@ describe("a window opened beside a run", () => {
     markRunning(earlier, 4242, new Date("2026-10-25T17:00:00Z"), undefined, true);
     symlinkSync(`${hostname()}-4242`, join(earlier, "SingletonLock"));
     expect(commandHolding(earlier, reused).running).toBe(true);
+  });
+
+  // INF-19546 point 5, for outside issue #2897: Chromium for Linux leaves its lock link naming this
+  // process when it could not make the socket, and that is nobody else running.
+  it("tells a lock another program holds from one this program could not take", () => {
+    const folder = scratchDir("infinitary-run-lock-holder-");
+    const link = join(folder, "SingletonLock");
+    const naming = (pid: number) => {
+      rmSync(link, { force: true });
+      symlinkSync(`${hostname()}-${pid}`, link);
+      return lockHeldByAnother(folder);
+    };
+    expect(lockHeldByAnother(folder)).toBe(false);
+    expect(naming(process.pid)).toBe(false);
+    expect(naming(process.ppid)).toBe(true);
+    // No Mac or Linux kernel gives a process this number.
+    expect(naming(99_999_999)).toBe(false);
   });
 
   // The review of INF-5409: the open window reads the run by the same identity its startup does.
@@ -715,8 +733,8 @@ describe("a window opened beside a run", () => {
     let unreadKind: string | null = null;
     void unread.kind.then((kind) => (unreadKind = kind));
     await new Promise((resolve) => setTimeout(resolve, 400));
+    await expect.poll(() => unread.reads.length).toBeGreaterThanOrEqual(2);
     expect(unreadKind).toBeNull();
-    expect(unread.reads.length).toBeGreaterThanOrEqual(2);
     readable = true;
     expect(await unread.kind).toBe("window");
     // Words read of a holder that let the lock go meanwhile tell nothing of the next one.
@@ -889,8 +907,8 @@ describe("a window opened beside a run", () => {
         let noted = false;
         const command = look(pipe, { running: () => noted });
         await wait(400);
+        await expect.poll(() => command.reads.length).toBeGreaterThanOrEqual(2);
         expect(command.settled()).toBeNull();
-        expect(command.reads.length).toBeGreaterThanOrEqual(2);
         expect(command.asks).toEqual([]);
         expect(command.unknowns).toEqual([]);
         noted = true;
@@ -908,7 +926,8 @@ describe("a window opened beside a run", () => {
       await expect.poll(() => commandPipeHeld(pipe)).toBe(true);
       let answered = false;
       const handover = look(pipe, { answered: () => answered });
-      await wait(200);
+      // Shown to be a command first: a second read starts only once the first was taken.
+      await expect.poll(() => handover.reads.length).toBeGreaterThanOrEqual(2);
       letGo();
       await expect.poll(() => commandPipeHeld(pipe)).toBe(false);
       await expect.poll(() => handover.asks.length).toBe(1);
@@ -925,9 +944,9 @@ describe("a window opened beside a run", () => {
     it("waits on a holder with no pipe, asking nothing until the lock is let go, and tells it once", async () => {
       const silent = look(newPipe());
       await wait(400);
+      await expect.poll(() => silent.reads.length).toBeGreaterThanOrEqual(3);
       expect(silent.settled()).toBeNull();
       expect(silent.asks).toEqual([]);
-      expect(silent.reads.length).toBeGreaterThanOrEqual(3);
       expect(silent.unknowns).toHaveLength(1);
       silent.leave();
       expect(await silent.kind).toBe("free");

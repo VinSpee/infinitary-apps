@@ -396,7 +396,7 @@ export const cardSurface = (page: Page) =>
   page.locator("[data-card-layer] [data-card-presentation]");
 
 /**
- * The shown card's revised line under its title ("Revised 14:02 · 2 parts
+ * The shown card's revised line under its title ("Revised 14:02 2 parts
  * new", "Rewritten 14:02"), absent on a card unchanged since the captain
  * last saw it (design skill ResponseCard, "revised line").
  */

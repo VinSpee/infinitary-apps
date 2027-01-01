@@ -138,6 +138,7 @@ Die Karte verschwindet, das Crewmitglied macht weiter, und alle Worte, die noch 
 
 Wenn ein Crewmitglied dich bittet, dich anzumelden oder ein Konto anzulegen, bleibt das, wobei du dich anmeldest, im eigenen Browserprofil dieses Computers.
 Die Anmeldung gilt für die ganze Website, sodass eine Anmeldung auf der eigenen Anmeldeseite von example.com auch für ihre anderen Seiten gilt, etwa developer.example.com.
+Auf einer lokalen Seite wie localhost:5173 gilt eine behaltene Anmeldung nur für genau den Port, für den du sie behalten hast. Eine lokale App, die ihren Port wechselt, braucht also eine neue Anmeldung.
 Wenn du **Kontrolle zurückgeben** drückst, fragt dich eine Zeile über der Seite, was spätere Aufgaben tun dürfen, etwa „Deine Anmeldung bei example.com bleibt auf diesem Computer. Spätere Aufgaben:“:
 
 - **Ohne Nachfrage nutzen** steht vorn und ist für eine neue Website ausgewählt.
@@ -150,7 +151,7 @@ Eine Regel gilt für Aufgaben aus allen Projekten auf diesem Computer.
 Ein Browser, der eine angemeldete Website nutzt, öffnet nur diese Website und die Anmeldeseiten, über die er gekommen ist; jede andere Website öffnet sich abgemeldet.
 Eine Aufgabe behält die angemeldeten Websites, die sie nutzen darf, wenn ihr Browser von selbst stoppt oder die App neu startet, bis du **Browser stoppen** drückst oder die Aufgabe geschlossen wird.
 Meldest du dich aus einem anderen Grund an, etwa nachdem du selbst **Kontrolle übernehmen** gedrückt hast, hält die Anmeldung meist nur, bis dieser Browser stoppt.
-Die Zeile unter der Seite sagt, welcher Fall es ist, etwa „vorübergehend · behält, wobei du angemeldet bist, bis er stoppt“.
+Die Zeile unter der Seite sagt, welcher Fall es ist, etwa „vorübergehend behält, wobei du angemeldet bist, bis er stoppt“.
 
 Jeder Computer behält seine eigenen Anmeldungen, und keine wird auf einen anderen Computer oder in eine Datei kopiert.
 Sie bleiben im Browserprofil dieses Computers, nicht im geschützten Speicher, und sind daher so sicher wie die Anmeldung und die Festplatte dieses Computers selbst.

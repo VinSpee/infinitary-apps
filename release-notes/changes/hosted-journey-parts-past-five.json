@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "hosted-journey-parts-past-five",
+      "reason": "Spreads a branch check's hosted Linux journeys over enough CI jobs when a batch's times cannot be read; it changes only how the repository is checked."
+    }
+  ]
+}

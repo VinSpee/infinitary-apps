@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "draft-merge-waits-for-ready-checks",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A merge that marks a draft ready waits for the checks that start then",
+      "body": "Where a project's checks skip draft pull requests on GitHub, your click used to merge before they had run. The merge now waits until they pass, then goes by itself. The merge card names the checks your click starts, and it also goes up where every check waits for ready.",
+      "picture": {
+        "dark": "draft-merge-waits-for-ready-checks-dark.webp",
+        "light": "draft-merge-waits-for-ready-checks-light.webp",
+        "alt": "A draft pull request's merge card: above Send for review, the checks line reads Checks lint and test start once marked ready"
+      },
+      "provenance": {
+        "origin": "change"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ]
+    }
+  ],
+  "exclusions": []
+}

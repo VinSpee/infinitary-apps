@@ -630,24 +630,24 @@ describe("the files command between this Mac and a computer that runs work", () 
   it("saves a card's file kept on the computer that runs work into this Mac's Downloads only on Save", async () => {
     const { at, home } = await withFiles();
     const letter = randomBytes(2 * 1024 * 1024 + 41);
-    model((_request, index) =>
-      index === 0
-        ? {
-            tools: [
-              {
-                name: "emit_card",
-                args: {
-                  title: "The letter is ready",
-                  body: "<p>The letter to the landlord is ready to send.</p>",
-                  files: [join(at.folders("t-letter").temp, "letter to the landlord.docx")],
-                },
-              },
-            ],
-          }
-        : { text: "The letter is on the card." },
-    );
-    mkdirSync(at.folders("t-letter").temp, { recursive: true });
-    writeFileSync(join(at.folders("t-letter").temp, "letter to the landlord.docx"), letter);
+    const written = join(at.folders("t-letter").temp, "letter to the landlord.docx");
+    model((_request, index) => {
+      if (index > 0) return { text: "The letter is on the card." };
+      // Written in its turn: a start leaves alone a folder that held files before it.
+      writeFileSync(written, letter);
+      return {
+        tools: [
+          {
+            name: "emit_card",
+            args: {
+              title: "The letter is ready",
+              body: "<p>The letter to the landlord is ready to send.</p>",
+              files: [written],
+            },
+          },
+        ],
+      };
+    });
     await at.start("t-letter", "Write the letter to the landlord.");
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-letter")?.files?.length)

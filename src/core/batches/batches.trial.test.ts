@@ -166,6 +166,18 @@ describe("a held batch's early run with its declared fix", () => {
     expect(home.record().line.map((change) => change.taskId)).toEqual(["t-legend", "t-axis"]);
   });
 
+  it("pushes no run with a story set aside while that run combines, and starts one once it is confirmed again", async () => {
+    const { home } = await heldWithFix();
+    const pushes = home.heard.pushes.length;
+    home.whileCombining(() => home.setAside(FIX));
+    await confirm(home, FIX);
+    expect(home.heard.pushes).toHaveLength(pushes);
+    expect(repairTrialOf(home.record())).toBeUndefined();
+
+    await confirm(home, FIX);
+    expect(repairTrialOf(home.record())).toMatchObject({ task: FIX.taskId, version: FIX.head });
+  });
+
   // Outside issue #355, INF-10303's plan spec 1: the early run reads an empty reading by the
   // batch's own rule, so a run where no check ran passes only under the project's record that
   // it runs none, a minute after the run's push.

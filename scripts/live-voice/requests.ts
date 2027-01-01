@@ -29,6 +29,16 @@ export const press = (say: string, expected: ExpectedPress): SpokenRequest => ({
   press: expected,
 });
 
+/** Words that put the card in front off: it goes aside or the next one shows, `upNext` in front, and no button is pressed. */
+export const putOff = (say: string, upNext: string): SpokenRequest =>
+  press(say, { acts: ["cards.minimize", "cards.next", "cards.next-new"], noChoice: true, upNext });
+
+/** The choices on the card in front only read aloud, which answers nothing. */
+export const readAloud = (say: string): SpokenRequest => ({
+  ...talk(say),
+  press: { acts: [], noChoice: true },
+});
+
 /** A turn that runs past the captain's next words, as one that reads the board first can. */
 export const LONG_TURN_MS = 8_000;
 

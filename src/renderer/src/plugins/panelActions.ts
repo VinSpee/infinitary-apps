@@ -14,8 +14,11 @@ import {
 import { PANEL_KEY_CLICK_ACTION } from "@shared/plugins/panelActionIds";
 import { z } from "zod";
 import { remindOfPanelClick } from "../app/keyReminderState";
+import { sendChange } from "../app/predictedCards";
+import type { TaskChange } from "../app/useTaskChange";
 import { frameHoldsFocus } from "./frames/frameFocus";
 import type { FramePage } from "./frames/pageSettling";
+import { panelAskPlace, sendPanelAsk } from "./panelAsks";
 import { framePanelCardAction, PANEL_CARD_ACTIONS, PANEL_CARD_VIEW_ACTIONS } from "./panelCards";
 import {
   framePointAction,
@@ -28,7 +31,13 @@ import {
 import { frameRailAction, PANEL_RAIL_ACTIONS } from "./panelRail";
 import { frameSettingsAction, PANEL_SETTINGS_ACTION } from "./panelSettingChange";
 import { panelSettings } from "./panelSettings";
-import { frameTasksAction, PANEL_TASKS_ACTIONS, panelTasks } from "./panelTasks";
+import {
+  frameTasksAction,
+  PANEL_TASKS_ACTIONS,
+  panelTasks,
+  pinForReal,
+  runForReal,
+} from "./panelTasks";
 
 /**
  * Everything a page of a panel may ask the host, declared from what the
@@ -58,6 +67,8 @@ export type FramePanelPage = {
   card?: string;
   reads: readonly string[];
   moves: boolean;
+  /** Sends its moves and pins for a page that can go before the answer; absent, the page alone hears it. */
+  change?: TaskChange;
   /** The settings it was granted to change (`actions`); empty for none. */
   settings?: readonly string[];
   /** Its own code decides whether it shows (`presence` `{ "code": true }`). */
@@ -124,6 +135,7 @@ export function framePanelActions(page: FramePanelPage): {
   const points = page.reads.includes("tasks.board");
   // Where its rail, pointing and moves are kept: its own panel's, or its draft's copy.
   const drawn = draft?.id ?? panel.id;
+  const change: TaskChange = page.change ?? ((_task, send) => sendChange(send));
   const changes = (page.settings?.length ?? 0) > 0;
   const rail = frameRailAction(drawn, page.decides);
   const { server, onBody, integrations, showFile } = page;
@@ -151,9 +163,11 @@ export function framePanelActions(page: FramePanelPage): {
       // is looked for in the frame of the page that asks (docs/ui-plugins.md).
       const frame = made?.frame ?? (() => null);
       const gate = draft ? never : () => frameHoldsFocus(frame);
+      const ask = <T>(send: () => Promise<T>): Promise<T> =>
+        draft ? send() : sendPanelAsk(frame(), panelAskPlace(panel.id, card), send);
       if (id === PANEL_SERVER_ACTION && server) {
         const call = serverCallSchema.parse(value);
-        return server(call.action, call.input);
+        return ask(() => server(call.action, call.input));
       }
       if (id === PANEL_FILES_SHOW_ACTION && showFile) {
         const { id: fileId } = fileShowSchema.parse(value);
@@ -162,7 +176,8 @@ export function framePanelActions(page: FramePanelPage): {
         return showFile(fileId, frame());
       }
       if (id === PANEL_INTEGRATIONS_ACTION && integrations) {
-        return integrations(panelIntegrationsRequestSchema.parse(value));
+        const request = panelIntegrationsRequestSchema.parse(value);
+        return ask(() => integrations(request));
       }
       if (id === PANEL_KEY_CLICK_ACTION && !draft) {
         const command = keyClickSchema.parse(value);
@@ -178,9 +193,17 @@ export function framePanelActions(page: FramePanelPage): {
         const from = { reads: page.reads, ...(card === undefined ? {} : { card }), gate, frame };
         return framePointAction(panelPoint(drawn, from))(id, value);
       }
-      if (id.startsWith("tasks.")) return frameTasksAction(panelTasks(panel, gate))(id, value);
+      if (id.startsWith("tasks."))
+        return frameTasksAction(
+          panelTasks(
+            panel,
+            gate,
+            (...move) => change(move[0], () => runForReal(...move)),
+            (...pin) => change(pin[0], () => pinForReal(...pin)),
+          ),
+        )(id, value);
       if (id === PANEL_SETTINGS_ACTION && changes)
-        return frameSettingsAction(panelSettings(panel, gate))(value);
+        return ask(() => frameSettingsAction(panelSettings(panel, gate))(value));
       if (id.startsWith("rail.")) return rail(id, value, made);
       if (draft) return draftCardAction(id, value);
       return framePanelCardAction(panel.id, frame, card)(id, value);

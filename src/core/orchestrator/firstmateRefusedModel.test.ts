@@ -65,6 +65,30 @@ describe("the first mate on a model its account refuses", () => {
     ]);
   });
 
+  it("shows the service's own reason, as words, on the failure card and on the stuck card", async () => {
+    const t = refusedInstall();
+    await t.agent.converse("which tasks are open?");
+    await tick();
+    for (let refusal = 1; refusal <= STUCK_REFUSAL_LIMIT; refusal += 1) {
+      if (refusal > 1) await t.later();
+      t.last().emit({
+        type: "turn_failed",
+        taskId: "firstmate",
+        error: "Codex API error (400)",
+        serverReason: "Unauthorized <b>content</b>",
+      });
+      t.last().resolveNextPrompt();
+      await tick();
+      expect(t.card()?.actions.map((action) => action.id)).toEqual(
+        refusal < STUCK_REFUSAL_LIMIT ? ["retry-firstmate"] : ["move-flagship", "retry-firstmate"],
+      );
+      expect(t.card()?.body).toContain("Codex API error (400)");
+      expect(t.card()?.body).toContain(
+        "The server said: Unauthorized &lt;b&gt;content&lt;/b&gt;</span>",
+      );
+    }
+  });
+
   it("answers the kept message on the other model once the captain presses Move", async () => {
     const t = refusedInstall();
     await t.stuckOn("which tasks are open?");

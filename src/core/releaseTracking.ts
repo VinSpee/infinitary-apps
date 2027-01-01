@@ -74,3 +74,27 @@ export function recordLaunch(
     previous: known,
   };
 }
+
+/**
+ * When this profile last went from a version before `version` to it or a
+ * later one; null when no recorded launch did. A profile from before tracking
+ * (`legacy`) with no version on record ran an earlier one.
+ */
+export function reachedAt(record: ReleaseTrackingRecord, version: string): number | null {
+  const before = (other: string) => (compareSemver(other, version) ?? 0) < 0;
+  const { baseline, previous, deliveries, profile } = record;
+  const steps = [
+    ...Object.entries(deliveries).map(([to, { boundary, deliveredAt }]) => ({
+      from: boundary.version,
+      to,
+      at: deliveredAt,
+    })),
+    ...(baseline
+      ? [{ from: previous?.version ?? null, to: baseline.version, at: baseline.recordedAt }]
+      : []),
+  ];
+  const times = steps
+    .filter(({ from, to }) => !before(to) && (from === null ? profile === "legacy" : before(from)))
+    .map(({ at }) => at);
+  return times.length > 0 ? Math.max(...times) : null;
+}

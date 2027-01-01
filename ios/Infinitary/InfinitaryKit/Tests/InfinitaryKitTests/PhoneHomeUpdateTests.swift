@@ -16,12 +16,13 @@ struct PhoneHomeUpdateTests {
     }
 
     /// The answer of a computer with `home-update-check`: when its release source last answered, whose background jobs
-    /// stop, and the computers that follow it.
+    /// stop, the open terminals it ends, and the computers that follow it.
     @Test func readsWhenItCheckedAndWhoFollows() throws {
-        let json = #"{"version":"0.7.2-alpha.585","channel":"alpha","offered":"0.7.2-alpha.590","step":"offered","waitingFor":[],"stops":{"tasks":["Fix the footer"],"jobs":4,"jobsBy":[{"task":"Fix the footer","jobs":4}]},"problem":null,"checkedAt":1797517200000,"channelChoice":"alpha","followers":[{"id":"device-macbook","name":"MacBook Pro","version":"0.7.2-alpha.585","step":"same"},{"id":"device-studio","name":"Studio PC","version":"0.7.1","step":"behind","byHand":true}]}"#
+        let json = #"{"version":"0.7.2-alpha.585","channel":"alpha","offered":"0.7.2-alpha.590","step":"offered","waitingFor":[],"stops":{"tasks":["Fix the footer"],"jobs":4,"jobsBy":[{"task":"Fix the footer","jobs":4}],"terminals":["Rebuild the system"]},"problem":null,"checkedAt":1797517200000,"channelChoice":"alpha","followers":[{"id":"device-macbook","name":"MacBook Pro","version":"0.7.2-alpha.585","step":"same"},{"id":"device-studio","name":"Studio PC","version":"0.7.1","step":"behind","byHand":true}]}"#
         let update = try JSONDecoder().decode(PhoneHomeUpdate.self, from: Data(json.utf8))
         #expect(update.checkedAt == 1_797_517_200_000)
         #expect(update.stops.jobsBy == [.init(task: "Fix the footer", jobs: 4)])
+        #expect(update.stops.terminals == ["Rebuild the system"])
         #expect(update.followers == [.init(name: "MacBook Pro", step: "same"), .init(name: "Studio PC", step: "behind", byHand: true)])
     }
 
@@ -78,11 +79,12 @@ struct PhoneHomeUpdateTests {
         #expect(waiting.offersLater && !waiting.offersUpdate)
     }
 
-    /// The captain's "this gigantic text blob is bad UX": the open lines carry counts, the computers that follow and
-    /// that nothing undoes it, and the names wait for the closed list.
+    /// The captain's "this gigantic text blob is bad UX": the open lines carry counts, the computers that follow, the
+    /// open terminals it ends and that nothing undoes it, and the names wait for the closed list.
     @Test func confirmsAgainstTheWorkItStops() {
         var update = offered
         update.stops.jobsBy = [.init(task: "Fix the footer", jobs: 1)]
+        update.stops.terminals = ["Rebuild the system"]
         update.followers = [.init(name: "MacBook Pro", step: "same"), .init(name: "Studio PC", step: "away"),
                             .init(name: "Office PC", step: "behind", byHand: true), .init(name: "Old laptop", step: "unreachable")]
         let confirm = update.confirm(name: "Mac mini")
@@ -91,6 +93,7 @@ struct PhoneHomeUpdateTests {
             "2 running tasks finish what they are running, for up to 2 minutes, then carry on after the restart.",
             "1 background job stops at the restart.",
             "MacBook Pro and Studio PC follow by themselves after.",
+            "A terminal ends when its computer updates or restarts. Open now: Rebuild the system.",
             "If the new version does not start, someone needs to be at Mac mini. It cannot be undone from here.",
         ])
         #expect(confirm.tasks == ["Fix the footer", "Plan the release"] && confirm.listed == 3)

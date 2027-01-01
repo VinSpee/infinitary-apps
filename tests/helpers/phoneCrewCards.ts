@@ -14,6 +14,7 @@ import { APPROVAL_CHOICES, approvalQuestion } from "./googleMcpStandIn";
 import { joinApprovalCard, raiseApprovalCard } from "./phoneApprovalCard";
 import { raiseCompareCard } from "./phoneCompareCard";
 import { raiseLateFontCards, reviseLateFontDecision } from "./phoneLateFontCards";
+import { raiseNewVersionCard } from "./phoneNewVersion";
 import { revisingCardCommand } from "./phoneRevisingCard";
 import { phoneSwipeCommand } from "./phoneSwipeFixture";
 import { raiseTaskFiles } from "./phoneTaskFiles";
@@ -191,6 +192,28 @@ async function raiseCardEnd(core: Core): Promise<{ title: string }> {
     id: "phone-card-end",
     title,
     body: `<p>The crew sounded every berth this week, and the chart office has the readings.</p>${readings}<p>The next survey leaves after the spring tides.</p>`,
+    actions: [],
+  });
+  core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
+  core.services.supervisor.cards.flushBroadcast();
+  return { title };
+}
+
+/**
+ * INF-22934: a second long note, which comes while the captain reads `card-end`'s, so a card revealed after it has words
+ * enough to show whether it stands at its top. Answers its title.
+ */
+async function raiseCardEndNext(core: Core): Promise<{ title: string }> {
+  const title = "The launch rota is ready";
+  core.services.supervisor.addFirstmateCard({
+    id: "phone-card-end-next",
+    title,
+    body: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+      .map(
+        (day) =>
+          `<h3>${day}</h3><p>The morning launch leaves the north pier at seven and calls at the ferry slip on its way out to the sea wall.</p><p>The evening launch waits for the last ferry, then takes the fuel dock's crew home.</p>`,
+      )
+      .join(""),
     actions: [],
   });
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
@@ -402,7 +425,7 @@ export async function raisePlanCarefulCard(core: Core): Promise<{
   core.services.supervisor.cards.closeOut({ kind: "firstmate" }, "turn-end");
   core.services.supervisor.cards.flushBroadcast();
   const ticks = [1, 2, 3].map((part) => `Build part ${part} with a careful review`);
-  const step = `${requiredActions[0]?.title} · ${requiredActions[0]?.target}`;
+  const step = `${requiredActions[0]?.title}\u2003${requiredActions[0]?.target}`;
   return { title, opening, approaches, ticks, step, part: "Watch each task's disk use", fold };
 }
 
@@ -500,6 +523,7 @@ export const CREW_CARD_FIXTURES: Record<string, (core: Core) => Promise<unknown>
   "default-card": (core) => raiseDefaultCard(core),
   "copy-card": raiseCopyCard,
   "card-end": raiseCardEnd,
+  "card-end-next": raiseCardEndNext,
   "their-card": (core) => raiseTheirCard(core),
   "their-long-card": (core) => raiseTheirCard(core, true),
   "preview-default-card": (core) => raiseDefaultCard(core, true),
@@ -512,6 +536,7 @@ export const CREW_CARD_FIXTURES: Record<string, (core: Core) => Promise<unknown>
   "late-font-cards": (core) => raiseLateFontCards(core, clearPhoneCards),
   "late-font-revision": reviseLateFontDecision,
   "compare-card": (core) => raiseCompareCard(core, clearPhoneCards),
+  "new-version-card": (core) => raiseNewVersionCard(core, clearPhoneCards),
 };
 
 /** Answers the crew-card fixtures and the batch project-setup completion read for the phone home. */

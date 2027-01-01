@@ -41,7 +41,37 @@ An exclusion's `reason` and a `noPicture` reason never reach a screen, so the ru
   When a change to what the first mate or a crewmate is told does have a result a person notices, the note describes that result, not the instructions.
   The check refuses a `maintenance` entry from a change or a release review; `pi-1-0`, written and shipped before the rule, is the one it allows.
 - **Only products the app supports.**
-  A note may name a product Infinitary explicitly supports: a subscription on the Subscriptions tab (`src/shared/providers.ts`: Codex, Grok, Claude, Kimi Code, Copilot, OpenCode Go, Antigravity, OpenRouter, or a custom provider the person names), a host where projects live (`docs/forge.md`: GitHub, on github.com and as GitHub Enterprise, and GitLab, on gitlab.com and on the person's own server, and Bitbucket, at bitbucket.org and as Bitbucket Data Center on the person's own server), GitHub CLI, whose sign-in the app can use for GitHub (`docs/forge.md`, "GitHub CLI's sign-in"), the Mac the app runs on, a Linux system it publishes packages for (`docs/linux-packages.md`: Ubuntu, Fedora, Arch, Omarchy and NixOS, and any other Linux through the AppImage), and a model a supported subscription serves, named the way the app names it.
+  A note may name a product Infinitary explicitly supports:
+  a subscription on the Subscriptions tab (`src/shared/providers.ts`:
+  Codex,
+  Grok,
+  Claude,
+  Kimi Code,
+  Copilot,
+  OpenCode Go,
+  Antigravity,
+  OpenRouter,
+  or a custom provider the person names),
+  a host where projects live (`docs/forge.md`:
+  GitHub,
+  on github.com and as GitHub Enterprise,
+  and GitLab,
+  on gitlab.com and on the person's own server,
+  and Bitbucket,
+  at bitbucket.org and as Bitbucket Data Center on the person's own server),
+  GitHub CLI,
+  whose sign-in the app can use for GitHub (`docs/forge.md`,
+  "GitHub CLI's sign-in"),
+  the Mac the app runs on,
+  a Linux system it publishes packages for (`docs/linux-packages.md`:
+  Ubuntu,
+  Fedora,
+  Arch,
+  Omarchy and NixOS,
+  and any other Linux through the AppImage),
+  a local container app or a cloud provider a project's commands can run in (`docs/worker-environments.md`),
+  and a model a supported subscription serves,
+  named the way the app names it.
   It names nothing else from outside: no engine or library the app is built on (such as Pi or Electron), no developer tool (such as npm), no other service (such as Discord), and no provider the app no longer supports.
   A `removal` entry may name the product whose support it removes, since saying what is gone is its whole point.
 - **People judge, not a word list.**
@@ -127,7 +157,13 @@ The captain's INF-6704 plan: the docs site (`docs/docs-site.md`) changes in the 
   An entry that names commits in `covers` need not declare either, and any page it names need only exist, since they may have changed in the commits it covers.
 - **The check.**
   `change` and `batch` (below) read only the note files the change adds.
-  They refuse an entry that should declare and declares neither, a page that is not a hand-written page, and a page whose English file the change did not add or modify; in a batch, the commit that adds the note must edit the page, or for an outside pull request, the merge that carries it ("The release check").
+  They refuse an entry that should declare and declares neither,
+  a page that is not a hand-written page,
+  and a page whose English file the change did not add or modify;
+  in a batch,
+  the commit that adds the note must edit the page,
+  or for a reviewed pull request,
+  the merge that carries it ("The release check").
   The refusal lists the page names.
   Every other check parses the fields by shape only, so renaming a page never breaks an older note, and the packaged catalog leaves both fields out.
 - **Until a stable holds the change**, each page a feature or improvement names says so under its title, by the entry's title (`docs/docs-site.md`, "The line on a change no stable holds").
@@ -176,14 +212,20 @@ and neither its batch-mates' notes nor `main`'s newer ones count for it.
 The batch's own run then reads every change's note at once:
 `batch-checks.yml`'s `notes` job runs `node scripts/release-notes.ts batch --base <the main version the batch left>` with full history on the batch's version.
 It refuses a batch with any change since that version,
-one commit per change or one merge commit for an outside pull request (below),
+one commit per change or one merge commit for a reviewed pull request (below),
 that no note or exclusion covers,
 as `check` counts it for the alpha,
 and runs `ledgerProblems` the same way,
 so a change with no note of its own fails the batch before it merges.
 It reads each change's docs site declaration against the pages that change's own commit edits.
 A batch's regenerated commit is no change of its own: a commit carrying the trailer `Batch-regenerated: phone`, with one parent, whose every file the `.gitattributes` of that parent marks `linguist-generated`, needs no note in the batch or at the alpha (`Repo.regenerated`; `docs/testing.md`, "The swept batch"), and the changes whose sources it follows carry their own.
-An outside contributor's pull request in a batch is one change: the app carries it as one merge commit whose first parent is the batch so far and whose second is the contributor's approved head, with the crew's verified title and body and the trailer `Infinitary-Outside-Pull-Request: <owner>/<repo>#<number>`, and leaves the contributor's commits as they wrote them.
+A reviewed pull request in a batch,
+an outside contributor's or one on a branch of the project,
+is one change:
+the app carries it as one merge commit whose first parent is the batch so far and whose second is the pull request's approved head,
+with the crew's verified title and body and the trailer `Infinitary-Outside-Pull-Request: <owner>/<repo>#<number>`,
+or `Infinitary-Pull-Request: <owner>/<repo>#<number>` for a branch of the project,
+and leaves its author's commits as they wrote them.
 That merge commit and the commits it brings in through its second parent, those its first parent does not reach, count as one change in the batch and at the alpha (`Repo.commits`, `uncoveredCommits`), covered when the merge commit or any one of those commits adds a note or an exclusion, so a contributor writes no note per commit; the refusal names the merge commit.
 The trailer alone marks such a merge, never its shape or subjects: any other merge commit is no change, and the commits it brings in each count as their own.
 A note the merge commit adds is credited to it, since each merge reads as what it adds to its first parent, and its docs site declaration reads against everything the merge adds to the batch so far, whichever of its commits added the note.

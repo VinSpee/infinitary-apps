@@ -18,6 +18,7 @@ import {
 } from "../forge";
 import type { StoryRequest } from "../storage/changeProjection";
 import type { PresentationLedger } from "./changePresentations";
+import { type PriorPublishedStory, reconcilePriorContext } from "./priorStory";
 import { hostWords } from "./storyHostWords";
 
 /** An earlier publication whose outcome is unknown, settled by reading the change where the project lives. */
@@ -49,20 +50,28 @@ export class StoryReconciliation {
     which: WhichChange | undefined,
     recovery?: PresentationRecovery,
     observed?: ForgeChange,
+    prior?: PriorPublishedStory,
   ): Promise<ForgeChange | undefined> {
     const found = observed ?? (await forge.changeFor(branch, which));
     const ledger = this.host.ledgerAt(story.taskId, branch, at);
     const words = hostWords(forge);
-    const written = [publication.region, ledger.published?.region];
+    const { priorHere, regionTaskId, written } = reconcilePriorContext(
+      story.taskId,
+      ledger,
+      publication.region,
+      prior,
+      found?.number,
+    );
     if (found && (publication.number === undefined || publication.number === found.number)) {
-      const region = readPresentationRegion(found.body ?? "", story.taskId, written);
+      const region = readPresentationRegion(found.body ?? "", regionTaskId, written);
       if (region === presentationLines(publication.region)) {
         await this.host.confirm(story.taskId, branch, { ...publication, number: found.number }, at);
         return found;
       }
       if (
         (ledger.published && region === presentationLines(ledger.published.region)) ||
-        (ledger.reconciled && region === presentationLines(ledger.reconciled.region))
+        (ledger.reconciled && region === presentationLines(ledger.reconciled.region)) ||
+        (priorHere && region === presentationLines(priorHere.region))
       ) {
         this.host.tasks.delivery.updateChangePresentation(
           story.taskId,
@@ -74,9 +83,9 @@ export class StoryReconciliation {
           at,
         );
         const restored =
-          ledger.published && region === presentationLines(ledger.published.region)
-            ? "The last confirmed story"
-            : "The reviewed edit";
+          ledger.reconciled && region === presentationLines(ledger.reconciled.region)
+            ? "The reviewed edit"
+            : "The last confirmed story";
         throw new Error(
           `${restored} is still on ${words.place}. Its state is restored; call ${appTool("open_change")} deliberately to retry the replacement.`,
         );
@@ -95,7 +104,7 @@ export class StoryReconciliation {
             reconciled: {
               number: found.number as number,
               region,
-              story: storyAlone(region, story.taskId, written) || undefined,
+              story: storyAlone(region, regionTaskId, written) || undefined,
             },
           }),
           branch,
@@ -107,7 +116,7 @@ export class StoryReconciliation {
         found.body ?? "",
         publication.region,
         publication.region,
-        story.taskId,
+        regionTaskId,
         written,
       );
     }
@@ -146,13 +155,14 @@ export function renameFor(
   current: ForgeChange | null,
   forge: Forge,
   title: string,
+  prior?: PriorPublishedStory,
 ): string | undefined {
   if (story.version !== 2 || !current) return undefined;
   const hosted = changeTitle(forge.kind, current);
   if (hosted === undefined || hosted === title) return undefined;
   if (forge.storyInComment) return undefined;
   const published = record.published;
-  const left = published?.title;
+  const left = published?.title ?? prior?.title;
   if (hosted === left) return title;
   // A publication before INF-717 kept no title, and the app set one only on opening. Its own
   // version-2 story's title is the app's; the record no longer keeps any older one.

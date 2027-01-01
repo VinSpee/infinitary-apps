@@ -11,7 +11,7 @@ The link comes from that computer's Settings → Devices (`DevicesTab.prompt.md`
 <JoinAnotherMac state="refused" reason="used" address="192.168.1.20"/>
 ```
 **The chip.**
-On the first-launch stage, under the choice One already running (readme, "The first launch"), the group follows a `--line-1` hairline apart: the micro label `YOUR FIRST MATE IS ON ANOTHER COMPUTER`, then on their own line three chips in the provider chips' shape, "+ Set up from your first mate's computer", "+ Paste its link" and "+ Join by its address" (captain's approval of INF-1827, and of INF-4931 for the first), each reached with Tab.
+On the first-launch stage, under the choice One already running (readme, "The first launch"), the group follows a `--line-1` hairline apart: the micro label `Your first mate is on another computer`, then on their own line three chips in the provider chips' shape, "+ Set up from your first mate's computer", "+ Paste its link" and "+ Join by its address" (captain's approval of INF-1827, and of INF-4931 for the first), each reached with Tab.
 A Windows PC keeps the last two alone, since only a Mac and an x64 or ARM64 Linux computer can be added by their address.
 It is not a provider: it never appears on the Intelligence tab's foot, and the existing subscription chips above it remain under "Welcome aboard Infinitary, Captain".
 The caption is the first mate: "I'm your first mate.
@@ -59,7 +59,7 @@ A Mac and a Linux computer join alike.
 While it works, the aside reads "Reaching kun@studio with your SSH key…" over "This takes a moment.", with no spinner; while it lets Infinitary's own key in, "Letting Infinitary's own key in on kun@studio…".
 
 When computers on this network with Remote Login on are heard, a "Your account" field stands above the list, as on the phone (`PhoneView.prompt.md`), prefilled with this computer's own user name, with the `--text-sm --fg-2` line "Type your account, then pick your computer to fill its address."
-Then the micro label `ON THIS NETWORK` and the rows of Devices' list (`AddAMac.prompt.md`, "Picking a computer on this network"): ↓ from either field reaches the first row, the arrows move along them, and a click or Enter fills the address as "account@that computer", empties the port and puts the caret in the address.
+Then the micro label `On this network` and the rows of Devices' list (`AddAMac.prompt.md`, "Picking a computer on this network"): ↓ from either field reaches the first row, the arrows move along them, and a click or Enter fills the address as "account@that computer", empties the port and puts the caret in the address.
 
 The first time this computer reaches that address, it asks Devices' key-line question in the aside (`AddAMac.prompt.md`): "Is this kun@studio?" over "Compare this line with the one that computer shows.", the key line in mono, "This is the computer" as a small primary and a ghost "Cancel", which has the focus.
 The yes is kept by the address with its port, so a later join there does not ask again.
@@ -67,6 +67,8 @@ When that computer does not let the person's SSH key in and takes a password, th
 
 Then that computer's open Infinitary makes a one-use link, the one its Settings → Devices makes, and this computer holds it: the link is never shown, written or logged.
 The aside asks the paste path's question below, naming the computer the typed address names (`studio` for `kun@studio`), and "Control it from here" joins exactly as a pasted link does, dialing first the address SSH reached.
+
+Under the field, "Paste its link instead" as a small secondary opens the paste aside.
 
 Each stop is one `warn` line in the aside, with the address kept in its field and "Try again":
 - Infinitary is closed there: "Infinitary is not open on kun@studio.
@@ -78,6 +80,11 @@ Each stop is one `warn` line in the aside, with the address kept in its field an
   Update it there, or paste a link from it instead."
 - it controls another computer: "Infinitary on kun@studio controls your first mate on another computer.
   Join that computer instead."
+- an organization there that lets no other computer control its first mate: "studio's organization lets no other computer control the first mate there."
+- an account there that runs work for a first mate elsewhere, named when this computer keeps it: "No first mate runs on kun@studio.
+  That account runs work for your first mate on MacBook Pro, which this window already controls.", else "No first mate runs on kun@studio.
+  That account runs work for a first mate on another computer.
+  Connect to that computer instead."
 - this computer's own: "kun@studio is this computer.
   Type the address of the computer your first mate is on."
 - a Linux computer with no curl: "kun@studio has no curl, which this computer asks Infinitary there for a link with.

@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "Wenn in deinem Tailscale-Netzwerk ein Administrator neue Geräte freigeben muss, gib diesen Computer dort frei.",
+  "tailscaleCodeNotAway": "Ein Telefon in einem anderen Netzwerk kann diesen Computer noch nicht erreichen. Führe dafür zuerst dies aus und erstelle dann einen neuen Code:",
+  "tailscaleCodeNowhere": "Noch kann kein Telefon diesen Computer erreichen, weil er keine Adresse in einem privaten Netzwerk hat. Führe zuerst dies aus und erstelle dann einen neuen Code:",
+  "tailscaleCommandHelp": "Lässt ein Telefon diesen Computer von überall erreichen, über dein Tailscale-Netzwerk.",
+  "tailscaleControls": "Führe dies stattdessen auf jenem Computer aus.",
+  "tailscaleGetApp": "Installiere stattdessen die Tailscale-App auf diesem Computer und melde dich dort an:",
+  "tailscaleIsOff": "Integriertes Tailscale ist auf diesem Computer aus.",
+  "tailscaleIsOn": "Dieser Computer ist als {name} in deinem Tailscale-Netzwerk.",
+  "tailscaleNoAccount": "Ein kostenloses Tailscale-Konto ist erforderlich.",
+  "tailscalePhoneNext": "Schalte auf deinem Telefon Tailscale in Infinitary ein oder nutze die Tailscale-App, mit demselben Konto. Für den Code, den dein Telefon scannt, führe aus:",
+  "tailscaleSignInLeft": "Integriertes Tailscale ist an, aber dieser Computer ist noch nicht angemeldet. Zum Abschließen führe aus:",
+  "tailscaleSignInPage": "Um diesen Computer zu deinem Tailscale-Netzwerk hinzuzufügen, öffne diese Seite auf einem beliebigen Gerät oder scanne ihren Code und melde dich an:",
+  "tailscaleStillWaits": "Dieser Computer ist noch nicht im Netzwerk. Zum Fortfahren führe dies erneut aus.",
+  "tailscaleToTurnOn": "Damit ein Telefon ihn aus einem anderen Netzwerk erreicht, führe aus:",
+  "tailscaleUsageHelp": "on fügt diesen Computer zu deinem Tailscale-Netzwerk hinzu, damit ein Telefon ihn von überall erreicht. off nimmt ihn wieder heraus, und status sagt, wie es steht.",
+  "tailscaleWaits": "Es wird auf deine Anmeldung gewartet. Der Befehl endet von selbst, sobald dieser Computer im Netzwerk ist."
+}

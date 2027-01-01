@@ -7,6 +7,7 @@ import type { ModelRuntime } from "../../src/core/pi/types";
 import { BoundsWatcher } from "../../src/core/session/bounds";
 import type { StubApi } from "./anthropicDialect";
 import { manualClock } from "./manualClock";
+import { runInLimit } from "./runInLimit";
 import { scratchDir } from "./scratchDirs";
 import { type ContractWorld, servedByStub, stubReply } from "./sessionContract";
 
@@ -80,7 +81,7 @@ export async function piContractWorld(api: StubApi, runtime: ModelRuntime): Prom
       // The shell production gives a crewmate: Pi's own bash, as a custom tool.
       createPiSessionFactory({
         agentDir: join(root, "pi-agent"),
-        runBash: (input) => jobs.run(input),
+        runBash: (input) => runInLimit(jobs, input),
       }),
     ),
     advance: clock.advance,

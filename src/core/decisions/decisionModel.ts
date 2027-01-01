@@ -688,7 +688,7 @@ export class DecisionModels {
 
     const answers = await this.run(native, caller, state, questions, signal);
     const retry = Object.entries(questions).filter(([id]) => answers[id]?.outcome === "failed");
-    if (retry.length === 0) return answers;
+    if (retry.length === 0 || caller.nativeOnly) return answers;
     // A use turned off during the native request cannot start a new
     // fallback call. A completed request cannot be unsent.
     if (!this.allowsUse(caller.use)) return off();

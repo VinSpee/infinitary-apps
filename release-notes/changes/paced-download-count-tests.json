@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "paced-download-count-tests",
+      "reason": "Tests only: seven tests that count a Mac's own download no longer race the count's once-a-second look on a busy Mac. The stand-in release keeps bytes back until the counts they read were said; nothing in the app changes."
+    }
+  ]
+}

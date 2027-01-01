@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "hosted-windows-update-check",
+      "reason": "Checks only: the update check a request asks for runs on GitHub's hosted Windows, and the Windows journeys tell an ended process from a later one that got its number. The app is unchanged."
+    }
+  ]
+}

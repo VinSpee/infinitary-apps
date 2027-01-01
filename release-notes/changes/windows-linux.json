@@ -1,0 +1,22 @@
+{
+  "entries": [
+    {
+      "id": "windows-linux",
+      "kind": "feature",
+      "title": "Give each task its own Linux on a Windows PC",
+      "body": "Runs in now lists WSL and Hyper-V for a project on a Windows PC. Each task gets a Linux of its own, with the task's copy inside it, so your crew's commands reach none of your PC's files. It goes when the task closes. If Windows has yet to turn one on, or to let your account use Hyper-V, the task does not start and names the command to run. Claude and Antigravity take no tasks there, since their own tools work on the PC itself.",
+      "area": "projects",
+      "picture": {
+        "dark": "windows-linux-dark.webp",
+        "light": "windows-linux-light.webp",
+        "alt": "A project's page in Settings, with its Runs in set to WSL"
+      },
+      "docsSite": [
+        "projects"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

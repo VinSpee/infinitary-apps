@@ -10,7 +10,7 @@ import { directionsTable, renderDirections } from "./directions";
  * least the same instructions as a fresh new session". The rule, over seeded sets of directions:
  *
  * Every standing direction reads from the table after a fold with the id, scope, origin,
- * authority, heard and text it was saved with, and so do its project, revision and until; the
+ * authority, heard, confirmed and text it was saved with, and so do its project, revision and until; the
  * rules above the rows are the ones a new session reads.
  */
 
@@ -58,6 +58,7 @@ function directions(seed: number): KnowledgeDirectionRow[] {
       ...(maybe() ? { title: "Squash or merge?" } : {}),
       ...(maybe() ? { task: pickFrom(next, ["HAR-12", "12"]) } : {}),
     };
+    const confirmed = origin === "captain-turn" && maybe();
     return {
       id: pickFrom(next, ["squash", "780ab4e0", "0042"]) + n,
       kind: "direction",
@@ -70,6 +71,20 @@ function directions(seed: number): KnowledgeDirectionRow[] {
       updatedAt: 1_762_400_000_000,
       ...(maybe() ? { heard } : {}),
       ...(maybe() ? { until: { taskId: "t1", key: "HAR-9" } } : {}),
+      ...(confirmed
+        ? { confirmed: { from: "card", card: "card-squash", at: 1_762_400_000_000 } }
+        : {}),
+      ...(confirmed && maybe() ? { paused: 1_762_400_000_000 } : {}),
+      ...(maybe()
+        ? {
+            waiting: {
+              kind: pickFrom(next, ["confirm", "change", "retire", "resume"]),
+              card: "app-direction-squash",
+              at: 1_762_400_000_000,
+              reason: "The rule came up again.",
+            },
+          }
+        : {}),
     } as KnowledgeDirectionRow;
   });
 }
@@ -97,6 +112,8 @@ describe("the standing directions after a fold", () => {
                 ...(row.heard.task ? { task: row.heard.task } : {}),
               }
             : false,
+          confirmed: row.paused ? "paused" : row.confirmed !== undefined,
+          ...(row.waiting ? { waiting: row.waiting.kind } : {}),
           ...(row.until ? { until: "HAR-9 is done" } : {}),
           text: row.text,
         })),

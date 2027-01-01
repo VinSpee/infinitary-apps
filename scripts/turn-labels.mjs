@@ -57,13 +57,14 @@ export function turnSummary({ items, corrected, failed, left, points, dryRun, no
 /** What the intake list reads of each item (scripts/intake/owed-items.mjs), with when this run started reading. */
 export const turnIndex = (items, readAt) => ({
   readAt: iso(readAt),
-  items: items.map(({ number, head, facts, turn }) => ({
+  items: items.map(({ number, head, facts, pull, turn }) => ({
     number,
     turn: turn.turn,
     why: turn.why,
     since: iso(turn.since),
     head,
     actAt: iso(lastAct(facts)),
+    closes: pull?.closes,
   })),
 });
 

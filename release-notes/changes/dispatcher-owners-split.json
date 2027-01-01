@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "dispatcher-owners-split",
+      "reason": "Internal: the handlers behind Settings' projects, models, saved data, start at login and other computers' sign-ins move out of the core dispatcher's file into their own modules, with every request and answer unchanged; nothing a person sees changes."
+    }
+  ]
+}

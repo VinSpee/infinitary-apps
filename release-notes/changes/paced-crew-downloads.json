@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "paced-crew-downloads",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Your crew's big downloads give way while you use the computer",
+      "body": "With System resource scheduler on, your crew starts a download of a few gigabytes so that it gives way. While you use that computer, everything else on its connection stays quick; on your first mate's computer, being at any connected window or phone counts too. With nobody there, the download runs at full speed. Uploads and tools that ignore proxy settings, such as Docker image pulls, do not give way.",
+      "noPicture": "Nothing on screen changes; a download only leaves room on the connection",
+      "docsSite": ["your-other-computers"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

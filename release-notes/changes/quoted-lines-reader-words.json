@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "quoted-lines-reader-words",
+      "reason": "Agent reads only: a line on a task that quotes the captain's words, such as an override, how the task merges, a start or a close, marks a button's label when a card an unsafe data reader's words reach holds that button, as the line on work filed from a choice does; what the captain typed, and what a person sees on their screens, stay as they were."
+    }
+  ]
+}

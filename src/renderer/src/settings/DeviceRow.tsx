@@ -15,6 +15,7 @@ import {
   isPhone,
   wordedDeviceLabel,
 } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { remoteLoginWords } from "@shared/remoteLogin";
 import { RUNS_ON_THIS_MAC } from "@shared/repos";
@@ -33,6 +34,7 @@ import {
 } from "../design";
 import { sshMustBeOn } from "../devices/NearbyList";
 import { useFirstMateName, useHereAs } from "../devices/useFirstMatePlace";
+import { useOpenTerminalWords } from "../terminals/openTerminals";
 import { abilitiesLead, DeviceAbilities, type FirstMateSwitches } from "./DeviceAbilities";
 import { TailscaleWayRow } from "./DevicesLinks";
 import { DirectedLine } from "./DirectedLine";
@@ -204,6 +206,10 @@ export function DeviceRow({
         </Button>
       ) : undefined,
     });
+  const restarts = works && onRestart !== undefined && offersRestart(device, settling);
+  const terminals = useOpenTerminalWords(restarts || (works && other !== undefined), device.id);
+  if (terminals)
+    notices.push({ id: "terminals", text: terminals, hook: { "data-device-terminals": "" } });
   const versions = deviceWords.copyVersions(device);
   const behind = device.appVersion !== undefined && appBehind(device, device.appVersion);
   // A copy behind this computer's is something to act on; any other difference is a plain fact.
@@ -295,7 +301,7 @@ export function DeviceRow({
   // Said of what the home keeps, never of a switch only pressed.
   const kept = savedDevices?.find((each) => each.id === device.id) ?? device;
   const lead = abilitiesLead(kept.abilities, keptCopy ?? standby !== undefined);
-  const shownSummary = lead ? [lead, summary].filter(Boolean).join(" · ") : summary;
+  const shownSummary = lead ? [lead, summary].filter(Boolean).join(FACT_GAP) : summary;
   return (
     <div
       className="fm-devices-row fm-devices-entry"
@@ -398,7 +404,7 @@ export function DeviceRow({
           (await edits?.of(device.id).setScheduler(on, startWaiting)) ?? null
         }
       />
-      {works && onRestart && offersRestart(device, settling) && (
+      {restarts && (
         <div className="fm-devices-row-acts">
           <Button
             variant="secondary"
@@ -406,7 +412,7 @@ export function DeviceRow({
             aria-label={m.devicesRestartNamed({ device: label })}
             data-device-restart={device.id}
             {...pendingWhile(working.includes(`restart:${device.id}`))}
-            onClick={() => onRestart(device.id)}
+            onClick={() => onRestart?.(device.id)}
           >
             {m.devicesRestart()}
           </Button>
@@ -933,7 +939,7 @@ export function RemoveQuestion({
  * only a part wider than the whole line wraps inside itself.
  */
 function DetailParts({ text }: { text: string }) {
-  const parts = text.split(" · ");
+  const parts = text.split(FACT_GAP);
   return (
     <>
       {parts.map((part, index) => {
@@ -941,8 +947,8 @@ function DetailParts({ text }: { text: string }) {
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one line, in their order.
           <Fragment key={index}>
-            <span className="fm-devices-detail-part">{last ? part : `${part} ·`}</span>
-            {last ? "" : " "}
+            <span className="fm-devices-detail-part">{part}</span>
+            {last ? "" : FACT_GAP}
           </Fragment>
         );
       })}

@@ -44,7 +44,7 @@ const MOST_BYTES = 8 * 1024 * 1024;
 const MOST_READ = 128 * 1024 * 1024;
 const AT_ONCE = 8;
 
-type Change = { path: string; mode: string; oid: string; status: string };
+export type Change = { path: string; mode: string; oid: string; status: string };
 /** Text files of one tree by path; a change's files laid over main's. */
 type Files = ReadonlyMap<string, string>;
 
@@ -515,7 +515,7 @@ export async function missingFrom(objects: Objects, main: Main, pull: SavedPull)
 }
 
 /** Runs `work` over every item, a few at a time. */
-async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
+export async function eachOf<T>(items: readonly T[], work: (item: T) => Promise<void>): Promise<void> {
   const queue = [...items];
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {

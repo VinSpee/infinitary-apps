@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "declared-run-release-test",
+      "reason": "Internal: the desktop journeys that hold a heavy run now end it before they close, and the stand-in program they run can no longer miss its release. Nothing in the app changes."
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "account-hold-once-a-pass",
+      "reason": "A pass over the tasks reads each account's hold once for every started task on it instead of working its used-up allowance out again for each task, so the pass takes less of the main process's time; what holds a task, and what it shows, stays as before."
+    }
+  ]
+}

@@ -254,7 +254,7 @@ export function BatchHoldPanel({
         style={{ display: "flex", flexDirection: "column", gap: "var(--space-1)" }}
       >
         <span style={{ fontSize: "var(--text-sm)", fontWeight: 500, color: "var(--fg-1)" }}>
-          {BATCH_HOLD_WORDS.heldTitle(state, hold.unconfirmed === true)}
+          {BATCH_HOLD_WORDS.heldTitle(state, hold)}
         </span>
         {who && (
           <span data-batch-hold-who style={{ fontSize: "var(--text-sm)", color: "var(--fg-1)" }}>
@@ -347,12 +347,12 @@ export function BatchHoldPanel({
           </Button>
         )}
       </div>
-      {leads && (
+      {leads && !hold.mergedUnknown && (
         <span data-batch-hold-try-again-effect style={{ color: "var(--fg-3)" }}>
           {BATCH_HOLD_WORDS.tryAgainEffect}
         </span>
       )}
-      {leads ? (
+      {hold.mergedUnknown ? null : leads ? (
         answers
       ) : (
         <details data-batch-hold-answers style={foldStyle}>

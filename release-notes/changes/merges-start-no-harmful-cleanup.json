@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "merges-start-no-harmful-cleanup",
+      "kind": "fix",
+      "area": "projects",
+      "title": "A merge or commit Infinitary makes no longer sets off a Git cleanup that can delete your work",
+      "body": "After a commit or a merge, Git can start tidying the project's files by itself. If a git gc or git repack of yours was running there, it could fail and commits not packed yet could be lost, pushed or not. Infinitary's own commits and merges no longer start that. Infinitary packs the project itself instead, after a merge on your computer and after each change to your personal panels, and removes a file only once a finished pack holds it. Old versions that no branch names now stay in your personal panels' folder, where Git used to drop them in time.",
+      "noPicture": "Nothing on screen changes: this happens inside a project's Git folder.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

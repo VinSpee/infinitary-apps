@@ -1,6 +1,8 @@
 import { isReadyDecision, mergeHeldOn } from "@shared/cardStanding";
 import type { Card } from "@shared/cards";
+import type { TaskSandbox } from "@shared/cloudSandboxes";
 import type { Slot } from "@shared/modelSlots";
+import { savedPlanTasks } from "@shared/putOff";
 import { captainActionResult } from "@shared/requiredActions";
 import { assignedToFirstmate } from "@shared/routingPolicy";
 import { waitsOnCaptain } from "@shared/stepWaits";
@@ -29,7 +31,7 @@ import { GraphIndex, type Lookup } from "./graphIndex";
 import { holdingWaits, waitsSince } from "./holdingWaits";
 import { crewFilingStateOf, queueWaitOf } from "./queueWait";
 import { savedStartNotice } from "./roomRetry";
-import { stepWayBack } from "./stepWaits";
+import { openTerminalOf, stepWayBack } from "./stepWaits";
 import { askingDecision, liveGate, liveGates, taskHolds } from "./taskHolds";
 import type { TaskProtocolOptions } from "./taskProtocolOptions";
 import { TaskService } from "./taskService";
@@ -50,6 +52,7 @@ export type LiveFacts = {
   repo: ReturnType<TaskProtocolOptions["repos"]["get"]>;
   posture: WorkPosture | undefined;
   place: TaskPlace | undefined;
+  sandbox?: TaskSandbox | undefined;
   computerMove:
     | Pick<
         TaskView,
@@ -81,6 +84,8 @@ export type Graph = {
   awayCardIds: Set<string>;
   /** Each task's card away for its critique or advice, by task id; a Review finding card's under its builder too. */
   awayCards: Map<string, string>;
+  /** The tasks whose plan the captain saved, by the put-off that keeps each one's card (`savesToBacklog`). */
+  savedPlans: ReadonlySet<string>;
   durableDecisions: Set<string>;
   /** What carries each dropped or superseded row's work on (`TaskService.graph.replacementsOf`). */
   replacedBy: ReadonlyMap<string, string>;
@@ -98,6 +103,7 @@ export function factsKey(facts: LiveFacts): string {
     facts.posture,
     facts.waits,
     facts.place,
+    facts.sandbox,
     facts.computerMove,
     facts.startAttempt,
   ]);
@@ -229,6 +235,7 @@ export function graphOf(
     openCardIds,
     awayCardIds,
     awayCards,
+    savedPlans: savedPlanTasks(options.cards.listPutOff?.() ?? []),
     replacedBy,
   };
 }
@@ -262,7 +269,7 @@ export function viewOf(
       : undefined;
   const waiting = [...(start?.blockers ?? []), ...untagged];
   const liveBlockers = blockers.filter(TaskService.blockerHoldsClose);
-  const { repo, posture, place, startAttempt, computerMove } = facts;
+  const { repo, posture, place, sandbox, startAttempt, computerMove } = facts;
   const baseline = TaskService.isClosed(record)
     ? []
     : standingDependencyWaits(graph.byId, record.delivery, options.tasks);
@@ -323,6 +330,7 @@ export function viewOf(
     : null;
   const answerNote = options.cards.answerNoteForTask?.(record.id);
   const awayCard = graph.awayCards.get(record.id);
+  const run = openTerminalOf(record);
   const crewStop =
     record.status === "active" && record.backlogSince != null
       ? options.tasks.starts.crewStopOf(record)
@@ -361,6 +369,7 @@ export function viewOf(
         }
       : {}),
     ...(place ? { place } : {}),
+    ...(sandbox ? { sandbox } : {}),
     ...computerMove,
     kind: record.kind,
     title: record.title,
@@ -382,6 +391,7 @@ export function viewOf(
       handed: assignedToFirstmate(record) && options.tasks.starts.handedToFirstmate(record.id),
       ...(filing ? { filing } : {}),
       ...(crewStop ? { stop: crewStop } : {}),
+      savedPlan: graph.savedPlans.has(record.id),
     }),
     closedReason: record.closedReason,
     ...(replaced(record) ? { replacedBy: graph.replacedBy.get(record.id) } : {}),
@@ -433,6 +443,7 @@ export function viewOf(
             state: record.delivery.captainAction.state,
             result: captainActionResult(record.delivery.captainAction),
             ...(open ? { wayBack: stepWayBack(options.tasks.graph, record) } : {}),
+            ...(run ? { run } : {}),
           },
         }
       : {}),
@@ -443,6 +454,7 @@ export function viewOf(
       ? {
           backlogSince: record.backlogSince,
           ...backlogStopOf(crewStop),
+          ...(graph.savedPlans.has(record.id) ? { savedPlan: true as const } : {}),
         }
       : {}),
     ...(record.pinnedAt != null ? { pinnedAt: record.pinnedAt } : {}),

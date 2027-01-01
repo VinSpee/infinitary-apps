@@ -21,6 +21,7 @@ import { seedAccountRegistry } from "./accountFixtures";
 import { voiceSettled } from "./dictation";
 import { bubbleWords, yourBubble } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
+import { settled } from "./layout";
 import { readSavedData } from "./savedData";
 import { cardReply, cardThread, shownCard, shownCardFrame } from "./stack";
 import { focusOn, pressKey } from "./windowKeys";
@@ -142,7 +143,7 @@ test("a call's voice picks, types and presses on the card in front, and presses 
         {
           id: "monday",
           label: "Ask me Monday",
-          until: { kind: "date", at: Date.UTC(2027, 0, 4, 17) },
+          until: { kind: "date", at: Date.now() + 7 * 24 * 60 * 60_000 },
         },
       ],
     };
@@ -244,8 +245,14 @@ test("a call's voice picks, types and presses on the card in front, and presses 
     await expect(bubbleWords(pressed.locator('[data-last-turn-bubble="press"]'))).toHaveText(
       m.shellConversationChose({ label: "Ship it" }),
     );
-    const [asked, answer] = [await yourBubble(page).boundingBox(), await pressed.boundingBox()];
-    expect(answer?.y).toBeGreaterThanOrEqual((asked?.y ?? 0) + (asked?.height ?? 0));
+    // The round is still rising when the row shows, so boxes read one after the other can overlap.
+    const boxes = await settled(page, async () => ({
+      asked: await yourBubble(page).boundingBox(),
+      answer: await pressed.boundingBox(),
+    }));
+    if (!boxes.asked || !boxes.answer)
+      throw new Error("The bubble or the pressed row is not drawn");
+    expect(boxes.answer.y).toBeGreaterThanOrEqual(boxes.asked.y + boxes.asked.height);
     await expect.poll(() => resultOf(voice, press)).toBe(cardPressedResult("Ship it"));
     const resolution = readSavedData(userDataDir, (saved) =>
       new CardStore(saved).resolutionOf("card-release-day"),

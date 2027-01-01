@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { serve } from "../../lib/serve.ts";
 import { ContainerDriver } from "./driver.ts";
 import { FileLedger, ledgerFolder } from "./ledger.ts";
-import { RUNTIMES, type RuntimeName } from "./runtimes.ts";
+import { type EngineName, RUNTIMES } from "./runtimes.ts";
 
 const USAGE = `node main.ts --runtime docker|podman|container serve
 node main.ts --runtime docker|podman|container exec [--env NAME]... [--failure-file PATH] ID -- COMMAND...`;
@@ -15,7 +15,7 @@ function usage(): never {
 
 const [flag, name = "", face, ...rest] = process.argv.slice(2);
 if (flag !== "--runtime" || !Object.hasOwn(RUNTIMES, name)) usage();
-const runtime = RUNTIMES[name as RuntimeName]();
+const runtime = RUNTIMES[name as EngineName]();
 const folder = ledgerFolder(name);
 const driver = new ContainerDriver(runtime, new FileLedger(folder));
 

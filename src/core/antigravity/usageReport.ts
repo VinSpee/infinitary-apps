@@ -4,22 +4,22 @@ import type { PushedWindow } from "../quota/pushedQuota";
  * Reads the Antigravity program's print-mode usage report
  * (`agy -p /usage --output-format json`): one JSON document whose
  * `command.data.groups` each name a group of models and hold its limits
- * (`buckets`), each with a `window` ("weekly"), the `remaining_fraction`
- * of it and its `reset_time`. Within a group the models share its limits,
- * and each group's limits are its own (Google's "Gemini Models" and
- * "Claude and GPT models"), so each group's weekly limit becomes a window
- * scoped to that group's models (`groupWindowId`), never one window for
- * the whole account (docs/quota.md, "A hold on one model"). A limit of
- * another length is left out of the windows, and a report with no weekly
- * limit, or one whose groups or limits are not lists, reads as nothing,
- * never as an empty allowance, so the last reading stays.
+ * (`buckets`), each with a `window` ("weekly", and "5h" on paid Google AI
+ * plans), the `remaining_fraction` of it and its `reset_time`. Within a
+ * group the models share its limits, and each group's limits are its own
+ * (Google's "Gemini Models" and "Claude and GPT models"), so each of a
+ * group's limits becomes a window scoped to that group's models
+ * (`groupWindowId`), never one window for the whole account (docs/quota.md,
+ * "A hold on one model"). A limit of another length is left out of the
+ * windows, and a report with no limit of a known length, or one whose groups
+ * or limits are not lists, reads as nothing, never as an empty allowance, so
+ * the last reading stays.
  */
 
 /**
  * One limit the report names, whatever its window: how much of it is left,
- * as a percent, and when it resets. Paid Google AI plans add a five-hour
- * limit beside the weekly one, under a window name no report this app has
- * seen yet, so a limit is kept here by its numbers alone.
+ * as a percent, and when it resets. A limit is kept here by its numbers
+ * alone, so one of a length the meters leave off still holds its models.
  */
 export type UsageLimit = { leftPercent: number; resetsAt?: number };
 
@@ -53,10 +53,10 @@ export function parseUsageGroups(stdout: string): UsageGroup[] | undefined {
 }
 
 /**
- * Each group's weekly limit as a window scoped to the group's models, so
- * the Antigravity row shows one meter per group, named by the families it
- * bounds (`pushedProviderViews`), and routing reads a model by its own
- * group's room.
+ * Each group's weekly and five-hour limits as windows scoped to the group's
+ * models, so the Antigravity row shows a meter for each, named by the
+ * families it bounds (`pushedProviderViews`), and routing reads a model by
+ * its own group's room.
  */
 export function parseUsageReport(stdout: string, now: number): PushedWindow[] | undefined {
   const report = parse(stdout);
@@ -68,7 +68,7 @@ export function parseUsageReport(stdout: string, now: number): PushedWindow[] | 
     const families = familiesOf(group.name, group.description);
     if (families.length === 0) continue;
     for (const bucket of Array.isArray(group.buckets) ? group.buckets : []) {
-      const window = readBucket(bucket, groupWindowId(families), now);
+      const window = readBucket(bucket, families, now);
       if (window && !windows.has(window.windowId)) windows.set(window.windowId, window);
     }
   }
@@ -76,12 +76,13 @@ export function parseUsageReport(stdout: string, now: number): PushedWindow[] | 
 }
 
 /**
- * The window id a group's weekly limit is kept under: a model scope naming
- * the group's families, `model:claude+gpt:7d`, which the quota scopes read
- * as bounding only models of those families (`scopeAppliesToModel`).
+ * The window id a group's limit is kept under: a model scope naming the
+ * group's families and the limit's length, `model:claude+gpt:7d`, which the
+ * quota scopes read as bounding only models of those families
+ * (`scopeAppliesToModel`).
  */
-export function groupWindowId(families: readonly string[]): string {
-  return `model:${[...families].sort().join("+")}:7d`;
+export function groupWindowId(families: readonly string[], length: "7d" | "5h"): string {
+  return `model:${[...families].sort().join("+")}:${length}`;
 }
 
 /**
@@ -206,23 +207,31 @@ function readLimit(value: unknown): UsageLimit | undefined {
 }
 
 /**
- * The program's window names the meters show. A Set, so a name such as
- * "constructor" finds nothing rather than an object's own inherited member.
+ * The program's window names the meters show, by the length each one is. A
+ * Map, so a name such as "constructor" finds nothing rather than an object's
+ * own inherited member.
  */
-const WINDOWS: ReadonlySet<string> = new Set(["weekly"]);
+const WINDOWS: ReadonlyMap<string, "7d" | "5h"> = new Map([
+  ["weekly", "7d"],
+  ["5h", "5h"],
+]);
 
-function readBucket(value: unknown, windowId: string, now: number): PushedWindow | undefined {
+function readBucket(
+  value: unknown,
+  families: readonly string[],
+  now: number,
+): PushedWindow | undefined {
   if (typeof value !== "object" || value === null) return undefined;
   const bucket = value as Bucket;
   if (typeof bucket.window !== "string") return undefined;
+  const length = WINDOWS.get(bucket.window);
   const remaining = bucket.remaining_fraction;
-  if (!WINDOWS.has(bucket.window) || typeof remaining !== "number" || !Number.isFinite(remaining))
-    return undefined;
+  if (!length || typeof remaining !== "number" || !Number.isFinite(remaining)) return undefined;
   const utilization = Math.min(1, Math.max(0, 1 - remaining));
   const resetsAt =
     typeof bucket.reset_time === "string" ? Date.parse(bucket.reset_time) : Number.NaN;
   return {
-    windowId,
+    windowId: groupWindowId(families, length),
     status: utilization >= 1 ? "rejected" : "allowed",
     utilization,
     ...(Number.isNaN(resetsAt) ? {} : { resetsAt }),

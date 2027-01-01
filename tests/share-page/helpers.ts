@@ -181,7 +181,7 @@ export function card(page: Page): Locator {
 export async function notes(page: Page): Promise<Locator> {
   const shown = card(page);
   if (phone(page)) {
-    const switched = shown.getByRole("button", { name: /^Notes · / });
+    const switched = shown.getByRole("button", { name: /^Notes\s\d+$/ });
     if ((await switched.getAttribute("aria-pressed")) !== "true") await switched.click();
   }
   await expect(shown.locator(".notes-column")).toBeVisible();

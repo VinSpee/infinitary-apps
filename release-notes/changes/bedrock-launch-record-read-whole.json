@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "bedrock-launch-record-read-whole",
+      "reason": "Internal: a journey's stand-in record is read only up to its last whole line, so a poll that meets a line still being written tries again instead of failing the test; the app itself is unchanged."
+    }
+  ]
+}

@@ -1,7 +1,35 @@
 import { describe, expect, it } from "vitest";
+import { KEY_HIDDEN } from "../keyFormats";
 import { DIAGNOSTICS_KEPT, PageDiagnostics } from "./diagnostics";
+import { HiddenValues } from "./hiddenValues";
 
 describe("page diagnostics", () => {
+  it("lists an address within its length, with every known value hidden", () => {
+    const value = "Ab3dEf6hIj9kLm2nOp5qRs8t";
+    const known = new HiddenValues();
+    known.note(value);
+    for (const length of [200, 255, 270, 290, 400, 5_000]) {
+      const page = new PageDiagnostics();
+      const url = `https://example.com/${"a".repeat(length)}/${value}/end`;
+      page.request({ kind: "request", id: "1", method: "GET", type: "Fetch", url });
+      const read = page.read("network", true, known);
+      for (const part of [value.slice(0, 4), value.slice(-4)]) expect(read).not.toContain(part);
+      expect(page.list("network", true, known).rows?.[0]).toMatchObject({
+        url: expect.stringMatching(/^.{1,300}$/),
+      });
+    }
+    const page = new PageDiagnostics();
+    page.request({
+      kind: "request",
+      id: "1",
+      method: "GET",
+      type: "Fetch",
+      url: `https://example.com/${value}`,
+    });
+    expect(page.read("network", true, known)).toContain(`https://example.com/${KEY_HIDDEN} (Fetch`);
+    expect(page.read("network", false, known)).toContain(`https://example.com/${value} (Fetch`);
+  });
+
   it("bounds messages and requests, strips address secrets, and reports outcomes", () => {
     const page = new PageDiagnostics();
     for (let n = 0; n <= DIAGNOSTICS_KEPT; n += 1) {

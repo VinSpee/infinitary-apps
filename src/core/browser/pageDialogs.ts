@@ -12,11 +12,10 @@ import {
   type BrowsersCore,
   type PageDialog,
   type PageEntry,
+  pageWords,
   quoted,
-  signedIn,
   siteOf,
 } from "./browserRecord";
-import { hidePageKeys } from "./keyShapes";
 import { clip } from "./pageNotices";
 
 const CANCEL: HostDialogAnswer = { accept: false };
@@ -60,7 +59,7 @@ export class PageDialogs {
       entry.hidden
         ? // i18n-exempt: a command answer served to the crewmate, not shown to a person
           `${dialog.kind} (its words are hidden with the page)`
-        : `${dialog.kind} ${quoted(clip(signedIn(browser) ? hidePageKeys(dialog.message) : dialog.message))}`,
+        : `${dialog.kind} ${quoted(clip(pageWords(browser, dialog.message)))}`,
     );
     if (dialog.kind === "beforeunload") return Promise.resolve({ accept: true });
     const kind = dialogKind(dialog.kind);

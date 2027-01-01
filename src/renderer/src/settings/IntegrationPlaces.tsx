@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { formatDate } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -110,7 +111,9 @@ export function TaskYeses({
   return (
     <section className="fm-integrations-task-yeses" data-integration-task-yeses={integration.id}>
       <div className="fm-integrations-keys-head">
-        {m.settingsIntegrationsTaskYeses()} · {m.settingsIntegrationsTaskYesesNote()}
+        {m.settingsIntegrationsTaskYeses()}
+        {FACT_GAP}
+        {m.settingsIntegrationsTaskYesesNote()}
       </div>
       <ul>
         {shown.map((task) => (
@@ -138,7 +141,7 @@ export function TaskYeses({
 }
 
 /**
- * Where directions heard from the captain can let a crewmate's write on a
+ * Where directions the captain confirmed can let a crewmate's write on a
  * forge go (INF-8232 part 3): one line per project, then Everywhere, each
  * opening those directions in Knowledge where the window has it.
  */
@@ -152,7 +155,9 @@ export function DirectionYeses({
   return (
     <section className="fm-integrations-task-yeses" data-integration-direction-yeses="">
       <div className="fm-integrations-keys-head">
-        {m.settingsIntegrationsDirectionYeses()} · {m.settingsIntegrationsDirectionYesesNote()}
+        {m.settingsIntegrationsDirectionYeses()}
+        {FACT_GAP}
+        {m.settingsIntegrationsDirectionYesesNote()}
       </div>
       <ul>
         {directions.map((line) => {

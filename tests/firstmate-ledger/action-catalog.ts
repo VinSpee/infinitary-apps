@@ -29,12 +29,12 @@ export default [
   {
     rule: "only the captain's words pass soft holds, and an empty hold list takes it back",
     home: { guide: "delivery" },
-    says: "ending when it is revised or retired) pass soft holds you judge, until as they mean, even unrefused; empty holds takes it back.",
+    says: "ending when it is revised, paused or retired) pass soft holds you judge, until as they mean, even unrefused; empty holds takes it back.",
   },
   {
     rule: "without a direction for this change, merging stays with the project and merge offer",
     home: { guide: "delivery" },
-    says: "True when no heard direction lets this change's kind merge on its own, so its merging stays with its project and the merge offer.",
+    says: "True when no confirmed direction lets this change's kind merge on its own, so its merging stays with its project and the merge offer.",
   },
   {
     rule: "a start direction takes only the kind it can know at start, subject to later exceptions",

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "late-choice-refused",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A late press no longer answers a question you did not see",
+      "body": "A window or phone that had fallen behind could still show a card that had closed, or whose question had changed to a new one. Pressing a button there could save your choice as the answer to the new question, or lose what you had typed. That press is now refused and nothing is saved. Your words, picks, notes, files and pictures stay on the card, or go to the message box when the card is gone or asks something new, and a notice says why.",
+      "noPicture": "The card and the message box look the same; what is new is where your words go after a press that came too late.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

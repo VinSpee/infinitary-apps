@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "Tailscale ネットワークが新しいデバイスに管理者の承認を求める場合は、そこでこのコンピューターを承認してください。",
+  "tailscaleCodeNotAway": "別のネットワークにあるスマートフォンは、まだこのコンピューターに接続できません。接続できるようにするには、先にこれを実行してから、新しいコードを作成してください：",
+  "tailscaleCodeNowhere": "このコンピューターにはプライベートネットワークのアドレスがないため、まだどのスマートフォンも接続できません。先にこれを実行してから、新しいコードを作成してください：",
+  "tailscaleCommandHelp": "スマートフォンから、あなたの Tailscale ネットワーク経由でどこからでもこのコンピューターに接続できるようにします。",
+  "tailscaleControls": "代わりに、そのコンピューターで実行してください。",
+  "tailscaleGetApp": "代わりに、このコンピューターに Tailscale アプリを入れ、そこでサインインしてください：",
+  "tailscaleIsOff": "このコンピューターの内蔵 Tailscale はオフです。",
+  "tailscaleIsOn": "このコンピューターは {name} としてあなたの Tailscale ネットワークに参加しています。",
+  "tailscaleNoAccount": "無料のTailscaleアカウントが必要です。",
+  "tailscalePhoneNext": "スマートフォンで、同じアカウントを使って Infinitary の Tailscale をオンにするか、Tailscale アプリを使ってください。スマートフォンでスキャンするコードを表示するには、これを実行します：",
+  "tailscaleSignInLeft": "内蔵 Tailscale はオンですが、このコンピューターはまだサインインしていません。完了するには、これを実行します：",
+  "tailscaleSignInPage": "このコンピューターをあなたの Tailscale ネットワークに追加するには、いずれかのデバイスでこのページを開くか、コードをスキャンして、サインインしてください：",
+  "tailscaleStillWaits": "このコンピューターはまだネットワークに参加していません。続けるには、もう一度実行してください。",
+  "tailscaleToTurnOn": "スマートフォンが別のネットワークから接続できるようにするには、これを実行します：",
+  "tailscaleUsageHelp": "on はこのコンピューターをあなたの Tailscale ネットワークに追加し、スマートフォンがどこからでも接続できるようにします。off は参加をやめ、status は現在の状態を表示します。",
+  "tailscaleWaits": "サインインを待っています。このコンピューターがネットワークに参加すると、自動的に終了します。"
+}

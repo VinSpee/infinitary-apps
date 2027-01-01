@@ -2,6 +2,7 @@ import { BATCH_BRANCH_PREFIX, type BatchPushing, type BatchRecord } from "@share
 import type { RepoView } from "@shared/repos";
 import { git, REMOTE_TIMEOUT_MS } from "../workspace/git";
 import type { BatchesOptions } from "./batches";
+import { fetchInto } from "./stackReplay";
 
 /**
  * Batch branches left where the project lives (docs/forge.md, "Leftover batch branches"): a push
@@ -108,11 +109,14 @@ export async function removeLeftovers(input: LeftoverInput): Promise<Leftovers> 
     // git matches a listed name at the end of a longer one too, so each is read whole here.
     if (!branch.startsWith(BATCH_BRANCH_PREFIX) && !own.has(branch)) continue;
     if (input.named.has(branch)) continue;
-    await git(
-      input.repoDir,
-      ["fetch", "--quiet", "--no-tags", remote, `+${ref}:${LEFTOVER_REF}`],
-      network,
-    );
+    await fetchInto({
+      repoDir: input.repoDir,
+      remote,
+      ref,
+      into: LEFTOVER_REF,
+      timeoutMs: input.timeoutMs,
+      belowUi: true,
+    });
     const at = Number(await git(input.repoDir, ["show", "-s", "--format=%ct", head])) * 1000;
     if (!Number.isFinite(at) || input.now - at < LEFTOVER_BRANCH_AGE_MS) continue;
     if (await input.offered(branch)) continue;

@@ -3,7 +3,7 @@ title: Installer
 description: Téléchargez la version stable d’Infinitary pour Mac, Linux ou Windows, ou obtenez-la pour iPhone et iPad dans l’App Store.
 ---
 
-Téléchargez la version stable d’Infinitary pour [Mac](https://getinfinitary.com/downloads/#macos), [Linux](https://getinfinitary.com/downloads/#linux) ou [Windows](https://getinfinitary.com/downloads/#windows).
+Téléchargez la version stable d’Infinitary pour [Mac](https://getinfinitary.com/fr/downloads/#macos), [Linux](https://getinfinitary.com/fr/downloads/#linux) ou [Windows](https://getinfinitary.com/fr/downloads/#windows).
 Si vous voulez vérifier un téléchargement, comparez sa somme de contrôle SHA-256 avec celle affichée à côté de ce fichier sur la page des téléchargements.
 
 ## Sur un Mac {#on-a-mac}

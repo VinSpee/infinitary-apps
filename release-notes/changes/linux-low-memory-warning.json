@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "linux-low-memory-warning",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Warns before a Linux computer runs out of memory",
+      "body": "When a Linux computer has little memory left, your first mate now hears about it and can steer the work, as on a Mac, and Activity says so. With System resource scheduler on, new heavy runs on that computer wait until memory is free again. Before, Infinitary said nothing on Linux, and the first heavy run in line started however little memory was left.",
+      "noPicture": "The warning and the wait look as they already do on a Mac; only when Linux shows them changes.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

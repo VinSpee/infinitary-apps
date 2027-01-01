@@ -3,6 +3,7 @@ import { classifyWake, type KnowledgeOrigin } from "../knowledge/origin";
 import type { InboxRow } from "../storage/inboxStore";
 import { runSelector, type SavedOrigin } from "../tasks/taskOrigin";
 import type { TurnOrigin } from "./askCapture";
+import type { CardWords } from "./captainQuote";
 
 /*
  * The sources a first mate turn holds, and the authority each one gives an
@@ -18,7 +19,7 @@ type ChoseOrigin = Extract<SavedOrigin, { kind: "chose" }>;
 /** One inbox row the turn has read, other than a message of the captain's. */
 export type HeldSource =
   /** A click on a card the first mate is told of. */
-  | { kind: "click"; label: string; chose?: ChoseOrigin }
+  | { kind: "click"; label: string; card: string; chose?: ChoseOrigin }
   /** Another act of the captain's own (a taken-back message's wake). */
   | { kind: "act"; words: string }
   /** A crewmate's report; `relayed` when the host verified the captain's words it passes on. */
@@ -37,7 +38,8 @@ export type HeldRead = { source: HeldSource; turnOrigin?: TurnOrigin | undefined
  * on the record may be cited, `appWake` the app actor's wake, `typed` whether
  * the source is words the captain typed, `spoken` whether any of those
  * words were spoken on a call rather than typed, `asked` the captain's words
- * it carries and `clicks` the card choices it is. A spoken message is still
+ * it carries, `cardWords` those of them that hold a card's own words, and
+ * `clicks` the card choices it is. A spoken message is still
  * `typed` for every hold an ask passes (the approved call plan counts spoken
  * words as an ask); only the citation of the captain's own typed words, a
  * direction heard from `turn`, reads `spoken`.
@@ -49,6 +51,7 @@ export type ActionAuthority = {
   typed: boolean;
   spoken?: true;
   asked: readonly string[];
+  cardWords?: readonly CardWords[];
   /** When the earliest of the messages whose words it carries was sent. */
   askedAt?: number;
   clicks: readonly ChoseOrigin[];
@@ -69,6 +72,7 @@ export function messageAuthority(
   words: readonly string[],
   spoken = false,
   askedAt?: number,
+  cardWords: readonly CardWords[] = [],
 ): ActionAuthority {
   return {
     origin: "captain-turn",
@@ -77,6 +81,7 @@ export function messageAuthority(
     typed: true,
     ...(spoken ? { spoken: true as const } : {}),
     asked: words,
+    ...(cardWords.length > 0 ? { cardWords } : {}),
     ...(askedAt === undefined ? {} : { askedAt }),
     clicks: [],
   };
@@ -94,6 +99,7 @@ export function sourceAuthority(source: HeldSource): ActionAuthority {
         appWake: "captain-choice",
         typed: false,
         asked: [source.label],
+        cardWords: [{ text: source.label, card: source.card, typed: [] }],
         clicks: source.chose ? [source.chose] : [],
       };
     case "act":
@@ -228,6 +234,7 @@ export function heldReadOf(
         source: {
           kind: "click",
           label: facts.choice.label,
+          card: facts.card.id ?? "",
           ...(turnOrigin?.origin.kind === "chose" ? { chose: turnOrigin.origin } : {}),
         },
         turnOrigin,

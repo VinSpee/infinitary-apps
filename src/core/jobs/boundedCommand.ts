@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { homedir } from "node:os";
 import { hostEnv } from "../hostEnv";
 import { hostPlatform } from "../platform";
-import { killGroup } from "./jobManager";
+import { killTree } from "./killTree";
 
 /**
  * How a command the person saved ended: it exited with what it printed, it
@@ -16,19 +16,39 @@ export type BoundedOutcome =
   | { kind: "too-much" }
   | { kind: "aborted" };
 
+const SAVED_COMMAND_ENV = "INFINITARY_SAVED_COMMAND";
+
+/**
+ * The one line the system shell is given on macOS and Linux. `eval` reads the
+ * command as `-c` would, and the shell fills the command in before `unset`
+ * runs, so what the command starts never inherits the variable.
+ */
+// i18n-exempt: a shell line the app runs, never shown to a person.
+const SAVED_COMMAND_LINE = `eval "unset ${SAVED_COMMAND_ENV}; $${SAVED_COMMAND_ENV}"`;
+
 /**
  * Runs a command the person saved (a custom connection's token command, an
- * allowance reader) once, from their home folder with `hostEnv()`, taking
- * no input and discarding standard error. Its time and output are bounded:
- * at either limit, or on `signal`, everything it started is stopped - its
- * process group, or on Windows its whole tree through taskkill, since
- * killing cmd.exe alone leaves the program it started running - and the run
- * ends then, even while a program that left the group still holds the
- * output open. It never rejects.
+ * allowance reader, a reporting setup's header command) once, taking no input
+ * and discarding standard error. It runs from their home folder with
+ * `hostEnv()`, or with `env` in the folder the app runs in. On macOS and
+ * Linux the shell takes it from its environment, through one fixed line. On
+ * Windows it is the shell's own line, since `cmd.exe` expands variables once:
+ * those a command names would stay as written if it came out of another.
+ *
+ * Its time and output are bounded: at either limit, or on `signal`,
+ * everything it started is stopped - its process group, or on Windows its
+ * whole tree through taskkill, since killing cmd.exe alone leaves the program
+ * it started running - and the run ends then, even while a program that left
+ * the group still holds the output open. It never rejects.
  */
 export function runBoundedCommand(
   command: string,
-  limits: { timeLimitMs: number; outputLimit: number; signal?: AbortSignal },
+  limits: {
+    timeLimitMs: number;
+    outputLimit: number;
+    signal?: AbortSignal;
+    env?: NodeJS.ProcessEnv;
+  },
 ): Promise<BoundedOutcome> {
   return new Promise((settle) => {
     let settled = false;
@@ -46,10 +66,11 @@ export function runBoundedCommand(
     const windows = hostPlatform() === "win32";
     let child: ReturnType<typeof spawn>;
     try {
-      child = spawn(command, [], {
+      const env = limits.env ?? hostEnv();
+      child = spawn(windows ? command : SAVED_COMMAND_LINE, [], {
         shell: true,
-        cwd: homedir(),
-        env: hostEnv(),
+        cwd: limits.env ? undefined : homedir(),
+        env: windows ? env : { ...env, [SAVED_COMMAND_ENV]: command },
         detached: !windows,
         // A program run every few minutes must not flash a console window.
         windowsHide: true,
@@ -63,7 +84,7 @@ export function runBoundedCommand(
     let bytes = 0;
     const stop = (outcome: BoundedOutcome) => {
       chunks.length = 0;
-      killGroup({ child, windows }, "SIGKILL");
+      killTree({ child, windows }, "SIGKILL");
       child.stdout?.destroy();
       done(outcome);
     };

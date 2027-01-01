@@ -1,9 +1,10 @@
 #!/bin/bash
 # The Ubuntu and Fedora packages' removal script (electron-builder.linux.yml):
 # electron-builder 26.15.3's own templates/linux/after-remove.tpl, with its
-# command link changed and steps added after it, marked below. electron-builder fills in
-# each dollar-brace name it knows and refuses any other, so the added step
-# writes its shell variables without braces.
+# command link and the AppArmor step changed and steps added between them,
+# marked below. electron-builder fills in each dollar-brace name it knows and
+# refuses any other, so the added steps write their shell variables without
+# braces.
 
 # Delete the link to the binary
 # update-alternatives --remove <name> <path>: 'path' must be the registered alternative binary,
@@ -60,19 +61,34 @@ case "$1" in
         ;;
 esac
 
-APPARMOR_PROFILE_DEST='/etc/apparmor.d/${executable}'
-
 # Remove and unload apparmor profile.
-if [ -f "$APPARMOR_PROFILE_DEST" ]; then
-  # Unload the profile from the running kernel before deleting the file so the
-  # policy is not left enforced until the next reboot.  Mirror the chroot guard
-  # used in the after-install script — live AppArmor operations are not
-  # meaningful inside a chroot.
-  # https://wiki.debian.org/AppArmor/HowToUse
-  if apparmor_status --enabled > /dev/null 2>&1; then
-    if ! { [ -x '/usr/bin/ischroot' ] && /usr/bin/ischroot; } && hash apparmor_parser 2>/dev/null; then
-      apparmor_parser --remove "$APPARMOR_PROFILE_DEST" || true
-    fi
-  fi
-  rm -f "$APPARMOR_PROFILE_DEST"
-fi
+# Changed: on a removal alone, never on an upgrade. dpkg runs this script
+# after it unpacked the new package and before that package's install script
+# loads the profile, and a program that is running when its profile is
+# unloaded does not get it back (docs/linux-packages.md, "The profile over an
+# upgrade"). The second file is there where an upgrade never finished
+# (packaging/linux/scripts/before-install.sh).
+case "$1" in
+    0|remove|purge)
+        for APPARMOR_PROFILE_DEST in '/etc/apparmor.d/${executable}' '/etc/apparmor.d/${executable}-upgrade'; do
+            [ -f "$APPARMOR_PROFILE_DEST" ] || continue
+            # Unload the profile from the running kernel before deleting the file so the
+            # policy is not left enforced until the next reboot.  Mirror the chroot guard
+            # used in the after-install script — live AppArmor operations are not
+            # meaningful inside a chroot.
+            # https://wiki.debian.org/AppArmor/HowToUse
+            if [ -s "$APPARMOR_PROFILE_DEST" ] && apparmor_status --enabled > /dev/null 2>&1; then
+                if ! { [ -x '/usr/bin/ischroot' ] && /usr/bin/ischroot; } && hash apparmor_parser 2>/dev/null; then
+                    apparmor_parser --remove "$APPARMOR_PROFILE_DEST" || true
+                fi
+            fi
+            rm -f "$APPARMOR_PROFILE_DEST"
+        done
+        ;;
+    # Added: an upgrade dpkg gave up while it unpacked gets its profile's file back.
+    abort-upgrade)
+        if [ -f '/etc/apparmor.d/${executable}-upgrade' ]; then
+            mv -f '/etc/apparmor.d/${executable}-upgrade' '/etc/apparmor.d/${executable}'
+        fi
+        ;;
+esac

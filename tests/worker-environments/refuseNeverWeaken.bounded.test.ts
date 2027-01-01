@@ -12,7 +12,7 @@ import { HOST, MemoryComputer } from "./memoryRuntime";
  * field a driver cannot honor is refused by its name, and never weakened.
  *
  * A bounded check on the real driver: every combination of the values below,
- * on five kinds of runtime. Whether each value can be honored is typed here,
+ * on six kinds of runtime. Whether each value can be honored is typed here,
  * beside the value, from the standard's text.
  */
 
@@ -23,6 +23,7 @@ type Kind = {
   name: string;
   isolation: Runtime["isolation"];
   wholeCpus: boolean;
+  shares?: false;
   host?: Partial<RuntimeHost>;
   sizeOf?: Runtime["sizeOf"];
 };
@@ -59,6 +60,14 @@ const KINDS: Kind[] = [
     wholeCpus: false,
     host: { limitsMemory: false },
   },
+  // Hyper-V, on a PC that has no switch for its machines (drivers/windows/hyperv.ts).
+  {
+    name: "nothing of the computer's own",
+    isolation: "vm",
+    wholeCpus: true,
+    shares: false,
+    host: { hasNetwork: false },
+  },
   GUESTS,
 ];
 
@@ -69,6 +78,9 @@ type Value = {
 };
 
 const guestsRefuse = (field: string) => (kind: Kind) => (kind === GUESTS ? field : undefined);
+/** `field` of a kind that shares no folder of the computer's, and `otherwise` of one that does. */
+const unshared = (field: string, otherwise?: string) => (kind: Kind) =>
+  kind === GUESTS || kind.shares === false ? field : otherwise;
 const onlyGuests = (field: string) => (kind: Kind) => (kind === GUESTS ? undefined : field);
 
 const FIELDS: Value[][] = [
@@ -98,7 +110,10 @@ const FIELDS: Value[][] = [
     // worker-environments/README.md, "The environment spec": a spec that names no network asks for none.
     { spec: {}, refused: guestsRefuse("network.egress") },
     { spec: { network: { egress: "none" } }, refused: guestsRefuse("network.egress") },
-    { spec: { network: { egress: "open" } } },
+    {
+      spec: { network: { egress: "open" } },
+      refused: ({ host }) => (host?.hasNetwork === false ? "network.egress" : undefined),
+    },
     { spec: { network: { egress: { allow: ["example.com"] } } }, refused: "network.egress" },
   ],
   [
@@ -114,23 +129,23 @@ const FIELDS: Value[][] = [
     { spec: { workspace: { mode: "inside", path: "/work" } } },
     {
       spec: { workspace: { mode: "shared", path: "/work", source: folder } },
-      refused: guestsRefuse("workspace.mode"),
+      refused: unshared("workspace.mode"),
     },
     {
       spec: { workspace: { mode: "shared", path: "/work" } },
-      refused: (kind) => (kind === GUESTS ? "workspace.mode" : "workspace.source"),
+      refused: unshared("workspace.mode", "workspace.source"),
     },
     {
       spec: { workspace: { mode: "shared", path: "/work", source: join(folder, "absent") } },
-      refused: (kind) => (kind === GUESTS ? "workspace.mode" : "workspace.source"),
+      refused: unshared("workspace.mode", "workspace.source"),
     },
   ],
   [
     { spec: {} },
-    { spec: { folders: [{ path: "/more", source: folder }] }, refused: guestsRefuse("folders") },
+    { spec: { folders: [{ path: "/more", source: folder }] }, refused: unshared("folders") },
     {
       spec: { folders: [{ path: "/more", source: join(folder, "absent") }] },
-      refused: (kind) => (kind === GUESTS ? "folders" : "folders.0.source"),
+      refused: unshared("folders", "folders.0.source"),
     },
   ],
   [{ spec: {} }, { spec: { lease: { seconds: 600 } }, refused: guestsRefuse("lease") }],

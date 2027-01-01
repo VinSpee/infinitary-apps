@@ -1,4 +1,5 @@
 import type { Card } from "@shared/cards";
+import { FACT_GAP } from "@shared/factGap";
 import { currentLanguage } from "@shared/i18n/current";
 import * as m from "@shared/i18n/messages.generated";
 import {
@@ -268,7 +269,7 @@ function buildRowLines(
     "</div>",
     '<p class="inf-build-facts">',
     `<a class="inf-mono" href="${text(ask.issueUrl)}">${text(m.cardReaderOfferIssue({ number: String(ask.issue) }))}</a>`,
-    words ? ` · ${text(words.label)}` : "",
+    words ? `${FACT_GAP}${text(words.label)}` : "",
     "</p>",
     '<dl class="inf-ask-input">',
     `<dt>${text(m.cardReaderOfferGoal())}</dt><dd>${text(ask.goal)}</dd>`,

@@ -89,7 +89,7 @@ Sept restent désactivées jusqu’à ce que vous les activiez : **Demandes de 
 - **Architecture avancée** : cartographie les parties d’un projet et leurs liens, et montre ce qu’une modification déplace sur cette carte.
   C’est une expérimentation.
 - **Vérification formelle** : quand une modification crée ou change une règle qui doit tenir dans tous les cas, comme qui peut faire quoi ou dans quel ordre les choses peuvent arriver, un membre d’équipage vérifie cette règle sur le vrai code de votre projet, avec la méthode la plus forte qui convient : une preuve, une vérification de chaque ordre d’événements ou de chaque cas jusqu’à une limite, ou sinon à travers de nombreux cas générés, et sa carte de fusion nomme la règle, la manière dont elle a été vérifiée et ce qui reste non vérifié.
-  La carte les montre dans un bloc intitulé en anglais Formal verification qui liste chaque règle sur une ligne menée, en anglais, par la façon dont elle a été vérifiée, par exemple Property test · 2,000 cases tried, et n’écrit Proof que pour une vraie preuve ; appuyer sur une ligne montre ce que la vérification a trouvé, chaque point non vérifié a sa propre ligne Not checked, et le pied de la carte compte les règles vérifiées.
+  La carte les montre dans un bloc intitulé en anglais Formal verification qui liste chaque règle sur une ligne menée, en anglais, par la façon dont elle a été vérifiée, par exemple Property test 2,000 cases tried, et n’écrit Proof que pour une vraie preuve ; appuyer sur une ligne montre ce que la vérification a trouvé, chaque point non vérifié a sa propre ligne Not checked, et le pied de la carte compte les règles vérifiées.
   Une modification sans règle de ce genre ne coûte qu’une ligne dans son rapport.
   C’est une expérimentation.
 
@@ -137,6 +137,8 @@ Demandez à votre second de copier une procédure intégrée, par exemple « Co
 1. Votre second copie toute la procédure dans **Votre dossier de procédures**, sous un nouveau nom.
 2. La copie est listée sous **Les vôtres** et démarre désactivée, donc rien ne change encore.
 3. Modifiez la copie vous-même, ou demandez à votre second de la modifier.
+   Règles de test, Niveaux de soin et Nommage des commits et des demandes de tirage gardent des règles à part, plus courtes, pour les équipiers qui modifient vos projets, dans les fichiers dont le nom commence par `builder`.
+   Faites aussi votre modification à cet endroit, sinon ces équipiers ne la suivront pas.
 4. Activez la copie.
    La procédure intégrée se désactive au même moment.
 

@@ -26,7 +26,7 @@ import {
 import { RunbooksPage } from "./RunbooksPage";
 import { UsagePage } from "./UsagePage";
 import "./settings.css";
-import { usePhoneChanges, usePhonePages, useRulePage } from "./usePhonePages";
+import { usePhonePages, useRulePage } from "./usePhonePages";
 import { useReading } from "./useReading";
 
 /**
@@ -45,7 +45,6 @@ function Sheet({ mac }: { mac: ViewMac }) {
   const asked = useShellStore((s) => s.settingsSection);
   const { place, go } = usePhoneSettingsPlace();
   const pages = usePhonePages(mac);
-  const changes = usePhoneChanges();
   const rule = useRulePage(place.section === "automation" ? place.detail : null, pages);
   const project =
     place.section === "projects"
@@ -102,14 +101,6 @@ function Sheet({ mac }: { mac: ViewMac }) {
             run: () => go({ detail: null }),
           }
         : { label: m.phoneSettingsBack(), run: () => go({ section: null, detail: null }) };
-  const { forget } = changes;
-  const run = back && {
-    label: back.label,
-    run: () => {
-      forget();
-      back.run();
-    },
-  };
 
   const body = useRef<HTMLDivElement>(null);
   useLanding(body, place);
@@ -119,7 +110,7 @@ function Sheet({ mac }: { mac: ViewMac }) {
       full
       name="settings"
       title={section ? (deep ? "" : sectionTitle(section)) : m.phoneCommonSettings()}
-      {...(run ? { back: run } : {})}
+      {...(back ? { back } : {})}
       onClose={() => setView("home")}
     >
       <div ref={body} className="phone-settings" data-phone-settings={section ?? "list"}>
@@ -172,13 +163,17 @@ function Sheet({ mac }: { mac: ViewMac }) {
             <ProjectPage
               key={project.id}
               project={project}
-              changes={changes}
-              refresh={pages.refresh.projects}
+              changes={pages.changes.projects}
+              configure={pages.presses.configure}
             />
           );
         return (
           pages.projects && (
-            <ProjectsPage page={pages.projects} onOpen={(detail) => go({ detail })} />
+            <ProjectsPage
+              page={pages.projects}
+              changes={pages.changes.projects}
+              onOpen={(detail) => go({ detail })}
+            />
           )
         );
       case "intelligence":
@@ -188,8 +183,8 @@ function Sheet({ mac }: { mac: ViewMac }) {
           pages.runbooks && (
             <RunbooksPage
               page={pages.runbooks}
-              changes={changes}
-              refresh={pages.refresh.runbooks}
+              changes={pages.changes.runbooks}
+              presses={pages.presses}
             />
           )
         );
@@ -201,17 +196,26 @@ function Sheet({ mac }: { mac: ViewMac }) {
             <ReviewPage
               page={rule}
               review={rule.review}
-              changes={changes}
+              changes={pages.changes.automation}
+              presses={pages.presses}
               onBack={() => go({ review: false })}
             />
           );
         if (rule)
-          return <RulePage page={rule} changes={changes} onReview={() => go({ review: true })} />;
+          return (
+            <RulePage
+              page={rule}
+              changes={pages.changes.automation}
+              presses={pages.presses}
+              onReview={() => go({ review: true })}
+            />
+          );
         return (
           pages.automation && (
             <AutomationPage
               page={pages.automation}
-              changes={changes}
+              changes={pages.changes.automation}
+              presses={pages.presses}
               onOpen={(detail, review = false) => go({ detail, review })}
             />
           )

@@ -24,7 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Group, NONE, type StartPress } from "./group";
+import { Group, NONE } from "./group";
 import { tasksPlaceOf, tasksPlaceValue } from "./kept";
 import * as m from "./messages.generated";
 import { nowNavItems, nowNavMove, rovingKey, rowNavKey } from "./nav";
@@ -32,6 +32,7 @@ import styles from "./panel.css";
 import { barWords } from "./partsBar";
 import { reconcileBoard, reconcileRows } from "./reconcile";
 import { painted } from "./row";
+import { type RowControl, type RowPresses, withRowAnswer, withRowPress } from "./rowPresses";
 import {
   COLLAPSED_KEY,
   collapsedIdsOf,
@@ -130,7 +131,8 @@ export { Group } from "./group";
  * backlog row's Start, a pin that is filled while the task is pinned. One
  * press pins or unpins it (`tasks.pin`), and the row moves at once into
  * Pinned, the panel's own group at its top, or back to its state's group,
- * with focus following it; its parts move with it, under it, and only the
+ * with focus following it, and one the app refuses goes back with the
+ * app's words under it; its parts move with it, under it, and only the
  * task pressed is pinned (INF-3512). → from the row, or from its Start,
  * reaches it.
  *
@@ -268,28 +270,37 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   const focusStart = useCallback((start: HTMLElement, row: HTMLElement, task: PanelTaskRow) => {
     focused.current = { row, task, ring: start.matches(":focus-visible") };
   }, []);
-  // The last press on a row's Start, for the row as it stood then: busy until
-  // the app answers, then the app's refusal, if any, until the row changes.
-  const [press, setPress] = useState<StartPress | null>(null);
-  const startTask = useCallback(
-    async (task: PanelTaskRow) => {
-      if (!tasks) return;
-      const at = { taskId: task.id, updatedAt: task.updatedAt };
-      setPress({ ...at, refusal: null });
-      const result = await tasks.run(task.id, "start-task").catch((caught: unknown) => ({
+  // The last press on each row's Start and pin, for the row as it stood then: busy
+  // until the app answers, then the app's refusal, if any, until the row changes.
+  const [presses, setPresses] = useState<RowPresses>({});
+  const pressRow = useCallback(
+    async (
+      task: PanelTaskRow,
+      on: RowControl,
+      send: () => Promise<{ ok: true } | { ok: false; text: string }>,
+    ) => {
+      const press = { updatedAt: task.updatedAt, refusal: null };
+      setPresses((held) => withRowPress(held, task, on, press));
+      const result = await send().catch((caught: unknown) => ({
         ok: false as const,
         text: caught instanceof Error ? caught.message : String(caught),
       }));
-      setPress({ ...at, refusal: result.ok ? null : result.text });
+      const refusal = result.ok ? null : result.text;
+      setPresses((held) => withRowAnswer(held, task, on, press, refusal));
     },
-    [tasks],
+    [],
+  );
+  const startTask = useCallback(
+    (task: PanelTaskRow) => {
+      if (tasks) void pressRow(task, "start", () => tasks.run(task.id, "start-task"));
+    },
+    [tasks, pressRow],
   );
   const pinTask = useCallback(
     (task: PanelTaskRow) => {
-      if (!tasks) return;
-      void tasks.pin(task.id, !isPinned(task)).catch(() => {});
+      if (tasks) void pressRow(task, "pin", () => tasks.pin(task.id, !isPinned(task)));
     },
-    [tasks],
+    [tasks, pressRow],
   );
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -908,14 +919,22 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
   // room is the menu's whole height, never its box, which a frame shorter than it caps.
   useLayoutEffect(() => {
     const menu = menuRef.current;
-    const root = rootRef.current?.getBoundingClientRect().top ?? 0;
-    const top = menu ? menu.getBoundingClientRect().top - root : 0;
-    const room =
-      menuDrawn && menu
-        ? Math.ceil(top + menu.scrollHeight + menu.offsetHeight - menu.clientHeight) + 8
-        : 0;
-    setMenuRoom((held) => (held === room ? held : room));
-  });
+    if (!menuDrawn || !menu) {
+      setMenuRoom(0);
+      return;
+    }
+    const measure = () => {
+      const root = rootRef.current?.getBoundingClientRect().top ?? 0;
+      const top = menu.getBoundingClientRect().top - root;
+      setMenuRoom(Math.ceil(top + menu.scrollHeight + menu.offsetHeight - menu.clientHeight) + 8);
+    };
+    measure();
+    // The items too: a menu held to a short frame's height keeps its box as they grow.
+    const observer = new ResizeObserver(measure);
+    observer.observe(menu);
+    for (const item of menu.children) observer.observe(item);
+    return () => observer.disconnect();
+  }, [menuDrawn]);
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (event: KeyboardEvent) => {
@@ -1175,7 +1194,7 @@ export default function TasksPanel({ reads, point, view, asks, rail, tasks, stor
                   onLeave={leave}
                   onFocusRow={focusRow}
                   onBlurRow={blurRow}
-                  press={tasks ? press : undefined}
+                  presses={tasks ? presses : undefined}
                   onStart={startTask}
                   onFocusStart={focusStart}
                   onPin={tasks ? pinTask : undefined}

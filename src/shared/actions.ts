@@ -38,7 +38,7 @@ import { signInHost } from "./forgeKinds";
 import type { ForgesView } from "./forges";
 import { handoverLines } from "./handoverActions";
 import * as m from "./i18n/messages.generated.ts";
-import { englishOf, type Said, type SaidPart, said } from "./i18n/said";
+import { englishOf, type Said, type SaidPart, said, saidPart } from "./i18n/said";
 import { integrationLines, integrationsBrief, projectSignInFacts } from "./integrationActions";
 import {
   INTEGRATIONS_SIGN_IN_HOST,
@@ -55,6 +55,7 @@ import {
   type KnowledgeDirections,
   knowledgeDirectionChangeSchema,
   servedUntil,
+  standsAsYes,
 } from "./knowledge";
 import { liveVoiceStyleLines } from "./liveVoiceStyleActions";
 import { reasoningChoiceSchema, slotSchema } from "./modelSlots";
@@ -200,7 +201,8 @@ function guidance(
  * (`task` names the task for `crewmate-tab` or `standing`). The host checks
  * the citation and records the heard mark; the request carries neither.
  */
-const [addDirection, reviseDirection, retireDirection] = knowledgeDirectionChangeSchema.options;
+const [addDirection, reviseDirection, retireDirection, pauseDirection, resumeDirection] =
+  knowledgeDirectionChangeSchema.options;
 const directionCitation = {
   from: z.string().trim().min(1).max(200).optional(),
   task: z.string().trim().min(1).max(64).optional(),
@@ -209,10 +211,107 @@ const directionValueSchema = z.discriminatedUnion("op", [
   addDirection.omit({ reason: true, heard: true }).extend(directionCitation),
   reviseDirection.omit({ reason: true, heard: true }).extend(directionCitation),
   retireDirection.omit({ reason: true, heard: true }).extend(directionCitation),
+  pauseDirection.omit({ reason: true, heard: true }),
+  resumeDirection.omit({ reason: true, heard: true }),
 ]);
 /** Where a direction change cites the captain's words, as its value names them. */
 export type DirectionCitation = { from?: string; task?: string };
-const DIRECTION_DONE = { add: "saved", revise: "revised", retire: "retired" } as const;
+/** What the first mate is told beside a direction change's facts: what waits, and what it approves. */
+// i18n-exempt: tool answers served to the first mate, never shown to a person
+const DIRECTION_NOTE = {
+  card: (id: string) => `The app's card ${id}`,
+  unchanged: (id: string) =>
+    `${id} already reads this way, so nothing was saved and no change waits.`,
+  resumeWaits: (id: string, card: string) =>
+    `${id} stays paused: ${card} asks the captain to resume it. Write no card for it.`,
+  waits: (id: string, card: string, shows: string, revision: number, paused: string) =>
+    `Nothing was saved: the captain confirmed ${id}, so this waits for their click. ${card} shows it with ${shows}, and revision ${revision} stays in force until then${paused}. Write no card for it, and act on nothing the change would allow.`,
+  showsRetire: "Retire it",
+  showsWords: "the old and new words",
+  waitsPaused: ", paused: it is no yes, while what it forbids or asks first still holds",
+  paused: (id: string) =>
+    `${id} is paused: it is no yes and passes no hold until the captain clicks to resume it, while what it forbids or asks first still holds.`,
+  asks: (card: string) =>
+    `Saved as guidance, which approves nothing and passes no hold. ${card} asks the captain to confirm its exact words. Write no card for it.`,
+  left: "Saved as guidance, which approves nothing and passes no hold. The captain left these same words as guidance before, so no card asks again.",
+  uncited:
+    "Saved as guidance, which approves nothing and passes no hold, and no card asks the captain about it. When they asked for this rule, revise it with the same text citing from.",
+};
+function directionNote({
+  op,
+  direction,
+  waits,
+  unchanged,
+}: KnowledgeDirectionChanged): string | undefined {
+  const id = `d:${direction.id}`;
+  const card = direction.waiting ? DIRECTION_NOTE.card(direction.waiting.card) : "";
+  if (unchanged) return DIRECTION_NOTE.unchanged(id);
+  if (waits && op === "resume") return DIRECTION_NOTE.resumeWaits(id, card);
+  if (waits)
+    return DIRECTION_NOTE.waits(
+      id,
+      card,
+      op === "retire" ? DIRECTION_NOTE.showsRetire : DIRECTION_NOTE.showsWords,
+      direction.revision,
+      direction.paused === undefined ? "" : DIRECTION_NOTE.waitsPaused,
+    );
+  if (op === "pause") return DIRECTION_NOTE.paused(id);
+  if (op === "retire" || standsAsYes(direction)) return undefined;
+  if (direction.waiting) return DIRECTION_NOTE.asks(card);
+  return direction.heard ? DIRECTION_NOTE.left : DIRECTION_NOTE.uncited;
+}
+
+/** A direction change's line: its old and new words, whether the person confirmed it, and what waits. */
+function directionDone(v: Record<string, unknown>): SaidPart {
+  const short = (value: unknown) => {
+    const text = String(value ?? "");
+    return text.length > 120 ? `${cutText(text, 119)}…` : text;
+  };
+  const text = short(v.text);
+  const from = short(v.from);
+  const reworded = v.from !== undefined && v.from !== v.text;
+  if (v.waits) {
+    if (v.op === "resume") return saidPart("knowledgeDirectionAskedResume", { text });
+    if (v.op === "retire")
+      return v.paused
+        ? saidPart("knowledgeDirectionPausedAskedRetire", { text })
+        : saidPart("knowledgeDirectionAskedRetire", { text });
+    if (!reworded)
+      return v.paused
+        ? saidPart("knowledgeDirectionPausedAskedMove", { text })
+        : saidPart("knowledgeDirectionAskedMove", { text });
+    return v.paused
+      ? saidPart("knowledgeDirectionPausedAskedChange", { from, text })
+      : saidPart("knowledgeDirectionAskedChange", { from, text });
+  }
+  const saved = () =>
+    v.confirmed
+      ? saidPart("knowledgeDirectionSavedYes", { text })
+      : saidPart("knowledgeDirectionSavedGuidance", { text });
+  switch (v.op) {
+    case "pause":
+      return saidPart("knowledgeDirectionPaused", { text });
+    case "resume":
+      return saidPart("knowledgeDirectionResumed", { text });
+    case "confirm":
+      return saidPart("knowledgeDirectionConfirmed", { text });
+    case "retire":
+      return v.wasConfirmed
+        ? saidPart("knowledgeDirectionRetiredYes", { text })
+        : saidPart("knowledgeDirectionRetiredGuidance", { text });
+    case "add":
+      return saved();
+  }
+  // The same words, reach and end saved again, as when only where they were heard is new.
+  if (!reworded && !v.moved) return saved();
+  if (!reworded)
+    return v.confirmed
+      ? saidPart("knowledgeDirectionMovedYes", { text })
+      : saidPart("knowledgeDirectionMovedGuidance", { text });
+  return v.confirmed
+    ? saidPart("knowledgeDirectionChangedYes", { from, text })
+    : saidPart("knowledgeDirectionChangedGuidance", { from, text });
+}
 /**
  * The line a project's Runs on change leaves (`project-runs-on`), as a saved
  * fact: the action's `done` words, and the feed line's fact beside them.
@@ -273,7 +372,7 @@ const actionLines = {
       repoId: z.string().min(1),
       changes: repoPolicyPatchSchema,
     }),
-    line: "Change costLimit (estimated dollars as {usd}, {none:true} for no limit, null to follow the app), scope (what work belongs here; null clears it), delivery, autonomy, decisionCards (who answers a crewmate's decision card there: ask, the default, waits for the captain; recommend waits with the card's recommended answers already picked; choose takes the card's default action and recommended answers at once and shows a note; set it only on the captain's exact words, never as your own suggestion; a consent or an effect always waits), mergeNotes (false shows the captain no note when work there merges with no click of theirs, true, the default, shows one; this is how to stop those notes, and a failure or anything that needs them still comes as a card), runsIn (where the crew's commands run for work that starts from now on: null, the default, is a working copy on the computer; docker, podman or container, Apple's own, gives each task a container on whichever computer runs it, which needs that runtime running there and refuses the start otherwise, and no Antigravity crewmate can work in one; tart-linux or tart-macos gives each task a Linux or macOS virtual machine the same way, on a Mac with Apple silicon that has Tart, whose first one downloads its system, often tens of gigabytes), rigor, requireChecks (false records that the project runs no pull request checks; true ends that record), reviewGate (true when the project's merges need a person's review: the crew's pull requests open as drafts that the captain's merge click sends for review; false opens them ready, and a reading never turns it on again), batchGap (a batched project's least minutes from one batch's start to the next; null starts one as soon as a change is approved; for one early batch, use project-batch-control's start-now instead; a held batch's repair never waits), batchBranch (what a batched project's next batch branch starts with, before the code that makes each one its own; null restores infinitary-batch/; an open batch keeps its branch, and a check that starts only on the old name needs the new one added), contributorDisclosure (the line opening what the crew posts to an outside contributor; an empty string posts none; null restores the default), workingBranch (the branch new work starts from, is brought up to date with, and is offered onto; null uses the project's default branch), declared computer requirements (placementRequirements: systems, chips, tools, profile; null restores defaults), name, path (an already moved folder; its open tasks come along), or origin (the folder’s current git address, never a git configuration write). Exact captain words apply; otherwise the app asks on its exact-change card. Origin always asks. Personal workspace settings stay fixed; keys and history stay. A repository's own .infinitary/settings.json may set its scope, rigor, requireChecks and workingBranch: a value its fileSettings.settings names is refused here, so propose a change to that file instead, and fileSettings.pending is a change to it that applies only after the captain's Apply in Settings.",
+    line: "Change costLimit (estimated dollars as {usd}, {none:true} for no limit, null to follow the app), scope (what work belongs here; null clears it), delivery, autonomy, decisionCards (who answers a crewmate's decision card there: ask, the default, waits for the captain; recommend waits with the card's recommended answers already picked; choose takes the card's default action and recommended answers at once and shows a note; set it only on the captain's exact words, never as your own suggestion; a consent or an effect always waits), mergeNotes (false shows the captain no note when work there merges with no click of theirs, true, the default, shows one; this is how to stop those notes, and a failure or anything that needs them still comes as a card), runsIn (where the crew's commands run for work that starts from now on: null, the default, is a working copy on the computer; docker, podman or container, Apple's own, gives each task a container on whichever computer runs it; tart-linux or tart-macos a Linux or macOS virtual machine, on a Mac with Apple silicon that has Tart, whose first one downloads its system, often tens of gigabytes; wsl or hyperv a Linux of its own on a Windows PC; the runtime must be running there, or the start is refused with what it needs, no Antigravity crewmate can work in one, and no Claude crewmate in wsl or hyperv; a cloud sandbox is a project-runs-on choice, never one here), rigor, requireChecks (false records that the project runs no pull request checks; true ends that record), reviewGate (true when the project's merges need a person's review: the crew's pull requests open as drafts that the captain's merge click sends for review; false opens them ready, and a reading never turns it on again), batchGap (a batched project's least minutes from one batch's start to the next; null starts one as soon as a change is approved; for one early batch, use project-batch-control's start-now instead; a held batch's repair never waits), batchBranch (what a batched project's next batch branch starts with, before the code that makes each one its own; null restores infinitary-batch/; an open batch keeps its branch; where the project's check files name the one in use, pass batchBranchRules too: add-first has a crewmate add the new name to them while batches keep the old one, use-now takes it at once, only on the captain's word, and without it the refusal names those files; the name in use ends a wait), contributorDisclosure (the line opening what the crew posts to an outside contributor; an empty string posts none; null restores the default), workingBranch (the branch new work starts from, is brought up to date with, and is offered onto; null uses the project's default branch), declared computer requirements (placementRequirements: systems, chips, tools, profile; null restores defaults), name, path (an already moved folder; its open tasks come along), or origin (the folder’s current git address, never a git configuration write). Exact captain words apply; otherwise the app asks on its exact-change card. Origin always asks. Personal workspace settings stay fixed; keys and history stay. A repository's own .infinitary/settings.json may set its scope, rigor, requireChecks and workingBranch: a value its fileSettings.settings names is refused here, so propose a change to that file instead, and fileSettings.pending is a change to it that applies only after the captain's Apply in Settings.",
     toRequest: (v) => [v.repoId, v.changes],
     readValue: (c) => ({ projects: projectSettingsRead(c as RepoView[]) }),
     done: (v) => (v.description as string | undefined) ?? repoPolicyOutcome(v.repo as RepoView),
@@ -370,7 +469,7 @@ const actionLines = {
       repoId: z.string().min(1),
       deviceId: z.string().min(1).max(64).nullable(),
     }),
-    line: `Choose where a project's tasks run when asked, such as "run website on the mini": a work computer’s name or deviceId (duplicates need IDs), null for ${HERE.this}, or automatic to choose once for each new task from fresh compatible computers with room. Its next task starts there; one already running finishes where it started. While that computer is out of reach its tasks wait and never run here instead. The personal workspace runs here.`,
+    line: `Choose where a project's tasks run when asked, such as "run website on the mini": a work computer’s name or deviceId (duplicates need IDs), null for ${HERE.this}, automatic to choose once for each new task from fresh compatible computers with room, or cloud for a cloud sandbox at a provider connected in Settings → Integrations, never one you name here, whose work no Antigravity crewmate takes. A card asks the captain's Allow before a project's code first goes to an account. Its next task starts there; one already running finishes where it started. While that computer is out of reach, or no cloud sandbox can take them, its tasks wait and never run elsewhere instead. The personal workspace runs here.`,
     toRequest: (v) => [v.repoId, v.deviceId],
     readValue: (c) => ({
       projects: (c as RepoView[]).map((repo) => ({
@@ -947,7 +1046,7 @@ const actionLines = {
     change: "inf:knowledge:direction:set",
     current: "inf:knowledge:directions",
     value: directionValueSchema,
-    line: "Add, revise or retire one of the captain's standing directions on your own judgment of what they want, whatever began the turn: their words, their choice on any card, a click. evidence is the reason its history keeps. add takes text and scope: everywhere (Everywhere: you and every crewmate read it, in every project or none, for how work is done), captain (First mate only: no crewmate reads it, for how you run the work, such as routing, merges and starts) or a project id (you and that project's crewmates). A heard direction is a yes wherever a crewmate reads it. revise takes id and text, and scope to move it, keeping its id and history; widening to everywhere needs from, the captain's own words or click; retire takes id; expectedRevision is optional. from cites where the captain's own words for this change were heard: turn for words they typed this turn, a card's id for their reply or click there, or crewmate-tab or standing with task naming the task; the host checks them and marks the revision heard there, and refuses a citation it cannot find, saving nothing. Leave from out to save on your judgment alone: the revision is not heard, even when an earlier one was, guides work as an instruction, and is no yes. until {task: a key} on add or revise keeps a rule the captain wants now only until that open task is done: a change task when its change ships, a side-effect task or one assigned to you by closing done after its own waits (a tag holding a build, an outside event). The app retires it then and tells you if the task closes any other way; a revise without until keeps the current one, and until null clears it. While their decision uses are on, the app itself follows directions for which computer a task on automatic starts on (never at which hours, which are device-hours; waiting while someone uses a computer only when a chat model answers), which model reviews a change, whether it merges, and whether a computer stays awake while it works; you apply the rest with your tools, and when neither can do what one asks, tell the captain that nothing follows it.",
+    line: "Add, revise, retire, pause or resume one of the captain's standing directions on your own judgment of what they want, whatever began the turn. A direction is the captain's yes only once they clicked a card showing its exact words and reach; the app builds that card, so never write one. evidence is the reason its history keeps. add takes text and scope: everywhere (Everywhere: you and every crewmate read it, in every project or none, for how work is done), captain (First mate only: no crewmate reads it, for how you run the work, such as routing, merges and starts) or a project id (you and that project's crewmates). revise takes id and text, and scope to move it, keeping its id and history; widening an unconfirmed one to everywhere needs from; retire takes id; expectedRevision is optional. When the captain asked for the rule, from cites where: turn for words they typed this turn, a card's id for their reply or click there, or crewmate-tab or standing with task naming the task; the host checks the citation, refuses one it cannot find, saves the rule as guidance and puts up its card at once, one card for a turn's rules. Without from it is guidance no card asks about. Guidance approves nothing, passes no hold and never overrules a confirmed direction. Revising or retiring a confirmed direction saves nothing: the app's card shows the old and new words, the old ones stay in force until the captain clicks, and a newer proposal replaces the one on the card. When they want the old yes to stop now, add pause true to that change, or use pause alone, which takes id; only their click on the app's card resumes it, which resume asks for. until {task: a key} on add or revise keeps a rule the captain wants now only until that open task is done: a change task when its change ships, a side-effect task or one assigned to you by closing done after its own waits (a tag holding a build, an outside event). The app retires it then and tells you if the task closes any other way; a revise without until keeps the current one, and until null clears it. While their decision uses are on, the app itself follows directions for which computer a task on automatic starts on (never at which hours, which are device-hours; waiting while someone uses a computer only when a chat model answers), which model reviews a change, whether it merges, and whether a computer stays awake while it works; you apply the rest with your tools, and when neither can do what one asks, tell the captain that nothing follows it.",
     toRequest: (v, _current, _expandHome, evidence) => {
       const { from: _from, task: _task, ...change } = v as Record<string, unknown>;
       return [{ ...change, reason: evidence }];
@@ -961,6 +1060,8 @@ const actionLines = {
               scope: row.scope,
               project: row.scopeName,
               revision: row.revision,
+              confirmed: standsAsYes(row) || (row.paused !== undefined && "paused"),
+              ...(row.waiting ? { waiting: row.waiting.kind } : {}),
               heard: row.heard ?? false,
               ...servedUntil(row.until),
               text: row.text,
@@ -970,39 +1071,23 @@ const actionLines = {
         : { unavailable: read.reason };
     },
     answers: (result) => {
-      const { op, direction, wasHeard } = result as KnowledgeDirectionChanged;
-      const id = `d:${direction.id}`;
-      if (op === "retire") return { id, revision: direction.revision, retired: true };
-      const until = servedUntil(direction.until);
-      if (direction.heard)
-        return { id, revision: direction.revision, heard: direction.heard, ...until };
-      const note =
-        op === "add"
-          ? // i18n-exempt: tool answer served to the first mate, never shown to a person
-            `Saved ${id} (revision ${direction.revision}) without a citation: it is not heard from the captain, so it guides work as an instruction, is no yes, and passes no hold. To mark it heard, revise it citing from.`
-          : wasHeard
-            ? // i18n-exempt: tool answer served to the first mate, never shown to a person
-              `Revised ${id} to revision ${direction.revision} without a citation: it dropped heard from the earlier revision, so this revision is not heard from the captain, is no yes, and passes no hold. To mark it heard, revise it citing from.`
-            : // i18n-exempt: tool answer served to the first mate, never shown to a person
-              `Revised ${id} to revision ${direction.revision} without a citation: it is not heard from the captain, so it is no yes and passes no hold. To mark it heard, revise it citing from.`;
-      return { id, revision: direction.revision, heard: false, ...until, note };
+      const changed = result as KnowledgeDirectionChanged;
+      const { op, direction } = changed;
+      const answer = {
+        id: `d:${direction.id}`,
+        revision: direction.revision,
+        ...(op === "retire" && !changed.waits ? { retired: true } : {}),
+        ...(op === "retire" && !changed.waits
+          ? {}
+          : { confirmed: standsAsYes(direction) || (direction.paused !== undefined && "paused") }),
+        ...servedUntil(direction.until),
+        ...(direction.waiting ? { waiting: direction.waiting.kind } : {}),
+      };
+      const note = directionNote(changed);
+      return note ? { ...answer, note } : answer;
     },
-    done: (v) => {
-      const text = String(v.text);
-      const shown = text.length > 120 ? `${cutText(text, 119)}…` : text;
-      const base = `${DIRECTION_DONE[v.op as keyof typeof DIRECTION_DONE]} the standing direction "${shown}"`;
-      if (v.op === "add" && v.heard === false)
-        return `${base} (${englishOf(said("knowledgeDirectionActivityNotHeard"))})`;
-      if (v.op === "revise") {
-        if (v.wasHeard === true && v.heard === false)
-          return `${base} (${englishOf(said("knowledgeDirectionActivityNoLongerHeard"))})`;
-        if (v.wasHeard === false && v.heard === true)
-          return `${base} (${englishOf(said("knowledgeDirectionActivityNowHeard"))})`;
-        if (v.heard === false)
-          return `${base} (${englishOf(said("knowledgeDirectionActivityNotHeard"))})`;
-      }
-      return base;
-    },
+    donePart: directionDone,
+    done: (v) => englishOf(directionDone(v)),
   },
   "start-at-login": {
     ...presence("startAtLogin", "start at login"),
@@ -1025,7 +1110,13 @@ const actionLines = {
     "integrations",
     "hands",
     "The captain enters or removes an integration's key in Settings → Integrations, never in a message, a card or a task; integrations shows only whether each is kept.",
-    ["inf:integrations:secret", "inf:integrations:client", "inf:integrations:discord"],
+    [
+      "inf:integrations:secret",
+      "inf:integrations:client",
+      "inf:integrations:forget-client",
+      "inf:integrations:discord",
+      "inf:integrations:cloud",
+    ],
     "settings",
     "integration key changed",
   ),
@@ -1475,7 +1566,7 @@ const actionLines = {
     change: "inf:settings:runbooks:copy",
     current: "inf:settings:runbooks:get",
     value: z.strictObject({ id: z.string(), copyId: z.string(), name: z.string().min(1) }),
-    line: "Copy a built-in runbook into the personal workspace when asked. Choose an unused copyId and a name. The copy starts off and its path is returned in the runbooks list. Edit its files there; turning it on with runbook turns the named built-in off. To restore ours, turn the copy off and ours on.",
+    line: "Copy a built-in runbook into the personal workspace when asked. Choose an unused copyId and a name. The copy starts off and its path is returned in the runbooks list. Edit its files there: in Testing rules, Rigor levels and Commit and PR naming, crewmates that change a project read only the files whose names start with builder, so make an edit meant for them there too. Turning it on with runbook turns the named built-in off. To restore ours, turn the copy off and ours on.",
     toRequest: (v) => [v.id, v.copyId, v.name],
     readValue: (current) => ({ runbooks: runbooksForFirstmate(current as RunbookView[]) }),
     done: (v) =>
@@ -1582,6 +1673,12 @@ export type ActionActor =
        */
       stillStands?: () => void;
       /**
+       * The app's own card whose press asked this change, by its id and title,
+       * which a confirmed direction keeps. Set only by `DirectionCards`; no
+       * request from outside the home carries it.
+       */
+      pressed?: { card: string; title: string };
+      /**
        * A window's own setting a panel changed on the captain's press in
        * another computer's window (docs/ui-plugins.md, "Changing settings"):
        * that computer's window, the line, and its value as read there. Set
@@ -1622,6 +1719,15 @@ export type ActionActor =
       heard?: KnowledgeDirectionHeard;
       /** When the captain gave those words, where the record says. */
       heardAt?: number;
+      /**
+       * Aborted once the call that asked is given up: a change still waiting
+       * its turn is then never run (`core/dispatcher/changeLines.ts`).
+       */
+      signal?: AbortSignal;
+      /** When the captain made the cited click, on a card that showed the change's exact words and reach (`heardDirection`). */
+      clickedAt?: number;
+      /** The app's card that asks the captain to confirm the rules this turn cites (`directionCards.ts`). */
+      asksOn?: string;
     };
 /** Settings and Firstmate share this project-change path. */
 export function isProjectChange(action: ActionName): boolean {

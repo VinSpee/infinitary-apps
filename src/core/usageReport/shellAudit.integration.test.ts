@@ -26,6 +26,7 @@ import {
   until,
 } from "../../../tests/helpers/otlpCollector";
 import { piStubRuntime } from "../../../tests/helpers/piStubRuntime";
+import { runInLimit } from "../../../tests/helpers/runInLimit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { FakePage } from "../../../tests/helpers/taskBrowserStandIn";
 import { createAntigravitySessionFactory } from "../antigravity/session";
@@ -184,7 +185,7 @@ async function piCrewmate(telemetry: OrgTelemetry, calls: readonly Record<string
   const factories = telemetry.factories({
     pi: createPiSessionFactory({
       agentDir: join(root, "pi"),
-      runBash: (input) => manager.run(input),
+      runBash: (input) => runInLimit(manager, input),
     }),
   });
   const paths = appPathsFor(root);

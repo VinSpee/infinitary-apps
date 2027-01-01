@@ -238,6 +238,8 @@ test("a browser on this computer pairs with a one-use link, answers a card, and 
       holding = held;
       await press.click();
       await expect(shownCard(tab, SCRIPTED)).toHaveCount(0);
+      // Done waits with Undo first; what is held after that is the press itself.
+      await expect(tab.locator("[data-card-undo]")).toHaveCount(0);
       expect(saved()).toEqual(before);
       holding = null;
       for (const send of held) send();

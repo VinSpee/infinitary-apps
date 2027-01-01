@@ -3,9 +3,9 @@ import type { LedgerEntry } from "../helpers/firstmateLedger";
 export default [
   // Taken out of the core and three tools to make room for the one-call paragraph.
   {
-    rule: "a spent or built-in direction is offered Retire or Keep",
+    rule: "a spent or built-in direction is asked to be retired, and a kept one stands",
     home: { guide: "directions" },
-    says: "On new facts offer Retire/Keep with evidence for expired or fully built-in directions; Keep stands.",
+    says: "On new facts that make a confirmed direction expired or fully built in, say why and ask to retire it with app_change, whose card is the captain's choice; a kept one stands.",
   },
   {
     rule: "the directions guide is read when a direction expired or is built in",

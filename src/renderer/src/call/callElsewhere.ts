@@ -1,5 +1,6 @@
 import type { CallNow } from "@shared/liveVoice";
 import { create } from "zustand";
+import { sendForAnswer } from "../app/predictedCards";
 import { followNewest } from "../plugins/reads/followNewest";
 import {
   anyCallOn,
@@ -34,15 +35,38 @@ export function useCallElsewhere(): OtherCall | null {
   return here ? null : notHeldHere(call, lastHeld);
 }
 
+/** The End pressed here, by its call: on its way, or why it was not made. */
+const useOtherEnd = create<{ end: { callId: string; refused: string | null } | null }>(() => ({
+  end: null,
+}));
+
+/** What became of the End pressed on `call`, or null while none was. */
+export function useOtherCallEnd(call: OtherCall | null): { refused: string | null } | null {
+  const end = useOtherEnd((s) => s.end);
+  return call && end?.callId === call.callId ? end : null;
+}
+
 /**
- * Ends the call on another device; false when there is none. It shows as on
- * until the first mate's computer says it is over, so an end that never
- * arrived never looks like one that did.
+ * Ends the call on another device; false when there is none. It shows as
+ * working until the first mate's computer answers, and as on until it says the
+ * call is over, so an end that never arrived never looks like one that did.
  */
 export function endOtherCall(): boolean {
   const call = callElsewhere();
   if (!call) return false;
-  void window.infinitary.voice.callEnd(call.callId).catch(() => {});
+  const { callId } = call;
+  const before = useOtherEnd.getState().end;
+  if (before?.callId === callId && before.refused === null) return true;
+  const end = { callId, refused: null };
+  useOtherEnd.setState({ end });
+  const over = (refused: string | null) =>
+    useOtherEnd.setState((s) =>
+      s.end === end ? { end: refused === null ? null : { callId, refused } } : {},
+    );
+  void sendForAnswer(() => window.infinitary.voice.callEnd(callId)).then(
+    () => over(null),
+    (error: unknown) => over(error instanceof Error ? error.message : String(error)),
+  );
   return true;
 }
 

@@ -1,0 +1,44 @@
+name: outside-conflict
+
+# Hands one outside version over to the crew, which then brings main in on its
+# author's branch (docs/outside-intake.md, "A version that conflicts with
+# main"). outside-start.yml starts it once for a version that a review passed
+# and that conflicts with main, when its turn for its checks is near. Each
+# run's name holds the pull request's number and the version, so the run that
+# ends well is the whole message: an automation waiting on GitHub's "A workflow
+# run succeeds" reads it there, and outside-start.yml reads there which
+# versions it handed over. No model runs here. The job checks out nothing, and
+# its token can neither read nor write anything.
+
+run-name: "Conflict near its turn · #${{ inputs.pull }} at ${{ inputs.version }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      pull:
+        description: The pull request's number
+        required: true
+        type: string
+      version:
+        description: The full commit id of its newest version
+        required: true
+        type: string
+
+permissions:
+  contents: none
+
+jobs:
+  hand-over:
+    if: github.ref == 'refs/heads/main'
+    name: Handed over · Name one conflicting version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check and name the version
+        env:
+          PULL: ${{ inputs.pull }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          # A run that names no version ends failed, so it tells nobody anything.
+          [[ "$PULL" =~ ^[1-9][0-9]*$ && "$VERSION" =~ ^[0-9a-f]{40}$ ]]
+          echo "- #$PULL: main conflicts with version $VERSION, and its turn for its checks is near." >> "$GITHUB_STEP_SUMMARY"

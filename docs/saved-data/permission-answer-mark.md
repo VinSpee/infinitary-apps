@@ -8,6 +8,12 @@ It says the card asked a permission of its own crewmate's when the answer or the
 The mark is saved with the answer because a later revision of the card can end the ask,
 and the task's own record then no longer shows it.
 
+The mark says what was asked, never what was answered:
+it rides a no and a withdrawal as it rides a yes.
+So a task read serves it as `asked: "permission"` on the decision,
+and the event keeps the stored name,
+which an older build reads.
+
 A review history leaves out another task's marked events and keeps the builder's own.
 The mark lives in the event's existing JSON,
 so no migration adds it,

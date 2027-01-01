@@ -209,7 +209,7 @@ test("new work on a model the app cannot serve waits, says so once, and Firstmat
       async () => {
         id = (await board(page)).find((task) => task.title === NAMED_SPAWN_MISSING_TITLE)?.id;
         // The list's wait line: the wait's words, then since when it waits.
-        return id ? ((await detail(page, id)).queueWait?.line.split(" · ")[0] ?? null) : null;
+        return id ? ((await detail(page, id)).queueWait?.line.split("\u2003")[0] ?? null) : null;
       },
       { timeout: 30_000 },
     )
@@ -246,10 +246,13 @@ test("new work on a model the app cannot serve waits, says so once, and Firstmat
     text: `"${NAMED_SPAWN_MISSING_TITLE}": ${placementNamedModelWait(named).words}`,
   });
   await expect(line).toHaveCount(1);
-  const triesBefore = routingRules(launched.userDataDir, taskId).length;
+  // Each try stamps the task again; one that changes nothing saves no
+  // routing row, so a long wait does not grow the record (outside issue #2467).
+  const triedAt = (await detail(page, taskId)).updatedAt;
   await expect
-    .poll(() => routingRules(launched.userDataDir, taskId).length, { timeout: 30_000 })
-    .toBeGreaterThan(triesBefore);
+    .poll(async () => (await detail(page, taskId)).updatedAt, { timeout: 30_000 })
+    .toBeGreaterThan(triedAt);
+  expect(routingRules(launched.userDataDir, taskId)).toEqual([ruleIdSchema.enum.R0]);
   const waiting = await detail(page, taskId);
   expect(waiting).toMatchObject({ status: "open", startedAt: null });
   expect(waiting.model ?? null).toBeNull();

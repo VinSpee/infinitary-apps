@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "Pokud ve vaší síti Tailscale schvaluje nová zařízení správce, schvalte tam tento počítač.",
+  "tailscaleCodeNotAway": "Telefon v jiné síti se k tomuto počítači zatím nepřipojí. Chcete-li to umožnit, spusťte nejprve toto a pak vytvořte nový kód:",
+  "tailscaleCodeNowhere": "K tomuto počítači se zatím nepřipojí žádný telefon, protože nemá adresu v soukromé síti. Spusťte nejprve toto a pak vytvořte nový kód:",
+  "tailscaleCommandHelp": "Umožní telefonu připojit se k tomuto počítači odkudkoli přes vaši síť Tailscale.",
+  "tailscaleControls": "Spusťte to raději na onom počítači.",
+  "tailscaleGetApp": "Místo toho si na tento počítač nainstalujte aplikaci Tailscale a přihlaste se v ní:",
+  "tailscaleIsOff": "Vestavěný Tailscale je na tomto počítači vypnutý.",
+  "tailscaleIsOn": "Tento počítač je ve vaší síti Tailscale jako {name}.",
+  "tailscaleNoAccount": "Je potřeba bezplatný účet Tailscale.",
+  "tailscalePhoneNext": "V telefonu zapněte Tailscale v Infinitary nebo použijte aplikaci Tailscale se stejným účtem. Kód, který telefon naskenuje, zobrazíte příkazem:",
+  "tailscaleSignInLeft": "Vestavěný Tailscale je zapnutý, ale tento počítač ještě není přihlášený. Dokončíte to příkazem:",
+  "tailscaleSignInPage": "Chcete-li tento počítač přidat do své sítě Tailscale, otevřete tuto stránku na libovolném zařízení nebo naskenujte její kód a přihlaste se:",
+  "tailscaleStillWaits": "Tento počítač ještě není v síti. Chcete-li pokračovat, spusťte příkaz znovu.",
+  "tailscaleToTurnOn": "Aby se k němu telefon připojil z jiné sítě, spusťte:",
+  "tailscaleUsageHelp": "on přidá tento počítač do vaší sítě Tailscale, aby se k němu telefon připojil odkudkoli. off ho z ní odebere a status řekne, jaký je stav.",
+  "tailscaleWaits": "Čeká se na vaše přihlášení. Příkaz skončí sám, jakmile bude tento počítač v síti."
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "strategy-terminal-purpose",
+      "reason": "Repo rule documentation only: STRATEGY.md now says what a terminal in Infinitary is for, and docs/principles.md records the approval; nothing in the apps changes."
+    }
+  ]
+}

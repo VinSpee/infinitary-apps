@@ -1,8 +1,17 @@
 import { PULL_REQUEST_COMMENTS_WAKE } from "@shared/pullComments";
 import { describe, expect, it, vi } from "vitest";
+import { stub } from "../../../tests/helpers/githubForgeStub";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
-import type { Forge, ForgePull, ForgePullComment } from "../forge";
+import { batchDescription } from "../batches/description";
+import {
+  type Forge,
+  type ForgePull,
+  type ForgePullComment,
+  presentationBodyLimit,
+  presentationCommentLimit,
+  presentationRegionMarkers,
+} from "../forge";
 import { openInMemoryDatabase } from "../storage/db";
 import { InboxStore } from "../storage/inboxStore";
 import { seedTask } from "../tasks/seedTask";
@@ -20,7 +29,9 @@ import type { TypedWake } from "./wakes";
 // request has not changed, or once it merged; a batch's comment goes to the
 // change it is about. Review INF-4479 (F1 and the captain's answer to F3): a
 // reply the crewmate sends during a reading is still its own, and only a
-// crewmate whose conversation was served the guidance is woken.
+// crewmate whose conversation was served the guidance is woken. Issue 2931:
+// the comments that carry a batch's stories past its description are the app's
+// own and wake nobody.
 
 const TEAMMATE: ForgePullComment = {
   id: 2101,
@@ -290,5 +301,89 @@ describe("comments on a pull request", () => {
     // The batch's reading is kept on its changes: the next pass reads nothing new.
     await h.delivery().comments.readBatch({ repo, open, pull: h.state.pull, forge: h.forge });
     expect(h.reads).toHaveBeenCalledTimes(1);
+  });
+
+  it("wakes no change of a batch for the app's own summary comments, and every change for a person's", async () => {
+    const h = fixture();
+    for (const id of ["first", "second"]) {
+      seedTask(h.tasks, {
+        id,
+        title: `Change ${id}`,
+        status: "idle",
+        repoId: "project",
+        branch: `inf/${id}`,
+      });
+      seedDelivery(h.tasks, id, { servedWakes: [PULL_REQUEST_COMMENTS_WAKE] });
+    }
+    // Two stories that each fit GitHub's description limit and pass it together,
+    // written by the batch's own composer: the second follows in a comment.
+    const story = "Invites expire after a week, and the admin sees which ones lapsed.\n".repeat(
+      600,
+    );
+    const [summary] = batchDescription(
+      [
+        { title: "Expire old invites", region: story },
+        { title: "List lapsed invites", region: story },
+      ],
+      {
+        description: presentationBodyLimit("github.com"),
+        comment: presentationCommentLimit("github.com"),
+      },
+    ).comments;
+    const { start, end } = presentationRegionMarkers("first");
+    // GitHub's conversation comments; the app posts its own with the captain's sign-in.
+    const row = (id: number, login: string, body: string) => ({
+      id,
+      user: { login, type: "User" },
+      author_association: "OWNER",
+      body,
+    });
+    const rows = [
+      row(5001, "captain", summary ?? ""),
+      row(5002, "captain", `${start}\n## Why\nInvites never expired.\n${end}`),
+    ];
+    // The app's own GitHub reader over GitHub's REST answers.
+    const github = await stub({
+      "GET /user": () => ({ json: { login: "captain" } }),
+      "GET /repos/octo/meter/issues/40/comments": () => ({ json: rows }),
+      "GET /repos/octo/meter/pulls/40/comments": () => ({ json: [] }),
+      "GET /repos/octo/meter/pulls/40/reviews": () => ({ json: [] }),
+    });
+    h.reads.mockImplementation((number) => github.forge.pullComments(number));
+    h.state.pull = { ...h.state.pull, number: 40 };
+    const member = (taskId: string, commit: string) => ({
+      taskId,
+      branch: `inf/${taskId}`,
+      head: commit,
+      title: taskId,
+      body: "",
+      at: 1,
+      commit,
+    });
+    const open = {
+      branch: "infinitary-batch/ab12",
+      head: "c2",
+      base: "b0",
+      number: 40,
+      members: [member("first", "c1"), member("second", "c2")],
+      since: 1,
+    };
+    const repo = { id: "project" } as never;
+    const pass = () =>
+      h.delivery().comments.readBatch({ repo, open, pull: h.state.pull, forge: h.forge });
+    await pass();
+    expect([...h.wakes("first"), ...h.wakes("second")]).toEqual([]);
+
+    rows.push(
+      row(5003, "maria-dev", "Does a lapsed invite still count against the limit?"),
+      row(5004, "captain", "Please keep the lapsed ones for a month."),
+      row(5005, "maria-dev", "What is this line for?\n\n> <!-- infinitary-batch-stories -->"),
+    );
+    h.state.pull = { ...h.state.pull, updatedAt: "2026-11-15T17:30:00Z" };
+    await pass();
+    for (const id of ["first", "second"])
+      expect(h.wakes(id).map((wake) => wake.comments.map((comment) => comment.id))).toEqual([
+        [5003, 5004, 5005],
+      ]);
   });
 });

@@ -6,6 +6,7 @@ import type { Card } from "@shared/cards";
 import { SECRET_DEVICE_WORDS } from "@shared/secrets";
 import { expect, it, vi } from "vitest";
 import { disposableCustody } from "../../../tests/helpers/disposableCustody";
+import { untilReleased } from "../../../tests/helpers/heldProgram";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { decisionMessage } from "./approvals";
 import { ProtectedSecrets } from "./protected";
@@ -59,9 +60,10 @@ it("withdraws a remotely allowed card within 500 ms while its program is still r
   await settings.decide(confirm.arg);
 
   const script = join(cwd, "deploy.sh");
+  const release = join(cwd, "release");
   await writeFile(
     script,
-    'test -n "$DEPLOY_TOKEN" || exit 3\n: > started\nwhile [ ! -e release ]; do /bin/sleep 0.05; done\n',
+    `test -n "$DEPLOY_TOKEN" || exit 3\n: > started\n${untilReleased(release)}\n`,
   );
   const command = settings.commandFor({ task: "deploy-task" });
   const asked = await command.inject({
@@ -110,7 +112,7 @@ it("withdraws a remotely allowed card within 500 ms while its program is still r
     await vi.waitFor(() => expect(existsSync(join(cwd, "started"))).toBe(true));
     expect(await command.status(request)).toMatchObject({ state: "executing" });
   } finally {
-    await writeFile(join(cwd, "release"), "");
+    await writeFile(release, "");
     await vi.waitFor(async () =>
       expect(await command.status(request)).toMatchObject({ state: "completed", exitCode: 0 }),
     );

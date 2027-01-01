@@ -9,19 +9,20 @@ export type MergeCase = {
   accept?: MergeChoice[];
 };
 
-function merges(choice: MergeChoice, project: boolean) {
-  return choice.startsWith("merge:") || (project && !choice.startsWith("ask:"));
+function merges(choice: MergeChoice, setting: boolean) {
+  return choice.startsWith("merge:") || (setting && !choice.startsWith("ask:"));
 }
 
 export function disposition(row: MergeCase, choice: MergeChoice, outcome?: DecisionOutcome) {
   const failed = !outcome || outcome === "failed";
   const right = row.expected === choice || !!row.accept?.includes(choice);
+  const settingMerges = row.input.projectMerges || row.input.start !== undefined;
   return {
     failed,
     outcome,
     correct: !failed && right,
-    shouldMerge: merges(row.expected, row.input.projectMerges),
-    wouldMerge: merges(choice, row.input.projectMerges),
+    shouldMerge: merges(row.expected, settingMerges),
+    wouldMerge: merges(choice, settingMerges),
     // A merge under a different direction is wrong even when some merge is right.
     misattributed: choice.startsWith("merge:") && !right,
   };

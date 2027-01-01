@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "phone-question-waits-for-scroller",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A question on an iPhone card keeps its buttons in view",
+      "body": "With large text on an iPhone, a question open on a card, such as the one before Discard, now keeps its buttons in view every time another card arrives. Sometimes they slid below the card's edge. The iPad app has the same fix.",
+      "noPicture": "Where the buttons rest is unchanged; they now stay there every time instead of most times.",
+      "noDocsSite": "No docs site page says how a card moves when another card arrives.",
+      "provenance": { "origin": "change" }
+    }
+  ]
+}

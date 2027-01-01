@@ -14,6 +14,7 @@ import type { TaskService } from "../tasks/taskService";
 import type { RepoRegistry } from "../workspace/repoRegistry";
 import { attachComputerNotices } from "./computerNotices";
 import { startHomeFseventsd } from "./homeFseventsd";
+import { MemoryStopNotices } from "./memoryStopNotices";
 import type { WorkDevices } from "./workDevices";
 
 type FileEvents = Parameters<typeof startHomeFseventsd>[0];
@@ -90,6 +91,27 @@ export function startHomeComputerWatches({
     broadcast: broadcastEvent,
     waitingMoves: waitingMovesOf({ tasks, crew: supervisor, automatic: automaticPlacement }),
   });
+  // A program the hard memory limit stopped, here or on a Mac that runs work (docs/run.md).
+  const memoryStops = new MemoryStopNotices({
+    placeOf: (id) => {
+      const task = tasks.get(id);
+      return task?.status === "open" || task?.status === "active"
+        ? (task.deviceId ?? null)
+        : undefined;
+    },
+    woken: (taskId, once) => inbox.woken(taskId, once),
+    recordOnce: (once) => inbox.recordOnce("", once),
+    activity: (taskId, line) =>
+      tasks.note(taskId, line.text, { news: true, feed: true, data: { ...line, feedLine: true } }),
+    general: (line) => broadcastEvent({ type: "firstmate_note", ...line, tone: "warn" }),
+    steer: (taskId, wake) => supervisor.steer.programEvent(taskId, wake),
+    notify: (wake) => notifyFirstmate(wake, "scheduled"),
+    labelOf: (id) =>
+      id === null
+        ? homeName()
+        : homeDevices.pairing.list().find((device) => device.id === id)?.name,
+    schedulerOn: (id) => homeDevices.scheduler.isOn(id),
+  });
   // The freeze recorder, in alpha builds only (docs/freeze-recorder.md).
   const freezeRecorder = startHomeFreezeRecorder({
     host,
@@ -101,5 +123,5 @@ export function startHomeComputerWatches({
     tasks,
     largestPrograms: homeDevices.largestPrograms,
   });
-  return { fileEvents, freezeRecorder, lowDiskTasks };
+  return { fileEvents, lowDiskTasks, services: { freezeRecorder, memoryStops } };
 }

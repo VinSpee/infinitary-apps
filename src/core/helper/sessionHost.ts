@@ -1,3 +1,4 @@
+import type { TurnFailed } from "@shared/events";
 import {
   isWorkOrderChannel,
   type PlacedEvent,
@@ -23,6 +24,7 @@ import {
   keepsClient,
   type Told,
 } from "../session/conversationRules";
+import { missingFolder } from "../session/missingFolder";
 import { type ModelSession, type SessionEvent, StoppedBeforeStartError } from "../session/session";
 import { jobEndForHome } from "./jobEndForHome";
 import { heldAccountLeavesOut, LEFT_OUT_HERE } from "./ownAccounts";
@@ -181,7 +183,7 @@ export class SessionHost {
       stateOf: (held) => this.stateOf(held),
       record: (held, event) => this.record(held, event),
       recordJobs: (held, snapshot) => this.recordJobs(held, snapshot),
-      releaseConversation: (held) => this.releaseConversation(held),
+      releaseConversation: (held, moved) => this.releaseConversation(held, moved),
       tellWorking: () => this.tellWorking(),
     });
     this.outside = new SessionHostOutside(options, {
@@ -522,7 +524,7 @@ export class SessionHost {
           answer = { ok: true, letGo: false };
           break;
         }
-        await held.session.detach();
+        await (detach.moved ? this.endForMove(held, held.session) : held.session.detach());
         answer = { ok: true, letGo: true };
         break;
       }
@@ -626,7 +628,7 @@ export class SessionHost {
           ...stayOf(held),
           ...(state ? { state } : {}),
           ...(account ? { accountId: account } : {}),
-          ...(copies ? { workingCopy: copies.has(task) || copies.leftover(task) } : {}),
+          ...(copies ? { workingCopy: copies.holdsCopy(task) } : {}),
         };
       }),
     };
@@ -650,7 +652,20 @@ export class SessionHost {
     };
   }
 
-  private async releaseConversation(held: Held): Promise<void> {
+  /**
+   * The task moves to another account or model here: its client ends while
+   * this still follows it, so each background task the move stops is told
+   * as the move's, with where its output is.
+   */
+  private async endForMove(held: Held, session: ModelSession): Promise<void> {
+    this.options.accountMoved?.(held.task);
+    this.jobEnds.clientMoving(held.task);
+    await session.detach().catch(() => undefined);
+    this.jobEnds.clientEnded(held.task);
+  }
+
+  private async releaseConversation(held: Held, moved = false): Promise<void> {
+    if (moved && held.session) await this.endForMove(held, held.session);
     await held.following?.();
     held.following = null;
     // A carried-on turn the home was told of ends with the session, after
@@ -771,6 +786,7 @@ export class SessionHost {
     // The home told the crewmate why with this turn's prompt, so a home
     // that opens it again later hears of no move.
     if (outcome === "done") held.renewal = undefined;
+    const failure = running.failure ?? this.endedWithNoFolder(held, outcome, unstarted, error);
     this.record(held, {
       type: "turn_ended",
       turn,
@@ -780,11 +796,24 @@ export class SessionHost {
       ...(unstarted === "leftOut" ? { leftOut: true as const } : {}),
       ...(promptUnread ? { promptUnread } : {}),
       orderId: running.orderId,
-      ...(running.failure ? { failure: running.failure } : {}),
+      ...(failure ? { failure } : {}),
       undelivered,
       state: this.stateOf(held),
     });
     this.outbox.writeOut(held);
+  }
+
+  /** The failure of a turn whose client could not start because the task's folder here is missing. */
+  private endedWithNoFolder(
+    held: Held,
+    outcome: "done" | "failed",
+    unstarted: true | "leftOut" | undefined,
+    error = "",
+  ): TurnFailed | undefined {
+    if (outcome !== "failed" || unstarted) return undefined;
+    const folderMissing = missingFolder(this.options.tasks.folders(held.task).work);
+    if (folderMissing === undefined) return undefined;
+    return { type: "turn_failed", taskId: held.task, error, folderMissing };
   }
 
   /** Its home asked something (`UpdateSaves.homeAsked`). */
@@ -853,19 +882,28 @@ export class SessionHost {
   /**
    * The task's folder goes, for a task its home no longer records here:
    * only once its conversation is closed for good and its working copy is
-   * gone, so nothing it holds is still in use or holds work.
+   * gone, so nothing it holds is still in use or holds work. While a
+   * container of its own can hold that work, the folder stays and the home is
+   * answered the same, so that it says what was left.
    */
   private async removeTask(held: Held): Promise<void> {
     const copies = this.options.copies;
     // Without working copies, the crewmate's working folder is inside it.
     if (!copies) throw new Error("This computer keeps a task's work in its folder.");
-    if (held.session || held.opening || held.state.running)
-      throw new Error("This task's conversation is still open here.");
-    if (copies.has(held.task)) throw new Error("This task's working copy is still here.");
+    const refuseOpen = () => {
+      if (held.session || held.opening || held.state.running)
+        throw new Error("This task's conversation is still open here.");
+    };
+    refuseOpen();
+    const needs = await copies.needsTaskData(held.task);
+    if (needs === "copy") throw new Error("This task's working copy is still here.");
+    // One may have opened while its folder was read.
+    refuseOpen();
     const tasks = this.options.tasks;
     // No folder is one removed already, or never made.
     if (tasks.has(held.task) && !held.state.closed)
       throw new Error("This task's conversation is not closed here yet.");
+    if (needs === "inside") return;
     held.removed = true;
     held.outbox = [];
     held.unwritten = [];

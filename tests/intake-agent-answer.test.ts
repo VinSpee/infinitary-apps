@@ -1,6 +1,7 @@
 /**
  * How GitHub's intake agents read an answer whose JSON has a slip (docs/outside-intake.md, "On
- * GitHub"). The intent is INF-19152: such a slip cost its batch every draft.
+ * GitHub"), and a run that ended with none. The intent is INF-19152: such a slip cost its batch
+ * every draft.
  */
 
 import { describe, expect, it } from "vitest";
@@ -8,7 +9,7 @@ import { readMethodTemplates } from "../scripts/intake/draft-check.mjs";
 import { ROLES, readResult } from "../scripts/intake/shadow/agent.mjs";
 
 const CREWMATE = readMethodTemplates().crewmateLine;
-const claudeResult = (result: string) =>
+const claudeResult = (result: string, extra: Record<string, unknown> = {}) =>
   JSON.stringify({
     type: "result",
     subtype: "success",
@@ -16,6 +17,7 @@ const claudeResult = (result: string) =>
     result,
     num_turns: 1,
     usage: {},
+    ...extra,
   });
 
 // Intent: the recorded slips are read as the answer the drafter meant, and a slip with two readings is not.
@@ -99,5 +101,22 @@ describe("a drafter's answer with a slip in its JSON", () => {
     expect(read(written.slice(0, -40))).toMatchObject({
       error: "the answer is not one JSON object",
     });
+  });
+});
+
+describe("a run the model's own safeguards ended", () => {
+  it("is named as that, never as a limit, and has no answer", () => {
+    const read = readResult(
+      claudeResult("API Error: safeguards flagged this message", {
+        is_error: true,
+        stop_reason: "refusal",
+      }),
+    );
+    expect(read).toMatchObject({
+      flagged: true,
+      limited: false,
+      error: "the model's safeguards ended the run",
+    });
+    expect(read.answer).toBeUndefined();
   });
 });

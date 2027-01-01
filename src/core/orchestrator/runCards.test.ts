@@ -39,6 +39,7 @@ import {
   tick,
 } from "../../../tests/helpers/crewHarness";
 import { builtinOfferRow } from "../../../tests/helpers/readerOffers";
+import { freeSpentMemory } from "../../../tests/helpers/spentMemory";
 import type { IntegrationAskTaken } from "../integrations";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import { seedTask } from "../tasks/seedTask";
@@ -168,7 +169,7 @@ describe("a run's card", () => {
 
     const stack = h.cards();
     const card = runCardOf(stack);
-    expect(card?.title.startsWith("Outside intake · ")).toBe(true);
+    expect(card?.title.startsWith("Outside intake\u2003")).toBe(true);
     expect(card?.author).toBe("host");
     expect(card?.actions.map((action) => action.label)).toEqual(["Send my picks", "Not now"]);
     // One row per question, oldest first, each naming the task that asks.
@@ -622,7 +623,7 @@ describe("a run's card's title and folds", () => {
     h.supervisor.cards.runs.bindFiredAt((runId) => (runId === 41 ? fired : undefined));
     await h.ask(0, RUN);
     expect(runCardOf(h.cards())?.title).toBe(
-      `Outside intake · ${formatTime(fired, { hour: "numeric", minute: "2-digit" })}`,
+      `Outside intake\u2003${formatTime(fired, { hour: "numeric", minute: "2-digit" })}`,
     );
   });
 
@@ -776,9 +777,10 @@ describe("a run's card it cannot compose within its limits", () => {
 
   it("leaves a first row that fits only without its folds' counts on its own card", async () => {
     // The largest log the first row's card holds alone: one more line and its row fits no card.
+    const line = "<span></span>";
     const logged = (lines: number) => ({
       ...question(0),
-      body: `<p>Issue #130's log.</p><pre>${"<span></span>".repeat(lines)}</pre>`,
+      body: `<p>Issue #130's log.</p><pre>${line.repeat(lines)}</pre>`,
     });
     const probe = await crew(1);
     const asked = await probe.ask(0, RUN);
@@ -791,11 +793,13 @@ describe("a run's card it cannot compose within its limits", () => {
     const alone = (lines: number) =>
       !!runCard("r-intake", [{ ...row, card: { ...row.card, body: logged(lines).body } }], []);
     let fits = 1;
-    let fails = FRAME_TEMPLATE_MAX_BYTES;
+    // The lines alone fill the limit here; reading a body several times as long took over 1 GB.
+    let fails = Math.ceil(FRAME_TEMPLATE_MAX_BYTES / line.length);
     while (fails - fits > 1) {
       const mid = Math.floor((fits + fails) / 2);
       if (alone(mid)) fits = mid;
       else fails = mid;
+      await freeSpentMemory();
     }
     const h = await crew(2);
     const big = await h.ask(0, RUN, logged(fits));
@@ -813,7 +817,7 @@ describe("a run's card it cannot compose within its limits", () => {
     expect(card?.body).not.toContain(`data-inf-run-row="${big.cardId}"`);
     expect(cardWindowLength(card?.body ?? "")).toBeLessThanOrEqual(FRAME_TEMPLATE_MAX_BYTES);
     expect(h.cards().map((entry) => entry.id)).toContain(big.cardId);
-  });
+  }, 45_000);
 });
 
 describe("a run's card once a reader's row left its body", () => {
@@ -1203,7 +1207,7 @@ describe("a run's card listing only what its run found", () => {
     await h.ask(0, ALPHA);
     const clock = { hour: "numeric", minute: "2-digit" } as const;
     expect(runCardOf(h.cards())?.title).toBe(
-      `Release path failures on main · ${formatTime(fired, clock)}`,
+      `Release path failures on main\u2003${formatTime(fired, clock)}`,
     );
     const ticker = new Ticker({ timers: { repeat: () => 0, cancel: () => {} } });
     h.supervisor.watch.startWatchdog(ticker);
@@ -1212,7 +1216,7 @@ describe("a run's card listing only what its run found", () => {
     ticker.tick();
     h.supervisor.cards.flushBroadcast();
     expect(h.supervisor.cards.get(RUN_CARD)?.title).toBe(
-      `Release path failures on main · ${formatDateTime(fired, { month: "short", day: "numeric", ...clock })}`,
+      `Release path failures on main\u2003${formatDateTime(fired, { month: "short", day: "numeric", ...clock })}`,
     );
   });
 });

@@ -14,20 +14,22 @@ import type { RepoView } from "@shared/repos";
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import { type Forge, type ForgeChange, ForgeError, isTransientForgeFailure } from "../forge";
 import { sendMerge } from "../forge/sendMerge";
-import { gitFailure } from "../workspace/git";
 import type { BatchesOptions } from "./batches";
 import { landedCommits, missingCredit } from "./combine";
 import { batchList } from "./description";
+import { failedRead } from "./failedRead";
 import {
   abandoned,
   declarationsOf,
   hold,
   merged,
   rebuildStands,
+  release,
   reopened,
   unfixed,
   withdraw,
 } from "./line";
+import { atMergedVersion } from "./mergedVersion";
 import { stackReady } from "./stackPractice";
 import { BATCH_WORDS } from "./words";
 
@@ -172,8 +174,8 @@ export class BatchMerges {
    * Close the open batch's pull request where the project lives and read it back, for Try
    * again on a merge still running (`replaceWaited`) and the captain's Stop (`control`).
    * Once it reads closed, its branch goes and `after` saves the record without it, which is
-   * answered. A pull request that merged meanwhile is followed as merged, and one gone from
-   * this batch's address answers `ended`; a close the host refused or did not take keeps the
+   * answered. A pull request that merged meanwhile is followed as merged (`finish`), and that and
+   * one gone from this batch's address answer `ended`; a close the host refused or did not take keeps the
    * batch and answers `still-open`.
    */
   async closeAndReadBack(
@@ -198,8 +200,7 @@ export class BatchMerges {
     )
       return "ended";
     if (pull.merged) {
-      if (pull.headSha === open.head)
-        await this.finish(repo, record, forge, pull.mergedSha, pull.headSha);
+      await this.finish(repo, record, forge, pull.mergedSha, pull.headSha);
       return "ended";
     }
     if (pull.state !== "closed") return "still-open";
@@ -253,7 +254,7 @@ export class BatchMerges {
           open.members.some((member) => member.fork !== undefined),
         )
       : undefined;
-    // An outside pull request goes in only as a merge commit: once the project stops allowing
+    // A reviewed pull request goes in only as a merge commit: once the project stops allowing
     // one, the combine leaves it out and its kept approval merges it alone, while the rest go on.
     if (!way && ways && !ways.merge && open.members.some((member) => member.fork !== undefined))
       return this.host.recombine(repo, this.host.save(repo.id, record), "none");
@@ -447,7 +448,88 @@ export class BatchMerges {
     return saved;
   }
 
-  /** Resolve receipts and credit before saving completion or removing delivery evidence. */
+  /**
+   * The open batch's record once its pull request reads merged where the project lives, at a
+   * version other than `coming`, one the caller is about to record itself; undefined while it
+   * has not merged. Read before the app pushes to that pull request, closes it, or tells a
+   * crewmate to build on a version it just pushed: the host can merge it at any moment of a
+   * combine, and what goes on its branch after that never lands.
+   */
+  async mergedMeanwhile(
+    repo: RepoView,
+    record: BatchRecord,
+    forge: Forge,
+    coming?: string,
+  ): Promise<BatchRecord | undefined> {
+    const open = record.open;
+    if (open?.number === undefined || !forge.pull) return undefined;
+    const pull = await forge.pull(open.number);
+    if (
+      !pull.merged ||
+      pull.number !== open.number ||
+      (pull.branch && pull.branch !== open.branch) ||
+      pull.headSha === coming
+    )
+      return undefined;
+    return this.finish(repo, record, forge, pull.mergedSha, pull.headSha);
+  }
+
+  /**
+   * The batch's pull request merged at a version the record cannot name, so nothing says which
+   * changes went in: none is recorded merged, and the batch holds with nothing more sent to that
+   * pull request. A later reading that names a version it knows still finishes it. The feed says
+   * so once; its owner hears it on each such pass and tells it once (`BatchesOptions.mergedUnknown`).
+   */
+  private holdMergedUnknown(repo: RepoView, record: BatchRecord, merged?: string): BatchRecord {
+    const open = record.open as OpenBatch;
+    let next = record;
+    if (!open.hold?.mergedUnknown) {
+      next = this.host.save(
+        repo.id,
+        hold(release(record), {
+          at: this.host.options.now(),
+          head: open.head,
+          reason: "merge-way",
+          checks: [],
+          detail: BATCH_WORDS.mergedUnknown,
+          mergedUnknown: true,
+        }).record,
+      );
+      this.host.options.note(BATCH_WORDS.mergedUnknownHeld(repo.name, this.host.label(repo, open)));
+    }
+    this.host.options.mergedUnknown?.({
+      repo,
+      open: next.open as OpenBatch,
+      ...(merged ? { merged } : {}),
+    });
+    return next;
+  }
+
+  /**
+   * The person's Try again on a batch whose pull request merged at a version nobody can name
+   * (`holdMergedUnknown`): its changes go back to the front of the line with their approvals and
+   * go up on a new branch and pull request, and the merged one is left as it is. A change whose
+   * work that merge already brought in is left out by the combine as changing nothing. The batch
+   * is not kept among the finished ones, since neither merged nor closed says what became of it.
+   */
+  leaveMerged(repo: RepoView, record: BatchRecord): void {
+    const open = record.open as OpenBatch;
+    const members = open.members.map((member) => member.taskId);
+    const { pushing: _pushing, ...back } = reopened(record);
+    const saved = this.host.save(repo.id, {
+      ...unfixed(back, []),
+      goesUp: { join: "line", branch: open.branch, members },
+    });
+    this.host.options.note(BATCH_WORDS.mergedUnknownBack(repo.name, this.host.label(repo, open)));
+    this.host.settleTold(saved, open.branch);
+    this.host.options.settle(members);
+  }
+
+  /**
+   * Resolve receipts and credit before saving completion or removing delivery evidence. The host
+   * may have merged a version the app has combined over since: the batch then ends at that version,
+   * and its other changes go back in line (`atMergedVersion`).
+   */
   async finish(
     repo: RepoView,
     record: BatchRecord,
@@ -456,47 +538,47 @@ export class BatchMerges {
     deliveredHead: string | undefined,
     squashed?: string,
   ): Promise<BatchRecord> {
-    const open = record.open as OpenBatch;
-    if (!this.host.atBatchAddress(repo, open) || !deliveredHead) return record;
-    const result = open.unconfirmed?.head === open.head ? open.unconfirmed.result : undefined;
-    const reports = [...(result?.reports ?? [])];
-    if (
-      result?.head &&
-      result.sha &&
-      !reports.some((report) => report.head === result.head && report.sha === result.sha)
-    )
-      reports.push({ head: result.head, sha: result.sha });
-    if (deliveredHead !== open.head) {
-      if (
-        !result ||
-        !mergedSha ||
-        reports.some((report) => report.head === deliveredHead && report.sha === mergedSha)
-      )
-        return record;
-      return this.host.save(repo.id, {
-        ...record,
-        open: {
-          ...open,
-          unconfirmed: {
-            ...open.unconfirmed,
-            head: open.head,
-            result: {
-              ...result,
-              reports: [...(result.reports ?? []), { head: deliveredHead, sha: mergedSha }],
+    let open = record.open as OpenBatch;
+    if (!this.host.atBatchAddress(repo, open)) return record;
+    const sent = open.unconfirmed?.head === open.head ? open.unconfirmed.result : undefined;
+    // The host took the app's merge at the batch's version, so a reading that names another may
+    // trail it: kept first, and believed once a later pass reads the same again. One that names no
+    // version or no merge commit cannot be told from the next, so it waits for one that does.
+    if (sent && deliveredHead !== open.head) {
+      if (!deliveredHead || !mergedSha) return record;
+      const report = { head: deliveredHead, sha: mergedSha };
+      if (!reportsOf(sent).some((said) => said.head === report.head && said.sha === report.sha))
+        return this.host.save(repo.id, {
+          ...record,
+          open: {
+            ...open,
+            unconfirmed: {
+              ...open.unconfirmed,
+              head: open.head,
+              result: { ...sent, reports: [...(sent.reports ?? []), report] },
             },
           },
-        },
-      });
+        });
     }
+    const version = deliveredHead ? atMergedVersion(record, deliveredHead) : undefined;
+    if (!version) return this.holdMergedUnknown(repo, record, deliveredHead);
+    if (version.record !== record) {
+      record = this.host.save(repo.id, version.record);
+      open = record.open as OpenBatch;
+      if (version.back.length) this.host.options.settle(version.back);
+    }
+    const result = open.unconfirmed?.head === open.head ? open.unconfirmed.result : undefined;
+    const reports = reportsOf(result);
     // A source-only reading can reuse an unknown-source endpoint, not relabel its raw report.
     const acceptedHead = mergedSha || !result?.sha ? deliveredHead : result?.head;
     // Replacing a report cannot make an earlier foreign endpoint eligible again.
     mergedSha ??= result?.sha;
     const foreign = reports.filter((report) => report.head !== open.head);
+    // The batch's own version without a merge commit of its own: a later reading names it.
     if (foreign.length && (!mergedSha || foreign.some((report) => report.sha === mergedSha)))
       return record;
+    // What the sent merge carried, in its order and words, whatever changed on the record since.
     const members = result?.members ?? open.members;
-    const delivered = { ...open, members };
     squashed ??= result?.squash ? mergedSha : undefined;
     if (
       result?.head !== acceptedHead ||
@@ -547,7 +629,7 @@ export class BatchMerges {
       // Nothing reads a landed commit again once the receipts are saved and the batch is gone,
       // so the batch stays until its changes' commits can be read: the next pass finishes it.
       console.warn(
-        `[batches] ${repo.name}: ${this.host.label(repo, open)} merged and its commits could not be read; the next pass reads them again: ${gitFailure(caught)}`,
+        `[batches] ${repo.name}: ${this.host.label(repo, open)} merged and its commits could not be read; the next pass reads them again: ${failedRead(caught)}`,
       );
       return record;
     }
@@ -565,10 +647,11 @@ export class BatchMerges {
     const saved = this.host.save(
       repo.id,
       unfixed(
-        merged({ ...record, open: delivered }, landed, this.host.options.now(), lost),
+        merged({ ...record, open: { ...open, members } }, landed, this.host.options.now(), lost),
         open.members.flatMap((member) => declarationsOf(record, member)),
       ),
     );
+    this.host.options.batchMerged?.(repo.id, open, record.repairSet?.passed?.head === open.head);
     this.host.options.note(BATCH_WORDS.merged(repo.name, label, members.length));
     for (const member of members) {
       const people = lost.get(member.taskId);
@@ -582,7 +665,7 @@ export class BatchMerges {
         );
     }
     for (const member of open.members) {
-      // An outside pull request's commits went in as they were, so the host reads it merged.
+      // A reviewed pull request's commits went in as they were, so the host reads it merged.
       if (member.fork !== undefined) continue;
       if (member.number === undefined || !forge.closeWithNote) continue;
       // The change's own pull request carries commits the batch rewrote, so the host leaves it open.
@@ -611,10 +694,15 @@ export class BatchMerges {
     return saved;
   }
 
-  /** Every member was withdrawn: close the pull request and drop the branch. */
+  /**
+   * Every member was withdrawn: close the pull request and drop the branch, unless it merged
+   * meanwhile, with what it carried then.
+   */
   async abandon(repo: RepoView, record: BatchRecord, forge: Forge): Promise<BatchRecord> {
     const open = record.open as OpenBatch;
     if (!this.host.atBatchAddress(repo, open)) return record;
+    const merged = await this.mergedMeanwhile(repo, record, forge);
+    if (merged) return merged;
     if (open.number !== undefined)
       await forge.close({
         number: open.number,
@@ -637,6 +725,17 @@ export class BatchMerges {
       this.host.save(repo.id, { ...record, ways });
     return ways;
   }
+}
+
+type SentResult = NonNullable<NonNullable<OpenBatch["unconfirmed"]>["result"]>;
+
+/** Every version the host named for the app's merge with the commit it wrote, its own answer among them. */
+function reportsOf(result: SentResult | undefined): NonNullable<SentResult["reports"]> {
+  const reports = [...(result?.reports ?? [])];
+  const { head, sha } = result ?? {};
+  if (head && sha && !reports.some((report) => report.head === head && report.sha === sha))
+    reports.push({ head, sha });
+  return reports;
 }
 
 /** A member of the open batch as the batch's words name it: its task's key, else its title. */

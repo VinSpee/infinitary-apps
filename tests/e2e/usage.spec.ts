@@ -490,12 +490,13 @@ test("Wrapped draws the crew's numbers, swaps them on the picture and saves the 
   try {
     const { app, page } = launched;
     const wrapped = wrappedView(page);
-    const read = await usageWrapped(page, { period: "year" });
+    const year = await usageWrapped(page, { period: "year" });
+    const read = await usageWrapped(page, { period: "30d" });
     const present = presentNumbers(read);
-    const shownAs = (look: WrappedLook, order: readonly WrappedNumber[]) =>
+    const shownAs = (look: WrappedLook, order: readonly WrappedNumber[], has = present) =>
       expect(wrapped.picture).toHaveAttribute(
         "data-wrapped-shown",
-        shownNumbers(look, order, present).join(","),
+        shownNumbers(look, order, has).join(","),
       );
 
     await test.step("Open Wrapped from command search draws the plan's order, on Tiles", async () => {
@@ -504,6 +505,19 @@ test("Wrapped draws the crew's numbers, swaps them on the picture and saves the 
       await expect(wrapped.picture).toBeVisible();
       await expect(wrapped.option("look", "tiles")).toBeFocused();
       await expect(wrapped.picture).toHaveAttribute("data-wrapped-look", "tiles");
+      await expect(wrapped.option("period", "year")).toBeChecked();
+      await shownAs("tiles", WRAPPED_DEFAULTS.order, presentNumbers(year));
+      await expect(wrapped.picture).toHaveAttribute(
+        "data-wrapped-days",
+        String(drawnDays(year).length),
+      );
+    });
+
+    // This year starts over on January 1, and that day's first hour holds too little for
+    // the menus below, so they run on a period that reaches back into last year.
+    await test.step("Last 30 days draws the same order on its own days", async () => {
+      await pressKey(wrapped.option("period", "year"), "ArrowRight");
+      await expect(wrapped.option("period", "30d")).toBeChecked();
       await shownAs("tiles", WRAPPED_DEFAULTS.order);
       // The seeded five weeks are well under 100 days, so the picture draws only its own days.
       await expect(wrapped.picture).toHaveAttribute(
@@ -571,12 +585,13 @@ test("Wrapped draws the crew's numbers, swaps them on the picture and saves the 
       await expect
         .poll(() => wrapped.picture.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL()))
         .not.toBe(before);
-      const recent = await usageWrapped(page, { period: "30d" });
-      await pressKey(wrapped.option("period", "year"), "ArrowRight");
-      await expect(wrapped.option("period", "30d")).toBeChecked();
+      const everything = await usageWrapped(page, { period: "all" });
+      expect(drawnDays(everything).length).toBeGreaterThan(drawnDays(read).length);
+      await pressKey(wrapped.option("period", "30d"), "ArrowRight");
+      await expect(wrapped.option("period", "all")).toBeChecked();
       await expect(wrapped.picture).toHaveAttribute(
         "data-wrapped-days",
-        String(drawnDays(recent).length),
+        String(drawnDays(everything).length),
       );
     });
 
@@ -619,12 +634,12 @@ test("Wrapped draws the crew's numbers, swaps them on the picture and saves the 
       await expect(wrapped.picture).toBeVisible();
       await expect(wrapped.option("look", "orbit")).toBeChecked();
       await expect(wrapped.option("colors", "ember")).toBeChecked();
-      await expect(wrapped.option("period", "30d")).toBeChecked();
+      await expect(wrapped.option("period", "all")).toBeChecked();
       await expect(wrapped.name).toHaveValue("@crew");
-      const recent = presentNumbers(await usageWrapped(page, { period: "30d" }));
-      await expect(wrapped.picture).toHaveAttribute(
-        "data-wrapped-shown",
-        shownNumbers("orbit", WRAPPED_DEFAULTS.order, recent).join(","),
+      await shownAs(
+        "orbit",
+        WRAPPED_DEFAULTS.order,
+        presentNumbers(await usageWrapped(page, { period: "all" })),
       );
     });
   } finally {

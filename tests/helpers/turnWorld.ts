@@ -104,6 +104,8 @@ export class TurnWorld {
   readonly edits: Edit[] = [];
   /** Whether its author marks it as a draft, which its timeline dates. */
   draft = false;
+  /** The issues the pull request says it closes. */
+  closes: number[] = [];
   /** Whose account opened it, and its description. */
   author = AUTHOR;
   body = "";
@@ -239,6 +241,7 @@ export class TurnWorld {
         isCrossRepository: true,
         isDraft: this.draft,
         maintainerCanModify: true,
+        closingIssuesReferences: { nodes: this.closes.map((number) => ({ number })) },
         headRepository: { owner: { __typename: "User" } },
         reviews: {
           nodes: this.approvals.map(({ by, sha }) => ({

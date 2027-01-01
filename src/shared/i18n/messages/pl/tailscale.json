@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "Jeśli w twojej sieci Tailscale nowe urządzenia zatwierdza administrator, zatwierdź tam ten komputer.",
+  "tailscaleCodeNotAway": "Telefon w innej sieci nie może jeszcze połączyć się z tym komputerem. Aby to umożliwić, najpierw uruchom to, a potem utwórz nowy kod:",
+  "tailscaleCodeNowhere": "Żaden telefon nie może jeszcze połączyć się z tym komputerem, bo nie ma on adresu w sieci prywatnej. Najpierw uruchom to, a potem utwórz nowy kod:",
+  "tailscaleCommandHelp": "Pozwala telefonowi połączyć się z tym komputerem z dowolnego miejsca przez twoją sieć Tailscale.",
+  "tailscaleControls": "Uruchom to na tamtym komputerze.",
+  "tailscaleGetApp": "Zamiast tego zainstaluj na tym komputerze aplikację Tailscale i zaloguj się w niej:",
+  "tailscaleIsOff": "Wbudowany Tailscale jest na tym komputerze wyłączony.",
+  "tailscaleIsOn": "Ten komputer jest w twojej sieci Tailscale jako {name}.",
+  "tailscaleNoAccount": "Potrzebne jest bezpłatne konto Tailscale.",
+  "tailscalePhoneNext": "Na telefonie włącz Tailscale w Infinitary albo użyj aplikacji Tailscale z tym samym kontem. Aby zobaczyć kod do zeskanowania telefonem, uruchom:",
+  "tailscaleSignInLeft": "Wbudowany Tailscale jest włączony, ale ten komputer nie jest jeszcze zalogowany. Aby dokończyć, uruchom:",
+  "tailscaleSignInPage": "Aby dodać ten komputer do swojej sieci Tailscale, otwórz tę stronę na dowolnym urządzeniu albo zeskanuj jej kod i zaloguj się:",
+  "tailscaleStillWaits": "Tego komputera nie ma jeszcze w sieci. Aby kontynuować, uruchom to ponownie.",
+  "tailscaleToTurnOn": "Aby telefon mógł połączyć się z nim z innej sieci, uruchom:",
+  "tailscaleUsageHelp": "on dodaje ten komputer do twojej sieci Tailscale, aby telefon mógł połączyć się z nim z dowolnego miejsca. off usuwa go z niej, a status pokazuje bieżący stan.",
+  "tailscaleWaits": "Oczekiwanie na twoje logowanie. Polecenie zakończy się samo, gdy ten komputer będzie w sieci."
+}

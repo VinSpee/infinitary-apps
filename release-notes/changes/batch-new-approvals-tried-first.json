@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "batch-new-approvals-tried-first",
+      "kind": "improvement",
+      "area": "projects",
+      "title": "A newly approved change is checked against the waiting batch sooner",
+      "body": "When a project merges in batches, a change you just approved no longer waits at not checked yet while Infinitary tries the rest of the line again: it is tried first, and without yielding to other work on your Mac. A change that clashes goes back to its crewmate as soon as the clash is found, not once the whole line was tried.",
+      "noPicture": "What changes is how soon a waiting change shows its result and a clash is repaired; the panel looks the same.",
+      "noDocsSite": "The docs site does not say in which order waiting changes are tried.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

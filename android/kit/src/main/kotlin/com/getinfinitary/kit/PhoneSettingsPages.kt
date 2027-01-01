@@ -362,15 +362,41 @@ data class PhoneCommunityPage(
     @Serializable data class Press(
         val kind: String, val id: String, val item: String, val label: String, val name: String,
         val ask: PhoneRunbooksPage.Ask? = null,
+        /** What `keep`, `match` and `unlink` ask of the computer, sent as the page wrote it. */
+        val change: JsonElement? = null,
     )
+    /** The commit on GitHub, opened in the phone's browser. */
+    @Serializable data class CommitLink(val label: String, val name: String, val url: String)
+    /** The task that made a change, opened on this phone. */
+    @Serializable data class TaskLink(val id: String, val key: String, val name: String)
+    @Serializable data class Change(
+        val words: String, val day: String, val by: String? = null, val link: CommitLink? = null, val task: TaskLink? = null,
+    )
+    /** One copy that changed, `yours` or `theirs`, titled where both did; `none` stands in for changes nothing kept describes. */
+    @Serializable data class CopySide(
+        val id: String, val title: String? = null, val changes: List<Change>, val none: String? = null, val more: String? = null, val files: String,
+    )
+    /** What changed, opened in place under the row. */
+    @Serializable data class Changed(val label: String, val name: String, val sides: List<CopySide>)
+    /**
+     * How the person's own item stands beside the copy they shared, in words and never in what a file holds. `notes` are
+     * what the row's line cannot vouch for, and when the shared copy last answered.
+     */
+    @Serializable data class Copy(
+        val notes: List<String>? = null, val changed: Changed? = null, val keep: Press? = null, val proposed: Address? = null,
+    )
+    @Serializable data class PickChoice(val id: String, val label: String, val chosen: Boolean, val press: Press)
+    /** Which of the person's items a listing is: each choice is a press of its own. */
+    @Serializable data class Pick(val name: String, val shown: String, val choices: List<PickChoice>)
     /**
      * `state` stands in the place of a button, and `error` says what is wrong or why the last press came to nothing.
      * `facts` are how often it was added and what it holds, `pictures` a shared panel's, whose row is then a tile, and
-     * `open` the page the row opens.
+     * `open` the page the row opens. `pick` stands in the place of the presses of a listing no item is linked to.
      */
     @Serializable data class Row(
         val id: String, val name: String, val lines: List<String>, val state: String? = null, val error: String? = null,
         val presses: List<Press>, val facts: List<String>? = null, val pictures: Pictures? = null, val open: Open? = null,
+        val copy: Copy? = null, val pick: Pick? = null,
     )
     /** The rows a section leaves out: `alone` shows its kind alone, else that kind's next page follows. */
     @Serializable data class More(val label: String, val alone: Boolean)

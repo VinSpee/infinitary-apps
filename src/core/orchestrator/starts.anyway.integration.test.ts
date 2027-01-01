@@ -227,7 +227,7 @@ it.each([
 
     await updateTask.execute("words", {
       task: task.id,
-      override: { holds: [hold], until: "task" },
+      override: { holds: [hold], until: "task", quote: said },
     });
     expect(tasks.get(task.id)?.delivery?.override).toMatchObject({ words: said, holds: [hold] });
     await start();

@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "web-page-cards-first",
+      "kind": "improvement",
+      "area": "devices",
+      "title": "Your cards come first in a web browser",
+      "body": "When you open Infinitary in a web browser, on your phone for example, your first card shows in about half the time over a slow link. Each visit after the first also loads about half as much.",
+      "noPicture": "The page looks the same; its first card only arrives sooner.",
+      "noDocsSite": "No page says how long the web page takes to open.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -63,6 +63,28 @@ export function reviewWindowOf(
   return { since: since.at, until: until.at };
 }
 
+/**
+ * A window's bounds as moments, for a home in another time zone to read as
+ * this computer does. A bound that names no moment stays as typed, so its
+ * refusal quotes it.
+ */
+export function reviewWindowMoments<T extends { since?: string; until?: string }>(
+  input: T,
+  now: number,
+): T {
+  if (input.since === undefined) return input;
+  const moment = (text: string) => {
+    const bound = reviewWindowBound(text, now);
+    const at = new Date("at" in bound ? bound.at : Number.NaN);
+    return Number.isFinite(at.getTime()) ? at.toISOString() : text;
+  };
+  return {
+    ...input,
+    since: moment(input.since),
+    until: input.until === undefined ? new Date(now).toISOString() : moment(input.until),
+  };
+}
+
 /** The window as an answer names it. */
 export function reviewWindowWords(window: ReviewWindow): { since: string; until: string } {
   return {

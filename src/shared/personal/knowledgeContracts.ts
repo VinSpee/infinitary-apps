@@ -276,6 +276,31 @@ export type PanelKnowledgeDirectionHeard = {
   task?: string;
 };
 
+/**
+ * The person's own click on a direction's exact words and reach, for one revision: on a card that
+ * showed them (by id and title), or their own change in the window.
+ */
+export type PanelKnowledgeDirectionConfirmed = {
+  from: "card" | "window";
+  card?: string;
+  title?: string;
+  at: number;
+};
+/**
+ * What a direction waits on the person's click for, on the app's own card: a first yes to its current
+ * words, or a change, retirement or resumption of one they confirmed. The direction stays as it is until then.
+ */
+export type PanelKnowledgeDirectionWaiting = {
+  kind: "confirm" | "change" | "retire" | "resume";
+  text?: string;
+  scope?: string;
+  scopeName?: string;
+  until?: PanelKnowledgeDirectionUntil;
+  reason: string;
+  card: string;
+  at: number;
+};
+
 /** Standing instructions or advice, distinct from findings. Reads never grant permission. */
 export type PanelKnowledgeDirectionRow = {
   id: string;
@@ -291,6 +316,12 @@ export type PanelKnowledgeDirectionRow = {
   heard?: PanelKnowledgeDirectionHeard;
   /** The task whose finish retires the direction, by id and key; absent when none does. */
   until?: PanelKnowledgeDirectionUntil;
+  /** The person's click on the current revision; absent while the direction is only guidance. */
+  confirmed?: PanelKnowledgeDirectionConfirmed;
+  /** When the first mate paused the confirmed revision; it approves nothing until the person resumes it. */
+  paused?: number;
+  /** The change, or first yes, a card asks the person for. */
+  waiting?: PanelKnowledgeDirectionWaiting;
 };
 /** The task a direction is kept until: the app retires the direction when that task is done. */
 export type PanelKnowledgeDirectionUntil = { taskId: string; key: string };
@@ -318,6 +349,9 @@ export interface PanelKnowledgeDirection extends PanelKnowledgeDirectionRow {
     at: number;
     heard?: PanelKnowledgeDirectionHeard;
     until?: PanelKnowledgeDirectionUntil;
+    confirmed?: PanelKnowledgeDirectionConfirmed;
+    /** The words this revision replaced; absent when it kept them. */
+    was?: string;
   }[];
   page: number;
   total: number;

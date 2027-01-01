@@ -1,17 +1,20 @@
 import { copyFile, mkdir, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join, resolve } from "node:path";
+import { withoutSignIn } from "@shared/forge";
 import { saidPart } from "@shared/i18n/said";
 import { SaidError } from "@shared/i18n/saidError";
+import { refuseMounts } from "../folderMounts";
 import { KeyedTurns } from "../keyedTurns";
 import {
   broughtTips,
   cloneRepository,
+  cloneSettingsDir,
   forgetCloneSettings,
   keepCloneSettings,
   noteBroughtTip,
   ownGitDir,
-  withoutSignIn,
 } from "./cloneSettings";
+import { noteAt, noteCopy } from "./copyNote";
 import { git, inheritWorktreeRemotes, taskRemoteName } from "./git";
 import {
   bringOut,
@@ -21,12 +24,21 @@ import {
   type InsideCopy,
   insideCopyOf,
   leftInside,
+  mayBeInside,
+  startMirrorOver,
+  tookFromInside,
 } from "./insideCopy";
 import { lacking, localFetch } from "./localFetch";
 import { stashesOf } from "./stashes";
-import { type TaskClone, taskCloneAt, taskCloneFile } from "./taskCloneFile";
-import { cloneRefPrefix, cloneTreeRefFor, PROJECT_BRANCH_REF } from "./workspaceRefs";
-import { pathExists } from "./worktreeLink";
+import {
+  keptCloneAt,
+  spareCloneFile,
+  type TaskClone,
+  taskCloneAt,
+  taskCloneFile,
+} from "./taskCloneFile";
+import { cloneRefPrefix, cloneTreeRefFor, copyMarkFor, PROJECT_BRANCH_REF } from "./workspaceRefs";
+import { pathExists, worktreeAdmin } from "./worktreeLink";
 
 /**
  * The clone a task gets when its commands run in a container
@@ -51,13 +63,50 @@ export async function repositoryAt(cwd: string): Promise<string> {
   return basename(common) === ".git" ? dirname(common) : common;
 }
 
+/** Makes the task's clone of `repoDir` at `cwd`, on `branch` as `repoDir` holds it. */
+export async function makeTaskClone({ cwd, ...clone }: TaskClone & { cwd: string }): Promise<void> {
+  const own = `refs/heads/${clone.branch}`;
+  await placeClone(cwd, clone, {
+    checkOut: (gitDir) => git(gitDir, ["symbolic-ref", "HEAD", own]),
+    settle: async (gitDir) => {
+      await keepCloneSettings(cwd, gitDir);
+      await noteBroughtTip(cwd, await git(gitDir, ["rev-parse", own]));
+    },
+  });
+}
+
 /**
- * Makes the task's clone of `repoDir` at `cwd`, on `branch` as `repoDir`
- * holds it. It is made beside its place and moved there whole, its note
- * first, so a quit on the way leaves a folder no start takes for a copy.
+ * Makes the folder of a clone again that is gone while the task's work is in
+ * its copy inside: what the project holds, for the next reading to bring the
+ * rest into. What the app kept of the clone stays as it was, the tips it was
+ * brought at among it, which tell a commit a person made on the task's branch
+ * from the task's own. That branch can have gone with an earlier cleanup.
  */
-export async function makeTaskClone(input: TaskClone & { cwd: string }): Promise<void> {
-  const { cwd, repoDir, branch, taskId } = input;
+async function makeCloneAgain(cwd: string, clone: TaskClone): Promise<void> {
+  const own = `refs/heads/${clone.branch}`;
+  await placeClone(cwd, clone, {
+    checkOut: async (gitDir) =>
+      (await holds(gitDir, own)) ? git(gitDir, ["symbolic-ref", "HEAD", own]) : "",
+    settle: async (gitDir) => {
+      await startMirrorOver(cwd);
+      if (!(await pathExists(join(cloneSettingsDir(cwd), "config"))))
+        await keepCloneSettings(cwd, gitDir);
+      await git(gitDir, ["update-ref", copyMarkFor(clone.taskId), "HEAD"]);
+    },
+  });
+  await noteCopy(cwd, clone.taskId);
+}
+
+/**
+ * A clone is made beside its place and moved there whole, its note first, so a
+ * quit on the way leaves a folder no start takes for a copy. `checkOut` says
+ * what it has checked out, and `settle` ends what the app keeps of it.
+ */
+async function placeClone(
+  cwd: string,
+  { taskId, repoDir, branch }: TaskClone,
+  { checkOut, settle }: Record<"checkOut" | "settle", (gitDir: string) => Promise<unknown>>,
+): Promise<void> {
   const making = join(dirname(cwd), `.cloning-${taskId}`);
   await rm(making, { recursive: true, force: true });
   await mkdir(making, { recursive: true });
@@ -86,15 +135,13 @@ export async function makeTaskClone(input: TaskClone & { cwd: string }): Promise
       await mkdir(join(gitDir, "info"), { recursive: true });
       await copyFile(exclude, join(gitDir, "info", "exclude"));
     }
-    await git(gitDir, ["symbolic-ref", "HEAD", `refs/heads/${branch}`]);
+    await checkOut(gitDir);
     await git(gitDir, ["config", "core.bare", "false"]);
     await git(making, ["reset", "--quiet", "--hard"]);
     // Git makes these as it first needs them, but never through the app's links to them.
     for (const name of ["info", "logs"]) await mkdir(join(gitDir, name), { recursive: true });
-    await keepCloneSettings(cwd, gitDir);
-    await noteBroughtTip(cwd, await git(gitDir, ["rev-parse", `refs/heads/${branch}`]));
-    const clone: TaskClone = { taskId, repoDir: resolve(repoDir), branch };
-    await writeFile(taskCloneFile(cwd), `${JSON.stringify(clone)}\n`, { mode: 0o600 });
+    await settle(gitDir);
+    await noteClone(cwd, { taskId, repoDir: resolve(repoDir), branch });
     await rename(making, cwd);
   } catch (caught) {
     await rm(making, { recursive: true, force: true }).catch(() => undefined);
@@ -109,8 +156,12 @@ export type BranchApart = { branch: string; tip: string };
  * Brings what the clone at `cwd` holds into its project's repository: its
  * task's branch as it stands there, and each other commit no ref of the
  * project's holds, such as a detached checkout's, another branch's or a
- * stash's, on refs of the task's own (`cloneRefPrefix`). Any other folder,
- * and a clone whose folder is gone, has nothing to bring.
+ * stash's, on refs of the task's own (`cloneRefPrefix`). Any other folder has
+ * nothing to bring.
+ *
+ * A clone whose folder is gone had its own copy of the work there, and the
+ * copy inside can hold more: the folder is made again and that work brought,
+ * or this throws. With no copy inside there is nothing left to bring.
  *
  * A person can commit to the task's branch in the project's folder, which a
  * worktree's checkout would have kept from them. The branch there is then
@@ -121,23 +172,68 @@ export type BranchApart = { branch: string; tip: string };
  * `copy` is the task's copy inside for a caller that is about to destroy it;
  * any other leaves it to be found. `whole` is for one after which this clone
  * or the copy inside can go: it refuses, by name, while the inside holds a
- * file git there cannot read, since that file is nowhere else.
+ * file git there cannot read, since that file is nowhere else. Every caller
+ * is refused while another folder stands in the clone's place.
  */
 export function syncTaskClone(
   cwd: string,
   { copy, whole = false }: { copy?: InsideCopy; whole?: boolean } = {},
 ): Promise<BranchApart | undefined> {
-  if (!taskCloneAt(cwd)) return Promise.resolve(undefined);
+  if (!keptCloneAt(cwd)) return Promise.resolve(undefined);
   return turns.run(resolve(cwd), async () => {
     // Read again: a move to another branch may have been queued before this.
-    const now = taskCloneAt(cwd);
-    if (!now || !(await pathExists(cwd))) return undefined;
+    const now = keptCloneAt(cwd);
+    if (!now) return undefined;
+    const stands = await pathExists(cwd);
+    if (stands && (await anotherInPlace(cwd, now.taskId))) throw new AnotherInClonesPlace(cwd);
+    // An older build that made the task a worktree here left the clone's spare note.
+    if (stands && !taskCloneAt(cwd) && (await worktreeAdmin(cwd))) return undefined;
     const inside = copy ?? (await insideCopyOf(now.taskId));
+    if (!stands) {
+      if (!inside) return undefined;
+      await makeCloneAgain(cwd, now);
+    }
+    await noteBoth(cwd, now);
     const apart = await bringHome(cwd, now, inside);
     const left = whole && inside ? leftInside(inside.id) : [];
     if (left.length) throw new CopyHoldsUnreadFiles(left);
     return apart;
   });
+}
+
+/**
+ * Whether the clone at `cwd` still holds all that was brought out of its copy
+ * inside, so that a machine noted as home may go without another reading. Not
+ * once its folder is gone, another stands in its place, or it was made again
+ * and nothing came since: edits on no commit were only there. A clone the app
+ * itself let go had its work saved first.
+ */
+export async function holdsBrought(cwd: string): Promise<boolean> {
+  const clone = keptCloneAt(cwd);
+  if (!clone) return true;
+  if (!(await pathExists(cwd)) || (await anotherInPlace(cwd, clone.taskId))) return false;
+  return tookFromInside(cwd);
+}
+
+/**
+ * Another folder stands in the clone's place. It holds none of the task's
+ * commits, and an answer that all came home would have a caller destroy the
+ * copy inside, which can be the only one left.
+ */
+export class AnotherInClonesPlace extends SaidError {
+  constructor(cwd: string) {
+    super(saidPart("recordFolderNotTaskCopy", { folder: cwd }));
+  }
+}
+
+/** By the mark first, as a cleanup asks (`folderAtCopy`): the note of a clone restored from a backup no longer matches. */
+async function anotherInPlace(cwd: string, taskId: string): Promise<boolean> {
+  if (!(await pathExists(join(cwd, ".git")))) {
+    await refuseMounts(cwd);
+    return true;
+  }
+  if ((await noteAt(cwd, taskId)) !== "other") return false;
+  return !(await git(cwd, ["for-each-ref", copyMarkFor(taskId)]));
 }
 
 const NAMED_UNREAD = 10;
@@ -237,7 +333,7 @@ function isAncestor(gitDir: string, older: string, newer: string): Promise<boole
 
 /** The commits of the clone at `cwd` that are on none of the project's own refs, as last brought. */
 export async function strayCloneTips(cwd: string): Promise<string[]> {
-  const clone = taskCloneAt(cwd);
+  const clone = keptCloneAt(cwd);
   if (!clone) return [];
   const found = await git(clone.repoDir, [
     "for-each-ref",
@@ -248,16 +344,16 @@ export async function strayCloneTips(cwd: string): Promise<string[]> {
 }
 
 /**
- * Runs `use` while the project's repository holds `tree`, one written in the
+ * Runs `work` while the project's repository holds `tree`, one written in the
  * working copy at `cwd` and on no commit yet; a worktree's is there already.
  */
-export async function withTree<T>(cwd: string, tree: string, use: () => Promise<T>): Promise<T> {
+export async function withTree<T>(cwd: string, tree: string, work: () => Promise<T>): Promise<T> {
   const clone = taskCloneAt(cwd);
-  if (!clone) return use();
+  if (!clone) return work();
   const ref = cloneTreeRefFor(clone.taskId);
   await localFetch(clone.repoDir, await cloneRepository(cwd), [`+${tree}:${ref}`]);
   try {
-    return await use();
+    return await work();
   } finally {
     await git(clone.repoDir, ["update-ref", "-d", ref]);
   }
@@ -378,23 +474,64 @@ function renote(cwd: string, change: Partial<TaskClone>): Promise<boolean> {
   return turns.run(resolve(cwd), async () => {
     const clone = taskCloneAt(cwd);
     if (!clone) return false;
-    const text = JSON.stringify({ ...clone, ...change });
-    if (text === JSON.stringify(clone)) return false;
-    const file = taskCloneFile(cwd);
-    await writeFile(`${file}.new`, `${text}\n`, { mode: 0o600 });
-    await rename(`${file}.new`, file);
+    const changed = { ...clone, ...change };
+    if (JSON.stringify(changed) === JSON.stringify(clone)) return false;
+    await noteClone(cwd, changed);
     return true;
   });
 }
 
-/** Once the clone's folder is gone: its note, and the refs its other commits came home on. */
+/** The clone's note, whole, beside its folder and in the place the folder cannot take it along from. */
+async function noteClone(cwd: string, clone: TaskClone): Promise<void> {
+  const spare = spareCloneFile(cwd);
+  if (spare) await mkdir(dirname(spare), { recursive: true });
+  for (const file of spare ? [spare, taskCloneFile(cwd)] : [taskCloneFile(cwd)]) {
+    await writeFile(`${file}.new`, `${JSON.stringify(clone)}\n`, { mode: 0o600 });
+    await rename(`${file}.new`, file);
+  }
+}
+
+/** A clone made before its note had a second place gets it there, and one whose own note went gets that back. */
+async function noteBoth(cwd: string, clone: TaskClone): Promise<void> {
+  const spare = spareCloneFile(cwd);
+  if (!taskCloneAt(cwd) || (spare && !(await pathExists(spare)))) await noteClone(cwd, clone);
+}
+
+/**
+ * Forgets the clone a cleanup found another folder in the place of, unless a
+ * copy inside its container can still hold the task's latest work: with the
+ * clone's note gone, the next sweep takes that container for one with nothing
+ * to bring, and destroys it. A discard at the home comes through here too;
+ * a joined computer's forgets the clone (`forgetTaskClone`).
+ */
+export async function forgetReplacedClone(cwd: string): Promise<void> {
+  const clone = keptCloneAt(cwd);
+  if (!clone) return;
+  if (!(await mayBeInside(clone.taskId))) await forgetTaskClone(cwd);
+}
+
+/**
+ * Once the app let the clone go, its work saved or discarded: its note, and
+ * the refs its other commits came home on. From here a container of its task
+ * holds nothing anyone waits for.
+ */
 export async function forgetTaskClone(cwd: string): Promise<void> {
-  const clone = taskCloneAt(cwd);
+  const clone = keptCloneAt(cwd);
   if (!clone) return;
   for (const sha of await strayCloneTips(cwd).catch(() => []))
     await git(clone.repoDir, ["update-ref", "-d", `${cloneRefPrefix(clone.taskId)}${sha}`]);
   await forgetCloneSettings(cwd);
+  const spare = spareCloneFile(cwd);
+  if (spare) await rm(spare, { force: true });
   await rm(taskCloneFile(cwd), { force: true });
+}
+
+/** Takes the clone's folder away with `take` and forgets the clone, with no sync between the two to make the folder again. */
+export function takeCloneAway(cwd: string, take: () => Promise<void>): Promise<void> {
+  return turns.run(resolve(cwd), async () => {
+    await take();
+    await forgetTaskClone(cwd);
+  });
 }
 
 async function gitFile(repoDir: string, path: string): Promise<string> {

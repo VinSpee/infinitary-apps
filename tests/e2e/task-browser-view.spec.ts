@@ -505,6 +505,9 @@ test("the captain points at a task's running page by keys and by pointer, and it
         expect((await canvasReading(page)).frames).toBe(still);
         await pressKey(comment, "Enter");
         await expect(pop).toHaveCount(0);
+        // A closed note hands focus back to Point at on a later frame, which would take it from
+        // the next step: each step after a closed note waits for that first.
+        await untilFocused(pointAt);
         await expect(layer).toHaveCount(0);
         await expect(queued).toHaveAttribute("data-crew-notes", "1");
         await expect.poll(async () => (await canvasReading(page)).frames).toBeGreaterThan(still);
@@ -528,6 +531,7 @@ test("the captain points at a task's running page by keys and by pointer, and it
         await untilFocused(comment);
         await typeInto(comment, POINTER_NOTE);
         await pressKey(comment, "Enter");
+        await untilFocused(pointAt);
         await expect(queued).toHaveAttribute("data-crew-notes", "2");
         // The window's pointer lands on a whole window pixel: the press is this near its aim.
         return { middle, slack: Math.ceil(picture.width / drawn.width) + 1 };

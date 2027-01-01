@@ -7,6 +7,7 @@ import {
   taskDetailSchema,
 } from "@shared/tasks";
 import { describe, expect, it, vi } from "vitest";
+import { beatsAsOne } from "../../../tests/helpers/beats";
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { taskProtocolFixture } from "../../../tests/helpers/taskProtocol";
 import { onTurnAfterTimers } from "./taskProtocol";
@@ -245,6 +246,7 @@ describe("the task protocol (task-system P3)", () => {
       // Created under repository r1, so the crew stage grouped by project
       // seats its crewmate before the board names its project (INF-7762).
       projectId: "proj-r1",
+      sandbox: null,
       closedReason: null,
       seq: 1,
     });
@@ -631,7 +633,7 @@ describe("the delta carrier (task-system P5)", () => {
         }, 0);
       });
       clearInterval(beat);
-      expect(ran.slice(ran.indexOf("build"))).toEqual(["build", "beat", "send", "beat", "answer"]);
+      expect(beatsAsOne(ran)).toEqual(["build", "beat", "send", "beat", "answer"]);
     });
   });
 });
@@ -802,7 +804,7 @@ describe("a board pushed from nothing", () => {
     });
     clearInterval(beat);
     board.mockRestore();
-    expect(ran.slice(ran.indexOf("pass"))).toEqual(["pass", "beat", "answer"]);
+    expect(beatsAsOne(ran)).toEqual(["pass", "beat", "answer"]);
     expect(answer).toEqual(f.fresh());
     f.protocol.dispose();
     f.db.close();

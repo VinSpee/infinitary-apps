@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "crewmate-lookups-send-less",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Crewmates on another computer look up tasks with far less data",
+      "body": "When a crewmate on another of your computers looks up a task, the computer where your first mate lives now sends only what the lookup shows, not the task's whole record. Once both run this version, that saves network traffic between them, and disk space on the computer where your first mate lives.",
+      "noPicture": "Nothing on screen changes; less data crosses between two computers.",
+      "noDocsSite": "Nobody sets this up or sees it; a lookup reads the same as before.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

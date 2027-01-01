@@ -16,7 +16,9 @@ vi.setConfig({ testTimeout: 10_000 });
 
 // Intent: INF-17171, the captain's answer on INF-17152's card, "Behind every change that fits;
 // start now": a clashing change is told to rebuild on a version carrying every waiting change
-// that fits, and goes in line behind them, so its return pushes none of them out.
+// that fits, and goes in line behind them, so its return pushes none of them out. INF-24958's
+// ask, "as soon as its clash is found, not once no change in line is left to try", makes that
+// every one that fits by then: those tried later are not on it.
 
 const list = (name: string) => `src/lists/${name}.ts`;
 const lists = (names: readonly string[], text: string) =>
@@ -71,7 +73,9 @@ describe("a change told to rebuild while others wait", () => {
         approvedAt: 3_000 + index,
       }),
     );
-    const home = practiceAt(at, { line: [first, rebuilds, ...four] });
+    const home = practiceAt(at, { line: [first, ...four] });
+    await home.run();
+    home.set({ line: [first, rebuilds, ...four] });
     await home.run();
     expect(home.told.map(({ told }) => [told.taskId, ids(told.members)])).toEqual([
       ["INF-16995", ["INF-FIRST", ...later]],
@@ -102,6 +106,32 @@ describe("a change told to rebuild while others wait", () => {
     });
     expect(batch.leftOut).toEqual([]);
     expect(ids(batch.members)).toEqual(["INF-FIRST", ...later, "INF-16995"]);
+  });
+
+  it("is told while a change behind it is still to be tried, on a version without that one", async () => {
+    const at = host();
+    const first = report(at, "task-first", "'date', 'total', 'tax'", 1_000);
+    const second = report(at, "task-second", "'date', 'total', 'fee'", 2_000);
+    const title = change(at, {
+      taskId: "task-title",
+      title: "feat(report): title",
+      files: { "src/title.ts": "export const title = 'Report';\n" },
+      approvedAt: 3_000,
+    });
+    const told: string[][][] = [];
+    const home: ReturnType<typeof practiceAt> = practiceAt(
+      at,
+      { line: [first, second, title] },
+      [],
+      undefined,
+      undefined,
+      undefined,
+      () => told.push(home.told.map((each) => ids(each.told.members))),
+    );
+    await home.run();
+    // What was told as each of the three tries ended.
+    expect(told).toEqual([[], [], [["task-first"]]]);
+    expect(home.told).toHaveLength(1);
   });
 
   // The captain's Nov 28 choice, kept: a batch forms on time, and the late rebuild goes next.
@@ -141,7 +171,9 @@ describe("a change told to rebuild while others wait", () => {
       files: { "src/title.ts": "export const title = 'Report';\n" },
       approvedAt: 3_000,
     });
-    const home = practiceAt(at, { line: [first, second, title] });
+    const home = practiceAt(at, { line: [first, title] });
+    await home.run();
+    home.set({ line: [first, second, title] });
     await home.run();
     home.set({ line: [first, second] });
     await home.run();
@@ -177,7 +209,9 @@ describe("a change told to rebuild while others wait", () => {
       files: { "src/title.ts": "export const title = 'Report';\n" },
       approvedAt: 2_000,
     });
-    const home = practiceAt(at, { line: [second, title] });
+    const home = practiceAt(at, { line: [title] });
+    await home.run();
+    home.set({ line: [second, title] });
     await home.run();
     expect(home.told.map(({ told, reason }) => [ids(told.members), reason])).toEqual([
       [["task-title"], LEFT_OUT_WORDS.aheadInLine(title.title)],

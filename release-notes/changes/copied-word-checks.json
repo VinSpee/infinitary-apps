@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "copied-word-checks",
+      "reason": "Checks only: five places in four test files keep the word Copied a button shows for a second and a half, so a slow runner no longer misses it; nothing in the app changes."
+    }
+  ]
+}

@@ -34,8 +34,10 @@ export function holdsUnsentWords(state: ShellState): boolean {
     state.recording ||
     state.transcribing ||
     state.sendingMessages > 0 ||
+    // A choice waiting for Undo has not left yet (./pressWait.ts).
+    state.waitingPress !== null ||
     Object.keys(state.sendingReplies).length > 0 ||
-    Object.values(state.pendingCardActions).some((press) => press.carries) ||
+    state.awaitedPresses.some((press) => press.carries) ||
     lostPressCarries(state) ||
     state.inputText.trim() !== "" ||
     state.attachments.length > 0 ||

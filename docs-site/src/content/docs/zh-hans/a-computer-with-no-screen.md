@@ -20,6 +20,7 @@ Infinitary 也可以替你完成这些设置。
 在你的另一台电脑上首次启动时，选择 **另一台电脑**，输入你用 SSH 连接没有屏幕的电脑所用的地址，例如 `you@vps`。
 请参阅[在另一台电脑上设置](/zh-hans/first-launch/#set-it-up-on-another-computer)。
 本页用命令手动完成同样的设置。
+如果只有 iPhone、iPad 或 Android 手机，没有另一台电脑，请参阅[只用手机设置](#set-it-up-with-only-a-phone)。
 
 ## 你需要什么 {#what-you-need}
 
@@ -28,7 +29,7 @@ Infinitary 也可以替你完成这些设置。
 - **那里的一个普通账户，不是 root。**
   下面的每一步都通过 SSH 登录那个账户来做。
 - **一个两台电脑都在的网络。**
-  Infinitary 从不把电脑开放到互联网，所以除非两台电脑在同一个本地网络中，否则请把它们放在同一个私有网络中，例如 Tailscale。
+  你的其他电脑无法通过互联网连接到它，所以除非两台电脑在同一个本地网络中，否则请把它们放在同一个私有网络中，例如 Tailscale。
 - **你另一台电脑上还没设置过的 Infinitary。**
   你在它首次启动时加入你的大副。
   如果你已经在那里设置了一位大副，请参阅[如果你的另一台电脑已经有大副](#if-your-other-computer-already-has-a-first-mate)。
@@ -38,7 +39,7 @@ Infinitary 也可以替你完成这些设置。
 
 ## 1. 安装 Infinitary {#1-install-infinitary}
 
-在[下载页面](https://getinfinitary.com/downloads/#linux)上，复制适合那台电脑系统的软件包的链接。
+在[下载页面](https://getinfinitary.com/zh-hans/downloads/#linux)上，复制适合那台电脑系统的软件包的链接。
 然后在没有屏幕的电脑上下载并安装它。
 在 Ubuntu 上：
 
@@ -87,8 +88,10 @@ Infinitary 会立即启动，没有窗口，并在那个账户每次登录时再
 sudo loginctl enable-linger <your account>
 ```
 
+在运行那一行之前，你退出登录约十秒后，Infinitary 就会停止。
+
 连接后，如果电脑仍需获得在登录前启动的权限，你也能在 **设置 → 设备** 中找到这条命令。
-选择 **通过 SSH 运行**，即可在窗口中使用自己的 SSH 密钥运行命令。
+选择 **通过 SSH 运行**，即可在窗口中使用 SSH 密钥或该账户的密码登录并运行命令。
 
 要检查 Infinitary 是否在运行，请使用 `infinitary status`。
 
@@ -143,6 +146,47 @@ Infinitary 随后会自己向在那里运行的 Infinitary 要一条链接。
 在你面前的这台电脑上，选择你的服务商，并按它的要求登录。
 当订阅可以回答时，消息框会打开，你的大副就准备好了。
 参见[首次启动](/zh-hans/first-launch/#connect-a-subscription)。
+
+## 只用手机设置 {#set-it-up-with-only-a-phone}
+
+你可以通过 SSH 运行这些命令，并用 iPhone、iPad 或 Android 手机上的 Infinitary 应用控制你的大副。
+目前仍有一步需要用一次另一台电脑的窗口：连接订阅。
+
+1. 按上面的第 1 步和第 2 步安装并启动 Infinitary；如果命令打印了供管理员运行的那一行，也请运行它。
+2. 将这台电脑加入你的 Tailscale 网络，手机就能从任何地方连接它：
+
+   ```sh
+   infinitary tailscale on
+   ```
+
+   它会以链接和可扫描的二维码打印 Tailscale 的登录页面。
+   用免费的 Tailscale 账号在那里登录，电脑加入网络后命令会告诉你。
+   如果这台电脑已经在使用 Tailscale 应用，或者你的手机始终与它在同一个本地网络中，请跳过这一步。
+3. 为你的手机生成二维码：
+
+   ```sh
+   infinitary link --phone
+   ```
+
+   如果其他网络中的手机无法连接这台电脑，它会在二维码上方提醒你。
+   二维码下方会列出还需要做的事：开放防火墙，或设置开机启动。
+4. 在手机上安装 Infinitary，选择 **扫描二维码** 并扫描它。
+   如果手机无法连接这台电脑，请按 **开启应用内 Tailscale** 并用同一个 Tailscale 账号登录，或使用 Tailscale 应用。
+5. 在另一台电脑的窗口中连接一次订阅：在那里按上面的第 4 步到第 6 步操作。
+   之后你可以移除那台电脑。
+6. 回到手机上，给你的大副发消息，说明你想做什么，并附上项目仓库的地址。
+   它会添加项目并开始你的第一个任务。
+
+连接订阅后，你可以用手机发送消息、回答卡片、批准合并、查看任务，并连接 Google。
+这些仍然需要电脑窗口：添加或续签订阅、登录 GitHub 或其他代码托管服务、连接其他集成，以及确认第一台可以批准机密的设备。
+
+在没人坐在前面的 Mac 或 Windows PC 上，同样的命令也可以使用，只需用应用的完整路径代替 `infinitary`：
+
+- **在 Mac 上**，输入 `/Applications/Infinitary.app/Contents/MacOS/Infinitary`。
+  它会在你的账户登录时启动，因此请在系统设置 → 用户与群组中为该账户开启自动登录。
+  只有在 FileVault 关闭时，macOS 才提供自动登录；如果 FileVault 已开启，Mac 启动时输入的密码会登录该账户。
+- **在 Windows PC 上**，在 PowerShell 中输入 `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`。
+  它只在你的账户登录期间运行，因此每次重启后都要登录，离开时锁定屏幕而不是注销。
 
 ## 如果你的另一台电脑已经有大副 {#if-your-other-computer-already-has-a-first-mate}
 

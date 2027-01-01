@@ -1,6 +1,7 @@
 import type { Core } from "@core/index";
-import { CARD_FILES_FIRST, PAST_CARD_WORDS_LEAD } from "@shared/cards";
+import { CARD_FILES_FIRST, type Card, PAST_CARD_WORDS_LEAD } from "@shared/cards";
 import { carriedWithChoiceWords } from "@shared/choiceCarried";
+import { cardPressedClosed } from "@shared/i18n/messages.generated";
 
 /**
  * The phone cards-carried part's card (INF-5608's approved plan, piece 2, and
@@ -32,6 +33,23 @@ export function raiseCarriedCard(core: Core, cardId = "phone-carried") {
     sentLead: PAST_CARD_WORDS_LEAD,
     held: CARD_FILES_FIRST,
   };
+}
+
+/**
+ * The same card, answered at the computer as the phone's other choice arrives,
+ * so the press answers a question that is gone (outside issue #2901). It
+ * answers the words the refusal says too.
+ */
+export function raiseLateCard(core: Core) {
+  const raised = raiseCarriedCard(core, "phone-carried-late");
+  const { cardActions, cards } = core.services.supervisor;
+  const act = cardActions.act.bind(cardActions);
+  cardActions.act = (...press) => {
+    cardActions.act = act;
+    cards.resolve(cards.shown(raised.id) as Card, "print", "print");
+    return act(...press);
+  };
+  return { ...raised, refused: cardPressedClosed() };
 }
 
 /**

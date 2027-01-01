@@ -144,7 +144,7 @@ function Section({
           style={{
             margin: "0 0 4px",
             color: "var(--fg-3)",
-            fontSize: "var(--text-xs)",
+            fontSize: "var(--text-sm)",
             fontWeight: 500,
           }}
         >

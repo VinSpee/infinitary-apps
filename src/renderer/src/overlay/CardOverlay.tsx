@@ -7,7 +7,7 @@ import { guardLostFocus } from "../app/focusRecovery";
 import { guardHeldPresses } from "../app/heldKeys";
 import { mainDraftOf } from "../app/lendDraft";
 import { followNotTypingKeys } from "../app/notTypingKeys";
-import { pressedAway } from "../app/pressLedger";
+import { pressUnderWay } from "../app/pressLedger";
 import { followShellCommands } from "../app/shellCommands";
 import { shownEntry, stackOf } from "../app/stack";
 import { CardLayer, HOLD_LIMIT_MS } from "../app/stage/CardLayer";
@@ -112,6 +112,8 @@ export function CardOverlay() {
     if (leaving.current) return;
     leaving.current = true;
     endOwnCall();
+    // Undo goes with the panel, so what it could take back is sent now.
+    void useShellStore.getState().letPressGo();
     void settleOverlayDrafts()
       .catch(() => {})
       .finally(() => void window.infinitary.cardOverlay.hide());
@@ -173,19 +175,22 @@ export function CardOverlay() {
   // here brings up the next by the stack's own rule (the captain, INF-7222).
   // The last card closing leaves only while the box holds nothing unsent, so
   // the overlay never goes while words wait; it then stays as the box alone,
-  // as when the key opened it with no card. A press still under way may bring
-  // its card back with the reason, which only this page would show, so the
-  // overlay leaves once none is.
+  // as when the key opened it with no card. A press still under way may be
+  // refused: its card comes back with the reason, or, with the card gone from
+  // the home's list, the box gets what it carried and a line says why. Only
+  // this page would show either, so the overlay leaves once no press is under
+  // way, and not while that line stands, since what came back may be a file
+  // alone, which `holdsWords` does not count.
   useEffect(
     () =>
       useShellStore.subscribe((state, before) => {
         if (phase !== "cards" || !state.cardsSnapshotLoaded) return;
-        const done = (s: ShellState) =>
-          stackOf(s).length === 0 && pressedAway(s.presses).length === 0;
+        const done = (s: ShellState) => stackOf(s).length === 0 && !pressUnderWay(s);
         const emptied = done(state) && !done(before);
         // During a call the overlay stays until the person leaves it: leaving would end a call
         // held here, and drop the page a hand-off opens here when another page holds it.
-        if (emptied && !holdsWords(mainDraftOf(state)) && !anyCallOn()) leave();
+        const holds = holdsWords(mainDraftOf(state)) || state.pressNotice !== null;
+        if (emptied && !holds && !anyCallOn()) leave();
       }),
     [phase, leave],
   );

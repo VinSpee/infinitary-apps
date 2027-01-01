@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FACT_GAP } from "./factGap.ts";
 import { formatUsd as formatMoney } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 
@@ -101,7 +102,7 @@ export function taskCostWords(cost: TaskCostView): { amount: string; detail: str
         ? m.cardRecordSpendOfLimit({ spent, limit: formatUsd(cost.limit.usd) })
         : m.cardRecordSpendNoLimit({ spent }),
     detail: cost.unpriced
-      ? `${detail} · ${m.cardRecordSpendUnpriced({ responses: cost.unpriced })}`
+      ? `${detail}${FACT_GAP}${m.cardRecordSpendUnpriced({ responses: cost.unpriced })}`
       : detail,
   };
 }

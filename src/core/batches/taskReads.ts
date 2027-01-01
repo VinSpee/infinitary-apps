@@ -40,7 +40,7 @@ export type TaskReads = {
     change: BatchChange,
     repo: RepoView,
   ) => { id: string; generation: number } | undefined;
-  /** Whether a task is still open: a closed task's receipts and notes are dropped. */
+  /** Whether a task is still open: a closed one's notes go, and its receipts once unnamed (`pruned`). */
   live: (taskId: string) => boolean;
   /**
    * The open task of `repo` whose own branch is `branch`, where one is: a pull request stacked

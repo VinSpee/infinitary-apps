@@ -32,7 +32,15 @@ export function applyMarks(
 }
 
 /** The computed styles the host asks a snapshot for, in the order it gives them. */
-export const SNAPSHOT_STYLES = ["visibility", "opacity", "overlay", "-webkit-user-modify"] as const;
+export const SNAPSHOT_STYLES = [
+  "visibility",
+  "opacity",
+  "overlay",
+  "-webkit-user-modify",
+  "cursor",
+  "pointer-events",
+  "display",
+] as const;
 
 /**
  * The snapshot the host reads (`DOMSnapshot.captureSnapshot`): string
@@ -56,12 +64,17 @@ export type PageSnapshot = {
       contentDocumentIndex?: { index: number[]; value: number[] };
       /** Index of each node's parent in this list, or -1 for a root. */
       parentIndex?: number[];
+      /** The elements with a click listener of their own, beside links, buttons and fields. */
+      isClickable?: { index: number[] };
     };
     /** The laid-out nodes: each one's index in `nodes`, its box on the page, its `SNAPSHOT_STYLES` and a text's words as drawn, a masked one's as bullets. */
     layout?: { nodeIndex?: number[]; bounds?: number[][]; styles?: number[][]; text?: number[] };
     /** How far the document is scrolled, in the page's own pixels. */
     scrollOffsetX?: number;
     scrollOffsetY?: number;
+    /** The whole document's size, past its window included. */
+    contentWidth?: number;
+    contentHeight?: number;
   }[];
   strings?: string[];
 };
@@ -125,6 +138,29 @@ export function applyScreen(nodes: readonly BrowserNode[], screen: PageScreen): 
   });
 }
 
+/** The box each node of one document is laid out in, by its place there, in that document's pixels. */
+export function boxesIn({
+  layout,
+}: SnapshotDocument): Map<number, NonNullable<BrowserNode["layout"]>> {
+  const boxes = new Map<number, NonNullable<BrowserNode["layout"]>>();
+  layout?.nodeIndex?.forEach((at, place) => {
+    const [x = 0, y = 0, width = 0, height = 0] = layout.bounds?.[place] ?? [];
+    const held = boxes.get(at);
+    // A styled first letter is laid out apart from the rest of its text.
+    if (!held || held.width <= 0 || held.height <= 0) {
+      boxes.set(at, { x, y, width, height });
+      return;
+    }
+    if (width <= 0 || height <= 0) return;
+    const left = Math.min(x, held.x);
+    const top = Math.min(y, held.y);
+    const right = Math.max(x + width, held.x + held.width);
+    const bottom = Math.max(y + height, held.y + held.height);
+    boxes.set(at, { x: left, y: top, width: right - left, height: bottom - top });
+  });
+  return boxes;
+}
+
 /**
  * Give each piece of text the place its own document lays it out at, a
  * frame's and one past the window's edge included, so two pieces that read
@@ -137,17 +173,9 @@ export function applyTextLayout(
   const places = new Map<number, NonNullable<BrowserNode["layout"]>>();
   for (const document of snapshot.documents ?? []) {
     const ids = document.nodes?.backendNodeId ?? [];
-    for (const [at, index] of (document.layout?.nodeIndex ?? []).entries()) {
-      const id = ids[index];
-      const [x = 0, y = 0, width = 0, height = 0] = document.layout?.bounds?.[at] ?? [];
-      if (id === undefined || width <= 0 || height <= 0) continue;
-      const held = places.get(id);
-      // A styled first letter is laid out apart from the rest of its text.
-      const left = Math.min(x, held?.x ?? x);
-      const top = Math.min(y, held?.y ?? y);
-      const right = Math.max(x + width, held ? held.x + held.width : x);
-      const bottom = Math.max(y + height, held ? held.y + held.height : y);
-      places.set(id, { x: left, y: top, width: right - left, height: bottom - top });
+    for (const [at, box] of boxesIn(document)) {
+      const id = ids[at];
+      if (id !== undefined && box.width > 0 && box.height > 0) places.set(id, box);
     }
   }
   return nodes.map((node) => {
@@ -157,7 +185,7 @@ export function applyTextLayout(
   });
 }
 
-function textAt(strings: string[], index: number | undefined): string {
+export function textAt(strings: string[], index: number | undefined): string {
   if (index === undefined || index < 0) return "";
   return strings[index] ?? "";
 }
@@ -176,7 +204,7 @@ const UNTYPED_INPUTS = new Set([
   "submit",
 ]);
 
-type SnapshotDocument = NonNullable<PageSnapshot["documents"]>[number];
+export type SnapshotDocument = NonNullable<PageSnapshot["documents"]>[number];
 
 /**
  * Inputs whose value stays empty until what was typed makes a whole number or
@@ -205,7 +233,7 @@ function typedFields({ nodes }: SnapshotDocument, strings: string[]): Map<number
 type SnapshotStyle = (typeof SNAPSHOT_STYLES)[number];
 
 /** The computed styles of one document's nodes, by their place in it: "" for one that is not laid out. */
-function stylesIn(
+export function stylesIn(
   { layout }: SnapshotDocument,
   strings: string[],
 ): (at: number, name: SnapshotStyle) => string {
@@ -222,7 +250,10 @@ function stylesIn(
  * field holds inside itself, such as its hint, is the field's and never the
  * part's.
  */
-function editableParts(document: SnapshotDocument, strings: string[]): (number | undefined)[] {
+export function editableParts(
+  document: SnapshotDocument,
+  strings: string[],
+): (number | undefined)[] {
   const { nodes } = document;
   const style = stylesIn(document, strings);
   const parts: (number | undefined)[] = [];
@@ -241,7 +272,7 @@ function editableParts(document: SnapshotDocument, strings: string[]): (number |
   return parts;
 }
 
-function attributeAt(
+export function attributeAt(
   pairs: number[] | undefined,
   strings: string[],
   name: string,
@@ -279,7 +310,7 @@ export function typedFromSnapshot(snapshot: PageSnapshot): Set<number> {
  * as drawn, one another element covers or the page scrolled away included:
  * a whole-page or an element's picture may move either into view.
  */
-function drawnIn(document: SnapshotDocument, strings: string[]): (at: number) => boolean {
+export function drawnIn(document: SnapshotDocument, strings: string[]): (at: number) => boolean {
   const { nodes, layout } = document;
   const placed = new Map((layout?.nodeIndex ?? []).map((at, place) => [at, place]));
   const style = stylesIn(document, strings);

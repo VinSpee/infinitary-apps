@@ -1,6 +1,7 @@
 import * as m from "@shared/i18n/messages.generated";
 import { useState } from "react";
 import { Button, StatusDot } from "../../design";
+import { PAUSE_ALL } from "../../settings/automationPresses";
 import type {
   PhoneAutomation,
   PhoneFact,
@@ -9,29 +10,26 @@ import type {
 } from "../../settings/phonePages";
 import { CHEVRON } from "../icons";
 import { Note, PageName, Problem } from "./parts";
-import type { PhoneChanges } from "./usePhonePages";
+import type { PhoneChanges, PhonePages } from "./usePhonePages";
 
-function act(changes: PhoneChanges, id: string, action: PhoneRuleAction, onReview: () => void) {
-  if (action.id === "review") {
-    onReview();
-    return;
-  }
-  const { automation } = window.infinitary;
-  if (action.id === "apply") void changes.run(id, () => automation.apply(id, action.commit));
-  else {
-    const state = action.id;
-    void changes.run(id, () => automation.setState(id, state));
-  }
+type Presses = PhonePages["presses"];
+
+function act(presses: Presses, id: string, action: PhoneRuleAction, onReview: () => void) {
+  if (action.id === "review") onReview();
+  else if (action.id === "apply") void presses.applyRule(id, action.commit);
+  else void presses.setRule(id, action.id);
 }
 
 /** Each rule with its schedule, its next run and its one action; Pause all asks once. */
 export function AutomationPage({
   page,
   changes,
+  presses,
   onOpen,
 }: {
   page: PhoneAutomation;
   changes: PhoneChanges;
+  presses: Presses;
   onOpen: (id: string, review?: boolean) => void;
 }) {
   const [asking, setAsking] = useState(false);
@@ -45,6 +43,7 @@ export function AutomationPage({
           <ul className="phone-list">
             {page.rules.map((rule) => {
               const action = rule.action;
+              const words = changes.words(rule.id);
               return (
                 <li key={rule.id} className="phone-rule" data-phone-rule={rule.id}>
                   <button
@@ -68,12 +67,13 @@ export function AutomationPage({
                       variant={action.id === "review" ? "primary" : "secondary"}
                       aria-description={rule.title}
                       disabled={changes.off && action.id !== "review"}
-                      onClick={() => act(changes, rule.id, action, () => onOpen(rule.id, true))}
+                      pending={changes.working(rule.id)}
+                      onClick={() => act(presses, rule.id, action, () => onOpen(rule.id, true))}
                     >
                       {action.label}
                     </Button>
                   )}
-                  {changes.problem?.id === rule.id && <Problem words={changes.problem.words} />}
+                  {words && <Problem words={words} />}
                 </li>
               );
             })}
@@ -88,11 +88,10 @@ export function AutomationPage({
                 <Button
                   variant="primary"
                   disabled={changes.off}
-                  onClick={() =>
-                    void changes
-                      .run("pause-all", () => window.infinitary.automation.pauseAll())
-                      .then(() => setAsking(false))
-                  }
+                  onClick={() => {
+                    setAsking(false);
+                    void presses.pauseAll();
+                  }}
                 >
                   {page.pauseAll.label}
                 </Button>
@@ -110,9 +109,7 @@ export function AutomationPage({
               </Button>
             </div>
           )}
-          <Problem
-            words={changes.problem?.id === "pause-all" ? changes.problem.words : undefined}
-          />
+          <Problem words={changes.words(PAUSE_ALL)} />
         </>
       )}
       <Note>{page.foot}</Note>
@@ -143,10 +140,12 @@ function Facts({ facts }: { facts: readonly PhoneFact[] }) {
 export function RulePage({
   page,
   changes,
+  presses,
   onReview,
 }: {
   page: PhoneRule;
   changes: PhoneChanges;
+  presses: Presses;
   onReview: () => void;
 }) {
   const { action, history } = page;
@@ -168,13 +167,14 @@ export function RulePage({
           <Button
             variant={action.id === "pause" ? "secondary" : "primary"}
             disabled={changes.off && action.id !== "review"}
-            onClick={() => act(changes, page.id, action, onReview)}
+            pending={changes.working(page.id)}
+            onClick={() => act(presses, page.id, action, onReview)}
           >
             {action.label}
           </Button>
         </div>
       )}
-      <Problem words={changes.problem?.id === page.id ? changes.problem.words : null} />
+      <Problem words={changes.words(page.id)} />
       <section className="phone-group">
         <h2 className="phone-label">{history.title}</h2>
         {history.read && history.runs.length === 0 && <Note>{history.empty}</Note>}
@@ -215,11 +215,13 @@ export function ReviewPage({
   page,
   review,
   changes,
+  presses,
   onBack,
 }: {
   page: PhoneRule;
   review: NonNullable<PhoneRule["review"]>;
   changes: PhoneChanges;
+  presses: Presses;
   onBack: () => void;
 }) {
   return (
@@ -236,18 +238,17 @@ export function ReviewPage({
         <Button
           variant="primary"
           disabled={changes.off || !review.canTurnOn}
+          pending={changes.working(page.id)}
           onClick={() =>
-            void changes
-              .run(page.id, () => window.infinitary.automation.save(review.save))
-              .then((saved) => {
-                if (saved) onBack();
-              })
+            void presses.saveRule(review.save, undefined).then(onBack, () => {
+              // Its words stand below, by the rule's own place.
+            })
           }
         >
           {review.turnOn}
         </Button>
       </div>
-      <Problem words={changes.problem?.id === page.id ? changes.problem.words : null} />
+      <Problem words={changes.words(page.id)} />
     </>
   );
 }

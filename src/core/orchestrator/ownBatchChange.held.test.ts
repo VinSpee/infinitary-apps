@@ -674,14 +674,18 @@ describe("a repair's answer to its project's held batch", () => {
     "answers a fix declared %s while another approved fix waits unrefused in line with that fix, and the batch does as said",
     async (_how, sendsBack) => {
       const at = await held({ fixOnHeld: true });
-      const fix = {
-        taskId: "first001",
-        branch: "fm/task-first001",
-        head: AXIS_HEAD,
-        title: "test: match the date test to the parser",
-        body: "",
-      };
-      insertTask(at.tasks, { id: fix.taskId, repoId: REPO, branch: fix.branch });
+      const [taskId, branch] = ["first001", "fm/task-first001"];
+      insertTask(at.tasks, { id: taskId, repoId: REPO, branch });
+      const title = "test: match the date test to the parser";
+      at.tasks.delivery.updateChangePresentation(taskId, () => ({
+        revisions: [
+          { ...STORY, taskId, head: AXIS_HEAD, title, squash: { subject: title, body: "" } },
+        ],
+        receipts: [],
+        completion: { revision: 1, head: AXIS_HEAD, contentHash: "story-1" },
+      }));
+      const words = at.presentations.batchCommit(taskId, branch, AXIS_HEAD);
+      const fix = { taskId, branch, head: AXIS_HEAD, ...words };
       await at.batches.declareFix(REPO, fix.taskId);
       await at.batches.revise(REPO, fix);
       await at.pass();

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-block-copy-at-rest-test",
+      "reason": "Tests only: the block copy journey compares a block with its Copy button once the card stands still."
+    }
+  ]
+}

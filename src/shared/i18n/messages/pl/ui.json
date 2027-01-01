@@ -6,7 +6,7 @@
   "uiCallEnd": "Zakończ połączenie",
   "uiCallMute": "Wycisz mikrofon",
   "uiCallMuted": "Mikrofon wyciszony",
-  "uiCallMutedKey": "Mikrofon wyciszony · prawy {key} go włącza",
+  "uiCallMutedKey": "Mikrofon wyciszony, prawy {key} go włącza",
   "uiCallOtherDevice": "Na urządzeniu {device} trwa połączenie",
   "uiCallOtherDeviceUnnamed": "Na innym urządzeniu trwa połączenie",
   "uiCallSpoken": "Powiedziane podczas połączenia",
@@ -47,7 +47,7 @@
   "uiCardNextQuestion": "Następne pytanie",
   "uiCardPreviousQuestion": "Poprzednie pytanie",
   "uiCardPutEveryCardAside": "Odłóż wszystkie karty na bok",
-  "uiCardPutEveryCardAsideRest": "Odłóż wszystkie karty na bok · każda czeka w Zadaniach i wróci, gdy się zmieni",
+  "uiCardPutEveryCardAsideRest": "Odłóż wszystkie karty na bok\u2003każda czeka w Zadaniach i wróci, gdy się zmieni",
   "uiCardRestore": "Przywróć rozmiar karty",
   "uiCardStackMarkShownRead": "Oznacz tę kartę jako przeczytaną",
   "uiCardStackNew": {
@@ -150,9 +150,9 @@
   "uiPictureViewerCopyPicture": "Kopiuj obraz",
   "uiPictureViewerDemoFrom": "Demo z: {title}",
   "uiPictureViewerFitToWindow": "Dopasuj do okna",
-  "uiPictureViewerHintFitted": "{size} · dopasowany · kliknij lub naciśnij Z, żeby zobaczyć 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · przeciągnij lub przewiń, żeby przesunąć",
-  "uiPictureViewerHintOwn": "{size} · pokazany we własnym rozmiarze",
+  "uiPictureViewerHintFitted": "{size}\u2003dopasowany\u2003kliknij lub naciśnij Z, żeby zobaczyć 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003przeciągnij lub przewiń, żeby przesunąć",
+  "uiPictureViewerHintOwn": "{size}\u2003pokazany we własnym rozmiarze",
   "uiPictureViewerMenu": "Działania na obrazie",
   "uiPictureViewerNext": "Następny obraz",
   "uiPictureViewerPartFrom": "{title}, pełny ekran",
@@ -215,10 +215,10 @@
   "uiTaskFactsPlanDotsName": "Postęp: ukończono {done} z {total}",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "one": "· {count} pominięty",
-    "few": "· {count} pominięte",
-    "many": "· {count} pominiętych",
-    "other": "· {count} pominiętego"
+    "one": "{count} pominięty",
+    "few": "{count} pominięte",
+    "many": "{count} pominiętych",
+    "other": "{count} pominiętego"
   },
   "uiTaskFactsPriority": "Priorytet",
   "uiTaskFactsProgress": "Postęp",
@@ -238,7 +238,7 @@
   "uiTaskFactsReasoning": "Rozumowanie",
   "uiTaskFactsResets": "reset: {when}",
   "uiTaskFactsReview": "Recenzja",
-  "uiTaskFactsShowEarlier": "Pokaż wcześniejsze · {count}",
+  "uiTaskFactsShowEarlier": "Pokaż wcześniejsze\u2003{count}",
   "uiTaskFactsSkipped": "pominięty",
   "uiTaskFactsTask": "Zadanie",
   "uiTaskPriorityHigh": "Wysoki",
@@ -252,35 +252,35 @@
   "uiTaskResourceRunAhead": "przed nim: {ahead}",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "one": "{processors} procesor · zadeklarowano {memory} GB",
-    "few": "{processors} procesory · zadeklarowano {memory} GB",
-    "many": "{processors} procesorów · zadeklarowano {memory} GB",
-    "other": "{processors} procesora · zadeklarowano {memory} GB"
+    "one": "{processors} procesor\u2003zadeklarowano {memory} GB",
+    "few": "{processors} procesory\u2003zadeklarowano {memory} GB",
+    "many": "{processors} procesorów\u2003zadeklarowano {memory} GB",
+    "other": "{processors} procesora\u2003zadeklarowano {memory} GB"
   },
-  "uiTaskResourceRunDisk": "czeka na miejsce na dysku · wolne: {space} GB",
+  "uiTaskResourceRunDisk": "czeka na miejsce na dysku\u2003wolne: {space} GB",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "one": "pierwsze w kolejce · wolne: {processors} procesor i {memory} GB",
-    "few": "pierwsze w kolejce · wolne: {processors} procesory i {memory} GB",
-    "many": "pierwsze w kolejce · wolne: {processors} procesorów i {memory} GB",
-    "other": "pierwsze w kolejce · wolne: {processors} procesora i {memory} GB"
+    "one": "pierwsze w kolejce\u2003wolne: {processors} procesor i {memory} GB",
+    "few": "pierwsze w kolejce\u2003wolne: {processors} procesory i {memory} GB",
+    "many": "pierwsze w kolejce\u2003wolne: {processors} procesorów i {memory} GB",
+    "other": "pierwsze w kolejce\u2003wolne: {processors} procesora i {memory} GB"
   },
   "uiTaskResourceRunHigh": "wysoki priorytet",
   "uiTaskResourceRunLow": "niski priorytet",
   "uiTaskResourceRunPressure": "obciążenie pamięci",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "one": "Program zakończył się na komputerze {computer} · pozostał {processes} proces",
-    "few": "Program zakończył się na komputerze {computer} · pozostały {processes} procesy",
-    "many": "Program zakończył się na komputerze {computer} · pozostało {processes} procesów",
-    "other": "Program zakończył się na komputerze {computer} · pozostało {processes} procesu"
+    "one": "Program zakończył się na komputerze {computer}\u2003pozostał {processes} proces",
+    "few": "Program zakończył się na komputerze {computer}\u2003pozostały {processes} procesy",
+    "many": "Program zakończył się na komputerze {computer}\u2003pozostało {processes} procesów",
+    "other": "Program zakończył się na komputerze {computer}\u2003pozostało {processes} procesu"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "one": "Program zakończył się na tym komputerze · pozostał {processes} proces",
-    "few": "Program zakończył się na tym komputerze · pozostały {processes} procesy",
-    "many": "Program zakończył się na tym komputerze · pozostało {processes} procesów",
-    "other": "Program zakończył się na tym komputerze · pozostało {processes} procesu"
+    "one": "Program zakończył się na tym komputerze\u2003pozostał {processes} proces",
+    "few": "Program zakończył się na tym komputerze\u2003pozostały {processes} procesy",
+    "many": "Program zakończył się na tym komputerze\u2003pozostało {processes} procesów",
+    "other": "Program zakończył się na tym komputerze\u2003pozostało {processes} procesu"
   },
   "uiTaskResourceRunReadingsUnavailable": "brak odczytów",
   "uiTaskResourceRunRebuild": "ma pierwszeństwo: przebudowa zatwierdzonej zmiany",

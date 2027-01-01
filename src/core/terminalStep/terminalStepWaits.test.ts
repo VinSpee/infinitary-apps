@@ -82,8 +82,13 @@ async function stepOnTheBuildBox() {
         // The build box's terminal: its result arrives when the case says how the run ended.
         ask: () => new Promise((resolve) => (finish = resolve)),
         version: () => ({ contract: "1.0.0", takesWork: true, changes: [TERMINAL_STEP] }),
+        inReach: () => true,
       },
       standIns: {},
+      terminals: {
+        start: async () => ({ status: "no-terminal" }),
+        ended: async () => ({ status: "unknown" }),
+      },
       tell: () => {},
     });
   terminalSteps();

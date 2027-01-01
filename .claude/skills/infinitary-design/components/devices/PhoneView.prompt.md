@@ -47,7 +47,7 @@ A permission refusal says how to allow the camera or local network, without repl
 Once joined, the top bar is one row: a Settings button at the left, the Home, Tasks, Activity and, while the computer has panels to draw, Panels strip in the middle and, while the computer has two projects or more, the Filter button at the right; the computer's name and reach are on Settings' Your computer page, not the bar.
 The strip is Apple's segmented control of three or four icons, a house for Home, a checklist for Tasks, a pulse line for Activity and three stacked panes for Panels, with VoiceOver reading each tab's name; on iOS 26 the system draws it on glass, and it carries no unread dot.
 The Filter button is the system's filter symbol, line.3.horizontal.decrease.circle, in the text color, and filled in the accent while a project is focused; with one project or none the slot stays empty.
-It opens the Filter sheet: titled Filter, just tall enough for its rows and never past half height, with a Project section label over one list in the shared list shape, All projects first, then each project with "N waiting on you · N working" under its name and an accent check at the trailing edge of the focused one; a pick applies at once and closes the sheet, and further sections such as Tags stack under it.
+It opens the Filter sheet: titled Filter, just tall enough for its rows and never past half height, with a Project section label over one list in the shared list shape, All projects first, then each project with "N waiting on you N working" under its name and an accent check at the trailing edge of the focused one; a pick applies at once and closes the sheet, and further sections such as Tags stack under it.
 While a project is focused, one row sits under the top bar on every tab, under the reach line, across the sidebar and the stage on the wide layout: the project's pill, its name and counts in mono inside an accent hairline capsule 32 points tall in a 44-point touch area, which opens the sheet; a muted 44-point × for Show all projects; then "N waiting elsewhere" in muted mono while tasks in other projects wait.
 While a project is focused, Home's row holds back the cards about other projects' tasks as a Mac window's stack does (`components/cards/CardStack`, "Held back by the project focus"), with no marker of its own: the row's tail is the one notice, and a held card's in-app notice still shows.
 In reach the bar says nothing more, and VoiceOver hears the Settings button's value, the computer shown and "Live".
@@ -65,7 +65,7 @@ With the link to another address offered or other computers kept, the page opens
 Once Escape closes the other-address field, the link holds the keys: Return or Space opens the field again and the arrows stay on the link.
 The Settings button, the Lucide gear, opens a sheet at full height whose list shows one of two sides under a two-segment switch at its top, in the system's segmented control: **First mate**, the computer's settings, and **This phone** (**This iPad** on a tablet), this device's own (INF-14041).
 First mate opens first, with the computer's row, then Projects, Intelligence, Runbooks, Usage, Automation and Integrations, the desktop's names in the desktop's order; This phone lists Notifications, Appearance, Secrets approvals and About.
-The computer's row carries the computer glyph, its name as the title and one line with its reach, then how many other computers the phone keeps, such as Live · 1 more computer; every other row has no icon: its section name, one current-state line and a trailing chevron, in the shared list shape.
+The computer's row carries the computer glyph, its name as the title and one line with its reach, then how many other computers the phone keeps, such as Live 1 more computer; every other row has no icon: its section name, one current-state line and a trailing chevron, in the shared list shape.
 Notifications says On or Off, and Secrets approvals On, Off, Confirm on Mac mini, or Set up approvals again.
 A row opens its page in the same sheet, on iPad as on iPhone, never a sidebar.
 The computer's page holds its computers, then a callout line of what this phone can do there and that the conversation stays there, then Infinitary on the computer with its update, then Tailscale in this app.
@@ -75,7 +75,7 @@ Back returns one page, to the side the page sits on, with Command-[ from the key
 The list starts focused on the computer's row; up and down move between rows and bring the one they reach into view, left and right (mirrored in a right-to-left language) move between the sides, and Return or Space opens one; native controls retain their keyboard focus treatment.
 
 Projects, Intelligence, Runbooks, Usage and Automation are the computer's own pages on a phone, and every word, figure and tone on them is the computer's: the phone draws rows the computer's own rules built and writes no sentence of its own.
-A page is one column of the shared list shape under the sheet's title, at the sheet's margins: a quiet line that says what the page is where it needs one, groups under the uppercase micro section label, and a last quiet line that says where the rest is done, by the computer's name.
+A page is one column of the shared list shape under the sheet's title, at the sheet's margins: a quiet line that says what the page is where it needs one, groups under the micro label, and a last quiet line that says where the rest is done, by the computer's name.
 A page under a section (a rule, a draft's review, a project) leads with its own name at the title size, wrapping in full, and the bar above it carries only Back and Done: between them a long name would be cut short.
 That last line is the page's only mention of what the phone leaves out; a control the phone does not offer is never drawn dimmed in its place.
 A row's state is the status dot before its name, in the computer's tone for it, never a colored row or a badge.
@@ -137,7 +137,7 @@ A damaged saved connection clears only the saved computer, keeps this device's i
 ## Panels
 
 Panels is the computer's own side panels, one under another in one scrolling column, in the order its rails hold them read left top, left bottom, right top, right bottom.
-Each sits under a header row: its title in micro capitals in the secondary color, the status mark's dot right after it on the title's line when the computer has something to say about the panel, an added panel's maker in the muted color (the person's own panels, and an added one that names no maker, carry no owner word), and a chevron at the trailing edge that folds it; a fold is kept on the device.
+Each sits under a header row: its title as a micro label in the secondary color, the status mark's dot right after it on the title's line when the computer has something to say about the panel, an added panel's maker in the muted color (the person's own panels, and an added one that names no maker, carry no owner word), and a chevron at the trailing edge that folds it; a fold is kept on the device.
 The panel draws below in its own frame with the computer's panel stylesheet, as tall as it draws, or most of the column's height when it fills.
 A tap on the dot opens a popover with the desktop's sections: stopped background work with Retry, paused code with Update panel, an integration ask waiting or turned down with Ask again, and reads that keep failing with Ask the first mate.
 A panel whose page stops answering and one that could not be opened each show one callout line in the secondary color, with a secondary Retry where there is one.
@@ -163,7 +163,7 @@ The exact local date and time remains available to VoiceOver; an empty Activity 
 
 Home shows one card at a time in a row of cards, with the previous and next cards' own edges 8 points wide at its sides, 8 points away, and a quiet pager below it: two chevrons around the count; an ordinary arrival never replaces the card being read.
 The count opens a menu of the current titles; the next chevron carries a dot while an unread card lies ahead.
-With no card to page the pager hides; a card put aside waits in Tasks, and its row there brings it back.
+With no card to page the pager hides, except that Undo stands there alone while the last card's choice waits; a card put aside waits in Tasks, and its row there brings it back.
 On a phone, upright or on its side, or a narrow tablet window, with a card shown, the pager is a glass pill at the bottom left, 8 points from a narrower message capsule whose placeholder is "Ask first mate", with no photo glyph and one line until it is focused; focused, the capsule takes the whole row and the pill fades.
 In the pill "N new" has the same space on every side, about 14 points: before it from the arrow as drawn, never from the arrow's touch area, after it to the pill's end, and above and below.
 Reading a long card steps the top bar, the bottom row and the card's pinned foot aside (out over --dur-med on --ease-out, back over --dur-quick, a fade with Reduce Motion), and the card runs from the status bar to 8 points above the screen's edge, its head showing the count, while the words being read keep their place on screen; at the end of the words the foot and the row ride back in with the scroll.
@@ -173,7 +173,9 @@ A sideways swipe anywhere on the card moves the row with the finger, the dragged
 On release the row carries on from the finger's speed on a spring with no bounce that settles over `--dur-page` and never overshoots, and the card it brings arrives with its body already drawn.
 A swipe that starts on the body's own slider, canvas, dragged drawing or sideways scroller stays the body's, a mostly vertical drag scrolls, two fingers never swipe, and while the keyboard is up only the chevrons change cards.
 The chevrons slide the row one card as a swipe does; under reduced motion the row stays still, the card dims toward a chevron at the side it heads to, and the next card fades in over `--dur-fade`.
-With Swipe to decide on, Home draws the cards as a deck (up to two peeking edges 8 points apart above the shown card at 97% scale) and a sideways throw, on the card's face or its thread, moves the card with the finger, in a right-to-left language too, and leans it up to 8 degrees about its foot with a bookmark behind its trailing edge that slides out to stay on screen (the choice's label at 20 points semibold, a notched ribbon tail, one solid shape outlined while dragging) and fills at the decide line (30% of width, 120 points at most, or an 800 pt/s flick), while a throw that cannot decide shows its reason in a dashed pill in the tab strip's place; throwing toward the main button presses the default or a note's button, throwing the other way puts a note aside, presses one non-danger other button, or opens a popover menu above the pager's centre (danger rows first and set apart, the card's no lowest) with a 4-second Undo capsule (revert icon, choice label, draining ring; in the pill beside the message box "Undo" without the choice, so the card keeps its size) taking the count's place; while a card moves, the next card behind it keeps the shown card's height.
+After any choice that closes a card, tapped or thrown, with Swipe to decide on or off, a 4-second Undo capsule (revert icon, choice label, draining ring; in the pill beside the message box "Undo" without the choice, so the card keeps its size) takes the count's place, between the chevrons while two cards or more are left.
+"N new" leaves while Undo has no room for it whole, and the chevron's dot still marks a new card.
+With Swipe to decide on, Home draws the cards as a deck (up to two peeking edges 8 points apart above the shown card at 97% scale) and a sideways throw, on the card's face or its thread, moves the card with the finger, in a right-to-left language too, and leans it up to 8 degrees about its foot with a bookmark behind its trailing edge that slides out to stay on screen (the choice's label at 20 points semibold, a notched ribbon tail, one solid shape outlined while dragging) and fills at the decide line (30% of width, 120 points at most, or an 800 pt/s flick), while a throw that cannot decide shows its reason in a dashed pill in the tab strip's place; throwing toward the main button presses the default or a note's button, throwing the other way puts a note aside, presses one non-danger other button, or opens a popover menu above the pager's centre (danger rows first and set apart, the card's no lowest); while a card moves, the next card behind it keeps the shown card's height.
 The card stage fits the shell's available column, up to 560 logical points, and owns neither navigation nor Settings' Your computer page; on an iPad the card's head can maximize it to the stage's whole width.
 A card is the Mac's raised surface: a solid fill, a thin edge, a light line inside its top and a soft drop shadow, and the cards beside it in the row are raised the same way.
 The head, footer buttons and reply field are native controls outside the body’s web view.
@@ -247,6 +249,17 @@ While the keyboard is open, a native Done button takes the Settings button's lea
 Its command belongs to the persistent navigation bar, not the keyboard's transient accessory view.
 Tasks uses the desktop's five groups, search, status/key/title/project rows and records with their actions at the foot.
 
+## A card in a phone's browser
+
+A paired browser on a phone draws a card as the native app does: one scroller holds the top line, the words, the footer and the replies, so a finger that starts anywhere on the card moves the words, and a sideways one still turns to the next card.
+The footer holds the checks, the reply row and the buttons, in that order.
+While it and the top line take more than a quarter of the stage's room it comes after the words with no line over it, and the replies follow it; otherwise it stays at the card's foot under a hairline, and the replies end the words.
+One line stays at the top while the words are read: the kind dot and label, the task key and the corner's buttons; the key shortens before the buttons do.
+The model chip, the risk dots and every other mark share one wrapping row over the title and scroll away with it.
+With the phone on its side and the footer after the words, that line scrolls away too.
+The words fade over 12 px under the line once they are scrolled.
+A reply being typed keeps 16 px clear of the keyboard, and neither typing nor the keyboard moves the footer to its other place.
+
 ## On the computer
 
 On the computer, + A phone opens the existing link panel in two steps, one code at a time (captain's pick on INF-7401's piece 6: "Two steps, one code at a time").
@@ -275,10 +288,10 @@ Where the Mac answers its own update from afar (`home-update`, `docs/ios.md` "Up
 Update first asks in the system's confirmation sheet, titled "Update Mac mini to 0.7.2-alpha.590?", whose message names the running work that finishes first, the background jobs that stop, and that nobody can undo it from the phone; its buttons are Update Mac mini and Not now.
 The computer's page in Settings carries the same line and buttons as a row under its computers, always, titled "Infinitary on Mac mini".
 The Tasks tab follows the desktop’s five groups: Waiting on you, Working, Queued, Backlog and Done, with search across its current list and earlier tasks.
-Each group header is a micro uppercase tracked label with its count, as on the Mac.
+Each group header is a micro label with its count, as on the Mac.
 The first three groups start expanded; Backlog and Done start collapsed, with their counts and disclosure chevrons.
 A row starts with its status mark, mono key, title, then the project in mono; dividers start past the mark, and active parent trees stay together.
-An unstarted task adds the home’s quiet mono wait line below its title, wrapping in full, and its record carries the same line.
+An unstarted task adds the home’s quiet wait line in `PhoneFont.caption` below its title, wrapping in full, and its record carries the same line.
 The search waits above the list until it is pulled down from the top; Shift-Command-F opens it, and VoiceOver always shows it.
 While the only project with tags that is not archived has them, the Mac's tag row sits under the field (NowPanel, "Tags"): a horizontal scroller of capsule chips in `PhoneFont.mono`, `secondary` words on a `line` hairline, each 44 points tall to press, All tags first, each tag with its open-task count in `muted`, then No tag.
 The pressed chip turns its words to `text` on the `raised` fill and reads as selected; it narrows the list as words do and keeps the search shown.

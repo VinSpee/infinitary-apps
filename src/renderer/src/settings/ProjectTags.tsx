@@ -212,8 +212,8 @@ export function ProjectTags({
                 {tag.name}
                 <span
                   style={{
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "var(--text-xs)",
+                    fontFamily: "var(--font-ui)",
+                    fontSize: "var(--text-sm)",
                     fontWeight: 400,
                     color: "var(--fg-3)",
                     marginInlineStart: "var(--space-2)",

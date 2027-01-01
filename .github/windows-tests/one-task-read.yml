@@ -1,0 +1,6 @@
+# The read of one scheduled task by the fresh Windows check's journeys and by
+# the shell of its steps (docs/windows.md, "The checks"), under Windows' own
+# Task Scheduler while two programs add and delete other tasks. It registers
+# tasks under a test's own names and deletes each.
+name: Read one scheduled task while others come and go
+test: tests/windows/oneTask.windows.integration.test.ts

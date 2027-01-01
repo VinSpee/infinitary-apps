@@ -65,7 +65,7 @@ import { startPhoneCall } from "./phoneCall";
 import { phoneCapture } from "./phoneCapture";
 import { keepHarbourCardFiles } from "./phoneCardFiles";
 import { phoneCardReadControls } from "./phoneCardReads";
-import { carriedHeard, raiseCarriedCard, showCarriedPast } from "./phoneCarried";
+import { carriedHeard, raiseCarriedCard, raiseLateCard, showCarriedPast } from "./phoneCarried";
 import { phoneCatchUpCommands } from "./phoneCatchUp";
 import { keepChoiceEngine, phoneChoiceBody, STALL_SCRIPT } from "./phoneChoiceCard";
 import {
@@ -123,6 +123,7 @@ import {
 } from "./phoneSettings";
 import { phonePreviewDrawer, startPhoneShare } from "./phoneShareCard";
 import { phoneSshControls } from "./phoneSsh";
+import { cardClosed } from "./phoneSwipeFixture";
 import { phoneTakeOverControls } from "./phoneTakeOver";
 import { phoneTalkControls, TALK_WRITES } from "./phoneTalk";
 import { discardChart, longActivity, seedTaskList, updateTaskList } from "./phoneTaskFixtures";
@@ -381,8 +382,8 @@ export async function startPhoneHome(
       readings.stalledCuts += 1;
     });
   });
-  await new Promise<void>((resolve) => stalledServer.listen(0, "127.0.0.1", resolve));
-  const stalledPort = (stalledServer.address() as { port: number }).port;
+  const stalledPort = await claimedPort();
+  await new Promise<void>((resolve) => stalledServer.listen(stalledPort, "127.0.0.1", resolve));
   // INF-1168: every TCP connection to the home's own port, whatever its handshake becomes. When the
   // phone's own handshake deadline cuts a slow but genuine handshake here, no request arrives, so
   // only this count sees that attempt.
@@ -507,8 +508,8 @@ export async function startPhoneHome(
       if (!relayFrozen) end();
     });
   });
-  await new Promise<void>((resolve) => relayServer.listen(0, "127.0.0.1", resolve));
-  const relayPort = (relayServer.address() as { port: number }).port;
+  const relayPort = await claimedPort();
+  await new Promise<void>((resolve) => relayServer.listen(relayPort, "127.0.0.1", resolve));
   subscribe("net.server.socket", countAttempt);
   // A refusal is a connection request pairing admits no device for: the 401 a removed phone reads.
   const pairing = core.services.devices;
@@ -1452,7 +1453,7 @@ export async function startPhoneHome(
           result = await raiseMoveCard(core, ["ar", "ja", "en"]);
           break;
         case "POST move-card-past":
-          result = await showMoveCardPast(core);
+          result = await showMoveCardPast(core, until);
           break;
         case "POST asked-card":
           result = raiseAskedCard(core);
@@ -1513,7 +1514,7 @@ export async function startPhoneHome(
               },
             },
             actions: [
-              { id: "later", label: "Not yet" },
+              { id: "later", label: "Not yet", follows: "The chart waits on its branch." },
               {
                 id: "merge",
                 label: "Merge",
@@ -1590,7 +1591,7 @@ export async function startPhoneHome(
             sinceSeenLabel: englishOf(sinceSeenSaid(sinceSeen)),
             sinceSeenSummary: MERGE_SINCE_SEEN_SUMMARY,
             why: "Why",
-            blast: `${RISK_WORDS.blast.label} · ${RISK_WORDS.blast.levels.low}`,
+            blast: `${RISK_WORDS.blast.label}\u2003${RISK_WORDS.blast.levels.low}`,
             sentLead: PAST_CARD_WORDS_LEAD,
             anythingElse: ANYTHING_ELSE_ANSWER,
             requiredLead: REQUIRED_ACTIONS_LEAD,
@@ -1858,8 +1859,8 @@ export async function startPhoneHome(
               [card.id],
             );
           const said = await controlBody(request);
-          const { id } = (said ? JSON.parse(said) : {}) as { id?: string };
-          const raised = raiseCarriedCard(core, id);
+          const { id, late } = (said ? JSON.parse(said) : {}) as { id?: string; late?: boolean };
+          const raised = late ? raiseLateCard(core) : raiseCarriedCard(core, id);
           cardIDs.carried = raised.id;
           turnsBeforeRelease = firstmateTurnsEnded;
           result = raised;
@@ -2437,11 +2438,7 @@ export async function startPhoneHome(
         // INF-2202 run 41590230179: the journey reads a card, then leaves; the home's own mark of that exact update,
         // not the title on screen, proves the phone read it, so every later fresh stack opens on its first card.
         case "POST seen-wait": {
-          let title = "";
-          for await (const chunk of request) {
-            title += chunk.toString();
-            if (title.length > 1024) throw new Error("A card title is too long");
-          }
+          const title = await controlBody(request);
           const read = () =>
             core.services.supervisor.cards.snapshot().find((card) => card.title === title);
           if (!read()) throw new Error(`No card is titled ${title}`);
@@ -2449,6 +2446,9 @@ export async function startPhoneHome(
           result = { ok: true };
           break;
         }
+        case "POST closed-wait":
+          result = await cardClosed(core, until, await controlBody(request));
+          break;
         case "GET card-state": {
           const conversation = core.services.supervisor.cards.past(cardIDs.conversation);
           result = {
@@ -3089,8 +3089,8 @@ export async function startPhoneHome(
   };
   const control = createServer(controlListener(answer));
   keepControlConnection(control);
-  await new Promise<void>((resolve) => control.listen(0, "127.0.0.1", resolve));
-  const controlPort = (control.address() as { port: number }).port;
+  const controlPort = await claimedPort();
+  await new Promise<void>((resolve) => control.listen(controlPort, "127.0.0.1", resolve));
   return {
     url: `http://127.0.0.1:${controlPort}/${token}`,
     observations: () => [

@@ -7,8 +7,9 @@ import {
 } from "@shared/cardLinks";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Switch } from "../../design";
+import { useSettingSave } from "../../settings/useSettingSave";
 
 /**
  * Preview in posts and chats (docs/card-links.md, "Preview in posts and chats"): the exact picture and title a post
@@ -24,6 +25,8 @@ type Offered = Extract<LinkPost, { offered: true }>;
 export type SharePostsState = {
   shown: Offered | null;
   on: boolean;
+  /** Why the switch is back where it stood, or was not confirmed. */
+  refused: string | undefined;
   /** The preview now shown for the link, while the switch is on. */
   id: string | undefined;
   toggle: (on: boolean) => void;
@@ -44,9 +47,9 @@ export function useSharePosts(
   cardId: string,
   choices: ShareChoices | null,
   facts: { digest: string | undefined; linkId: string | undefined; look: () => ShareLook },
+  sayElsewhere: (words: string) => void,
 ): SharePostsState {
   const [shown, setShown] = useState<Offered | null>(null);
-  const [on, setOn] = useState(true);
   const [switches, setSwitches] = useState(0);
   const asked = useRef(0);
   const look = useRef(facts.look);
@@ -61,17 +64,32 @@ export function useSharePosts(
   const answered = useRef<string | undefined>(undefined);
   const id = useRef<string | undefined>(undefined);
   const waiting = useRef<(() => void)[]>([]);
+  const goOn = useCallback(() => {
+    for (const go of waiting.current.splice(0)) go();
+  }, []);
+  const unsaved = useRef(0);
+  const saved = useSettingSave(
+    async () => {
+      const { choices: now } = latest.current;
+      if (!now) return true;
+      const post = await window.infinitary.cardLinks.post(cardId, now, look.current());
+      return !post.offered || post.on;
+    },
+    m.cardShareRecoveryHint(),
+    sayElsewhere,
+  );
+  const { apply } = saved;
+  const on = saved.value ?? true;
   useEffect(() => {
     const at = ++asked.current;
     if (!wanted) return;
     const answer = (offered: Offered | null) => {
       if (at !== asked.current) return;
       setShown(offered);
-      if (offered) setOn(offered.on);
+      if (offered) apply(offered.on);
       answered.current = wanted;
       id.current = offered?.id;
-      if (latest.current.wanted !== wanted) return;
-      for (const go of waiting.current.splice(0)) go();
+      if (latest.current.wanted === wanted) goOn();
     };
     const timer = setTimeout(
       () => {
@@ -86,20 +104,35 @@ export function useSharePosts(
       answered.current === undefined ? 0 : TYPING_MS,
     );
     return () => clearTimeout(timer);
-  }, [cardId, wanted]);
+  }, [cardId, wanted, apply, goOn]);
   return {
     shown,
     on,
+    refused: saved.errors?.posts,
     id: on ? shown?.id : undefined,
     toggle: (next) => {
-      setOn(next);
       // An answer still on its way was asked with the switch as it stood.
-      asked.current += 1;
+      const at = ++asked.current;
+      const stood = answered.current;
       answered.current = undefined;
-      window.infinitary.cardLinks
-        .postSwitch(next)
-        .catch(() => setOn(!next))
-        .then(() => setSwitches((count) => count + 1));
+      unsaved.current += 1;
+      void saved
+        .save(
+          async () => {
+            await window.infinitary.cardLinks.postSwitch(next);
+            return next;
+          },
+          () => next,
+          "posts",
+        )
+        .then((made) => {
+          unsaved.current -= 1;
+          // Not made, with nothing asked or changed since: the picture shown is still the answer.
+          if (!made && at === asked.current && stood && stood === latest.current.wanted) {
+            answered.current = stood;
+            goOn();
+          } else if (unsaved.current === 0) setSwitches((count) => count + 1);
+        });
     },
     settled: async () => {
       const caughtUp = () => answered.current === latest.current.wanted;
@@ -145,7 +178,7 @@ export function SharePosts({
   posts: SharePostsState;
   link: Pick<CardLinkView, "preview"> | null;
 }) {
-  const { shown, on, toggle } = posts;
+  const { shown, on, refused, toggle } = posts;
   if (!shown) return null;
   const owed = link ? postsOwed(posts, link) : undefined;
   return (
@@ -154,6 +187,11 @@ export function SharePosts({
       style={{ display: "flex", flexDirection: "column", gap: "var(--space-2)" }}
     >
       <Switch label={m.cardSharePosts()} checked={on} onChange={toggle} />
+      {refused ? (
+        <p role="alert" style={{ ...QUIET, color: "var(--danger)" }}>
+          {refused}
+        </p>
+      ) : null}
       <div
         style={{
           display: "flex",

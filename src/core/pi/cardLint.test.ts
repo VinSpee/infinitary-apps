@@ -20,6 +20,7 @@ import {
   recommendedAnswers,
   steerNotAnswerRefusal,
   UNMARKED_SKIP_WORDS,
+  UNNAMED_FIELD_WORDS,
   unknownRelatedRefusal,
   unmarkedSkippableQuestions,
   unpairedCompareRefusal,
@@ -812,6 +813,36 @@ describe("lintCardShape (both boundaries)", () => {
   // INF-8777's approved plan: a named control is a question on every card,
   // so a body's shape never lets a question past these rules, and a
   // preview's own settings - a hidden field, a staged value - never meet them.
+  // Intent: outside request #3711. Words typed in a field with no name reach no one, and nothing
+  // follows them to the card's next version, so the check refuses the field on every card.
+  describe("a text field carries a name", () => {
+    const note = (body: string) =>
+      lintCardShape({ title: "Notes on the draft", body, actions: [] });
+
+    it.each([
+      ["a textarea", '<label>Notes<textarea rows="3"></textarea></label>', '<textarea rows="3">'],
+      ["an input of no type", '<input placeholder="City">', '<input placeholder="City">'],
+      ["an empty name", '<input type="text" name="">', '<input type="text" name="">'],
+      ["a field a script plays with", "<textarea></textarea><script>play()</script>", "<textarea>"],
+    ])("refuses %s, quoting its tag", (_, body, tag) => {
+      const refusal = note(`<p>Tell me more.</p>${body}`);
+      expect(refusal).toContain(`${tag} ${UNNAMED_FIELD_WORDS}`);
+      expect(refusal).toContain("give it a name");
+    });
+
+    it.each([
+      ["a named field", '<textarea name="notes"></textarea>'],
+      ["a field nobody types in", "<textarea readonly>npm run build</textarea><input disabled>"],
+      ["a control that takes no words", '<input type="checkbox"><input type="range">'],
+      ["a tag shown as words", "<pre>&lt;textarea&gt;&lt;/textarea&gt;</pre>"],
+      // INF-8777's approved plan: a preview's own settings stay unnamed when its script stages them.
+      ["a preview that stages it", '<input id="w"><script>inf.stage("width", 3)</script>'],
+      ["a preview with a hidden setting", '<input id="w"><input type="hidden" name="width">'],
+    ])("takes %s", (_, body) => {
+      expect(note(`<p>Tell me more.</p>${body}`)).toBeUndefined();
+    });
+  });
+
   describe("the question rules read every body shape (INF-8777)", () => {
     const LEAD = "<p>Settle how the plugin list shows.</p>";
     const SCRIPT = '<script>document.body.dataset.ready = "1";</script>';

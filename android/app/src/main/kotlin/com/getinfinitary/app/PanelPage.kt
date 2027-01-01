@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceRequest
@@ -159,6 +160,8 @@ class PanelPage(
         val served = Assets(context, mount)
         assets = served
         val web = PressWebView(context, ownLayer = true)
+        // WebView lays a page out at no height under WRAP_CONTENT, Compose's default, so a `fill` page would draw nothing.
+        web.layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
         // A panel the captain has pressed in before may start sound on its page with no tap, as the desktop hands such a
         // panel's frame the window's press (docs/live-prototype-security.md, "Sound"). The rule is set only as the view is
         // made, as on the iPhone, whose WebKit reads it only then: a press counts from the panel's next page on.

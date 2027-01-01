@@ -36,7 +36,15 @@ reconstructs arguments from the `/c` line,
 and runs the target script inside that claimed job.
 `infinitary-axi` and `infinitary-inbox-axi` get no `.cmd` launcher.
 The packaged app ships the folder outside its archive (`electron-builder.yml`), and an unpackaged run uses the checkout's.
-The packaged app's run-as-node fuse is off, so a shell has no Node to run: the launcher uses only shell builtins and the system's curl (`/usr/bin/curl`, read with `-q` so no `~/.curlrc` adds options, and with no proxy).
+The packaged app's run-as-node fuse is off,
+so a shell has no Node to run:
+the launcher uses only shell builtins and the system's curl (`/usr/bin/curl`,
+or on Windows,
+where Git Bash has none,
+Windows' own `curl.exe`,
+because the curl on Git Bash's path turns arguments into the ANSI code page;
+read with `-q` so no `~/.curlrc` adds options,
+and with no proxy).
 A bare `-v` answers at once from `INFINITARY_AXI_VERSION`, without the app.
 Anything else goes to the app as one request, each argument its own form field in order, with the command's name, the path it ran from, the shell's working folder (in Windows form, `C:/...`, under Git Bash), the shell's limit, when the shell started and the shell's id; the app's answer is the command's exit code on its first line and what it prints after it.
 A shell with no channel, or a channel that does not answer, prints an error with code `NO_CHANNEL` and exits 1; a load wrapper's claim, which may ask again, has codes of its own ("The load command").
@@ -157,7 +165,9 @@ Claim and receipt polling clear the shell cap and shell ID and use separate stab
 Processor reservations end only after verified launch and a complete following aggregate CPU interval; memory growth reservations continue.
 No command table can release another task's group or bypass the recorded `load-line` hold; `cancel` ends only a group of the asking task, and the hold leaves with it, and a job's id reaches only the asking task's own background jobs.
 The caller's demand, admission order, pressure behavior, nested runs and group lifetime are owned by [Declared heavy runs](heavy-runs.md).
-The project-neutral served instruction has one home in `CREWMATE_LOAD_LINE`; it says what to declare and never names this project's test gates.
+The project-neutral served instruction has one home in `CREWMATE_LOAD_LINE`,
+with a Windows computer's one more sentence in `CREWMATE_WINDOWS_LOAD_LINE`;
+it says what to declare and never names this project's test gates.
 
 ## The browser command
 
@@ -452,6 +462,7 @@ an answer that fully answers its call ends without one.
 `tasks` key overviews keep every field the by-key read keeps (`docs/task-record.md`:
 each field of 1,000 characters or fewer,
 and `resolution`,
+`consents`,
 `plan_parts` and a closing offer's `card_words` at any length,
 a closing body in `resolution` as its words),
 since each field read costs a crewmate a request,
@@ -506,7 +517,14 @@ Nobody else's words are rounds: the first mate's replies, a crewmate's lines und
 Its `next` carries the window and where its last page ended, so it continues with no state kept; a round too long for a page alone keeps its start and says how long it was.
 A card's title and button words on an unsafe data reader's task are marked as every agent read of a reader's card marks them (`servedConversationRounds`).
 
-On a computer that runs work, both go home (`inf:work:tasks` with `since` and `until`, `inf:work:conversation`) only when the home lists the `review-window-reads` contract change; with an older home each is refused, saying to update Infinitary there or what to read instead, since that home would drop the window and list tasks outside it.
+On a computer that runs work,
+both go home (`inf:work:read-tasks` with `since` and `until` as moments,
+read on that computer's clock and in its time zone,
+or `inf:work:tasks` with an older home;
+and `inf:work:conversation`) only when the home lists the `review-window-reads` contract change;
+with an older home each is refused,
+saying to update Infinitary there or what to read instead,
+since that home would drop the window and list tasks outside it.
 An unsafe data reader is refused both: its command tool answers both verbs `REFUSED` ("With no task channel").
 The first mate's `tasks` reads the same window.
 
@@ -639,10 +657,10 @@ saying what those verbs do,
 with one call template beneath it for each held verb:
 the command,
 the verb and each required flag with a placeholder,
-a text in double quotes,
+a text in single quotes,
 a field with allowed values naming them when they fit in 64 characters,
 a number bare and a JSON value as `<json|@file>`,
-such as `infinitary-task-axi progress --text "<One line, sentence case, factual>"` (`verbCallTemplate`).
+such as `infinitary-task-axi progress --text '<One line, sentence case, factual>'` (`verbCallTemplate`).
 A text or number placeholder is the field's own description,
 word for word,
 when it fits in 64 characters and holds no quote,
@@ -654,7 +672,7 @@ otherwise the field's schema `title` when that fits the same way,
 and otherwise the field's name (`templatePlaceholder`),
 so a session reads the field's short rule on the line;
 `origin`'s title names the ids it takes,
-since a first mate shown `--origin "<origin>"` named the card the captain had replied under.
+since a first mate shown `--origin '<origin>'` named the card the captain had replied under.
 A verb's entry in `APP_TOOL_COMMANDS` may name optional fields its template shows too,
 written as required ones are,
 a JSON field as its JSON flag with its shape as help writes it up to 200 characters and past them as its own flag with `<json|@file>` (`TEMPLATE_SHAPE_MAX`),
@@ -669,9 +687,24 @@ because the description says when to call the verb,
 which a template cannot show and a help read comes too late to tell.
 A shown list gives its flag twice, as help's flag forms say to repeat it once per item.
 Progress is the one verb with both: its template shows `--plan-json <{label: string; short: string; state: 'done'|'current'|'next'|'skipped'}[]>` and note_progress's description sits under it, since a session copying the template called progress first with no plan and never between steps.
-Five more verbs show the optional flag most of their calls add, which a session otherwise read help to find: `report --summary "<summary>"`, `tasks --key "<One task by key or id>"`, `infinitary-forge-axi read --path "<path>" --fields "<fields>" --fields "<fields>"`, followup's `--short-title`, open's `--presentation` and emit's `--id` and `--body-file`.
-Report also shows `[--needs-firstmate "<needs_firstmate>"]`, since a session that knew the flag only by name sent it with no value and then sent the whole report again.
-The flags a session's next call added after reading a verb's help, read from a day of alpha sessions, sit in brackets: report's check_back as `[--check-back-minutes <minutes> --check-back-waiting-for "<What you wait for.>"]`, tasks' `--field` and `--limit`, emit's `--actions` and `--asking`, check's `--diagnosis` with its shape, write's `--body` and `--allowance`, workflow's `--job-id` and `--limit`, and artifact's `--list`.
+Five more verbs show the optional flag most of their calls add,
+which a session otherwise read help to find:
+`report --summary '<summary>'`,
+`tasks --key '<One task by key or id>'`,
+`infinitary-forge-axi read --path '<path>' --fields '<fields>' --fields '<fields>'`,
+followup's `--short-title`,
+open's `--presentation` and emit's `--id` and `--body-file`.
+Report also shows `[--needs-firstmate '<needs_firstmate>']`, since a session that knew the flag only by name sent it with no value and then sent the whole report again.
+The flags a session's next call added after reading a verb's help,
+read from a day of alpha sessions,
+sit in brackets:
+report's check_back as `[--check-back-minutes <minutes> --check-back-waiting-for '<What you wait for.>']`,
+tasks' `--field` and `--limit`,
+emit's `--actions` and `--asking`,
+check's `--diagnosis` with its shape,
+write's `--body` and `--allowance`,
+workflow's `--job-id` and `--limit`,
+and artifact's `--list`.
 Tasks' `--limit` reads `<1-100 list rows (default 30) or history entries>`, its field's description built from the task query's own cap and default, since sessions shown `<limit>` sent 1,200 and 200,000 and were refused.
 A verb's entry may also name sentences of its tool's own text that sit under its template (`rulesUnder`),
 each found by its opening words in the tool's description or in a field's,
@@ -725,7 +758,14 @@ and `infinitary-task-axi program`,
 whose script runs in the app's program process,
 a realm that is no security boundary (`docs/programs.md`,
 "The runner").
-It also refuses the load wrapper's commands, which the sandbox keeps from reaching the app in the shell: `infinitary-load-axi run`, which the channel refuses anyway, and the wrapper's own `claim`, `receipt` and `peak` about its program's process group, which a line sent from the app's process does not have.
+It also refuses the load wrapper's commands,
+which the sandbox keeps from reaching the app in the shell:
+`infinitary-load-axi run`,
+which the channel refuses anyway,
+and the wrapper's own `claim`,
+`receipt`,
+`peak` and `pace` about its program's process group,
+which a line sent from the app's process does not have.
 Each refusal says why, and the load wrapper's say to run the program in the shell without it.
 Every other way a Claude crewmate holds to start a program refuses alike under such a policy (`sandboxedCrewSpec`):
 the command tool of a crewmate with no task channel ("With no task channel") refuses a line holding `infinitary-task-axi program` in this tool's words,
@@ -830,6 +870,7 @@ the crew `.cmd` launchers and the absence of `.cmd` launchers for `infinitary-ax
 argument round-tripping across PowerShell 5.1 and PowerShell 7 command-line shapes,
 and `infinitary-crew-shell --exec` without shell interpolation,
 on every system and on Windows in Git Bash,
+and, on Windows, that the launcher sends a non-ASCII argument whole,
 in the Windows check's tests job;
 `windowsProcesses.integration.test.ts` runs the real `.cmd` launchers from PowerShell on Windows against `AxiChannel`,
 `LoadLine` and `ShellGroups`,
@@ -1007,8 +1048,13 @@ and refused as behind when it lists neither.
 
 `infinitary-stops-axi` (`src/core/axi/stopCommands.ts`) registers how to stop each thing a crewmate starts that outlives the command that started it (`docs/leftover-programs.md`).
 Every task with a channel on this Mac is granted it, and so is a task on a computer that runs work, where it keeps the stops in the task's folder there.
-The bare command and `list` list the task's stops and keeps with their ids, `add --label "<what it stops>" '<command that stops it>'` registers one with the shell's working folder, and `drop <id>` drops one the crewmate ran itself, or a keep whose job it removed itself.
-`keep --label "<the job>" --check '<command that checks it runs>' '<command that removes it>'` records a job the captain asked to keep running past the close and answers its kept folder (`docs/leftover-programs.md`, "A job the captain asked to keep"); a task run as another user on the home's own computer is refused.
+The bare command and `list` list the task's stops and keeps with their ids,
+`add --label '<what it stops>' '<command that stops it>'` registers one with the shell's working folder,
+and `drop <id>` drops one the crewmate ran itself,
+or a keep whose job it removed itself.
+`keep --label '<the job>' --check '<command that checks it runs>' '<command that removes it>'` records a job the captain asked to keep running past the close and answers its kept folder (`docs/leftover-programs.md`,
+"A job the captain asked to keep");
+a task run as another user on the home's own computer is refused.
 A missing label, check or command, or an id that is not one, exits 2 before reaching the app.
 The app runs what is left when the task closes; those subcommands run nothing.
 `left` lists what finished tasks left on this computer (`docs/leftover-programs.md`, "What a close leaves"), with each kept stop's command for the look to judge what it deletes and whether its target is gone, never to show on a card.

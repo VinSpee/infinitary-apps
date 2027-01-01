@@ -38,13 +38,8 @@ Ještě nemáte počítač? Klepněte na „Prohlédnout si ukázku“ a vyzkou�
 
 ## What's New
 
-- Opravili jsme zamrzání, ke kterému při nečinnosti aplikace mohlo docházet přibližně jednou za minutu.
-- V Nastavení v sekci Komunita můžete najít a přidat sdílené příručky a panely.
-- Dřívější úkoly najdete podle slov v jejich zprávách, kartách a hlášeních.
-- Když potáhnutím odpovíte na kartu sloučení, vaše volba zůstane zachována, pokud se změní jen stav kontrol.
-- Zrušením poznámky se teď zruší i výběr textu na kartě.
-
-Některé z těchto změn vyžadují nejnovější verzi Infinitary na vašem počítači.
+- Rychlým posunutím se teď dostanete až na konec karty.
+- Když odpovíte přejetím po kartě, další karta se otevře od začátku.
 
 ## URLs
 

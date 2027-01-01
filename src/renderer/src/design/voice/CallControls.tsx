@@ -72,7 +72,11 @@ export type CallFace = {
 /** A call on another of the captain's devices, as its controls draw it. */
 export type OtherCallFace = {
   /** Which device it is on, such as "Studio is on a call". */
-  words: string;
+  device: string;
+  /** End was pressed here and the call is not over yet: Working... stands in the device's place. */
+  ending: boolean;
+  /** Why the End pressed here was not made, in the device's place until it is pressed again. */
+  refused: string | null;
   onEnd: () => void;
   /** Why End cannot reach the first mate's computer now, or null. */
   endOff: string | null;
@@ -195,16 +199,19 @@ function EndButton({
   call,
   size,
   off = null,
+  pending = false,
 }: {
   call: Pick<CallFace, "onEnd" | "endKeys">;
   size: number;
   off?: string | null;
+  pending?: boolean;
 }) {
   return (
     <IconButton
       label={m.uiCallEnd()}
       restWords={off ?? undefined}
-      off={off !== null}
+      off={off !== null || pending}
+      aria-busy={pending || undefined}
       tone="danger"
       size={size}
       data-call-end=""
@@ -388,10 +395,10 @@ function CallWave({ working }: { working: boolean }) {
 }
 
 /** The words that stand in the voice level's place: connecting, muted and how to speak again, or another device's call. */
-function RowWords({ words }: { words: string }) {
+function RowWords({ words, role }: { words: string; role?: "alert" }) {
   const fit = useOverflowTitle(words);
   return (
-    <span className="call-words" data-call-words="" ref={fit.ref} title={fit.title}>
+    <span className="call-words" role={role} data-call-words="" ref={fit.ref} title={fit.title}>
       {words}
     </span>
   );
@@ -438,6 +445,17 @@ export function CallRow({
   );
 }
 
+/** What stands beside another device's End: which device, Working... from its press, or why it was not made. */
+function OtherCallWords({ call: { device, ending, refused } }: { call: OtherCallFace }) {
+  if (ending) return <RowWords words={m.uiButtonPending()} />;
+  // Keyed apart from the words it replaces: a screen reader reads out an alert that arrives, not a span turned into one.
+  return refused === null ? (
+    <RowWords words={device} />
+  ) : (
+    <RowWords key="refused" words={refused} role="alert" />
+  );
+}
+
 /**
  * The row the message box grows by while a call is on another device: End and
  * which device it is on. That call's microphone, time and Mute are that
@@ -454,10 +472,10 @@ export function OtherCallRow({
   useLeavesFocusTo(ref, leavesFocusTo);
   return (
     // biome-ignore lint/a11y/useSemanticElements: the call's control in the message box, not a form's fields
-    <div ref={ref} className="call-row" role="group" aria-label={call.words} data-other-call="row">
-      <EndButton call={call} size={CALL_BUTTON} off={call.endOff} />
+    <div ref={ref} className="call-row" role="group" aria-label={call.device} data-other-call="row">
+      <EndButton call={call} size={CALL_BUTTON} off={call.endOff} pending={call.ending} />
       <div className="call-level">
-        <RowWords words={call.words} />
+        <OtherCallWords call={call} />
       </div>
     </div>
   );
@@ -481,13 +499,13 @@ export function OtherCallChip({
       ref={ref}
       className="call-chip"
       role="group"
-      aria-label={call.words}
+      aria-label={call.device}
       data-other-call="chip"
       style={style}
     >
       <span className="call-dot" aria-hidden="true" />
-      <RowWords words={call.words} />
-      <EndButton call={call} size={CHIP_BUTTON} off={call.endOff} />
+      <OtherCallWords call={call} />
+      <EndButton call={call} size={CHIP_BUTTON} off={call.endOff} pending={call.ending} />
     </div>
   );
 }

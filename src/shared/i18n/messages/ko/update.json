@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary가 다운로드에 연결할 수 없습니다. 연결을 확인한 후 다시 시도하세요.",
   "updateDownloading": "{version} 다운로드 중",
   "updateDownloadingButton": "다운로드 중…",
+  "updateEndsTerminals": "터미널은 해당 컴퓨터가 업데이트되거나 다시 시작되면 종료돼요. 지금 열려 있는 항목: {names}.",
   "updateFromTerminal": "이 설치본은 터미널에서 업데이트해요.",
   "updateInstallAsksPassword": "“설치”를 누르면 암호를 물어본 다음 Infinitary가 다시 시작돼요.",
   "updateInstallReplaces": "“설치”를 누르면 이 사본을 바꾼 다음 Infinitary가 다시 시작돼요.",

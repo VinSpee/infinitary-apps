@@ -1,4 +1,5 @@
 import { Worker } from "node:worker_threads";
+import { limitOnFreeTime } from "../heldTime";
 
 /**
  * Linux's process table, read in one synchronous pass over /proc on a thread
@@ -105,23 +106,20 @@ class ProcThread {
   read(timeoutMs: number): Promise<Answer | undefined> {
     const id = ++this.lastId;
     return new Promise((resolve) => {
-      // The limit is an `AbortSignal.timeout`, so a unit test reading through it
-      // counts it on its load clock (`requestDeadlinesOnLoadClock`). Its timer
-      // never holds the process open, so the worker does while a pass is under way.
-      const limit = AbortSignal.timeout(timeoutMs);
-      const atLimit = () => {
+      // A pass that ended while the main thread was held still has its answer
+      // waiting, so only the thread's free time counts. The limit never holds the
+      // process open, so the worker does while a pass is under way.
+      const lift = limitOnFreeTime(timeoutMs, () => {
         this.waiting.delete(id);
         // A pass that does not end in time, such as one held by a program stuck in
         // the kernel, keeps its thread: the next pass starts on a new one.
         this.lost(this);
         void this.worker.terminate();
         resolve(undefined);
-      };
-      if (limit.aborted) return atLimit();
-      limit.addEventListener("abort", atLimit, { once: true });
+      });
       this.worker.ref();
       this.waiting.set(id, (answer) => {
-        limit.removeEventListener("abort", atLimit);
+        lift();
         if (this.waiting.size <= 1) this.worker.unref();
         resolve(answer);
       });

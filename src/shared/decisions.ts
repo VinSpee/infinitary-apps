@@ -4,6 +4,7 @@ import {
   type DecisionUseId,
   decisionUseViewSchema,
 } from "./decisionUses";
+import { FACT_GAP } from "./factGap.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { catalogEntry } from "./providers";
 
@@ -182,6 +183,11 @@ export type DecisionCaller = {
    * a range; the answers are read as before and the working is not kept.
    */
   working?: string;
+  /**
+   * No other model answers what a native one fails to: the question is worded
+   * for it, and its many small calls would each cost a chat turn.
+   */
+  nativeOnly?: true;
 };
 
 /**
@@ -296,7 +302,7 @@ export function decisionModelDone(value: unknown): string {
     answerer.kind === "native"
       ? answerer.id
       : pick
-        ? `${decisionProviderName(pick.provider)} · ${pick.model}`
+        ? `${decisionProviderName(pick.provider)}${FACT_GAP}${pick.model}`
         : answerer.kind === "adapted" && answerer.offering !== "auto"
           ? answerer.offering
           : undefined;

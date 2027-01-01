@@ -1,0 +1,42 @@
+name: Main's checks over an outside version
+description: Run main's own checks over one outside pull request's version, with its files only ever data, and write what passed, what refused it and what did not run. The caller checks main out with its whole history first.
+inputs:
+  head:
+    description: The version's full commit id.
+    required: true
+  main:
+    description: The commit of main to compare with. Empty takes the checked out one.
+    default: ""
+  out:
+    description: The file to write the result to, in a folder this makes.
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/pnpm
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: 24
+    # Main's own packages, from main's own lockfile and with no install script,
+    # before any file of the change is on this machine. It is a folder of its own
+    # beside the checkout that runs this.
+    - name: Lay out main with its packages
+      shell: bash
+      env:
+        MAIN: ${{ inputs.main }}
+      run: |
+        git worktree add --detach "$RUNNER_TEMP/tree" "${MAIN:-HEAD}"
+        pnpm --dir "$RUNNER_TEMP/tree" install --frozen-lockfile --ignore-scripts
+    - name: Fetch the version as git objects
+      shell: bash
+      env:
+        HEAD: ${{ inputs.head }}
+      run: git fetch origin --no-tags --no-write-fetch-head "$HEAD"
+    - name: Run main's checks over it, loading none of it as code
+      shell: bash
+      env:
+        HEAD: ${{ inputs.head }}
+        OUT: ${{ inputs.out }}
+      run: |
+        mkdir -p "$(dirname "$OUT")"
+        node scripts/intake/review/checks.ts --tree "$RUNNER_TEMP/tree" --head "$HEAD" --out "$OUT"

@@ -1,8 +1,7 @@
 import type { PanelFoundTask, PanelTaskBoard, PanelTaskRow } from "@infinitary/contracts";
 import {
   closedPastWeek,
-  NOW_GROUP_LABELS,
-  type NowGroup,
+  NOW_GROUP_TITLES,
   nowGroupOf,
   pinnedPastWeek,
   type taskStatusOf,
@@ -35,7 +34,7 @@ import {
  * It is a focused board: Waiting on you above whichever view is open, the
  * Board view's three columns of work not yet done, Backlog, Queued and
  * Working, and the paged lists the rest of the work is browsed in - Backlog,
- * Done · 7d, Waiting on you, Dropped · 7d, and the earlier matches Find
+ * Done, 7d, Waiting on you, Dropped, 7d, and the earlier matches Find
  * reaches. Nothing draws more than a page at once.
  */
 
@@ -49,17 +48,14 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number];
  */
 export type BoardLane = "waiting" | BoardColumn | "dropped" | "earlier";
 
-export const BOARD_LANE_LABELS: Readonly<Record<BoardLane, string>> = {
-  ...(NOW_GROUP_LABELS as Record<NowGroup, string>),
-  get dropped() {
-    return m.nowPanelBoardLaneDropped();
-  },
-  get earlier() {
-    return m.nowPanelBoardLaneEarlier();
-  },
-};
+/** A lane's name in the panel's language: the shared groups' own, and the board's two lists. */
+export function laneName(lane: BoardLane): string {
+  if (lane === "dropped") return m.nowPanelBoardLaneDropped();
+  if (lane === "earlier") return m.nowPanelBoardLaneEarlier();
+  return NOW_GROUP_TITLES[lane];
+}
 
-/** The Board view's columns, left to right: the work not yet done. Done · 7d is a list. */
+/** The Board view's columns, left to right: the work not yet done. Done, 7d is a list. */
 export const BOARD_FOCUS_COLUMNS = ["backlog", "queued", "working"] as const;
 
 /**
@@ -133,7 +129,7 @@ export type BoardFilter = { query: string; projectId: string | null; tag?: TagFi
 /**
  * Where a task's tile is, or null when the board leaves it out: pinned work
  * closed before the week lists in Tasks' Pinned alone (INF-3127), and other
- * work closed before the week is never in Done · 7d or Dropped · 7d
+ * work closed before the week is never in Done, 7d or Dropped, 7d
  * (`closedPastWeek`), such as a plan the board holds as the parent of open
  * parts, which still name it. `at` is when the board was read.
  */
@@ -150,8 +146,8 @@ export function boardLaneOf(task: PanelTaskRow, at: number): BoardLane | null {
  * alone. Priority is its own mark beside the key (`TaskPriorityMark`), never this word.
  */
 export function tileWordOf(task: PanelTaskRow, partOf: string | null): string {
-  if (task.status === "open" && task.flags.blocked) return "blocked";
-  if (task.status === "open" && task.flags.held) return "held";
+  if (task.status === "open" && task.flags.blocked) return m.nowPanelRowBlocked();
+  if (task.status === "open" && task.flags.held) return m.nowPanelRowHeld();
   // The list row's first-mate word (`wordOf`), so a tile says whose task it
   // is (the captain's answer on INF-8452's review: "Show it under Working,
   // marked first mate, Start off").
@@ -363,12 +359,12 @@ export function boardEarlierOf(
   return { tiles, capped: found.length >= EARLIER_SEARCH_LIMIT };
 }
 
-/** Backlog tasks whose last start failed, for its "· N could not start". */
+/** Backlog tasks whose last start failed, for its "N could not start". */
 export function failedInBacklog(tiles: ReadonlyMap<BoardLane, readonly BoardTile[]>): number {
   return failedStartCount((tiles.get("backlog") ?? []).map((tile) => tile.task));
 }
 
-/** Crew filings in the backlog the captain has not opened, for its "· N new". */
+/** Crew filings in the backlog the captain has not opened, for its "N new". */
 export function newInBacklog(tiles: ReadonlyMap<BoardLane, readonly BoardTile[]>): number {
   return (tiles.get("backlog") ?? []).filter((tile) => tile.task.filingNew).length;
 }

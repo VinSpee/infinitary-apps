@@ -8,6 +8,7 @@ import { useShellStore } from "./store";
 // it would build itself from slices that have not loaded yet.
 
 import { appearanceSlice } from "./appearance";
+import { noteLink } from "./sentChanges";
 
 /**
  * What the window store's test files share (store.test.ts and one file per
@@ -65,9 +66,11 @@ export const viewOfOlderHome = {
 /**
  * Puts the whole store back as it was created: every slice's state and actions. The look's
  * slice is made anew, since its saver holds the last saved look outside the store's state,
- * and unit files share a worker: a kept saver hands one file's look to the next.
+ * and unit files share a worker: a kept saver hands one file's look to the next. The link is
+ * kept outside the store too, and one left lost would drop the next file's waiting presses.
  */
 export function resetShell(): void {
+  noteLink(null, { role: "home", left: null });
   useShellStore.setState(
     {
       ...useShellStore.getInitialState(),
@@ -77,36 +80,73 @@ export function resetShell(): void {
   );
 }
 
-/** The card requests a stand-in answers, by the channel each one leaves on (src/preload/api.ts). */
-const CARD_CHANNELS: Record<string, InvokeChannel> = {
-  act: "inf:cards:act",
-  minimize: "inf:cards:minimize",
-  close: "inf:cards:close",
-  noteDone: "inf:cards:note-done",
-  seenUpdate: "inf:cards:seen-update",
-  reply: "inf:cards:reply",
+/**
+ * Sends each press as it is made, as a press the window draws nothing of goes, for a file whose
+ * subject is the request and its answer; the wait for Undo is waitingPress.test.ts's. Until the
+ * next `resetShell`.
+ */
+export function pressesGoAtOnce(): void {
+  useShellStore.setState({ holdPress: () => false });
+}
+
+/** The change requests a stand-in answers, by the channel each one leaves on (src/preload/api.ts). */
+const CHANGE_CHANNELS: Record<string, Record<string, InvokeChannel>> = {
+  cards: {
+    act: "inf:cards:act",
+    minimize: "inf:cards:minimize",
+    close: "inf:cards:close",
+    noteDone: "inf:cards:note-done",
+    seenUpdate: "inf:cards:seen-update",
+    reply: "inf:cards:reply",
+  },
+  conversation: {
+    send: "inf:converse",
+    takeBack: "inf:conversation:take-back",
+    interrupt: "inf:firstmate:interrupt",
+    tryAgain: "inf:firstmate:try-again",
+  },
+  task: {
+    run: "inf:task:run",
+    pin: "inf:task:pin",
+    tags: "inf:task:tags",
+    steer: "inf:task:steer",
+    interrupt: "inf:task:interrupt",
+    closeDone: "inf:task:close-done",
+    switchModel: "inf:task:switch-model",
+  },
+};
+
+/** What the window API sends for a call, where that is not the call's own arguments. */
+const REQUEST_OF: Partial<Record<InvokeChannel, (args: unknown[]) => unknown[]>> = {
+  "inf:conversation:take-back": ([askId]) => [{ askId }],
+  "inf:firstmate:interrupt": ([turnId]) => [{ turnId }],
+  "inf:firstmate:try-again": ([askId]) => [{ askId }],
 };
 
 /**
- * A stand-in window API whose card requests leave through the app's own change
- * door, with this store following it as the window's does (`init`).
+ * A stand-in window API whose change requests leave through the app's own
+ * change door, with this store following it as the window's does (`init`). Its fence
+ * stands with no push left ahead of it, unless `infinitary` gives its own.
  */
-export function throughDoor<T extends { cards: object }>(infinitary: T) {
+export function throughDoor<T extends object>(infinitary: T) {
   const door = createChangeDoor();
   const follow = (listener: Parameters<typeof door.follow>[0]) => door.follow(listener);
   follow((event) => useShellStore.getState().followChange(event));
-  const cards = Object.fromEntries(
-    Object.entries(infinitary.cards).map(([name, answer]) => {
-      const channel = CARD_CHANNELS[name];
-      return [
-        name,
-        channel
-          ? (...args: unknown[]) => door.send(channel, args, async () => answer(...args))
-          : answer,
-      ];
-    }),
-  ) as T["cards"];
-  return { ...infinitary, cards, changes: { follow } };
+  const sending = Object.entries(infinitary).map(([group, calls]) => {
+    const channels = CHANGE_CHANNELS[group];
+    if (!channels) return [group, calls];
+    const doors = Object.entries(calls).map(([name, answer]) => {
+      const channel = channels[name];
+      if (!channel || typeof answer !== "function") return [name, answer];
+      const send = (...args: unknown[]) =>
+        door.send(channel, REQUEST_OF[channel]?.(args) ?? args, async () => answer(...args));
+      return [name, send];
+    });
+    return [group, Object.fromEntries(doors)];
+  });
+  const sent = Object.fromEntries(sending) as T;
+  const app = { fence: async () => {}, ...(sent as { app?: object }).app };
+  return { ...sent, app, changes: { follow } };
 }
 
 /** Lets every answer the store waits on, and what it does with each, run through. */

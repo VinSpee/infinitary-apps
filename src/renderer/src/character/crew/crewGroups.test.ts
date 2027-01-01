@@ -1,3 +1,4 @@
+import type { CloudProvider } from "@shared/cloudSandboxes";
 import type { DeviceView } from "@shared/devices";
 import type { FmEvent } from "@shared/events";
 import { describe, expect, it } from "vitest";
@@ -539,5 +540,272 @@ describe("No grouping's rule over generated rosters", () => {
       }
       expect(model.byProject).toBe(false);
     }
+  });
+});
+
+/** The accounts a person may add, two of them at one provider, and the group each provider's crew sits in. */
+const ACCOUNTS: Record<string, { provider: CloudProvider; group: string }> = {
+  e2b: { provider: "e2b", group: "cloud:e2b" },
+  "e2b-2": { provider: "e2b", group: "cloud:e2b" },
+  boat: { provider: "boat", group: "cloud:boat" },
+  agent37: { provider: "agent37", group: "cloud:agent37" },
+};
+/** The names the captain asked the groups to carry, in the order Settings lists the providers. */
+const PROVIDER_NAMES = [
+  ["cloud:e2b", "E2B"],
+  ["cloud:boat", "boat.dev"],
+  ["cloud:agent37", "Agent37"],
+] as const;
+
+type Placed = { id: string; computer: string; account: string | null; project: string };
+const deviceIdOf = (computer: string) => (computer === HOME_COMPUTER ? null : computer);
+/** A crewmate's own change, as the first mate's computer sends it when its place is set or moves. */
+const placedEvent = ({ id, computer, account }: Placed): FmEvent => ({
+  type: "task_changed",
+  taskId: id,
+  key: id.toUpperCase(),
+  kind: "work",
+  status: "active",
+  from: "active",
+  activity: "running",
+  tier: null,
+  reviewOf: null,
+  executionDeviceId: deviceIdOf(computer),
+  sandbox: account ? { provider: ACCOUNTS[account]?.provider ?? "" } : null,
+  closedReason: null,
+  seq: 1,
+});
+const stageOf = (roster: Placed[], devices: DeviceView[], grouping: CrewGroupingInput) => {
+  const model = new ComputerOrbits(0);
+  model.configure(devices);
+  for (const cm of roster) {
+    applyCrewEvent(model, placedEvent(cm), 0);
+    model.spawn(cm.id, "working", 0, true, "high");
+  }
+  model.settleBootRoster(0);
+  model.setGrouping(grouping);
+  return model;
+};
+
+// Formal verification of the captain's words on INF-24136, "it should name
+// the sandbox provider, and group by the provider when there are multiple":
+// by computer, a crewmate sits in a provider's group exactly when its task
+// runs in a sandbox at that provider; and, from the same approved plan, by
+// project or with no grouping its seat never depends on the sandbox once its
+// project is named. The expected seats are read from each case's own roster.
+describe("the cloud sandbox providers' rules over generated rosters", () => {
+  const SEED = 24153;
+  const CASES = 400;
+  const COMPUTERS = [HOME_COMPUTER, "studio", "lab"];
+
+  it(`seats each crewmate as the rules say, before and after moves, in ${CASES} generated cases (seed ${SEED})`, () => {
+    const next = seededRandom(SEED);
+    const providersSeen = new Set<number>();
+    for (let n = 0; n < CASES; n += 1) {
+      // Each case varies the accounts in use (one to three providers, two
+      // accounts at one), the computers in reach, how many crew there are, where
+      // each runs and which move, the projects named, and the focus.
+      const accounts = Object.keys(ACCOUNTS).filter(() => next() < 0.6);
+      const devices = ["studio", "lab"].map((id) => device(id, { inReach: next() < 0.7 }));
+      const reach = new Map(devices.map((d) => [d.id, d.inReach === true]));
+      const placeOf = () => {
+        const account = accounts.length > 0 && next() < 0.6 ? pickFrom(next, accounts) : null;
+        return { account, computer: account ? HOME_COMPUTER : pickFrom(next, COMPUTERS) };
+      };
+      const roster: Placed[] = Array.from({ length: Math.floor(next() * 9) }, (_, i) => ({
+        id: `crew-${n}-${i}`,
+        project: pickFrom(next, [...PROJECTS.map((p) => p.id), "unnamed"]),
+        ...placeOf(),
+      }));
+      const moved = roster.map((cm) => (next() < 0.4 ? { ...cm, ...placeOf() } : cm));
+      const focus = next() < 0.5 ? null : pickFrom(next, PROJECTS).id;
+      const by = (grouping: CrewGroupingInput["grouping"]): CrewGroupingInput => ({
+        grouping,
+        projects: PROJECTS,
+        projectOf: (id) => {
+          const project = roster.find((cm) => cm.id === id)?.project;
+          return project === "unnamed" ? undefined : project;
+        },
+        focus,
+      });
+
+      const computer = stageOf(roster, devices, by("computer"));
+      for (const crew of [roster, moved]) {
+        for (const cm of crew) applyCrewEvent(computer, placedEvent(cm), 0);
+        const frame = computer.update(0, true);
+        for (const cm of crew) {
+          const expected = cm.account ? ACCOUNTS[cm.account]?.group : cm.computer;
+          const context = { case: n, crewmate: cm, crew };
+          expect({ ...context, group: computer.groupOf(cm.id) }).toEqual({
+            ...context,
+            group: expected,
+          });
+          expect({ ...context, drawn: drawnIn(frame, cm.id) }).toEqual({
+            ...context,
+            drawn: expected,
+          });
+        }
+        const crewed = PROVIDER_NAMES.filter(([group]) =>
+          crew.some((cm) => cm.account && ACCOUNTS[cm.account]?.group === group),
+        );
+        providersSeen.add(crewed.length);
+        // After every computer, in the providers' order, and only with crew.
+        expect(
+          computer
+            .clusters()
+            .filter((c) => c.id.startsWith("cloud:"))
+            .map((c) => [c.id, c.name, c.reachable]),
+        ).toEqual(crewed.map(([id, name]) => [id, name, true]));
+        const ids = computer.clusters().map((c) => c.id);
+        expect(ids.slice(ids.length - crewed.length)).toEqual(crewed.map(([id]) => id));
+      }
+
+      for (const grouping of ["project", "none"] as const) {
+        const cloud = stageOf(roster, devices, by(grouping));
+        const local = stageOf(
+          roster.map((cm) => ({ ...cm, account: null })),
+          devices,
+          by(grouping),
+        );
+        for (const cm of roster) {
+          const context = { case: n, grouping, crewmate: cm, focus };
+          const unnamed = grouping === "project" && cm.project === "unnamed";
+          const away = cm.computer !== HOME_COMPUTER && !reach.get(cm.computer);
+          const expected =
+            unnamed && cm.account && !away ? ACCOUNTS[cm.account]?.group : local.groupOf(cm.id);
+          expect({ ...context, group: cloud.groupOf(cm.id) }).toEqual({
+            ...context,
+            group: expected,
+          });
+        }
+      }
+    }
+    expect([...providersSeen].sort()).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe("a cloud sandbox provider's group", () => {
+  const at = (id: string, account: string | null, computer = HOME_COMPUTER): Placed => ({
+    id,
+    account,
+    computer,
+    project: PROJECT_OF[id] ?? "shop",
+  });
+  const byComputer = { ...input(), grouping: "computer" as const };
+
+  // The approved plan: "a crewmate whose task leaves its sandbox changes group
+  // in the same update", so no frame in between seats it anywhere else.
+  it("takes a crewmate that changes provider, or leaves for a computer, in one move", () => {
+    const model = stageOf(
+      [at("web-home", "e2b"), at("shop-home", null)],
+      [device("studio")],
+      byComputer,
+    );
+    expect(clusterOf(model, "web-home")).toBe("cloud:e2b");
+    applyCrewEvent(model, placedEvent(at("web-home", "boat")), 16);
+    expect(clusterOf(model, "web-home")).toBe("cloud:boat");
+    applyCrewEvent(model, placedEvent(at("web-home", null, "studio")), 32);
+    expect(clusterOf(model, "web-home")).toBe("studio");
+    applyCrewEvent(model, placedEvent(at("web-home", null)), 48);
+    expect(clusterOf(model, "web-home")).toBe(HOME_COMPUTER);
+    expect(model.clusters().map((c) => c.id)).toEqual([HOME_COMPUTER]);
+  });
+
+  // The plan: provider groups "come and go with their crew", and a finished
+  // crewmate falls home from the group it sat in, as from a computer's.
+  it("stays until its last crewmate's fall home lands", () => {
+    const model = stageOf([at("web-home", "e2b"), at("shop-home", null)], [], byComputer);
+    model.update(0);
+    model.takeCues();
+    applyCrewEvent(
+      model,
+      {
+        ...placedEvent(at("web-home", null)),
+        status: "done",
+        closedReason: "landed",
+      } as FmEvent,
+      16,
+    );
+    expect(model.clusters().some((c) => c.id === "cloud:e2b")).toBe(true);
+    const cues = [];
+    for (let now = 32; now < 2000; now += 16) {
+      model.update(now);
+      cues.push(...model.takeCues());
+    }
+    expect(model.has("web-home")).toBe(false);
+    expect(cues).toContainEqual({ kind: "receive" });
+    expect(model.multiple).toBe(false);
+  });
+
+  // The plan: "an app that reads a provider it does not know draws the
+  // crewmate with the first mate's computer", as it does for an older one's silence.
+  it("is not drawn for a provider only a newer app knows, nor for a home that names none", () => {
+    const model = stageOf([at("web-home", null)], [device("studio")], byComputer);
+    applyCrewEvent(
+      model,
+      { ...placedEvent(at("web-home", null)), sandbox: { provider: "a-later-one" } } as FmEvent,
+      16,
+    );
+    expect(clusterOf(model, "web-home")).toBe(HOME_COMPUTER);
+    const { sandbox: _, ...silent } = placedEvent(at("web-home", null)) as Extract<
+      FmEvent,
+      { type: "task_changed" }
+    >;
+    applyCrewEvent(model, silent, 32);
+    expect(clusterOf(model, "web-home")).toBe(HOME_COMPUTER);
+  });
+
+  // The plan: each provider's group with crew "counts toward the five other
+  // groups on a page", after every computer, and one without counts for nothing.
+  it("takes the free seats after every computer, and a page of its own past five", () => {
+    const four = ["a", "b", "c", "d"].map((id, i) => device(id, { pairedAt: i + 1 }));
+    const crew = [...four.map((d) => at(`on-${d.id}`, null, d.id)), at("first", "boat")];
+    const model = stageOf(crew, four, byComputer);
+    model.update(0, true);
+    expect(model.pages).toBe(1);
+    applyCrewEvent(model, placedEvent(at("second", "e2b")), 16);
+    model.spawn("second", "working", 16, true, "high");
+    model.update(16, true);
+    expect(model.clusters().map((c) => c.id)).toEqual([
+      HOME_COMPUTER,
+      "a",
+      "b",
+      "c",
+      "d",
+      "cloud:e2b",
+    ]);
+    expect(model.pages).toBe(2);
+    model.setPage(1);
+    model.update(20, true);
+    expect(model.clusters().map((c) => c.id)).toEqual([HOME_COMPUTER, "cloud:boat"]);
+    applyCrewEvent(model, placedEvent(at("first", "e2b")), 32);
+    model.update(32, true);
+    expect([model.pages, model.page]).toEqual([1, 0]);
+  });
+
+  // The plan: by project, resting on a crewmate in a sandbox "lights every
+  // crewmate at that provider and dims the rest", the first mate's computer's crew included.
+  it("lights its whole crew across the projects' groups when one is rested on", () => {
+    const model = stageOf(
+      [at("web-home", "e2b"), at("shop-studio", "e2b-2"), at("shop-home", null)],
+      [],
+      input(),
+    );
+    const frame = model.update(0, true);
+    const lit = lightFrame(
+      frame,
+      restedLight({ project: null, projectOf: (id) => PROJECT_OF[id] }, "web-home", (id) =>
+        model.computerOf(id),
+      ),
+      new Map(),
+      0,
+      0,
+    );
+    const share = (id: string) =>
+      (lit.crew.find((c) => c.id === id)?.alpha ?? Number.NaN) /
+      (frame.crew.find((c) => c.id === id)?.alpha ?? Number.NaN);
+    expect(share("web-home")).toBe(1);
+    expect(share("shop-studio")).toBe(1);
+    expect(share("shop-home")).toBeCloseTo(OUT_OF_FOCUS_LIGHT);
   });
 });

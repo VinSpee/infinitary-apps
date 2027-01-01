@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "cloud-provider-groups",
+      "kind": "improvement",
+      "area": "crewmates",
+      "title": "Crew in cloud sandboxes orbit under their provider's name",
+      "body": "With the crew animation grouped by computer, crewmates in a cloud sandbox now orbit in a group for their provider: E2B, boat.dev or Agent37. Two accounts at one provider share its group. A crewmate's summary names the provider after its project, and says when the sandbox is stopped. It works the same on the computer, iPhone, iPad and Android, and Group crew animation now also shows in Settings while crew work in a cloud sandbox.",
+      "picture": {
+        "dark": "cloud-provider-groups-dark.webp",
+        "light": "cloud-provider-groups-light.webp",
+        "alt": "The crew animation grouped by computer, with crewmates in groups named E2B and boat.dev on either side of the first mate, and one crewmate's summary reading website, in a sandbox at E2B"
+      },
+      "docsSite": ["iphone-and-ipad", "projects", "settings"],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

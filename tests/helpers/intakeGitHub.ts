@@ -38,10 +38,10 @@ export type Issue = {
   body?: string;
 };
 
-/** GitHub's issue API for issue 412, in memory; `before` runs just before each write lands. */
+/** GitHub's issue API for issue 412, filed at `filed`, in memory; `before` runs just before each write lands. */
 export function fakeGitHub(
   issue: Issue,
-  { now = () => FILED + HOUR, before = async (_write: string) => {} } = {},
+  { now = () => FILED + HOUR, before = async (_write: string) => {}, filed = FILED } = {},
 ) {
   const writes: string[] = [];
   const write = async (name: string) => {
@@ -74,7 +74,7 @@ export function fakeGitHub(
     number: 412,
     state: issue.state,
     repository_url: "https://api.github.com/repos/infinitary-labs/infinitary-apps",
-    created_at: iso(FILED),
+    created_at: iso(filed),
     comments: issue.comments.length,
     user: { login: issue.author ?? "octo-reporter", type: "User" },
     author_association: "NONE",

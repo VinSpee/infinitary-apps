@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "merge-study-e4b-colab",
+      "reason": "These Colab training and comparison tools and their results belong to the offline merge study only. The app does not load the models or use the study’s thresholds."
+    }
+  ]
+}

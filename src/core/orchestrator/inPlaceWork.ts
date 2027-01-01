@@ -78,7 +78,8 @@ export class InPlaceWork {
    * started like any queued task whose wait ended, working in place with a
    * brief filled from the facts. One stands per project: a later refusal
    * while it stands updates its facts and files nothing new. Answers the
-   * task, and whether it was filed now.
+   * task, and whether it was filed now, or nothing while the captain's
+   * cancellation of it holds (`fileRepairFor`).
    */
   fileFolderRepair(
     merged: TaskRecord,
@@ -93,6 +94,7 @@ export class InPlaceWork {
       ...(refusal.remote ? { remote: refusal.remote } : {}),
       ...(refusal.fetch ? { fetch: refusal.fetch } : {}),
       ...(refusal.status ? { status: refusal.status } : {}),
+      ...(refusal.blocker ? { blocker: refusal.blocker } : {}),
       ...(merged.key ? { after: merged.key } : {}),
     };
     const key = merged.key || merged.id;
@@ -152,7 +154,8 @@ export class InPlaceWork {
    * is behind and clean on the branch work goes into is brought up to date, with
    * one Activity line; one behind with edits or its own commits gets the
    * repair, unless the captain closed one for that same version of where
-   * the project lives. A read that fails changes nothing.
+   * the project lives, or cancelled one for those same edits. A read that
+   * fails changes nothing.
    */
   async checkFoldersAtStart(): Promise<void> {
     if (typeof this.options.workspace.refreshAtStart !== "function") return;
@@ -177,6 +180,7 @@ export class InPlaceWork {
             noticed: "app-start",
             ...(refusal.branch ? { branch: refusal.branch } : {}),
             ...(refusal.remote ? { remote: refusal.remote } : {}),
+            ...(refusal.blocker ? { blocker: refusal.blocker } : {}),
           },
           said("recordNoteMergeFolderBehindAtStart", { why: folderCausePart(refusal.cause) }),
         );
@@ -189,15 +193,12 @@ export class InPlaceWork {
   /**
    * Whether the captain closed this project's latest folder repair while
    * where the project lives stood at `remote` (INF-572, the captain's answer 4): the
-   * start check files it again only once that has moved on.
+   * start check files it again only once that has moved on, and then not for
+   * the same edits (`fileRepairFor`). A repair that failed counts as closed too.
    */
   private repairClosedAt(repoId: string, remote: string | undefined): boolean {
     if (!remote) return false;
-    const last = this.options.tasks
-      .list()
-      .filter((row) => row.repoId === repoId && isFolderRepair(row.shape?.in_place))
-      .filter((row) => row.status === "dropped")
-      .sort((a, b) => (b.closedAt ?? 0) - (a.closedAt ?? 0))[0]?.shape?.in_place;
+    const last = this.options.tasks.lastClosedFolderRepair(repoId, ["dropped"])?.shape?.in_place;
     return isFolderRepair(last) && (last.remote === remote || last.reach === remote);
   }
 
@@ -205,16 +206,18 @@ export class InPlaceWork {
    * Files a project's folder repair, or updates the one standing with the
    * newer facts and tells its crewmate `update`, in English, while its record
    * saves the fact. A folder found missing again while its repair already
-   * knows tells nobody anything new.
+   * knows tells nobody anything new. A project's latest repair, cancelled
+   * while the same edits or branch held the folder back, stays cancelled and
+   * takes the newer facts, and nothing is filed (#3276); an app start names
+   * no merge, so the last merge's version and task stay. A repair that failed
+   * was nobody's choice, so its blocker holds nothing back.
    */
   private fileRepairFor(
     repo: RepoView,
     facts: InPlaceFacts,
     update: Said,
   ): { record: TaskRecord; filed: boolean } | undefined {
-    const standing = [...this.options.tasks.listOpen(), ...this.options.tasks.listActive()].find(
-      (row) => row.repoId === repo.id && isFolderRepair(row.shape?.in_place),
-    );
+    const standing = this.options.tasks.standingFolderRepair(repo.id);
     if (standing) {
       const prior = standing.shape?.in_place;
       if (isFolderRepair(prior) && prior.cause === "missing" && facts.cause === "missing") {
@@ -233,6 +236,22 @@ export class InPlaceWork {
       }
       const record = this.options.tasks.get(standing.id);
       return record ? { record, filed: false } : undefined;
+    }
+    const last = facts.blocker
+      ? this.options.tasks.lastClosedFolderRepair(repo.id, ["done", "dropped"])
+      : undefined;
+    const held = last?.shape?.in_place;
+    if (
+      last?.status === "dropped" &&
+      last.closedReason !== "failed" &&
+      isFolderRepair(held) &&
+      held.blocker === facts.blocker
+    ) {
+      const newer = facts.noticed
+        ? { ...held, ...(facts.remote ? { remote: facts.remote } : {}) }
+        : facts;
+      this.options.tasks.placement.recordShape(last.id, { in_place: newer }, last.difficulty);
+      return undefined;
     }
     const shape: WorkShape = {
       kind: "chore",

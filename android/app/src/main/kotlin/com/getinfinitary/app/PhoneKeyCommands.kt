@@ -86,18 +86,18 @@ enum class PhoneKeyCommand(
  * the card a panel shows each register theirs while it can be pressed, and the workspace's keys press the one in view.
  */
 internal object CardAsideKeys {
-    private var aside: (() -> Unit)? = null
-    private var panel: (() -> Unit)? = null
+    private var aside: ((Boolean) -> Unit)? = null
+    private var panel: ((Boolean) -> Unit)? = null
 
-    /** Presses Home's card's minus, or with [inPanel] the panel card's, and answers true, or false while none is registered. */
-    fun press(inPanel: Boolean = false): Boolean = (if (inPanel) panel else aside)?.let { it(); true } ?: false
+    /** Presses Home's card's minus, or with [inPanel] the panel card's, and answers true, or false while none is registered. `spoken` says a call's voice pressed it. */
+    fun press(inPanel: Boolean = false, spoken: Boolean = false): Boolean = (if (inPanel) panel else aside)?.let { it(spoken); true } ?: false
 
     @Composable
-    fun Register(active: Boolean, inPanel: Boolean = false, onAside: () -> Unit) {
+    fun Register(active: Boolean, inPanel: Boolean = false, onAside: (spoken: Boolean) -> Unit) {
         val current by rememberUpdatedState(onAside)
         DisposableEffect(active, inPanel) {
             if (!active) return@DisposableEffect onDispose {}
-            val entry: () -> Unit = { current() }
+            val entry: (Boolean) -> Unit = { current(it) }
             if (inPanel) panel = entry else aside = entry
             onDispose {
                 if (inPanel && panel === entry) panel = null

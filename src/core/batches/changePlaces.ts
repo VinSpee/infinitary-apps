@@ -58,7 +58,7 @@ export function changeStatus(
   head: string,
 ): BatchStatus | undefined {
   const place = owner.standing(repoId, taskId, head);
-  // No batch carries an outside pull request that merges alone, so it has no batch check.
+  // No batch carries a reviewed pull request that merges alone, so it has no batch check.
   if (!place || (place.state === "left-out" && place.alone)) return undefined;
   // A loop of waits, or a task out of the line it waits behind, is why it cannot go, ahead
   // of a gap or a pause, which would hide it.

@@ -162,19 +162,78 @@ describe("pushedProviderViews", () => {
   });
 
   // #982: one meter per Antigravity model group, named by the families it bounds.
-  it("names a model group's weekly window by the families it bounds", () => {
+  // A paid plan's report also names a five-hour limit (docs/antigravity-client.md).
+  it("names a model group's windows by their length and the families they bound", () => {
     const [row] = pushedProviderViews(
       accounts,
       () => [
         { windowId: "model:gemini:7d", utilization: 0, at: NOW },
+        { windowId: "model:gemini:5h", utilization: 0, at: NOW },
         { windowId: "model:claude+gpt:7d", utilization: 0, at: NOW },
       ],
       NOW,
     );
     expect(row?.windows.map((window) => window.label)).toEqual([
       "weekly (Claude, GPT)",
+      "session (Gemini)",
       "weekly (Gemini)",
     ]);
+  });
+
+  // Issue 646: a cached zero before Antigravity's five-hour reset cannot block the next cycle.
+  it("stops counting a spent reading at its five-hour reset", () => {
+    const [row] = pushedProviderViews(
+      [
+        {
+          accountId: "acct_gemini",
+          accountLabel: "Personal",
+          quotaId: "antigravity",
+          providerLabel: "Antigravity",
+        },
+      ],
+      () => [
+        { windowId: "model:gemini:5h", utilization: 1, at: NOW - 60_000, resetsAt: NOW },
+        {
+          windowId: "model:gemini:7d",
+          utilization: 0.25,
+          at: NOW - 60_000,
+          resetsAt: NOW + 86_400_000,
+        },
+      ],
+      NOW - 60_000,
+    );
+    for (const [at, left] of [
+      [NOW - 1, 0],
+      [NOW, 75],
+      [NOW + 1, 75],
+    ] as const) {
+      expect(effectiveFromProvider(row, at, "gemini-4-neon").effectivePercentRemaining).toBe(left);
+    }
+  });
+
+  // Issue 646: a custom reader's matching window id does not adopt Antigravity's reset rules.
+  it("keeps a custom model's matching five-hour quota bound", () => {
+    const [row] = pushedProviderViews(
+      [
+        {
+          accountId: "acct_gateway",
+          accountLabel: "Team",
+          quotaId: "fm-custom-4892be8419e536ff",
+          providerLabel: "Team gateway",
+        },
+      ],
+      () => [
+        { windowId: "model:gemini:5h", utilization: 1, at: NOW - 60_000, resetsAt: NOW },
+        {
+          windowId: "model:gemini:7d",
+          utilization: 0.25,
+          at: NOW - 60_000,
+          resetsAt: NOW + 86_400_000,
+        },
+      ],
+      NOW - 60_000,
+    );
+    expect(effectiveFromProvider(row, NOW + 1, "gemini-4-neon").effectivePercentRemaining).toBe(0);
   });
 
   it("names a window it has never seen before rather than dropping it", () => {

@@ -12,10 +12,16 @@ import InfinitaryKit
 ///   (`PhoneProjectFocus`), else none.
 /// - Every other crewmate sits in its project's group.
 /// - A crewmate whose project the board does not name yet keeps its computer's group.
+/// - A crewmate in a cloud sandbox has its provider's group in its computer's place, and is never away: the first mate's
+///   computer reports it.
 enum PhoneCrewGroups {
     static let home = "home"
     /// A project group's id is this, then the project's id: never a computer's id.
     static let prefix = "project:"
+    /// A cloud sandbox provider's group is this, then the provider's id: never a computer's id.
+    static let cloudPrefix = "cloud:"
+    /// Every provider's group and its name, in the order Settings lists the providers.
+    static let providers = PhoneContract.cloudProviders.map { Group(id: cloudPrefix + $0.id, name: $0.name) }
 
     struct Project: Equatable { let id: String; let name: String; let builtIn: Bool }
     struct Crew: Equatable { let id: String; let computer: String; let away: Bool }
@@ -66,7 +72,8 @@ enum PhoneCrewGroups {
         let crew = tasks.map { task -> Crew in
             let computer = PhoneSceneRoster.computerID(task)
             return Crew(id: task.id, computer: computer,
-                        away: computer != home && presence.first { $0.id == computer }?.inReach != true)
+                        away: computer != home && !computer.hasPrefix(cloudPrefix)
+                            && presence.first { $0.id == computer }?.inReach != true)
         }
         guard let plan = plan(grouping: grouping, projects: projects, projectOf: { projectOf[$0] }, focus: focus, crew: crew)
         else { return nil }

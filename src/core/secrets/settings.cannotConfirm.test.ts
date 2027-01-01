@@ -60,6 +60,7 @@ function fixture(
   const dir = scratchDir("secrets-cannot-confirm-");
   const custody = disposableCustody();
   const cards: Raised[] = [];
+  const withdrawn: string[] = [];
   let canConfirm = true;
   let confirms = 0;
   const controlOff = new Set<string>();
@@ -84,7 +85,9 @@ function fixture(
     raise: (card) => {
       cards.push(card);
     },
-    withdraw: () => {},
+    withdraw: (id) => {
+      withdrawn.push(id);
+    },
     changed: () => {},
   });
   const click = async (label: string, card = cards.at(-1)) => {
@@ -125,6 +128,7 @@ function fixture(
   return {
     settings,
     cards,
+    withdrawn,
     brings: undefined as SecretBrings | undefined,
     click,
     command,
@@ -399,6 +403,10 @@ describe("Secrets on a computer that cannot confirm the person and has no approv
     const first = await f.deploy(run, "deploy-first");
     await f.click(SECRETS_WORDS.always, first.card());
     await expect.poll(first.state).toBe("completed");
+    // An Always allow press returns once its run has begun, and the run can read
+    // completed while its private folder is still being removed. Its card is then
+    // taken down after that, which draws it once more, so it leaves before the count.
+    await expect.poll(() => f.withdrawn).toContain(first.card()?.id);
     f.cannotConfirm();
     expect(await f.command.check(run)).toMatchObject({ decision: "allow" });
     const raised = f.cards.length;

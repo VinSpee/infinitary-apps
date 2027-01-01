@@ -220,7 +220,7 @@ test("OpenAI's ready row says when a connection stands in for a key OpenAI refus
     redrawn(beside(openAiKey));
     await shown('[data-live-voice-voice="openai/gpt-live-1.2"]');
     return text('[data-live-voice-source="openai"]').includes(
-      "OpenAI refused the key added here · calls use your saved OpenAI connection",
+      "OpenAI refused the key added here. Calls use your saved OpenAI connection.",
     );
   };
   expect([await said("rejected"), await said("kept"), await said("none")]).toEqual([
@@ -342,7 +342,7 @@ test.each([
   expect(document.querySelector('[data-live-voice-unlock="gemini"]')).toBeNull();
   // Its key is not gone, so the pick is named as it is when a list no longer holds it.
   expect(text("[data-live-voice-pick-gone]")).toBe(
-    "gemini-4-live · unavailable. Pick another voice.",
+    "gemini-4-live, unavailable. Pick another voice.",
   );
   google?.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]')?.click();
   await expect

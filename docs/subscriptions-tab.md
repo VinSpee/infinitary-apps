@@ -86,7 +86,14 @@ A computer out of reach keeps its rows' items as the version it last came into r
 The home drops a computer's version when its last connection closes, so it keeps that one in memory, as it keeps the rows.
 Each order checks reach first: an item pressed while the computer is away sends nothing and says it is out of reach, or for Check for new models that the check failed.
 The note to update Infinitary there shows only when that version lacks the item's change.
-A tab carries a `--warn` dot while a row there needs a sign-in, or its computer is out of reach, connecting or updating; its accessible name adds why, in the words the phone's Intelligence row uses ("1 account · 1 needs a sign-in", `accountsSummary`) or the away note (`computerTabWhy`, which reads each row as its group draws it, `groupRowView`).
+A tab carries a `--warn` dot while a row there needs a sign-in,
+or its computer is out of reach,
+connecting or updating;
+its accessible name adds why,
+in the words the phone's Intelligence row uses ("1 account 1 needs a sign-in",
+`accountsSummary`) or the away note (`computerTabWhy`,
+which reads each row as its group draws it,
+`groupRowView`).
 Settings opens on the first mate's computer's tab and keeps the pick while it stays open (`subscriptionsComputer` in the shell store).
 A card's landing on a row or Add account foot (`accountArrival`), a saved reset's use, a run-out card's saved resets, an account's allowance reader sheet and a host card naming `computer:<device id>` as its item, as a computer's setup card's Add a subscription does, show that computer's tab first, in the same render, so the group's own landing finds its row drawn.
 The phone's Intelligence page picks one computer at a time the same way, read only, with the same order, mark and words (`docs/ios.md`, "Settings pages in the computer's words").
@@ -98,9 +105,17 @@ The row's verdict reads only the shared `providerScopes` projection, never a sin
 An account-wide scope stays authoritative even when its headroom or runway is unknown; a readable window cannot bypass an unread bounding window.
 When only narrower scopes exist, the row uses the lowest-headroom scope, giving unknown headroom precedence, and never adds the all-models check mark.
 Each scope includes all its own bounds, excludes extra usage, and warns of projected exhaustion only before the limiting window's reset.
-A reading that says what the provider does past the allowance adds one line under the meters, such as "Extra usage on · 12% of your monthly limit used · change it on claude.ai" or "Credits: 15 left · change it on chatgpt.com" (`creditsLine`, `docs/quota.md` "Credits past the allowance").
+A reading that says what the provider does past the allowance adds one line under the meters,
+such as "Extra usage on 12% of your monthly limit used change it on claude.ai" or "Credits:
+15 left change it on chatgpt.com" (`creditsLine`,
+`docs/quota.md` "Credits past the allowance").
 An unknown fact, a row that is not a reading and a provider Infinitary reads no credits for say nothing.
-A Codex reading that says the account holds saved resets adds one more line under the meters, such as "1 saved reset · use it on chatgpt.com" (`savedResetsLine`, `docs/quota.md` "Saved resets"); none held, or an unknown count, says nothing.
+A Codex reading that says the account holds saved resets adds one more line under the meters,
+such as "1 saved reset use it on chatgpt.com" (`savedResetsLine`,
+`docs/quota.md` "Saved resets");
+none held,
+or an unknown count,
+says nothing.
 A Claude,
 Codex or OpenCode Go row's menu holds "Keep going on credits",
 the account's switch (`docs/quota.md`,
@@ -137,7 +152,11 @@ a Tab stop hooked as `data-crew-preferred` (`docs/keyboard.md`,
 "Facts shown on rest").
 For a one-active provider (`accountMode: "one_active"` in `src/shared/providers.ts`, enabled for Antigravity), that pin is the provider's one active account, and each computer's group holds its own.
 Its account in use carries no tag and no ✱: once a computer's group lists two or more of the provider's accounts, they read as one group in the flat list (`oneActiveSeats` in `src/renderer/src/settings/oneActiveGroup.ts`; design skill `components/core/OneAtATime.prompt.md`).
-The first row names the provider with "one at a time" under it ("one at a time · none active" while none is), each later row names it in `--fg-3`, and a rail joins one stop per account before its name: lit for the account in use, hollow for the others.
+The first row names the provider with "one at a time" under it ("one at a time none active" while none is),
+each later row names it in `--fg-3`,
+and a rail joins one stop per account before its name:
+lit for the account in use,
+hollow for the others.
 A row not in use is dimmed and reads "not active" where its verdict goes, unless it is paused or needs a sign-in, whose own line comes first.
 A lone account is drawn like any other provider's row.
 A provider whose view says `oneAccount` (Antigravity on agy's own sign-in, docs/antigravity-client.md, "One account on agy's own sign-in") lists one account per computer, so this group never forms: its row offers no `Make active` and no "Sign in with another Google account", and its chip, once the row is there, is off with words naming the program's sign-in.
@@ -175,7 +194,7 @@ It offers All projects or Selected projects; while Selected, it adds a search by
 The projects already saved come first, and a chosen project stays chosen while the search hides it.
 Save sends only listed projects, so a project removed since the account named it drops out.
 Save is off until Selected names a project, and says so; Escape or Cancel closes it unsaved; an error the save met shows beside the buttons.
-A limited row shows a quiet mono tag, such as "2 projects", a Tab stop whose rest label names the projects (`docs/keyboard.md`, "Facts shown on rest").
+A limited row shows a quiet tag, such as "2 projects", a Tab stop whose rest label names the projects (`docs/keyboard.md`, "Facts shown on rest").
 A Custom API connection, here or on a computer, has a Use on button beside its actions that opens the same picker.
 This Mac saves it with `inf:accounts:use-on`; a computer that runs work saves its own with the `inf:sign-ins:use-on` order (`account-use-on`), and a computer whose Infinitary predates it shows the item dimmed with "update Infinitary there first".
 Add project appends the new project on the account’s own computer using `inf:sign-ins:allow-new-project`;
@@ -252,7 +271,11 @@ A sign-in that fails shows its reason beside the row or chip it started from (`d
 
 ## A computer's own sign-ins
 
-Once a computer that runs work is on the list (`docs/helper.md`, "Its own sign-ins"), this Mac's accounts sit under the micro label `THIS COMPUTER`, and each computer gets a group of its own below them, as the design skill's `components/devices/SignInOnAMac` draws it (`settings/DeviceSignIns.tsx`).
+Once a computer that runs work is on the list (`docs/helper.md`,
+"Its own sign-ins"),
+this Mac's accounts sit under the micro label `This computer`,
+and each computer gets a group of its own below them,
+as the design skill's `components/devices/SignInOnAMac` draws it (`settings/DeviceSignIns.tsx`).
 A group is labeled by the computer's own name, or `Running as Builder` for another macOS user on this Mac, says "Its own sign-ins.
 A task that runs on Mac mini uses only these.", and holds the same account rows, with the allowance that computer read, or "No sign-ins yet."
 Its "Add account" foot starts the sign-in on that computer, and ends with a Custom API chip while that computer is in reach.

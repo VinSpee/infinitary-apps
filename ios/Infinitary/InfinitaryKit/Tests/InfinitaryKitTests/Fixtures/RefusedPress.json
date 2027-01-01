@@ -1,0 +1,40 @@
+[
+  {
+    "name": "picks, a note and words",
+    "press": {
+      "answers": [
+        { "name": "where", "values": ["harbour"], "labels": ["The harbour"], "changed": true },
+        { "name": "when", "values": ["fri", "sat"], "labels": ["Friday"], "changed": true, "written": "After six" },
+        { "name": "music", "values": ["none"], "labels": ["None"], "changed": false },
+        { "name": "days", "values": [], "changed": true },
+        { "name": "inf-opened:details", "values": [], "changed": true },
+        { "name": "anything_else", "values": [], "changed": true, "written": "Ask for the terrace" }
+      ],
+      "questions": [
+        { "name": "where", "prompt": "Where shall we meet?" },
+        { "name": "when", "prompt": null }
+      ],
+      "notes": [
+        { "kind": "paragraph", "excerpt": "The harbour closes at ten", "comment": "Is that every night?" },
+        { "kind": "heading", "excerpt": "Venues", "comment": "" }
+      ],
+      "words": "Ask for the terrace\n"
+    },
+    "reads": "Where shall we meet?\n- The harbour\n\nwhen\n- Friday\n- sat\n- After six\n\n\"The harbour closes at ten\"\n- Is that every night?\n\n\"Venues\"\n\nAsk for the terrace"
+  },
+  {
+    "name": "words alone",
+    "press": { "answers": [], "questions": [], "notes": [], "words": "Ask for the terrace" },
+    "reads": "Ask for the terrace"
+  },
+  {
+    "name": "only what the card proposed",
+    "press": {
+      "answers": [{ "name": "music", "values": ["none"], "labels": ["None"], "changed": false }],
+      "questions": [],
+      "notes": [],
+      "words": ""
+    },
+    "reads": ""
+  }
+]

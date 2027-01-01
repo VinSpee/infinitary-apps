@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-intake-second-replies",
+      "reason": "Changes this repository's intake instructions only; no app behavior changes."
+    }
+  ]
+}

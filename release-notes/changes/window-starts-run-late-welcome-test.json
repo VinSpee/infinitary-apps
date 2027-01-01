@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "window-starts-run-late-welcome-test",
+      "reason": "The journey of a window that starts the first mate in the background allows the one fresh read the app makes when that start takes longer than ten seconds, as it can on a slow test computer. No shipped behavior changed."
+    }
+  ]
+}

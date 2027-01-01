@@ -1,0 +1,6 @@
+# A download that gives way (docs/paced-downloads.md): the real launcher and
+# wrapper under Git Bash run a native program and a Git Bash script beside a
+# stand-in relay, which must end with them. It writes only throwaway folders
+# under the runner account's temporary folder.
+name: Start a download beside its relay on Windows
+test: src/core/placed/loadDownload.windows.integration.test.ts

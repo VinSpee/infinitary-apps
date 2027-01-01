@@ -4,7 +4,13 @@ import { HOME_PROGRAMS_ORDER, HOME_REACH_ORDER } from "@shared/homeMove";
 import { setCurrentLanguage } from "@shared/i18n/current";
 import { loadLanguage } from "@shared/i18n/load";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { destination, move, oldHome, VERSION } from "../../../tests/helpers/homeMoveHarness";
+import {
+  destination,
+  finished,
+  move,
+  oldHome,
+  VERSION,
+} from "../../../tests/helpers/homeMoveHarness";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { DeviceOutOfReachError } from "../connection/connection";
 import { HOME_MOVE_WORDS } from "./words";
@@ -247,7 +253,8 @@ describe("moving the first mate to a computer that runs work", () => {
     const old = oldHome();
     const refusal = (key: string) =>
       `${key} "Fix the footer" cannot move: Infinitary could not read what Mac mini runs.`;
-    const { outgoing } = move(old, destination(), {
+    const { outgoing, progress } = move(old, destination(), {
+      tasksSilence: { againMs: 1, limitMs: 5 },
       localTasks: async () => [
         {
           id: "task-1",
@@ -272,7 +279,12 @@ describe("moving the first mate to a computer that runs work", () => {
     };
     const gaps = (await outgoing.ready("mini")).gaps;
     expect(gaps.filter((gap) => gap.level === "blocks")).toEqual([stopped]);
-    expect(await outgoing.start("mini")).toEqual({ ok: false, text: stopped.text });
+    // Move now asks again before it gives up (INF-24173, from outside issue 2774).
+    expect((await outgoing.start("mini")).ok).toBe(true);
+    expect(await finished(progress)).toMatchObject({
+      stage: "failed",
+      text: HOME_MOVE_WORDS.failed("Mac mini", stopped.text),
+    });
   });
 });
 

@@ -35,6 +35,7 @@ export const PACKAGE_FILES = [
   "packaging/build/linux-icons/",
   "scripts/check-linux-package.sh",
   "scripts/linux-store-case.sh",
+  "scripts/linux-upgrade-case.sh",
   "scripts/apt-next-mirror.sh",
   "scripts/package-check-attempts.sh",
   "scripts/fetch-published-linux-packages.sh",

@@ -651,6 +651,15 @@ describe("the batch's notes step", () => {
       expect(g.cli("batch", "--base", "main")).toContain("each of this batch's 2 change(s)");
     });
 
+    // Outside request #3698's plan: one on a branch of the project carries its own trailer.
+    it("counts a pull request on a branch of the project as one change too", () => {
+      const f = withContributor();
+      f.commit(OUTSIDE_MESSAGE.replace("Outside-", "").replace("someone/", "acme/"), {
+        "release-notes/changes/sorted.json": note("sorted"),
+      });
+      expect(f.cli("batch", "--base", "main")).toContain("each of this batch's 2 change(s)");
+    });
+
     it("refuses it without a note, naming its merge commit, not the contributor's commits", () => {
       const f = withContributor();
       const merge = f.commit(OUTSIDE_MESSAGE, {});

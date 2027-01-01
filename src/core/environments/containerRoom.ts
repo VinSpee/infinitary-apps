@@ -1,8 +1,10 @@
 import { spawn } from "node:child_process";
 import type { LoadDemand } from "@shared/load";
 import { hostEnv } from "../hostEnv";
+import { windowsBash } from "../pi/windowsBash";
 import type { TaskLoad } from "../placed/loadLine";
 import { processRoots } from "../placed/processRoots";
+import { hostPlatform } from "../platform";
 
 /** How often a claim the line could not check asks again, as the line's own wrapper does. */
 const AGAIN_MS = 2_000;
@@ -33,11 +35,16 @@ export function holdRoom(
   reading: () => void = () => {},
 ): ContainerRoom {
   // i18n-exempt: a shell command
-  const holder = spawn("/bin/sh", ["-c", "read -r _"], {
-    env: hostEnv(),
-    detached: true,
-    stdio: ["pipe", "ignore", "ignore"],
-  });
+  const holder = spawn(
+    (hostPlatform() === "win32" && windowsBash()) || "/bin/sh",
+    ["-c", "read -r _"],
+    {
+      env: hostEnv(),
+      detached: true,
+      windowsHide: true,
+      stdio: ["pipe", "ignore", "ignore"],
+    },
+  );
   const over = new AbortController();
   const release = holder.pid ? processRoots.add(holder.pid, taskId) : () => undefined;
   holder.stdin.on("error", () => {});

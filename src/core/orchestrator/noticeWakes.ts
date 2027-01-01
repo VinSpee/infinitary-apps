@@ -31,8 +31,11 @@ import type { PanelFailingRead } from "@shared/personal/manifest";
 import type { PlanCritiqueFinding } from "@shared/planCritique";
 import type { FseventsdReading } from "@shared/resources";
 import type { AdvisedQuestion } from "@shared/reviewAdvice";
+import { type ContainerRuntime, RUNTIME_APPS } from "@shared/runsIn";
 import type { EffectiveTaskPolicies } from "@shared/taskPolicies";
+import { UNPUSHED_LIMIT } from "@shared/workCopies";
 import { appTool, seatTool } from "../axi/appToolWords";
+import { APP_COMMAND_TOOL_NAME } from "../axi/names";
 import { notStartedCause } from "../batches/words";
 import type { StayingCopy } from "../computers/copyClose";
 import type { CorrectionInput, CorrectionReview } from "../decisions/correctionTypes";
@@ -56,11 +59,13 @@ import type {
   PressureTaskShare,
 } from "../placed/resourcePressure";
 import { type SentBackFacts, sentBackLine } from "./deliveryWakes";
+import { crossingTold } from "./moveCrossing";
 import { critiqueFindingsWords } from "./planCritiqueWords";
 import { readerSavedAnswer } from "./readerData";
 import { reviewAdviceWords } from "./reviewAdviceWords";
 import type { SeatPauseClass } from "./seat";
 import type { SeatDigestTurn } from "./seatDigest";
+import { stayingAt } from "./sourceConfirmations";
 import type { KindWords, WakeFacts, WakeKeyedTask } from "./wakes";
 
 /** The facts of the first mate's own notices. */
@@ -255,6 +260,8 @@ export type NoticeFacts =
       hours?: true;
       /** The app asked it because the task's heavy run waited in `from`'s line (`ComputerMove.waited`). */
       waited?: true;
+      /** The app asked it because its crewmate said the cloud sandbox Automatic picked lacks this (`ComputerMove.lacks`). */
+      lacks?: string;
       /** The card whose captain choice asked the move (`ComputerMove.card`). */
       card?: string;
       /** When the move was asked: one move's wake from the next. */
@@ -394,6 +401,24 @@ export type NoticeFacts =
     }
   | {
       /**
+       * A batch's pull request merged at a version its record does not name, so which changes
+       * went in is not known (#2971; docs/forge.md, "A batch merged at another version").
+       * Told once per merged version.
+       */
+      kind: "batch-merged-unknown";
+      project: { id: string; name: string };
+      /** The batch's pull request, as it is named where the project lives. */
+      change: string;
+      url?: string;
+      /** The version the host names as merged; absent when it names none. */
+      merged?: string;
+      /** The version the app holds the batch at. */
+      head: string;
+      /** The changes the app holds in it, by task key, in order. */
+      members: string[];
+    }
+  | {
+      /**
        * A computer the task moved off while it was out of reach is back
        * (docs/helper.md, "Moving a task off a computer that is out of
        * reach"): its conversation there is closed, its working copy stays
@@ -412,10 +437,32 @@ export type NoticeFacts =
     }
   | {
       /**
+       * A computer that kept a copy took over as the home, and this task's
+       * folder was made again there from its pushed branch
+       * (docs/devices.md, "What the takeover brings back"). Guidance for the
+       * next turn, told once per takeover.
+       */
+      kind: "work-brought-back";
+      /** The old home, as it is named. */
+      computer: string;
+      /** The task's working copy that has what is missing, or the one here when `kept`. */
+      folder: string;
+      /** The computer `folder` is on, when an earlier takeover left the work there and not on `computer`. */
+      holder?: string;
+      /** The task goes on in its own folder, which still stood here. */
+      kept?: true;
+      /** The commit the copy here starts at. */
+      head: string;
+      /** Commits last read there that were never pushed, at most `UNPUSHED_LIMIT`. */
+      missing: number;
+    }
+  | {
+      /**
        * A closed task's working copy is still there after its close
        * answered (`tellCopyStays`): its work could not be saved, so nothing
-       * was deleted, its work is saved and the copy could not be removed, or
-       * something is, or may be, mounted in it.
+       * was deleted, a program is using it, so nothing was deleted, its work
+       * is saved and the copy could not be removed, or something is, or may
+       * be, mounted in it.
        */
       kind: "closed-copy-stays";
       task: WakeKeyedTask;
@@ -469,8 +516,19 @@ export type NoticeFacts =
       stayed?: { to: string; reason?: string };
       /** Each run whose place waits, by its declared processors and memory in MiB. */
       runs: { processors: number; memoryMib: number }[];
+      /** It left its cloud sandbox: what its commands run in now, null for the working copy itself. */
+      offCloud?: { runsIn: ContainerRuntime | null };
       /** Its crewmate goes on by itself: the words end telling it to carry on. */
       goesOn?: true;
+    }
+  | {
+      /**
+       * The captain kept a task in its cloud sandbox after its crewmate said
+       * the sandbox lacks something (`SandboxLacks`), or the move they chose
+       * was refused, with why.
+       */
+      kind: "sandbox-kept";
+      refused?: string;
     }
   | {
       kind: "task-policies-changed";
@@ -482,6 +540,11 @@ export type NoticeFacts =
        * its dispatch, so the notice carries what the change adds.
        */
       guidance?: string[];
+      /**
+       * Sections only the notices this one replaced unread had added, oldest first
+       * (`foldStandingNotices`): the policies as they stand may no longer select them.
+       */
+      guidanceBefore?: string[];
     }
   | {
       /**
@@ -553,6 +616,8 @@ export type NoticeFacts =
       task: { id: string; key: string; title: string };
       allowed: AlreadyAllowed;
       takenBack?: Pick<CaptainAllowance, "words" | "covers">;
+      /** Those taken back before it in notices this one replaced unread, oldest first (`foldStandingNotices`). */
+      takenBackBefore?: Pick<CaptainAllowance, "words" | "covers">[];
     }
   | {
       /** A schedule came due (R3). */
@@ -672,8 +737,9 @@ export type NoticeFacts =
   | {
       /**
        * The standing directions saved before heard marks were kept, by `d:`
-       * id, which the captain is asked once to confirm on one card
-       * (`directionsToConfirm.ts`).
+       * id, which the first mate was asked once to put on one card.
+       * The app asks on its own card now (`directionsUpgrade.ts`), so this
+       * kind stays only so a wake saved by an earlier version still renders.
        */
       kind: "directions-to-confirm";
       directions: string[];
@@ -683,6 +749,11 @@ export type NoticeFacts =
 export const POLICY_GUIDANCE_HEADING =
   "Guidance the new facts select, which your instructions did not carry:";
 
+/** The heading over the sections only earlier, unread policy notices added (outside issue #2559). */
+const EARLIER_GUIDANCE_HEADING =
+  // i18n-exempt: a notice served to a crewmate, never shown to a person
+  "Guidance earlier changes added before you read them, which your instructions did not carry. Follow a section only where the policies above still call for it:";
+
 /** A seat as a wake names it: the provider's name and the model id. */
 export type WakeSeat = { provider: string; model: string };
 
@@ -690,7 +761,7 @@ export type WakeSeat = { provider: string; model: string };
 export type SeatMover = "captain" | "app";
 
 /** Why the seat left where it was, beyond who chose the move. */
-export type SeatMoveReason = SeatPauseClass | "crew_only" | "instructions";
+export type SeatMoveReason = SeatPauseClass | "budget_spent" | "crew_only" | "instructions";
 
 /** The welcome wake's words for a captain new to cards; a scripted stand-in recognizes them. */
 export const WELCOME_WAKE_WORDS = "has never seen a card";
@@ -858,13 +929,16 @@ function renderMoveUnfinished(
   facts: Extract<WakeFacts, { kind: "computer-move-unfinished" }>,
 ): string {
   // i18n-exempt: a wake served to the first mate, never shown to a person
-  const what = `[fm-op] task ${facts.task.key} "${facts.task.title}" did not move from ${facts.from} to ${facts.to}: ${facts.reason.replace(/[.\s]+$/, "")}. It stays on ${facts.from} with its work and conversation, and nothing of it moved.`;
+  const what = `[fm-op] task ${facts.task.key} "${facts.task.title}" did not move from ${facts.from} to ${facts.to}: ${facts.reason.replace(/[.\s]+$/, "")}. It stays ${stayingAt(facts.from)} with its work and conversation, and nothing of it moved.`;
   // i18n-exempt: a wake served to the first mate, never shown to a person
   if (facts.hours)
     return `${what} The app asked for it itself, because the hours ${facts.from} takes work the app places have ended; at the next quarter hour it asks again, moving or pausing the task, so nothing is owed to the captain unless they ask about it.`;
   // i18n-exempt: a wake served to the first mate, never shown to a person
   if (facts.waited)
     return `${what} The app asked for it itself, because its heavy run waits in the line on ${facts.from}; the run keeps its place there, and the app may ask again after a quarter hour while it still waits, so nothing is owed to the captain unless they ask about it.`;
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  if (facts.lacks !== undefined)
+    return `${what} The app asked for it itself, because its crewmate said the sandbox lacks something its work needs, quoted here as data: ${JSON.stringify(facts.lacks)}. Its crewmate heard that it stays and why. Ask the captain on a card only if the work cannot go on without it.`;
   // i18n-exempt: a wake served to the first mate, never shown to a person
   const where = facts.card
     ? `The captain asked for it on card ${facts.card}: answer once in that card's thread, with ${seatTool("emit_card")} id ${facts.card} and reply.`
@@ -929,7 +1003,7 @@ function renderBatchHeld(facts: Extract<WakeFacts, { kind: "batch-held" }>): str
     : "";
   const unstarted = facts.notStarted ? ` ${notStartedCause(facts.notStarted)}` : "";
   // i18n-exempt: a wake served to the first mate, never shown to a person
-  return `${BATCH_HELD_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head} failed ${facts.checks.length ? facts.checks.join(", ") : "its checks"}.${unstarted} It carries, in order: ${members}.${earlier} Changes approved meanwhile wait in line behind it. ${facts.repair ? `${facts.repair} is recorded as this batch's repair and is still open: steer it with this pull request and version, and start no other task.` : `Start one task in that project now, with no card first and repairs_batch true in its shape, whose brief names the batch-repair skill, that pull request and that version: it accounts for every failed test against every change in the batch, then sends back the change or changes at fault, each with its reason, or fixes forward with a change it declares the batch's fix, or does both in one declaration, or runs the failed checks again when it judges a flake, which still gets an owner. While the merge decision use is on and a standing direction heard from the captain lets a held batch's fix merge on its own, spawn it with autonomy_ask true, passing direction with that direction's id and direction_item with its item; when none does, pass leave_merging_to_project true. If a task is already repairing this batch, start nothing.`} Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.`;
+  return `${BATCH_HELD_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head} failed ${facts.checks.length ? facts.checks.join(", ") : "its checks"}.${unstarted} It carries, in order: ${members}.${earlier} Changes approved meanwhile wait in line behind it. ${facts.repair ? `${facts.repair} is recorded as this batch's repair and is still open: steer it with this pull request and version, and start no other task.` : `Start one task in that project now, with no card first and repairs_batch true in its shape, whose brief names the batch-repair skill, that pull request and that version: it accounts for every failed test against every change in the batch, then sends back the change or changes at fault, each with its reason, or fixes forward with a change it declares the batch's fix, or does both in one declaration, or runs the failed checks again when it judges a flake, which still gets an owner. While the merge decision use is on and a standing direction the captain confirmed lets a held batch's fix merge on its own, spawn it with autonomy_ask true, passing direction with that direction's id and direction_item with its item; when none does, pass leave_merging_to_project true. If a task is already repairing this batch, start nothing.`} Put up no card about the hold: the Batches panel and Settings show who is repairing it, and Settings keeps Try again and Send back with a reason.`;
 }
 
 export const BATCH_STALLED_OPENING =
@@ -987,6 +1061,16 @@ function renderBatchUnmerged(facts: Extract<WakeFacts, { kind: "batch-unmerged" 
   return `${BATCH_UNMERGED_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} at ${facts.head}, carrying ${facts.members.join(", ")}, passed its checks ${formatDurationShort(facts.waitedMs)} ago and is still open: ${unmergedCause(facts)}. The Batches panel shows it as merging. Its ways out: 1. if the host's words name an outage on its side, wait, since the app sends the merge again at each look and the batch merges once the host takes it; 2. stop the batch with ${seatTool("app_change")}'s project-batch-control stop, which closes this pull request, puts its changes back at the front of the line and pauses new batches, then start-now, which combines them on a new pull request; 3. the captain merges the pull request where the project lives, keeping each commit, and the app's next look records the batch merged. Judge which fits from the host's words and the pull request's page, and tell the captain on one card what keeps it open when the way out needs their choice. You hear this once for this version.`;
 }
 
+export const BATCH_MERGED_UNKNOWN_OPENING =
+  "[fm-op] a batch of the captain's approved changes merged at a version the app does not know in project";
+
+function renderBatchMergedUnknown(
+  facts: Extract<WakeFacts, { kind: "batch-merged-unknown" }>,
+): string {
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  return `${BATCH_MERGED_UNKNOWN_OPENING} "${facts.project.name}" (repo_id ${facts.project.id}): ${facts.change}${facts.url ? ` (${facts.url})` : ""} merged at ${facts.merged ?? "a version the host does not name"}, while the app holds the batch at ${facts.head}, carrying ${facts.members.join(", ")}. Someone or something other than the app may have pushed to the batch's branch, so which changes went in is not known: the app holds the batch, sends nothing more to that pull request and records no change as merged. The way out: read on the pull request's page what went in, then ${seatTool("app_change")}'s project-batch-answer try-again, which puts the batch's changes back in line with their approvals for a new pull request, where a change the main branch already holds is left out. Tell the captain on one card when what went in is not what they approved. You hear this once for this version.`;
+}
+
 /** The opening of a move the captain chose; the browser journeys read it. */
 export const SEAT_MOVED_OPENING = "Your seat moved on the captain's word";
 
@@ -1003,6 +1087,8 @@ function seatMovedOpening(by: SeatMover | undefined): string {
 const SEAT_LEFT_WORDS: Record<Exclude<SeatMoveReason, "instructions">, string> = {
   signed_out: "needed a new sign-in",
   no_headroom: "had used up its allowance",
+  // i18n-exempt: a wake served to the first mate, never shown to a person
+  budget_spent: "had spent the captain's spending budget on it",
   refused: "had stopped answering",
   client: `could not run on ${HERE.this}`,
   unavailable: "was no longer available",
@@ -1066,7 +1152,7 @@ function renderDirectionsToConfirm(
   facts: Extract<WakeFacts, { kind: "directions-to-confirm" }>,
 ): string {
   // i18n-exempt: a wake served to the first mate, never shown to a person
-  return `[fm-op] These standing directions were saved before Infinitary recorded where it heard the captain's own words for each: ${facts.directions.join(", ")}. Until the captain is heard, each stays an instruction, and no check approval or visible validation effect rests on it. Raise one card now listing each with its exact wording and project as a checkbox whose value is its d: id, none ticked, asking which are the captain's own. When they answer, revise each ticked direction with its exact current text and expectedRevision, citing from that card's id; leave the rest as they are. This is asked once: if they decline or put the card away, do not ask again.`;
+  return `[fm-op] These standing directions were saved before the captain's click was needed: ${facts.directions.join(", ")}. The app asks the captain about them itself on one card, so raise none; until they click, each is guidance and no yes.`;
 }
 
 // i18n-exempt: typed operational guidance served to the first mate.
@@ -1101,9 +1187,9 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
     facts.saved
       ? `A verified direction awaits your affected-work judgment. Use ${seatTool("correction_case")} inspect and recover with inputId ${facts.inputId}, then guide only affected running task ids, or an empty list: any running task may be affected by an everywhere direction, only its project's by a project one, and none by a First mate only one. Do not offer or save it again.`
       : facts.retry
-        ? `The captain's chosen instruction is still not saved after your turn on it. Use ${seatTool("correction_case")} inspect and recover with inputId ${facts.inputId}. If it can be saved, use the existing ${seatTool("app_change")} direction writer with the offer's stable identifier, exact wording, scope as the offer's projectId (the reach of the Keep the captain pressed), until when the offer has one, expected revision, and from set to the offer's cardId so the revision is heard from the captain. If it cannot, use ${seatTool("correction_case")} ignore with a reply telling the captain why it was not kept. The app does not ask again.`
+        ? `The captain's chosen instruction is still not saved after your turn on it. Use ${seatTool("correction_case")} inspect and recover with inputId ${facts.inputId}. If it can be saved, use the existing ${seatTool("app_change")} direction writer with the offer's stable identifier, exact wording, scope as the offer's projectId (the reach of the Keep the captain pressed), until when the offer has one, expected revision, and from set to the offer's cardId so that click confirms the revision. If it cannot, use ${seatTool("correction_case")} ignore with a reply telling the captain why it was not kept. The app does not ask again.`
         : facts.selected
-          ? `The captain requested this instruction. Use ${seatTool("correction_case")} inspect and recover with inputId ${facts.inputId}. Read before retrying an uncertain write. If it is not kept, use the existing ${seatTool("app_change")} direction writer with the offer's stable identifier, exact wording, scope as the offer's projectId (the reach of the Keep the captain pressed), until when the offer has one, expected revision, and from set to the offer's cardId so the revision is heard from the captain. No second choice is needed. Do not say kept before verified readback; keep failures pending. Then declare affected work with guide.`
+          ? `The captain clicked to keep this instruction. Use ${seatTool("correction_case")} inspect and recover with inputId ${facts.inputId}. Read before retrying an uncertain write. If it is not kept, use the existing ${seatTool("app_change")} direction writer with the offer's stable identifier, exact wording, scope as the offer's projectId (the reach of the Keep the captain pressed), until when the offer has one, expected revision, and from set to the offer's cardId so that click confirms the revision. No second choice is needed. Do not say kept before verified readback; keep failures pending. Then declare affected work with guide.`
           : [
               `A decision model flagged one possible lasting correction. Source: ${facts.source.key}; input: ${facts.inputId}.`,
               "Only this flagged case needs consideration; the flag is not permission to save or start work. The original author handles the current correction normally.",
@@ -1114,8 +1200,8 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
               // i18n-exempt: wake guidance served only to the first mate's model
               "When the correction changes what a kept direction in inspect's keptDirections says, offer its whole new wording with that directionId and expectedRevision, on the same card, instead of a second rule beside it; add a separate rule only when the captain asks for one. When the captain replies on the offer card asking to change a kept direction instead, offer again with its directionId, expectedRevision, reply and answersMessage.",
               "Keep the offer separate from the original task's approval and merge. Reuse an unresolved offer. A declined offer stays declined without new evidence. A correction with no project may be offered for everywhere or First mate only; never invent a project.",
-              `After Keep, use the existing ${seatTool("app_change")} direction writer with the offered stable identifier, exact wording, scope at the reach of the Keep the captain pressed (inspect's offer.projectId once pressed), until when offered, and from set to the offer's cardId so the revision is heard from the captain. Read before retrying an uncertain write; never overwrite a newer revision. Keep failures pending, and do not say kept before verified readback.`,
-              `Explicit requests to keep a rule retain your existing authority and require no extra confirmation. Tell only running crewmates whose work the saved change affects; use ${seatTool("correction_case")} guide with their ids after saving. Saving grants no other permission.`,
+              `After Keep, use the existing ${seatTool("app_change")} direction writer with the offered stable identifier, exact wording, scope at the reach of the Keep the captain pressed (inspect's offer.projectId once pressed), until when offered, and from set to the offer's cardId so that click confirms the revision. Read before retrying an uncertain write; never overwrite a newer revision. Keep failures pending, and do not say kept before verified readback.`,
+              `Only the captain's click on the offer card keeps it, never words they write: leave the card up when they ask in words, and tell them that click keeps it. Tell only running crewmates whose work the saved change affects; use ${seatTool("correction_case")} guide with their ids after saving. Saving grants no other permission.`,
             ].join("\n"),
   // i18n-exempt: typed operational wake served to the first mate, not a person.
   "fseventsd-high-footprint": (facts) =>
@@ -1167,15 +1253,20 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   "batch-no-checks": (facts) => renderBatchNoChecks(facts),
   "batch-start-failed": (facts) => renderBatchStartFailed(facts),
   "batch-unmerged": (facts) => renderBatchUnmerged(facts),
+  "batch-merged-unknown": (facts) => renderBatchMergedUnknown(facts),
   "away-copy-kept": (facts) => awayCopyKeptWords(facts),
+  "work-brought-back": (facts) => workBroughtBackWords(facts),
   "closed-copy-stays": (facts) => closedCopyStaysWords(facts),
   "computer-move-ended": (facts) => moveEndedWords(facts),
   "left-computer-leftovers": (facts) => leftComputerWords(facts),
+  "sandbox-kept": ({ refused }) =>
+    // i18n-exempt: a notice served to a crewmate, never shown to a person
+    `${refused ? `The captain chose to move your task out of its cloud sandbox, and it could not move: ${refused.replace(/[.\s]+$/, "")}.` : "The captain kept your task in its cloud sandbox."} It stays there. Do its work without what you said is missing, and name in your report what you could not do for want of it. Send sandbox_lacks again only for something else.`,
   "work-handed-over": ({ running }) =>
     // i18n-exempt: a notice served to a crewmate, never shown to a person
     `Your first mate moved to the computer your task already ran on and took over the work that computer ran for it. Your conversation reopened here as it was. Your working copy stays at the same path, and your evidence, your card bodies and your handed files were moved into the folders your messages name now. Paths in your earlier messages that name your task's folders name the old ones, so use the ones your messages name now. ${running ? "Your turn was under way when the work was handed over, and it stopped where nothing was lost: read your task's record, then carry on from where it stopped." : "Keep working without restarting; this notice changes nothing else."}`,
   "task-policies-changed": (facts) =>
-    `Current policies for ${facts.task.key || facts.task.id}: ${JSON.stringify(facts.policies)}. These replace earlier delivery/care/merging instructions, not scope. Keep working without restarting; never start queued work from this notice. Before the next push or merge, perform any validation/review the new care requires. Retain published work, the existing pull request, evidence, repair counts and all unrelated holds. A lower care removes only policy-owned requirements. Explicit self-merging permission can release an already-ready result: the first mate rechecks every requirement and uses the existing settle path, without another approval click. It grants no permission past other decisions, explicit withdrawal holds, dependencies, caps or failed checks. Ask-first cancels unsent merges; a merge already sent cannot be stopped. Read the current record before acting.${facts.guidance?.length ? `\n\n${POLICY_GUIDANCE_HEADING}\n\n${facts.guidance.join("\n\n")}` : ""}`,
+    `Current policies for ${facts.task.key || facts.task.id}: ${JSON.stringify(facts.policies)}. These replace earlier delivery/care/merging instructions, not scope. Keep working without restarting; never start queued work from this notice. Before the next push or merge, perform any validation/review the new care requires. Retain published work, the existing pull request, evidence, repair counts and all unrelated holds. A lower care removes only policy-owned requirements. Explicit self-merging permission can release an already-ready result: the first mate rechecks every requirement and uses the existing settle path, without another approval click. It grants no permission past other decisions, explicit withdrawal holds, dependencies, caps or failed checks. Ask-first cancels unsent merges; a merge already sent cannot be stopped. Read the current record before acting.${facts.guidance?.length ? `\n\n${POLICY_GUIDANCE_HEADING}\n\n${facts.guidance.join("\n\n")}` : ""}${facts.guidanceBefore?.length ? `\n\n${EARLIER_GUIDANCE_HEADING}\n\n${facts.guidanceBefore.join("\n\n")}` : ""}`,
   "review-from-card": ({ review, undone }) =>
     // i18n-exempt: a notice served to a crewmate, never shown to a person
     review
@@ -1194,6 +1285,7 @@ export const NOTICE_WORDS: KindWords<NoticeFacts> = {
   },
   "task-allowed-changed": (facts) =>
     [
+      ...(facts.takenBackBefore ?? []).map(allowanceTakenBackWords),
       ...(facts.takenBack ? [allowanceTakenBackWords(facts.takenBack)] : []),
       alreadyAllowedWords(facts.allowed, "crewmate", appTool("github_write")) ||
         NOTHING_ALREADY_ALLOWED,
@@ -1235,12 +1327,25 @@ export const CONTEXT_CONTINUE_TEXT =
 // i18n-exempt: a wake served to the crewmate, never shown to a person
 export const MOVE_KEPT_PLACES = "that waited in line when the move began kept";
 
+/** What a crewmate is told once its task left its cloud sandbox: what it finds where it goes on. */
+function offCloudWords(computer: string, runsIn: ContainerRuntime | null): string {
+  const { ended } = crossingTold("cloud");
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  const where = runsIn
+    ? `Your shell runs in ${RUNTIME_APPS[runsIn]} there now`
+    : `Your shell runs on that computer itself now, and takes the app's commands unless you still hold ${APP_COMMAND_TOOL_NAME}`;
+  // i18n-exempt: a wake served to the crewmate, never shown to a person
+  return `Your task left its cloud sandbox for ${computer}, in this same conversation. Your commits, your uncommitted work and your task folders came with it, at the same paths. ${where}, and what your instructions say about the sandbox no longer holds. These did not come: ${ended.join("; ")}. Install or build again what you need of those, such as packages and build output.`;
+}
+
 /** What a crewmate is told once its task's move ended, whichever way. */
 function moveEndedWords(facts: Extract<NoticeFacts, { kind: "computer-move-ended" }>): string {
   // i18n-exempt: a wake served to the crewmate, never shown to a person
   const where = facts.stayed
-    ? `Your task's move to ${facts.stayed.to} ${facts.stayed.reason ? `did not finish: ${facts.stayed.reason.replace(/[.\s]+$/, "")}` : "was called off"}. It stays on ${facts.computer}, with its work and conversation.`
-    : `Your task moved to ${facts.computer} and runs there now.`;
+    ? `Your task's move to ${facts.stayed.to} ${facts.stayed.reason ? `did not finish: ${facts.stayed.reason.replace(/[.\s]+$/, "")}` : "was called off"}. It stays ${stayingAt(facts.computer)}, with its work and conversation.`
+    : facts.offCloud
+      ? offCloudWords(facts.computer, facts.offCloud.runsIn)
+      : `Your task moved to ${facts.computer} and runs there now.`;
   const runs = facts.runs.map(
     ({ processors, memoryMib }) =>
       // i18n-exempt: a wake served to the crewmate, never shown to a person
@@ -1288,6 +1393,24 @@ function leftComputerWords(
   ].join(" ");
 }
 
+/** What a crewmate is told once a takeover made its working copy again from what it pushed. */
+function workBroughtBackWords(facts: Extract<NoticeFacts, { kind: "work-brought-back" }>): string {
+  if (facts.kept)
+    // i18n-exempt: a notice served to a crewmate, never shown to a person
+    return `${facts.computer} stopped answering, and your first mate now runs on another computer from its copy. That computer still had your task's own folder, ${facts.folder}, which is your working copy again, at ${facts.head.slice(0, 7)}, with any edits left there uncommitted. Compare what it holds with what you had done. This notice changes nothing else.`;
+  const holder = facts.holder ?? facts.computer;
+  // i18n-exempt: a notice served to a crewmate, never shown to a person
+  const many = facts.missing >= UNPUSHED_LIMIT ? `${facts.missing} or more` : String(facts.missing);
+  // i18n-exempt: a notice served to a crewmate, never shown to a person
+  return [
+    `${facts.computer} stopped answering, and your first mate now runs on another computer from its copy. Your working copy was made again here from what your branch had pushed, at ${facts.head.slice(0, 7)}.`,
+    facts.missing > 0
+      ? `${many} ${facts.missing === 1 ? "commit" : "commits"} you never pushed ${facts.missing === 1 ? "is" : "are"} not in it: ${facts.missing === 1 ? "it is" : "they are"} on ${holder}, in ${facts.folder}. A merge of the version pushed before stays held, so do that work again here and push it.`
+      : `Anything you had not pushed, uncommitted edits included, is only on ${holder}, in ${facts.folder}.`,
+    "Compare what the branch holds with what you had done, and install the project's dependencies again where your work needs them. This notice changes nothing else.",
+  ].join(" ");
+}
+
 /** What a crewmate is told once a computer its task moved off while out of reach is back. */
 function awayCopyKeptWords(facts: Extract<NoticeFacts, { kind: "away-copy-kept" }>): string {
   const copy = facts.folder
@@ -1312,6 +1435,8 @@ function closedCopyStaysWords(facts: Extract<NoticeFacts, { kind: "closed-copy-s
   // i18n-exempt: operational guidance served only to the first mate's model
   const again = computer ? `the next time ${computer} is back` : "at its next start";
   const stays = `[fm-op] ${task.key} "${task.title}" is closed, and its working copy stays${where}`;
+  // i18n-exempt: operational guidance served only to the first mate's model
+  const discard = `${seatTool("settle_task")} discard on ${task.key}`;
   if (facts.why === "mounts") {
     const held =
       facts.mounts === "unknown"
@@ -1320,14 +1445,16 @@ function closedCopyStaysWords(facts: Extract<NoticeFacts, { kind: "closed-copy-s
         : // i18n-exempt: operational guidance served only to the first mate's model
           "a disk or another folder is mounted in it";
     // i18n-exempt: operational guidance served only to the first mate's model
-    return `${stays}: ${held}, and deleting the copy could delete the files there. Nothing in the copy was deleted, and ${seatTool("settle_task")} discard on ${task.key} is refused for the same reason. The app never unmounts anything; it tries again ${again}, and the copy goes once nothing is mounted in it.`;
+    return `${stays}: ${held}, and deleting the copy could delete the files there. Nothing in the copy was deleted, and ${discard} is refused for the same reason. The app never unmounts anything; it tries again ${again}, and the copy goes once nothing is mounted in it.`;
   }
-  const words =
-    facts.why === "unsaved"
-      ? // i18n-exempt: operational guidance served only to the first mate's model
-        `its work could not be saved first, so nothing was deleted, and the app tries again ${again}. ${seatTool("settle_task")} discard on ${task.key} removes the copy with that work in it, so ask the captain on one card before you do that`
-      : // i18n-exempt: operational guidance served only to the first mate's model
-        `nothing it held is lost, but the copy itself could not be removed. The app tries again ${again}; ${seatTool("settle_task")} discard on ${task.key} tries sooner`;
+  const words = {
+    // i18n-exempt: operational guidance served only to the first mate's model
+    unsaved: `its work could not be saved first, so nothing was deleted, and the app tries again ${again}. ${discard} removes the copy with that work in it, so ask the captain on one card before you do that`,
+    // i18n-exempt: operational guidance served only to the first mate's model
+    "in-use": `a program is using it, so nothing was deleted. Its work is saved. The app tries again ${again}, so nothing is needed; once that program has ended, ${discard} removes it sooner`,
+    // i18n-exempt: operational guidance served only to the first mate's model
+    "not-removed": `nothing it held is lost, but the copy itself could not be removed. The app tries again ${again}; ${discard} tries sooner`,
+  }[facts.why];
   // i18n-exempt: operational guidance served only to the first mate's model
   return `${stays}: ${words}. The reason given: ${facts.reason}`;
 }

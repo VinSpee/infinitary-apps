@@ -399,6 +399,7 @@ describe.skipIf(process.platform !== "darwin")("the app's own executables on a M
         { args: ["--no-sandbox", "work", "status"], word: "work", windowless: true },
         { args: ["status"], word: "status", windowless: true },
         { args: ["link"], word: "link", windowless: true },
+        { args: ["tailscale", "on"], word: "tailscale", windowless: true },
         { args: ["start-at-boot", "--off"], word: "start-at-boot", windowless: true },
         { args: ["help"], word: "help", windowless: true },
         { args: [], word: null, windowless: false },

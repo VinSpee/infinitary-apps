@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "cleanup-takes-only-own-copy",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Cleanup leaves a folder that is not the task’s own copy",
+      "body": "If you move a task’s working copy away and put a folder of your own in its place, closing the task, purging task data or opening the app now leaves your folder as it is and says so. Before, the app deleted it, and any files that git ignores were gone for good.",
+      "noPicture": "The only thing to see is one line of text in the feed.",
+      "noDocsSite": "No page describes how the app cleans up working copies.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

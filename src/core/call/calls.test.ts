@@ -1005,6 +1005,33 @@ describe("a call's moves on the card stack", () => {
     calls.end(callId);
   });
 
+  // Told only the card now in front, a voice named that one as put aside, and
+  // "Skip it, next one." then passed over it.
+  it("names the card a put-aside took off the stack, and none while the home has not saved it", async () => {
+    let saved = false;
+    calls = new Calls({
+      ...callsOptions,
+      card: (id) => {
+        const card = CARDS.get(id);
+        return card && saved && id === MERGE_CARD.id ? { ...card, minimized: true } : card;
+      },
+    });
+    const results: (string | undefined)[] = [];
+    for (saved of [true, false]) {
+      heard.length = 0;
+      const callId = await startMovingCall(MERGE_CARD.id);
+      const press = standIn.press("cards.minimize");
+      await until(() => movesHeard()[0], "the move pushed to the window");
+      calls.moved(callId, press, { ran: true, cardId: RELEASE_NOTE.id });
+      results.push(await until(() => resultOf(press), "the move's result"));
+      calls.end(callId);
+    }
+    expect(results).toEqual([
+      'Done: put "Merge the footer fix?" aside. The card in front now: "Release 0.29 is out". Say in a few words that you put "Merge the footer fix?" aside, then name the card in front now.',
+      'Done: put the card in front aside. The card in front now: "Release 0.29 is out". Say what moved in a few words.',
+    ]);
+  });
+
   it("gives the voice the window's own words when the window refused the move", async () => {
     const callId = await startMovingCall(MERGE_CARD.id);
     const press = standIn.press("cards.minimize-all");

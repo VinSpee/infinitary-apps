@@ -1,3 +1,4 @@
+import type { AsyncLocalStorage } from "node:async_hooks";
 import { isDeepStrictEqual } from "node:util";
 import type { AccountView } from "@shared/accounts";
 import {
@@ -22,7 +23,11 @@ import {
   parseInvokeRequest,
   type WorkInvokeChannel,
 } from "@shared/ipc";
-import type { KnowledgeDirectionChange, KnowledgeDirectionHeard } from "@shared/knowledge";
+import {
+  type KnowledgeDirectionChange,
+  type KnowledgeDirectionHeard,
+  standsAsYes,
+} from "@shared/knowledge";
 import { PANEL_LINE_WORDS, panelProjectsWords } from "@shared/panelActions";
 import {
   arrangePanels,
@@ -41,6 +46,7 @@ import {
   type RepoView,
 } from "@shared/repos";
 import type { RunbookView } from "@shared/runbooks";
+import { CLOUD } from "@shared/runsIn";
 import { devicePlace } from "@shared/signIns";
 import {
   isWindowChannel,
@@ -53,11 +59,12 @@ import { keepSeveralTimes } from "../connection/automationCompatibility";
 import { contractChange } from "../connection/contractChanges";
 import type { CoreServices } from "../coreServices";
 import { unstepped } from "../freeze/passSteps";
+import type { DirectionBy } from "../knowledge/directions";
 import { appPanelGatesOf } from "../personal/appPanelsServed";
 import { actionValue } from "../pi/appTools";
 import { listSurfaces, type SurfaceView } from "../pi/personalizeTool";
 import type { ViewWindows } from "../viewWindows";
-import { CHANGES_THERE } from "./accountHandlers";
+import { changeThere } from "./accountHandlers";
 import { accountTrail } from "./accountTrail";
 import type { createActionTrail } from "./actionTrail";
 
@@ -70,8 +77,8 @@ export type CoreHandlers = {
 
 /**
  * Where the captain's words for a direction change were heard is who asked,
- * never what the request says (docs/knowledge.md, "Heard from the
- * captain"): the captain's own window, or the words the first mate cited,
+ * never what the request says (docs/knowledge.md, "Where a direction
+ * was heard"): the captain's own window, or the words the first mate cited,
  * which `heardDirection` checked before the actor carried them. The first
  * mate's own Start now also wakes it when it fails (docs/forge.md, "Batch
  * controls"); the captain's shows on the panel alone.
@@ -84,14 +91,46 @@ export function heardFromActor<A extends readonly unknown[]>(
   if (channel === "inf:repos:batch-control" && actor.kind === "firstmate")
     return [...args, true] as unknown as A;
   if (channel !== "inf:knowledge:direction:set") return args;
-  const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange;
+  const { heard: _claimed, ...change } = args[0] as KnowledgeDirectionChange & { heard?: unknown };
   const heard: KnowledgeDirectionHeard | undefined =
-    actor.kind === "captain" ? { from: "window" } : actor.heard;
-  // The words' time follows the request, off the published contract.
-  return [
-    heard ? { ...change, heard } : change,
-    actor.kind === "captain" ? undefined : actor.heardAt,
-  ] as unknown as A;
+    actor.kind === "captain"
+      ? actor.pressed
+        ? { from: "card", ...actor.pressed }
+        : { from: "window" }
+      : actor.heard;
+  const marked = heard && change.op !== "confirm" ? { ...change, heard } : change;
+  return [marked, directionBy(change.op, actor)] as unknown as A;
+}
+
+/**
+ * Whose click stands behind a direction change (`StandingDirections.change`):
+ * the press on the app's own card, the captain's own words typed in the
+ * window, or the first mate's citation of a click on a card that showed the
+ * exact words. A window's request to confirm or resume names no words it
+ * showed, so only the card's press does either.
+ */
+function directionBy(op: KnowledgeDirectionChange["op"], actor: ActionActor): DirectionBy {
+  if (actor.kind === "captain") {
+    if (actor.pressed) return { confirm: { from: "card", ...actor.pressed } };
+    return op === "add" || op === "revise" || op === "retire"
+      ? { confirm: { from: "window" } }
+      : {};
+  }
+  const ask = {
+    ...(actor.heardAt === undefined ? {} : { heardAt: actor.heardAt }),
+    ...(actor.heard && actor.asksOn ? { ask: actor.asksOn } : {}),
+  };
+  if (actor.clickedAt !== undefined && actor.heard?.card)
+    return {
+      ...ask,
+      clickedAt: actor.clickedAt,
+      confirm: {
+        from: "card",
+        card: actor.heard.card,
+        ...(actor.heard.title ? { title: actor.heard.title } : {}),
+      },
+    };
+  return ask;
 }
 
 /**
@@ -138,8 +177,8 @@ export function createCatalogDispatch({
   handlers: CoreHandlers;
   runOf: ReturnType<typeof createActionTrail>["runOf"];
   trail: ReturnType<typeof createActionTrail>["trail"];
-  /** What the Scheduler said of this change, set by the automation handlers. */
-  automation: { said: string | undefined };
+  /** What the Scheduler said of the running change, set by the automation handlers. */
+  automation: AsyncLocalStorage<{ said?: string }>;
   /** The windows the first mate asks their own Settings (`../viewWindows.ts`). */
   viewWindows: ViewWindows;
 }) {
@@ -260,11 +299,7 @@ export function createCatalogDispatch({
       );
     // A change to a computer that runs work's own account or project sign-in
     // is read from what that computer says, not this Mac's.
-    const thereAt = CHANGES_THERE[channel];
-    const at = thereAt !== undefined ? args[thereAt] : undefined;
-    // The computer, as the request names it: by id, or as its options' `deviceId`.
-    const named = typeof at === "string" ? at : (at as { deviceId?: unknown } | null)?.deviceId;
-    const there = typeof named === "string" ? named : undefined;
+    const there = changeThere(channel, args);
     const stateThere = (name: ActionName) => {
       const said = there ? services.deviceSignIns.lastSaid(there) : null;
       return name === "forge-sign-out" || name === "forge-commit-identity"
@@ -396,8 +431,10 @@ export function createCatalogDispatch({
         .filter((field) => !field.includes("=") && (!sets || sets.includes(field)))
         .map((field) => ({ field, was: base[field] }));
     }
-    if (names.length) automation.said = undefined;
-    const result = (await call(channel, args)) as InvokeResponse<C>;
+    const scheduler: { said?: string } = {};
+    const result = (await (names.length
+      ? automation.run(scheduler, () => call(channel, args))
+      : call(channel, args))) as InvokeResponse<C>;
     // Every line's trail reads the window's own value from just before, so
     // an edit made there since the first mate read it is no line of its own.
     if (windowBefore !== undefined) for (const name of names) before.set(name, windowBefore);
@@ -495,9 +532,11 @@ export function createCatalogDispatch({
         const where =
           repo.runsOn === AUTOMATIC_COMPUTER
             ? "automatically"
-            : repo.runsOn
-              ? devicePlace(services.devices.list(), repo.runsOn).said.where
-              : null;
+            : repo.runsOn === CLOUD
+              ? CLOUD
+              : repo.runsOn
+                ? devicePlace(services.devices.list(), repo.runsOn).said.where
+                : null;
         trail(name, { repo, fromHere: !was?.runsOn, where }, actor);
       } else if (name === "panel") {
         const old = before.get(name) as Layout;
@@ -604,7 +643,7 @@ export function createCatalogDispatch({
         }
       } else if (ACTIONS[name].area === "automation") {
         // The Scheduler's own words of the change, as its trail.
-        if (automation.said) trail(name, { text: automation.said }, actor);
+        if (scheduler.said) trail(name, { text: scheduler.said }, actor);
       } else if (name === "show-card") {
         // The captain's own click on the Cards row is not news; Firstmate's
         // pointing is, as one feed line and never a card.
@@ -657,18 +696,33 @@ export function createCatalogDispatch({
       } else if (name === "private-site-allow") {
         trail(name, { site: addedPrivateSite(before.get(name), after) }, actor);
       } else if (name === "direction") {
-        const { op, direction, wasHeard } = result as InvokeResponse<"inf:knowledge:direction:set">;
-        trail(
-          name,
-          {
-            op,
-            text: direction.text,
-            heard: Boolean(direction.heard),
-            wasHeard: Boolean(wasHeard),
-          },
-          actor,
-        );
-        services.corrections?.cases.saved(direction.id);
+        const changed = result as InvokeResponse<"inf:knowledge:direction:set">;
+        const { op, direction, was, waits, waiting } = {
+          ...changed,
+          waiting: changed.direction.waiting,
+        };
+        if (!changed.unchanged)
+          for (const row of changed.confirmed ?? [direction])
+            trail(
+              name,
+              {
+                op,
+                // While a change waits, the direction keeps its old words and the ask holds the new ones.
+                text: waits && op === "revise" ? (waiting?.text ?? row.text) : row.text,
+                ...(was && op === "revise" ? { from: was.text } : {}),
+                moved:
+                  waits === true ||
+                  was?.scope !== row.scope ||
+                  was?.until?.taskId !== row.until?.taskId,
+                confirmed: standsAsYes(row),
+                wasConfirmed: was?.confirmed === true,
+                paused: row.paused !== undefined && was?.paused !== true,
+                waits: waits === true,
+              },
+              actor,
+            );
+        for (const row of changed.confirmed ?? [direction])
+          services.corrections?.cases.saved(row.id);
       } else if (name === "crew-reasoning") {
         trail(name, { key: args[0], slot: args[1], level: args[2] }, actor);
       } else if (name === "crew-slots-reset") {

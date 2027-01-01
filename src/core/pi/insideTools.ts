@@ -1,5 +1,5 @@
 import { access, readdir, readFile, stat } from "node:fs/promises";
-import { basename, matchesGlob, posix, resolve, sep } from "node:path";
+import { basename, dirname, join, matchesGlob, posix, resolve, sep } from "node:path";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import { text } from "node:stream/consumers";
@@ -27,6 +27,7 @@ import {
   writeFileInside,
 } from "../../../worker-environments/lib/files.ts";
 import { EnvironmentError } from "../../../worker-environments/lib/protocol.ts";
+import { namedInside, pathHere, resolvedInside, wordsForPi } from "../environments/insidePaths";
 import { workingCopyPath } from "../session/fencedReads";
 import type { InsideFiles } from "../session/session";
 
@@ -35,6 +36,9 @@ import type { InsideFiles } from "../session/session";
  * each reads and writes there, over the driver's exec stream, and answers as
  * Pi's own does. Only the skills the session was served are read on the
  * computer (`served`), and nothing is written there.
+ *
+ * Pi resolves each path by the rules of the computer it runs on, so each goes to
+ * it through `wordsForPi`, and an operation reads what it gets with `resolvedInside`.
  */
 export function insidePiTools(
   cwd: string,
@@ -46,11 +50,12 @@ export function insidePiTools(
   // One call asks for a file's access, kind and bytes in turn, each a command inside otherwise.
   const held = new Map<string, Promise<Buffer>>();
   const bytesOf = async (path: string): Promise<Buffer> => {
-    const file = await readFileInside(start, path);
+    const from = resolvedInside(path);
+    const file = await readFileInside(start, from);
     if (typeof file !== "string") return file;
     // i18n-exempt: served to a crewmate's model in English
     throw new Error(
-      file === "missing" ? `File not found: ${path}` : `Not a readable file: ${path}`,
+      file === "missing" ? `File not found: ${from}` : `Not a readable file: ${from}`,
     );
   };
   const files = {
@@ -74,7 +79,7 @@ export function insidePiTools(
         ? detectSupportedImageMimeTypeFromFile(path)
         : sniffImageType(await (held.get(path) ?? bytesOf(path))),
     writeFile: async (path: string, content: string) => {
-      await writeFileInside(start, path, content);
+      await writeFileInside(start, resolvedInside(path), content);
     },
     // Writing a file makes the folders above it.
     mkdir: async () => {},
@@ -82,7 +87,7 @@ export function insidePiTools(
 
   const listings = new Map<string, Listing>();
   const listed = async (path: string) => {
-    const listing = await listInside(start, path);
+    const listing = await listInside(start, resolvedInside(path));
     listings.set(path, listing);
     return listing;
   };
@@ -98,7 +103,7 @@ export function insidePiTools(
       stat: async (path) => {
         if (here(path)) return stat(path);
         const kind =
-          listings.get(posix.dirname(path))?.entries.get(basename(path)) ??
+          listings.get(dirname(path))?.entries.get(basename(path)) ??
           listings.get(path)?.kind ??
           (await listed(path)).kind;
         return { isDirectory: () => kind === "folder" };
@@ -117,12 +122,13 @@ export function insidePiTools(
               () => true,
               () => false,
             )
-          : (await listInside(start, path)).kind !== "missing",
+          : (await listInside(start, resolvedInside(path))).kind !== "missing",
       glob: async (pattern, path, { limit }) => {
+        const root = here(path) ? path.replaceAll(sep, "/") : resolvedInside(path);
         const names = here(path)
-          ? await readdir(path, { recursive: true })
-          : await namesInside(start, path);
-        return found(pattern, path, names, limit);
+          ? (await readdir(path, { recursive: true })).map((name) => name.replaceAll(sep, "/"))
+          : await namesInside(start, root);
+        return found(pattern, root, names, limit).map((name) => join(path, name));
       },
     },
   });
@@ -130,10 +136,20 @@ export function insidePiTools(
   const grep: typeof grepHere = {
     ...grepHere,
     execute: async (id, input, signal, onUpdate, context) => {
-      const path = resolve(cwd, input.path ?? ".");
-      if (here(path)) return grepHere.execute(id, input, signal, onUpdate, context);
+      const path = namedInside(input.path ?? ".", cwd);
+      const served = pathHere(path);
+      if (served && here(served))
+        return grepHere.execute(id, { ...input, path: served }, signal, onUpdate, context);
       return grepInside(start, path, input, signal);
     },
+  };
+
+  /** `~` and a leading `@` are Pi's own marks, which it reads before it resolves. */
+  const wordsGiven = (input: unknown): { said: string; words: string } | undefined => {
+    const { path } = input as { path?: unknown };
+    if (typeof path !== "string" || /^@?(?:~|file:)/.test(path)) return undefined;
+    const words = wordsForPi(path.replace(/^@/, ""), cwd);
+    return words === path.replace(/^@/, "") ? undefined : { said: path, words };
   };
 
   const tools = [
@@ -151,9 +167,22 @@ export function insidePiTools(
   ] as ToolDefinition[];
   return tools.map((tool) => ({
     ...tool,
-    execute: async (...given) => {
+    execute: async (id, input, signal, onUpdate, context) => {
       await give();
-      return tool.execute(...given);
+      const from = Object.create(context ?? null, { cwd: { value: cwd } });
+      const given = tool.name === "grep" ? undefined : wordsGiven(input);
+      if (!given) return tool.execute(id, input, signal, onUpdate, from);
+      const asSaid = (text: string) => text.replaceAll(given.words, given.said);
+      try {
+        const path = { ...(input as object), path: given.words };
+        const answer = await tool.execute(id, path, signal, onUpdate, from);
+        const content = answer.content.map((part) =>
+          part.type === "text" ? { ...part, text: asSaid(part.text) } : part,
+        );
+        return { ...answer, content };
+      } catch (caught) {
+        throw caught instanceof Error ? new Error(asSaid(caught.message)) : caught;
+      }
     },
   }));
 }
@@ -205,7 +234,7 @@ async function namesInside(start: Start, path: string): Promise<string[]> {
     .map((name) => name.replace(/^\.\//, ""));
 }
 
-/** Pi's own rules of a search by name: a pattern in small letters matches any, and one with no `/` a name at any depth. */
+/** Which of the names below `root` match, by Pi's own rules of a search by name: a pattern in small letters matches any, and one with no `/` a name at any depth. */
 function found(pattern: string, root: string, names: readonly string[], limit: number): string[] {
   const wanted = pattern.replace(/^(?:\.\/)+/, "");
   const anyCase = wanted === wanted.toLowerCase();
@@ -220,10 +249,7 @@ function found(pattern: string, root: string, names: readonly string[], limit: n
     const subject = below.includes("/") ? name : posix.basename(name);
     if (matchesGlob(anyCase ? subject.toLowerCase() : subject, below)) matched.push(name);
   }
-  return matched
-    .sort()
-    .slice(0, limit)
-    .map((name) => posix.join(root, name));
+  return matched.sort().slice(0, limit);
 }
 
 /**
@@ -299,6 +325,7 @@ async function grepInside(
   let cutLines = false;
   let last = { name: "", line: 0 };
   let over = false;
+  let readAll = false;
   try {
     for await (const line of createInterface({ input: child.stdout as Readable })) {
       const one = lineOf(line);
@@ -322,11 +349,13 @@ async function grepInside(
       bytes += Buffer.byteLength(row) + 1;
       if (bytes <= 2 * DEFAULT_MAX_BYTES) lines.push(row);
     }
+    readAll = !over;
   } finally {
-    stop();
-    signal?.removeEventListener("abort", stop);
+    // A search's output ends before its exit code arrives, and one stopped in between has none.
+    if (!readAll) stop();
   }
   const end = await ended;
+  signal?.removeEventListener("abort", stop);
   signal?.throwIfAborted();
   if (end.failure && !over) throw new EnvironmentError(end.failure);
   // i18n-exempt: served to a crewmate's model in English

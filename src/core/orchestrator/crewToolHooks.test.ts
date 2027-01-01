@@ -24,6 +24,7 @@ import {
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { backgroundJobReceipt } from "../pi/bashWords";
 import { LoadLine } from "../placed/loadLine";
+import { REQUEST_QUIET_MS } from "../session/requestLimit";
 import { UsageStore } from "../storage/usageStore";
 import { seedTask } from "../tasks/seedTask";
 import type { CrewSupervisorOptions } from "./crewSupervisorOptions";
@@ -213,6 +214,76 @@ describe("the sign-in where a project lives", () => {
 });
 
 /**
+ * The bug: a repair declared from a second computer took over five minutes to
+ * read, was refused once the home had stopped waiting, and nobody was told
+ * (docs/helper/repair-ends-late.md).
+ */
+describe("a declared repair the home stopped waiting for", () => {
+  const conflictRepair = {
+    fromHead: "7f8d2e74860e94f28565c35116eaa9e3e38e509b",
+    toHead: "efd88abebd1e9792ed055c4af4d280e8f5d8a3b5",
+    newBase: "09884c6fae2f4978c66f4cf9b8d5bdb9b519b707",
+    impact: "none" as const,
+    changedPaths: [],
+    evidence: "git range-diff shows the same two commits",
+    validation: "pnpm check:quick",
+  };
+
+  it.each([
+    {
+      ends: "refused",
+      end: () => "Repair declaration refused: the merge approval changed.",
+      told: "Repair declaration refused: the merge approval changed.",
+    },
+    {
+      ends: "with an error",
+      end: () => {
+        throw new Error("the project's folder is missing");
+      },
+      told: "without an answer: the project's folder is missing.",
+    },
+  ])("tells its crewmate how it ended: $ends", async ({ end, told }) => {
+    const crewmate = fakeQueuedSteerCrewmate();
+    let finish: () => void = () => undefined;
+    const checkChange = vi.fn(async () => {
+      await new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+      return end();
+    });
+    const { supervisor, specs } = setup(crewmate, {
+      openChange: vi.fn(async () => "opened"),
+      checkChange,
+    });
+    await supervisor.intake.commission({ title: "Fix it", intent: intentOf("fix the thing") });
+    await tick();
+    const declare = (words = {}) =>
+      Promise.resolve(
+        specs[0]?.onCheckChange?.({ conflictRepair: { ...conflictRepair, ...words } }),
+      ).catch((caught: Error) => caught.message);
+    const first = declare();
+    await vi.advanceTimersByTimeAsync(REQUEST_QUIET_MS);
+    expect(await first).toContain("the work goes on there");
+    // The crewmate asks again all the same, in other words: the work that runs answers it,
+    // never a second one.
+    const second = declare({
+      evidence: "both versions hold the same diff",
+      validation: "its eight test files",
+    });
+    await vi.advanceTimersByTimeAsync(REQUEST_QUIET_MS);
+    expect(await second).toContain("the work goes on there");
+    expect(checkChange).toHaveBeenCalledTimes(1);
+
+    finish();
+    crewmate.finishPrompt();
+    await tick();
+    const heard = crewmate.promptCalls.filter((text) => text.includes(conflictRepair.toHead));
+    expect(heard).toHaveLength(1);
+    expect(heard[0]).toContain(told);
+  });
+});
+
+/**
  * The captain's ask (INF-16387's approved plan, part scheduler-switch): with a computer's
  * System resource scheduler off, its crewmate keeps the load command for cancel, so its
  * background jobs' receipts still name how to stop them, and reads none of the line's words.
@@ -236,6 +307,7 @@ describe("the load command while a computer's System resource scheduler is off",
           forTask: (taskId) => line.forTask(taskId),
           available: () => true,
           scheduled: () => on,
+          onWindows: () => on,
         },
         taskCommands: {
           grant: (taskId, tools) => {
@@ -252,6 +324,8 @@ describe("the load command while a computer's System resource scheduler is off",
       const spec = specs[0];
       expect(spec?.load).toBe(true);
       expect(spec?.schedulerOff).toBe(on ? undefined : true);
+      // #3556: the session learns that its computer runs Windows, whose runs declare committed memory.
+      expect(spec?.loadOnWindows).toBe(on ? true : undefined);
       expect(granted.at(-1)?.load).toBeDefined();
       // The bash tool takes this flag as its receipt's `stoppable` (`createEventBashTool`).
       expect(backgroundJobReceipt("30d411a0", undefined, spec?.load)).toBe(

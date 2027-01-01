@@ -136,9 +136,10 @@ const restLimited = () =>
   );
 
 describe("several runs read together", () => {
-  it("answer each run as its own read does, over every pair of shapes and a refused request", async () => {
-    let tried = 0;
-    for (const first of NAMES)
+  it.each(NAMES)(
+    "answer each run as its own read does, with the request refused or not, in every pair that starts with: %s",
+    async (first) => {
+      let tried = 0;
       for (const second of NAMES)
         for (const [how, refused] of Object.entries(REFUSALS)) {
           const ids = [FIRST, SECOND];
@@ -167,8 +168,9 @@ describe("several runs read together", () => {
           );
           tried++;
         }
-    expect(tried).toBe(432);
-  });
+      expect(tried).toBe(36);
+    },
+  );
 
   it.each([
     ["whole", 0],
@@ -336,32 +338,35 @@ describe("a log of a finished job already listed", () => {
     };
   }
 
-  it("is the log the ordinary reads give, in every order of reads, sign-ins and reruns", async () => {
-    const orders = (length: number): string[][] =>
-      length === 0 ? [[]] : orders(length - 1).flatMap((rest) => EVENTS.map((e) => [...rest, e]));
-    for (const order of orders(4)) {
-      const w = world();
-      const ids = { runId: [FIRST, SECOND] };
-      for (const event of order) {
-        if (event === "read together") await w.mine(ids);
-        else if (event === "read alone") await w.mine({ runId: FIRST });
-        else if (event === "other reads") await w.others(ids);
-        else if (event === "rerun") await w.rerun();
-        else {
-          const read = event === "log" ? w.mine : w.others;
-          // The job listed before a rerun goes first: any read of the newer one hears of the rerun.
-          for (const jobId of new Set([w.jobBefore(), w.jobNow()])) {
-            const asked = { runId: FIRST, jobId };
-            expect(await read(asked), order.join(", ")).toBe(await w.cold(asked));
+  const PAIRS = EVENTS.flatMap((one) => EVENTS.map((two) => [one, two] as const));
+  it.each(PAIRS)(
+    "is the log the ordinary reads give, in every order that starts with: %s, %s",
+    async (...start) => {
+      for (const rest of PAIRS) {
+        const order = [...start, ...rest];
+        const w = world();
+        const ids = { runId: [FIRST, SECOND] };
+        for (const event of order) {
+          if (event === "read together") await w.mine(ids);
+          else if (event === "read alone") await w.mine({ runId: FIRST });
+          else if (event === "other reads") await w.others(ids);
+          else if (event === "rerun") await w.rerun();
+          else {
+            const read = event === "log" ? w.mine : w.others;
+            // The job listed before a rerun goes first: any read of the newer one hears of the rerun.
+            for (const jobId of new Set([w.jobBefore(), w.jobNow()])) {
+              const asked = { runId: FIRST, jobId };
+              expect(await read(asked), order.join(", ")).toBe(await w.cold(asked));
+            }
           }
         }
+        const foreign = { runId: SECOND, jobId: w.jobNow() };
+        const refused = await w.mine(foreign);
+        expect(refused, order.join(", ")).toBe(await w.cold(foreign));
+        expect(refused).toContain("The job belongs to a different workflow run.");
       }
-      const foreign = { runId: SECOND, jobId: w.jobNow() };
-      const refused = await w.mine(foreign);
-      expect(refused, order.join(", ")).toBe(await w.cold(foreign));
-      expect(refused).toContain("The job belongs to a different workflow run.");
-    }
-  });
+    },
+  );
 
   // Past a rerun the run is read again, which GitHub does not count while unchanged, then the job.
   it.each([

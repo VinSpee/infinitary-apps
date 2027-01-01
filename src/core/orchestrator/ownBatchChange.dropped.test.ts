@@ -1,10 +1,12 @@
 import { repairFixesOf, repairTrialOf } from "@shared/batches";
-import type { ChangePresentation } from "@shared/changePresentation";
+import type { ChangePresentation, StagedChangePresentation } from "@shared/changePresentation";
 import type { CheckChangeInput } from "@shared/checkRepair";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { firedTimers } from "../../../tests/helpers/firedTimers";
+import { noSurfaceProof } from "../../../tests/helpers/liveValidation";
 import { moment } from "../../../tests/helpers/moment";
 import { BRANCH, HEAD, home, REPO, STORY, TASK } from "../../../tests/helpers/ownBatchChangeHome";
+import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { LEFTOVER_LOOK_MS } from "../batches/leftovers";
 import { CREW_WRITE_TURN_MS } from "../batches/turns";
 import { BATCH_TURN_WORDS } from "../batches/words";
@@ -241,6 +243,11 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
     expect(at.open()?.members).toMatchObject([
       { taskId: TASK, body: presentationCommitMessage(STORY) },
     ]);
+    // The batch still reads the story confirmed before, which its own words come from.
+    expect(at.presentations.confirmedOnBranch(TASK, BRANCH)).toMatchObject({
+      head: HEAD,
+      body: presentationCommitMessage(STORY),
+    });
 
     expect(await crew.walk()).toEqual({
       branch: BRANCH,
@@ -320,5 +327,104 @@ describe("a crewmate's write to its project's batches that waited 2 minutes behi
     expect(repairFixesOf(at.batches.record(REPO))).toEqual([]);
     at.forge.pull = pull;
     waiting.shift()?.();
+  });
+});
+
+// Intent: the goal of the task held batch #3950 raised (Jan 1, 2027): a fix's story was confirmed
+// and declared, then a merge card call saved a newer story and stopped for missing live proof; no
+// early run was owed from then on and nothing said so, while 67 approved changes waited. "The
+// confirmed story keeps counting until a newer one is confirmed at that version; where a call does
+// turn the run off, its answer says so and how to bring it back."
+describe("the early run a held batch owes a confirmed fix, once a newer story is saved", () => {
+  const NEXT = "b7e2d4f6a8c0913253647586970a1b2c3d4e5f60";
+  const { revision: _revision, taskId: _task, destination: _where, ...words } = STORY;
+  const newer = (head: string) =>
+    ({
+      ...words,
+      head,
+      whatChanged: ["A date keeps the time zone it was written with."],
+      version: 2,
+      checked: [{ check: "Date tests", result: "The parser's date tests passed." }],
+      validationRows: [],
+    }) as StagedChangePresentation;
+
+  /**
+   * The fix confirmed and declared, the second of the two while a pass keeps the batch's turn,
+   * so its run is only owed.
+   */
+  async function owed(last: "declared" | "confirmed" = "declared") {
+    const crew = crewHome({ fixOnHeld: true });
+    const { at } = crew;
+    await heldBatch(crew);
+    vi.spyOn(at.service.publication, "presentationBranch").mockResolvedValue(BRANCH);
+    at.prepare();
+    const confirm = async () => expect(await crew.open(1)).toBe(BATCH_OPEN_WORDS.confirmed(BRANCH));
+    const declare = () => crew.check({ fix: true, evidence });
+    await (last === "declared" ? confirm() : declare());
+    const answer = await crew.slowPass();
+    if (last === "declared")
+      expect(await declare()).toBe(BATCH_DECLARATION_WORDS.fixConfirmed({ version: HEAD }));
+    else await confirm();
+    return { ...crew, answer, run: () => repairTrialOf(at.batches.record(REPO)) };
+  }
+
+  it("starts with the confirmed story after a merge card call saved a newer one and stopped for missing proof", async () => {
+    const { at, answer, run } = await owed();
+    seedDelivery(at.tasks, TASK, { liveValidation: { ...noSurfaceProof(HEAD), reviews: [] } });
+
+    expect(await at.service.mergeCard.walk(TASK, newer(HEAD))).toMatchObject({
+      did: ["Prepared story revision 2 at the committed version."],
+      stop: { step: "proof" },
+    });
+    expect(run()).toBeUndefined();
+    await answer();
+    await at.pass();
+
+    expect(run()).toMatchObject({ task: TASK, version: HEAD });
+    expect(run()?.members.at(-1)).toMatchObject({
+      taskId: TASK,
+      body: presentationCommitMessage(STORY),
+    });
+  });
+
+  it.each(["declared", "confirmed"] as const)(
+    "is off once a story for another version is saved after the fix was %s, which the answers say with how to bring it back",
+    async (last) => {
+      const { at, answer, run } = await owed(last);
+      vi.spyOn(at.service.publication, "presentationHead").mockResolvedValue(NEXT);
+      seedDelivery(at.tasks, TASK, { liveValidation: { ...noSurfaceProof(NEXT), reviews: [] } });
+      at.forge.pushed = NEXT;
+      const off = BATCH_OPEN_WORDS.runOff(HEAD, { revision: 2, head: NEXT }, NEXT);
+
+      expect(await at.service.publication.preparePresentation(TASK, newer(NEXT))).toContain(off);
+      expect(await at.service.mergeCard.walk(TASK)).toMatchObject({
+        did: [off],
+        stop: { step: "proof" },
+      });
+      await answer();
+      await at.pass();
+      expect(run()).toBeUndefined();
+
+      await at.presentations.confirmBranch(TASK, 2, at.forge, BRANCH, STORY.title);
+      await at.pass();
+      expect(run()).toMatchObject({ task: TASK, version: NEXT });
+    },
+  );
+
+  it("asks for a story at the committed version, never the newer one, once a commit follows that story", async () => {
+    const LATER = "c8f3e5a7b9d1024364758697a81b2c3d4e5f6071";
+    const { at, answer } = await owed();
+    const head = vi.spyOn(at.service.publication, "presentationHead").mockResolvedValue(NEXT);
+    at.forge.pushed = NEXT;
+    expect(await at.service.publication.preparePresentation(TASK, newer(NEXT))).toContain(
+      BATCH_OPEN_WORDS.runOff(HEAD, { revision: 2, head: NEXT }, NEXT),
+    );
+    head.mockResolvedValue(LATER);
+
+    const { did, stop } = await at.service.mergeCard.walk(TASK);
+    expect(stop).toMatchObject({ step: "story" });
+    expect(did).toEqual([BATCH_OPEN_WORDS.runOff(HEAD, { revision: 2, head: NEXT }, LATER)]);
+    expect(did[0]).not.toContain("presentation 2");
+    await answer();
   });
 });

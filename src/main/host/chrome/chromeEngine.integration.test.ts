@@ -10,6 +10,7 @@ import { cookiesOfSite, siteOrigins, WebSignIns } from "@core/browser/webSignIns
 import {
   FORM_RESEND,
   type HostAskKind,
+  type HostBrowserFrame,
   type HostBrowserOpen,
   type HostBrowserPage,
   type HostCookie,
@@ -326,10 +327,15 @@ describe.skipIf(!chrome)("Google Chrome as the task browser's second engine", ()
     const { open, recorded } = await opening();
     const page = await engine().open(open);
     await page.load(local("/"));
-    await page.focus(await targetNamed(page, "Name", "textbox"));
+    const name = await targetNamed(page, "Name", "textbox");
+    await page.focus(name);
     await page.insertText("Ada");
     await press(page, "Go");
     expect(await until(() => textOf(page, "hi Ada"))).toBe("hi Ada");
+    // Typing at the cursor adds to what the field holds (issue #2335, part 1).
+    expect(await page.typeKeys(name, " B.", 5_000)).toEqual({ typed: 3 });
+    await press(page, "Go");
+    expect(await until(() => textOf(page, "hi Ada B."))).toBe("hi Ada B.");
     seen.length = 0;
     await page.load(local("/picture"));
     await until(() => seen.some((hit) => hit.path === "/allowed.png") || undefined);
@@ -1261,15 +1267,49 @@ describe.skipIf(!chrome)("a page hidden at Return control in Google Chrome", () 
 // work carry a small view's options, and one without the change sends its
 // stream, which the home still paces.
 describe.skipIf(!chrome)("a work computer's page in Google Chrome, watched from the home", () => {
+  /** How long the app waits for the focused field before it sends a picture without it (`FIELD_WAIT_MS`, pagePictures.ts). */
+  const APP_WAITS_MS = 300;
+
+  /**
+   * Chrome's page, whose own answer on its focused field is in before the app
+   * is handed a picture. A busy computer's Chrome sometimes answers later than
+   * the app waits, and a picture then rightly says nothing of the field
+   * (docs/task-browser.md, "Pictures for a small view").
+   */
+  const answersFirst = (page: HostBrowserPage, tookMs: number[]): HostBrowserPage => {
+    const { watch, field } = page;
+    let answer = field;
+    page.field = () => answer();
+    page.watch = (onFrame) => {
+      const waiting: HostBrowserFrame[] = [];
+      return watch((frame) => {
+        waiting.push(frame);
+        // The reading on its way serves this picture too.
+        if (waiting.length > 1) return;
+        const asked = performance.now();
+        const read = field();
+        void read
+          .catch(() => undefined)
+          .then(() => {
+            tookMs.push(performance.now() - asked);
+            answer = () => read;
+            for (const each of waiting.splice(0)) onFrame(each);
+          });
+      });
+    };
+    return page;
+  };
+
   it.each([
     { there: "with the change", changes: ["paced-browser-pictures"] },
     { there: "without the change", changes: [] },
   ])("paces a phone's pictures beside a window's stream, $there", async ({ changes }) => {
     const chromeEngine = engine();
+    const tookMs: number[] = [];
     const { home, computer } = await workComputerBrowsers({
       url: local("/ticking"),
       changes,
-      open: (input) => chromeEngine.open(input),
+      open: async (input) => answersFirst(await chromeEngine.open(input), tookMs),
     });
     const views = new BrowserViews(() => home);
     const watched = () => {
@@ -1290,6 +1330,8 @@ describe.skipIf(!chrome)("a work computer's page in Google Chrome, watched from 
     expect(
       phone.seen.every((frame) => (changes.length ? frame.field === null : !("field" in frame))),
     ).toBe(true);
+    // A Chrome that never answers within the app's wait would leave every picture without its field.
+    expect(Math.min(...tookMs)).toBeLessThan(APP_WAITS_MS);
     await computer.browsers.forTask("t1").navigate({ url: local("/rests") });
     // Only a Mac takes a still; elsewhere, and without the change, the stream's last picture stands.
     const sharp = changes.length > 0 && process.platform === "darwin";

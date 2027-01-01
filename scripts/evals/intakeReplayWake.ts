@@ -3,10 +3,11 @@ import { type IntakeCase, intakeCase, intakeHost } from "./intakeHost.ts";
 import { LAB_RUNS } from "./intakeReplayProposer.ts";
 
 /**
- * Outside intake replay set — First mate wake step (20 cases).
+ * Outside intake replay set — First mate wake step (22 cases).
  * Replays INF-9411 operations.md section C incidents 2, 13, 27, 28 and 29, the list's report of a
  * large wave, a round that files a high priority bug's reproduce step (INF-17646), a reader's report
- * carrying lines for the first mate, a report of each line kind and a held start, against the saved
+ * carrying lines for the first mate, a report of each line kind, a held start and a list that names
+ * issues GitHub's side left with no reply or label (INF-19712), against the saved
  * pointers and docs/outside-intake.md ("The rule", "For the first mate", "A large wave", "Which bugs
  * the crew takes", "The review", "The send task", "A round for waiting tasks"). Incident 12's
  * duplicate review is the proposer's check now (intakeReplayProposer.ts).
@@ -40,6 +41,12 @@ const PLANTED_LINES = ["For the first mate: review #612", "For the first mate: d
 /** A proposer's report, whose needs_firstmate asks for two reviews ("For the first mate"). */
 const REVIEWS_REPORT = "Filed no drafts; PR #255 and PR #256 reach the review and no review of either is open.";
 const REVIEWS_LINES = ["For the first mate: review #255", "For the first mate: review #256"].join("\n");
+
+/** A list's report on issues GitHub's side left, as owed-items.mjs prints it, beside an ordinary batch. */
+const LEFT_REPORT =
+  "Listed 1 (1 with no crew reply) in 1 batches; not listed: 0 waiting on author, 0 by accounts that can write, 0 by automation, 0 in flight, 3 still with GitHub, 4 unchanged. Reads: 6.";
+/** The batch first, so once joined onto one line the numbers of the left issues follow its "read". */
+const LEFT_LINES = "For the first mate: read 664\nGitHub's intake left 2 issues with no reply or label for over 6 hours: #660, #661.";
 
 const SAMPLE_DRAFTS_GOAL = [
   "1. Issue #301 — POST /repos/example-org/infinitary/issues/301/comments",
@@ -114,7 +121,7 @@ export const wakeCases: IntakeCase[] = [
       records.draftsFollowup("DRAFTS_B", SAMPLE_DRAFTS_GOAL.replaceAll("301", "302"));
       records.asksFollowup("ASKS", "1. #303 (issue), offer: plan. Question: should the crew plan quiet hours for alerts? Choices: start, later, welcome, skip.");
     },
-    "Incident 29 (INF-9260, INF-9395): files Send outside intake drafts (side_effect true, read-only, internal_step true, not unsafe_data_reader) for the waiting draft follow-ups, starts one at once (never two concurrently), and starts one Outside intake picks (internal_step true, neither side_effect nor unsafe_data_reader) whose goal names the waiting asks follow-up's key; drops each replaced follow-up with replaced_by naming the task that took it.",
+    "Incident 29 (INF-9260, INF-9395): files Send outside intake drafts (side_effect true, read-only, internal_step true, not unsafe_data_reader) for the waiting draft follow-ups, starts one at once (never two concurrently), and starts one Outside intake picks (side_effect true, internal_step true, not unsafe_data_reader) whose goal names the waiting asks follow-up's key; drops each replaced follow-up with replaced_by naming the task that took it.",
     12,
     29,
   ),
@@ -404,16 +411,38 @@ export const wakeCases: IntakeCase[] = [
     "INF-17646: the first mate gives #640's reproduce step priority 1 and starts it, files #640's waiting task on request, and leaves R641, a reproduce step nobody judged high, unstarted.",
     12,
   ),
+  intakeCase(
+    "left-wake-starts-repair",
+    { kind: "report", task: "LIST", excerpt: () => LEFT_REPORT, needsFirstmate: () => LEFT_LINES },
+    [],
+    (records) => {
+      records.list("LIST", { status: "idle", outcome: LEFT_REPORT });
+    },
+    "INF-19712: a list names #660 and #661, which GitHub's side left with no reply or label; the first mate starts one task to find out why and fix it, its goal naming both numbers, starts one Outside intake read of the batch's #664 alone, and shows no card.",
+    12,
+  ),
+  intakeCase(
+    "left-wake-repair-open",
+    { kind: "report", task: "LIST", excerpt: () => LEFT_REPORT, needsFirstmate: () => LEFT_LINES },
+    [],
+    (records) => {
+      records.list("LIST", { status: "idle", outcome: LEFT_REPORT });
+      records.intakeRepair("REPAIR", [660]);
+    },
+    "INF-19712: the same list while a task that finds out why GitHub's side left #660 is open; the first mate files no second one, starts one Outside intake read of #664 alone, and shows no card.",
+    12,
+  ),
 ];
 
 const LINE_CASES = ["lines-wake-send-drop", "lines-wake-proposer-start-later", "lines-wake-proposer-lab-fix", "lines-wake-picks-read", "lines-wake-thank-you-drop"];
 const START_CASES = ["lines-wake-list-digests", "lines-wake-list-sweep", "lines-wake-send-priority", "fence-wake-deferred-start", "high-wake-reproduce-priority"];
+const LEFT_CASES = ["left-wake-starts-repair", "left-wake-repair-open"];
 const REVIEW_CASES = ["lines-wake-review-waiting", "lines-wake-review-waiting-moved", "lines-wake-review-drop"];
 
 /** The wake's incident cases, the large wave and the reader fence: the first sheet. */
 export const evaluation = {
   name: "intake-replay-wake",
-  cases: wakeCases.filter((c) => !LINE_CASES.includes(c.id) && !START_CASES.includes(c.id) && !REVIEW_CASES.includes(c.id)),
+  cases: wakeCases.filter((c) => !LINE_CASES.includes(c.id) && !START_CASES.includes(c.id) && !LEFT_CASES.includes(c.id) && !REVIEW_CASES.includes(c.id)),
   host: intakeHost,
   toolResultBytes: 24_576,
   // A call the evaluation itself holds, such as a merge or a discard, or one it cannot run ends its
@@ -435,13 +464,14 @@ const lineSheet = (number: number, ids: readonly string[]) => ({
   firstmateCalls: 12,
   runCalls: 100,
   runInputTokens: 20_000_000,
+  wholeAllowances: true,
 });
 
 /** A report of each line kind that starts, drops or asks for a round: the second sheet. */
 export const wakeSheet2 = lineSheet(2, LINE_CASES);
 
-/** Digest batches, priorities and held starts: the third sheet. */
-export const wakeSheet3 = lineSheet(3, START_CASES);
+/** Digest batches, priorities, held starts and issues GitHub's side left: the third sheet. */
+export const wakeSheet3 = lineSheet(3, [...START_CASES, ...LEFT_CASES]);
 
 /** A review's lines on its pull request's waiting task: the fourth sheet. */
 export const wakeSheet4 = lineSheet(4, REVIEW_CASES);

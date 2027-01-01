@@ -176,6 +176,8 @@ function project({ phoneCards = false } = {}): string {
     "scripts/move-catalogs.ts",
     // How the checks print a refusal, which the compiler and the card generator import.
     "scripts/github-errors.ts",
+    // The space between facts, which the compiler writes as an escape.
+    "src/shared/factGap.ts",
     // Where the compiler writes the Android app's words, and the project root it finds them from.
     "scripts/phone-android.ts",
     "scripts/moduleRunner.ts",

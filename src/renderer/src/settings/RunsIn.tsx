@@ -1,17 +1,26 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import { AUTOMATIC_COMPUTER } from "@shared/placement";
 import { type RepoView, runsHereOnly } from "@shared/repos";
 import {
+  CLOUD,
   CONTAINER_RUNTIMES,
   type ContainerRuntime,
   isGuest,
+  isWindowsRuntime,
   type RunsIn,
   type RuntimeFact,
   runsInSchema,
+  WINDOWS_RUNTIMES,
 } from "@shared/runsIn";
 import { containerAppMark, runsInLabel } from "@shared/runsInWords";
 import type { DeviceSignIns } from "@shared/signIns";
 import { useEffect, useState } from "react";
+
+const GUESTS = CONTAINER_RUNTIMES.filter(isGuest);
+const CONTAINERS = CONTAINER_RUNTIMES.filter(
+  (runtime) => !isGuest(runtime) && !isWindowsRuntime(runtime),
+);
 
 /**
  * The one computer whose container apps a project's Runs in marks: null is
@@ -34,10 +43,10 @@ export function useContainerApps(computer: string | null | undefined): RuntimeFa
   useEffect(() => {
     if (computer === undefined) return;
     let live = true;
-    window.infinitary.devices.containerApps(computer, { guests: true }).then(
+    window.infinitary.devices.containerApps(computer, { guests: true, windows: true }).then(
       (apps) => live && setSaid({ computer, apps }),
-      // A home from before this read refuses it, and its options stay unmarked.
-      () => live && setSaid({ computer, apps: null }),
+      // A home from before this read refuses it, and can hold no choice of a Windows runtime.
+      () => live && setSaid({ computer, apps: [] }),
     );
     return () => {
       live = false;
@@ -64,8 +73,10 @@ export function ProjectRunsIn({
 /**
  * A project's Runs in (design skill `components/devices/RunsIn`;
  * docs/worker-environments.md, "In the app"): whether its next task's
- * commands run in a working copy on the computer, in a local container or in a
- * virtual machine. A value this build does not know stays shown, as an option of its own.
+ * commands run in a working copy on the computer, in a local container, in a
+ * virtual machine on a Mac, or on a Windows PC in a Linux of its own. A cloud
+ * sandbox is a place Runs on names instead. A value this build does not know
+ * stays shown, as an option of its own.
  */
 export function RunsInControl({
   repo,
@@ -77,32 +88,38 @@ export function RunsInControl({
   onChoose: (runsIn: RunsIn) => void;
 }) {
   const chosen = repo.runsIn ?? null;
-  const unknown = chosen !== null && !runsInSchema.safeParse(chosen).success;
-  const option = (runtime: ContainerRuntime) => {
-    const fact = apps?.find((each) => each.runtime === runtime);
-    const mark = fact ? containerAppMark(fact) : "";
-    return `${runsInLabel(runtime)}${mark && ` · ${mark}`}`;
-  };
+  // A first mate from before Runs on named a cloud sandbox still sends one here, shown and not offered.
+  const unknown = chosen !== null && (chosen === CLOUD || !runsInSchema.safeParse(chosen).success);
+  const factOf = (runtime: ContainerRuntime) => apps?.find((each) => each.runtime === runtime);
+  const options = (runtimes: readonly ContainerRuntime[]) =>
+    runtimes.map((runtime) => {
+      const fact = factOf(runtime);
+      const mark = fact ? containerAppMark(fact) : "";
+      return (
+        <option key={runtime} value={runtime}>
+          {`${runsInLabel(runtime)}${mark && FACT_GAP + mark}`}
+        </option>
+      );
+    });
+  // A Mac or a Linux computer can never have these, so its list leaves them out.
+  const onWindows = WINDOWS_RUNTIMES.filter(
+    (runtime) =>
+      runtime === chosen || !apps || (factOf(runtime)?.state ?? "unsupported") !== "unsupported",
+  );
   return (
     <select
       aria-label={m.settingsProjectsRunsIn()}
       className="fm-runs-on"
+      data-runs-in=""
       value={chosen ?? ""}
       onChange={(event) => onChoose(runsInSchema.parse(event.target.value || null))}
     >
       <option value="">{runsInLabel(null)}</option>
-      {[false, true].map((guests) => (
-        <optgroup
-          key={String(guests)}
-          label={guests ? m.settingsProjectsRunsInGuest() : m.settingsProjectsRunsInContainer()}
-        >
-          {CONTAINER_RUNTIMES.filter((runtime) => isGuest(runtime) === guests).map((runtime) => (
-            <option key={runtime} value={runtime}>
-              {option(runtime)}
-            </option>
-          ))}
-        </optgroup>
-      ))}
+      <optgroup label={m.settingsProjectsRunsInContainer()}>{options(CONTAINERS)}</optgroup>
+      <optgroup label={m.settingsProjectsRunsInGuest()}>{options(GUESTS)}</optgroup>
+      {onWindows.length > 0 && (
+        <optgroup label={m.settingsProjectsRunsInWindows()}>{options(onWindows)}</optgroup>
+      )}
       {unknown && (
         <option value={chosen} disabled>
           {runsInLabel(chosen)}

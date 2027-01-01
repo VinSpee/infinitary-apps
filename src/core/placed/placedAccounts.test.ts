@@ -284,6 +284,7 @@ function startHome(options: {
     prepare: preparePolicyOnlyRoute,
     inOrder: orderPolicyOnlyRoute,
     decide: () => ({ choice: options.routedTo, bucket: "high" as const, rule: "R8" as const }),
+    claimed: () => {},
     servedProvider: () => options.routedTo.provider,
     servedChoice: () => undefined,
     modelLabel: (ref: { provider: string; id: string }) => ref.id,

@@ -5,6 +5,7 @@
   "restartWaiting": "Po opětovném otevření aplikace práce nepokračuje: {reason}.",
   "restartWhyComputerReopened": "jeho počítač se znovu otevřel a zatím nepotvrdil nový požadavek",
   "restartWhyComputerUpdate": "jeho počítač je nejdřív potřeba aktualizovat",
+  "restartWhyFolderGone": "jeho složka na počítači, kde žije váš první důstojník, chybí",
   "restartWhyMustUpdateOn": "Infinitary na {computer} je nejdřív potřeba aktualizovat",
   "restartWhyNewGuidance": "nové pokyny přišly dřív, než se automatické obnovení potvrdilo",
   "restartWhyNoConversation": "jeho uložená konverzace není k dispozici",

@@ -140,7 +140,12 @@ describe("the checks exception on a batch branch", () => {
     expect(keptYeses(h.at.tasks, record, HEAD)).toContainEqual(
       expect.objectContaining({ card: "standing", words }),
     );
-    expect(h.supervisor.overrides.citedCaptainWords(TASK, "standing")).toEqual({ ok: true, words });
+    expect(h.supervisor.overrides.citedCaptainWords(TASK, "standing")).toEqual({
+      ok: true,
+      words,
+      said: [words],
+      cardWords: [{ text: words, card: CARD, typed: [] }],
+    });
     expect(alreadyAllowed(h.at.tasks, record, MOVED).override).toBeUndefined();
     expect(keptYeses(h.at.tasks, record, MOVED).some((yes) => yes.card === "standing")).toBe(false);
   });

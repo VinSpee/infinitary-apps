@@ -84,6 +84,7 @@ Each message field keeps its own undo history (`composerHistory.ts`), and Cmd+Z 
 - Cmd+Z restores the words and the selection from before the step; Cmd+Shift+Z goes forward again until the next edit.
 - A draft replaced from outside (sent, recalled, a transcript) starts a new history, so a sent message never comes back through Cmd+Z; Up brings it back.
 - A held field (recording, or a reply that is sending) takes no step.
+- While a choice on a card waits to be sent, Cmd+Z (Ctrl+Z elsewhere) takes that choice back instead, unless the field was typed in since (`docs/keyboard.md`, "The undo key").
 
 The field records every edit from its `beforeinput` and `input` events, and the edits it makes itself (`asOwnEdit`) with their own kind.
 It answers ⌘Z and ⇧⌘Z on keydown (`historyKey`), and the Edit menu's Undo through its `historyUndo` event, never letting the platform's own undo run.
@@ -118,8 +119,8 @@ The Edit menu's Redo item reaches the page only when the platform has something 
   Then the foot row appears (hint, count, send).
   A first word that starts with `/` and could still be `/feedback` shows the foot row too, its hint naming the command: "/feedback: tell Infinitary's maker about a problem or an idea" (`typingSlashCommand`; `docs/feedback.md`).
   The text keeps the send control's column clear at every height, so it wraps at the same width in both layouts and cannot flip between them.
-- The input is pinned by its bottom, `--prompt-floor` above the floor: at least `--space-9` in a page 864 px tall or taller.
-  A shorter page gives back up to 84 px of it, all of it at 720 px (`docs/renderer.md`, "Short windows").
+- The input is pinned by its bottom, `--prompt-floor` above the floor: at least `--space-9` in a page 1248 px tall or taller.
+  A shorter page gives back up to 84 px of it, all of it at 960 px and below (`docs/renderer.md`, "Short windows").
   With no card up it stands on a collapsed side panel header it shares columns with rather than cover it, and while a card is up that header steps aside instead (`docs/renderer.md`, "Collapsed headers under the input").
   A `ResizeObserver` on the shell writes `--prompt-rise` (its height over one line, plus the last turn's `LAST_TURN_RISE` while a turn shows) on the document, and the height over one line alone as `--prompt-growth`, which a side rail that ends above the input follows (`docs/renderer.md`, "Expanded panels beside the input").
   It never goes through the store, so a new line never re-renders the stage: `HomeMate` and `HomeScreen` subscribe only to whether there is a draft.
@@ -127,6 +128,7 @@ The Edit menu's Redo item reaches the page only when the platform has something 
   The notices hang in their own container under the input's pinned bottom, keeping it in place while they fit below it.
   `usePromptFoot` (`promptFoot.ts`) writes their height as `--prompt-notices`, and the input's foot stays high enough for the whole notice even when a refused save needs more room.
   The first-launch gate's scrolling band ends above that foot and keeps a minimum band of room, so setup remains reachable while a notice is open.
+  The stage greeting's band ends there too, but lifts its top and the first mate by what it lacks instead of scrolling (`docs/first-launch.md`, "The stage greeting").
 - Motion: per-line growth is instant; the lift eases over `--stage-lift-duration` (`--dur-fast`, `0ms` under the shared reduced-motion rule in `design/tokens/effects.css`; alias in `design/styles.css`).
 
 ## The last turn
@@ -230,9 +232,18 @@ A round is one thing the captain did and what came back: a message and the reply
   A round from a core without the change carries no `askId` or `sentAt`, and draws no revert icon.
   The iPhone and iPad app offers the same take back and replacement: the revert icon beside the newest bubble, and a long press on it for Revert your last message and Edit your last message, which recalls the words as Up does (`docs/ios.md`, "Talk and tasks").
 - **What stays.**
-  A message sent becomes the newest round at once (`user_turn`, which carries its `askId` and `sentAt`, so a message sent from a card, the command or the phone can be taken back too), the round it follows becomes the older one, and the round before that leaves; one sent while the first mate is busy keeps the spinning mark.
+  A message sent becomes the newest round at the press,
+  marked Sending… until the home has it (`primitives/predicted-changes.md`;
+  the home's `user_turn` carries its `askId` and `sentAt`,
+  so a message sent from a card,
+  the command or the phone can be taken back too),
+  the round it follows becomes the older one,
+  and the round before that leaves;
+  one sent while the first mate is busy keeps the spinning mark.
   After a spoken message the window reads the last turn again, since a call's request may have replaced the round it follows (`docs/live-voice.md`, "The bridge").
   A new card round does the same once the strip reads it.
+  When a line of the first mate's arrives while such a read is out, the window asks again instead of drawing that read (`loadLastTurn`, `store.ts`),
+  since the home may have read it before the line: a message put back with Try again keeps its answer however late the read lands.
   The older round comes back as the older round on a new round even after it dissolved.
   Becoming the second-to-last round starts 15 seconds of visible reading time, then only that older round dissolves in place over `--dur-slow` (700 ms), with no movement; the newest round stays until the next round.
   The clock belongs to the older round’s arrival, not the newest reply’s completion or eligibility: work, a queued receipt, an unanswered newest message or a newest problem neither delays nor restarts it.
@@ -585,8 +596,11 @@ What the press does to the turn is `docs/firstmate-runaway-hardening.md`, "The p
   It goes by itself at the first mate's next sign of life, and any other notice keeps its place above it.
   It never says the app will end the turn, since only a press does.
 - **A press** asks nothing first, names the turn the window showed and puts the cursor in the message box; the draft, its files and its Replaces your last message mark stay.
-  Until the turn ends, the button is at rest and the first mate's line reads Interrupting…
+  From the press until the turn ends, the button is at rest and the first mate's line reads Interrupting…
 - **Try again** stands beside Interrupted on the round above the box and in the conversation (`TryAgain`), and puts that message back to the first mate; a press in one window takes it from the others.
+  In the conversation each round names its message (`askId`); a page from an older home names none, so there it stands only on the messages the last turn names.
+  From the press until its answer, the round reads Sending…
+- **A press that was not made** goes back, and the line below the message box says why (`primitives/predicted-changes.md`).
 
 A window that may change nothing on its first mate's computer shows none of these.
 
@@ -643,7 +657,10 @@ Thread messages render with `white-space: pre-wrap`, so a multi-line reply keeps
   an operational wake leaves it alone),
   `settingsMigrations.test.ts` (migration 68),
   `store.test.ts` ("the last turn above the input",
-  an undo line beside the message it names),
+  an undo line beside the message it names,
+  the answer to a message tried again kept when the press's read lands after it),
+  `lastTurnReads.bounded.test.ts` (every order of up to seven steps of Try again, an answer, an interrupt and the reads out:
+  the window ends on the answer its home keeps and never goes back behind a line it heard),
   `LastTurn.test.tsx` (what each bubble says,
   the revert icon with no words,
   a taken-back message's marks),
@@ -658,6 +675,7 @@ Thread messages render with `white-space: pre-wrap`, so a multi-line reply keeps
   `tests/browser/interrupt-first-mate.test.tsx` (the Interrupt button's place in the box,
   its key,
   the quiet line and Try again),
+  `tests/browser/conversation-try-again.test.tsx` (Try again in the open conversation),
   `tests/browser/card-overlay-interrupt.test.tsx` (the same in the overlay's box),
   `tests/e2e/interrupt-first-mate.spec.ts` (a turn that hangs is ended,
   then Try again has the message answered),
@@ -686,7 +704,63 @@ Thread messages render with `white-space: pre-wrap`, so a multi-line reply keeps
   a mid-turn message receiving its own reply,
   and both bubbles reachable below a tallest card at the minimum window).
 - Unit: `composerKeys.test.ts` (the whole Enter table, composing with every modifier; the shell keys, their ranges and joined kills; fence edge cases; the undo keys), `composerHistory.test.ts` (runs, lines, steps, redo, the smallest change), `src/shared/composer.test.ts` (trim, chip boundaries, line endings, the limit band at both limits, words, the hint form that fits), `dictation.test.ts` (each hint's forms), `voiceInput.test.ts` (transcript at the caret; chips inside the shell), `composer.test.ts` ("the multi-line composer") and `stackActions.test.ts` (a reply's lines and its limit), `CardThread.test.tsx` (a message keeps its line breaks), `promptGeometry.test.ts`.
-- E2E: `tests/e2e/multiline-composer.spec.ts` (application lane: the long paste's chip and its file, and the shell keys with undo and Ctrl+P), `tests/browser/waiting-pastes.test.tsx` (a long paste's and a text file's chip open whole, what Remove from message takes, and the exact text sent, in the main box, a card's reply and the Crewmate tab), `tests/e2e/waiting-pastes-keys.spec.ts` (the same reader by keys in the real window), `tests/browser/multiline-composer.test.tsx` (keys, fence, a short paste inline, recall, and undo and redo by the run and by the line while something else leaves the page, read from the turns the window sends), `tests/browser/multiline-composer-smallest.test.tsx` (at the smallest window a tall draft stays in view and clear of the card, as order between measured boxes), `tests/browser/voice-prompt-focus.test.tsx` (a click on send leaves the prompt focused for the next turn), `tests/browser/composer-safety.test.tsx` (PR 1's never-lose-a-draft, and an input method's Enter that never sends, read from the turns the window sends), `tests/e2e/now-panel.spec.ts` (at the narrowest stage the empty hint stays on its one line), `tests/browser/return-hint-narrow.test.tsx` (at the narrowest box, every language's return hint names Emacs's Ctrl+X m whole on its one line), `tests/e2e/card-threads.spec.ts` (a reply past the limit sends nothing; the reply field keeps its empty height on the first character and grows one line at a time; a reply typed over two lines with Shift+Enter keeps them in the thread; a reply's typing undoes and redoes as one run), `tests/browser/card-threads.test.tsx` (a reply takes a whole set of pictures and refuses one past the shared size with the shared notice, and a reply typed over two lines with Shift+Enter shows both), the desktop lane's `voice-prompt-focus.spec.ts` (a transcript at the caret mid-draft, the draft visible while recording), the desktop lane's `voice-fields.spec.ts` (the dictation key writes into a card's reply by a hold and a note's comment by taps, at their caret with the focus kept, and Esc while the reply records abandons it and keeps the draft; both voice journeys supply their speech through `tests/e2e/speech.ts`), `src/renderer/src/app/store.voice.test.ts` (a recording into the focused field never touches the main message, and a field that leaves first hands its words to the main message), `tests/browser/stage-reveals-reply-focus.test.tsx` (after a reply by Enter or by Chat, the next reply is typed straight into the field), `tests/browser/waiting-pictures.test.tsx` (a waiting picture's thumbnail at its shape, its peek on a mouse rest and on Tab and gone on leaving and Esc, the second of two opening at 2 / 2, Esc back to the thumbnail, Remove from message, and the same chip in a card's reply and the Crewmate tab), `tests/e2e/waiting-pictures-keys.spec.ts` (Tab, Enter, the arrows, Esc and Space on a waiting picture in the real window), and `tests/browser/crewmate-tab-files.test.tsx` (the Crewmate tab's box sends chosen pictures and files with nothing typed, keeps them on a refusal, and takes a whole set of pictures beside marked ones, or, on a view of a home that takes no whole set, only the pictures the marks leave room for).
+- E2E:
+  `tests/e2e/multiline-composer.spec.ts` (application lane:
+  the long paste's chip and its file,
+  and the shell keys with undo and Ctrl+P),
+  `tests/browser/waiting-pastes.test.tsx` and `waiting-pastes-elsewhere.test.tsx` (a long paste's and a text file's chip open whole,
+  what Remove from message takes,
+  and the exact text sent,
+  in the main box,
+  a card's reply and the Crewmate tab),
+  `tests/e2e/waiting-pastes-keys.spec.ts` (the same reader by keys in the real window),
+  `tests/browser/multiline-composer.test.tsx` (keys,
+  fence,
+  a short paste inline,
+  recall,
+  and undo and redo by the run and by the line while something else leaves the page,
+  read from the turns the window sends),
+  `tests/browser/multiline-composer-smallest.test.tsx` (at the smallest window a tall draft stays in view and clear of the card,
+  as order between measured boxes),
+  `tests/browser/voice-prompt-focus.test.tsx` (a click on send leaves the prompt focused for the next turn),
+  `tests/browser/composer-safety.test.tsx` (PR 1's never-lose-a-draft,
+  and an input method's Enter that never sends,
+  read from the turns the window sends),
+  `tests/e2e/now-panel.spec.ts` (at the narrowest stage the empty hint stays on its one line),
+  `tests/browser/return-hint-narrow.test.tsx` (at the narrowest box,
+  every language's return hint names Emacs's Ctrl+X m whole on its one line),
+  `tests/e2e/card-threads.spec.ts` (a reply past the limit sends nothing;
+  the reply field keeps its empty height on the first character and grows one line at a time;
+  a reply typed over two lines with Shift+Enter keeps them in the thread;
+  a reply's typing undoes and redoes as one run),
+  `tests/browser/card-threads.test.tsx` (a reply takes a whole set of pictures and refuses one past the shared size with the shared notice,
+  and a reply typed over two lines with Shift+Enter shows both),
+  the desktop lane's `voice-prompt-focus.spec.ts` (a transcript at the caret mid-draft,
+  the draft visible while recording),
+  the desktop lane's `voice-fields.spec.ts` (the dictation key writes into a card's reply by a hold and a note's comment by taps,
+  at their caret with the focus kept,
+  and Esc while the reply records abandons it and keeps the draft;
+  both voice journeys supply their speech through `tests/e2e/speech.ts`),
+  `src/renderer/src/app/store.voice.test.ts` (a recording into the focused field never touches the main message,
+  and a field that leaves first hands its words to the main message),
+  `tests/browser/stage-reveals-reply-focus.test.tsx` (after a reply by Enter or by Chat,
+  the next reply is typed straight into the field),
+  `tests/browser/waiting-pictures.test.tsx` (a waiting picture's thumbnail at its shape,
+  its peek on a mouse rest and on Tab and gone on leaving and Esc,
+  the second of two opening at 2 / 2,
+  Esc back to the thumbnail,
+  Remove from message,
+  and the same chip in a card's reply and the Crewmate tab),
+  `tests/e2e/waiting-pictures-keys.spec.ts` (Tab,
+  Enter,
+  the arrows,
+  Esc and Space on a waiting picture in the real window),
+  and `tests/browser/crewmate-tab-files.test.tsx` (the Crewmate tab's box sends chosen pictures and files with nothing typed,
+  keeps them on a refusal,
+  and takes a whole set of pictures beside marked ones,
+  or,
+  on a view of a home that takes no whole set,
+  only the pictures the marks leave room for).
 - Not automated: a real input method.
   The synthetic e2e proves the handler's branch, not an IME; a manual pass with Japanese (Kotoeri), Chinese (Pinyin) and Korean (2-Set) on the built app is the check.
   The Korean expectation: Enter commits the syllable and does not send; a second Enter sends.

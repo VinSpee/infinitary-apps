@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
+import { sentenceCase } from "@shared/sentenceCase";
 import { WRITE_ANSWERED_LEAD } from "../../src/core/orchestrator/deliveryWakes";
 import { ACTIONS } from "../../src/shared/actions";
 import { formatNumber } from "../../src/shared/i18n/format";
@@ -176,7 +177,9 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
     await pressKey(runsField, "Enter");
 
     const row = tab.locator('[data-integration-row="mcp-notes"]');
-    await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+    await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+      timeout: 30_000,
+    });
     await expect(form).toHaveCount(0);
     await expect(tab.locator('[data-integration-toggle="mcp-notes"]')).toHaveAttribute(
       "aria-expanded",
@@ -190,7 +193,7 @@ test("an MCP server added from Settings by keys alone shows its own tools, and a
       actions.locator(`[data-integration-action="${NOTES_ADD_TOOL}"] [data-integration-rule]`),
     ).toHaveText(INTEGRATION_RULE_WORDS.ask);
     await expect(actions.locator('[data-integration-event="resource_changed"]')).toContainText(
-      INTEGRATIONS_MCP_WORDS.events,
+      sentenceCase(INTEGRATIONS_MCP_WORDS.events),
     );
     // The row's line never draws the command; the open row draws it whole under its actions.
     await expect(row).not.toContainText(runs);
@@ -621,7 +624,9 @@ test("an MCP server that asks for a sign-in signs in from Settings by keys", asy
         m.integrationsSignInPageSignedIn({ name: MCP_NOTES_NAME }),
       );
       const row = tab.locator('[data-integration-row="mcp-notes"]');
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       await expect(tab.locator("[data-integration-mcp-signing-in]")).toHaveCount(0);
       const actions = tab.locator('[data-integration-actions="mcp-notes"]');
       await expect(
@@ -793,7 +798,9 @@ test("an MCP server that needs an app of your own signs in with its ID and secre
 
     await test.step("the row opens, the secret in no file or view", async () => {
       const row = tab.locator('[data-integration-row="mcp-notes"]');
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       expect([...stand.clients.keys()]).toEqual([appId]);
       expect(stand.lasting.size).toBe(1);
       expect(stand.tokenHosts).toEqual([tokenHost]);
@@ -918,7 +925,9 @@ test("Slack connects through the team's own app from its setup by keys, and the 
 
     await test.step("the row keeps Slack's address with Slack's effects, the secret in no file or view", async () => {
       const row = tab.locator('[data-integration-row="mcp-slack"]');
-      await expect(row).toContainText(INTEGRATIONS_MCP_WORDS.connected, { timeout: 30_000 });
+      await expect(row).toContainText(sentenceCase(INTEGRATIONS_MCP_WORDS.connected), {
+        timeout: 30_000,
+      });
       expect([...slack.clients.keys()]).toEqual([appId]);
       expect(slack.lasting.size).toBe(1);
       const view = await page.evaluate(() => window.infinitary.integrations.list());

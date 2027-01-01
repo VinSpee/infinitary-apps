@@ -7,6 +7,7 @@ import { hostEnv } from "../../src/core/hostEnv";
 import { LoadLine, loadGroupExists } from "../../src/core/placed/loadLine";
 import { forkChildProcess } from "../../src/core/sql/forkChildProcess";
 import { bundleAxiProcess } from "./axiProcessBundle";
+import { closeLoadLines } from "./closeLoadLines";
 import { withoutLoadLine } from "./noLoadLine";
 import { scratchDir } from "./scratchDirs";
 
@@ -35,12 +36,14 @@ export const declared = (kind: HeavyRunKind, needs = HEAVY_RUN_NEEDS[kind]) => (
  */
 export function computerLines() {
   let entry: string;
-  const closing: (() => void)[] = [];
+  const channels: AxiChannel[] = [];
+  const lines: LoadLine[] = [];
   beforeAll(async () => {
     entry = await bundleAxiProcess();
   }, 60_000);
-  afterEach(() => {
-    for (const close of closing.splice(0)) close();
+  afterEach(async () => {
+    for (const channel of channels.splice(0)) channel.close();
+    await closeLoadLines(lines);
   });
   return async function computerLine() {
     const dir = scratchDir("infinitary-heavy-run-");
@@ -52,10 +55,8 @@ export function computerLines() {
       version: "9.9.9-test",
       keysDir: join(dir, "keys"),
     });
-    closing.push(
-      () => channel.close(),
-      () => line.dispose(),
-    );
+    channels.push(channel);
+    lines.push(line);
     /** A local task shell: the task's commands first on its PATH, out of CI. */
     const shell = (task: string, load = true): NodeJS.ProcessEnv => {
       const granted = channel.grant(task, load ? { load: line.forTask(task) } : {});

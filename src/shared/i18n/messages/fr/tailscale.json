@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "Si votre réseau Tailscale demande à un administrateur d’approuver les nouveaux appareils, approuvez-y cet ordinateur.",
+  "tailscaleCodeNotAway": "Un téléphone sur un autre réseau ne peut pas encore joindre cet ordinateur. Pour le permettre, exécutez d’abord ceci, puis créez un nouveau code :",
+  "tailscaleCodeNowhere": "Aucun téléphone ne peut encore joindre cet ordinateur, car il n’a pas d’adresse sur un réseau privé. Exécutez d’abord ceci, puis créez un nouveau code :",
+  "tailscaleCommandHelp": "Permet à un téléphone de joindre cet ordinateur de partout, par votre réseau Tailscale.",
+  "tailscaleControls": "Exécutez plutôt cette commande sur cet ordinateur-là.",
+  "tailscaleGetApp": "Installez plutôt l’app Tailscale sur cet ordinateur et connectez-vous-y :",
+  "tailscaleIsOff": "Tailscale intégré est désactivé sur cet ordinateur.",
+  "tailscaleIsOn": "Cet ordinateur est sur votre réseau Tailscale sous le nom {name}.",
+  "tailscaleNoAccount": "Un compte Tailscale gratuit est nécessaire.",
+  "tailscalePhoneNext": "Sur votre téléphone, activez Tailscale dans Infinitary, ou utilisez l’app Tailscale, avec le même compte. Pour obtenir le code que votre téléphone scanne, exécutez :",
+  "tailscaleSignInLeft": "Tailscale intégré est activé, mais cet ordinateur n’est pas encore connecté à un compte. Pour terminer, exécutez :",
+  "tailscaleSignInPage": "Pour ajouter cet ordinateur à votre réseau Tailscale, ouvrez cette page sur n’importe quel appareil, ou scannez son code, et connectez-vous :",
+  "tailscaleStillWaits": "Cet ordinateur n’est pas encore sur le réseau. Pour continuer, relancez cette commande.",
+  "tailscaleToTurnOn": "Pour qu’un téléphone le joigne depuis un autre réseau, exécutez :",
+  "tailscaleUsageHelp": "on ajoute cet ordinateur à votre réseau Tailscale, pour qu’un téléphone le joigne de partout. off l’en retire, et status indique où il en est.",
+  "tailscaleWaits": "En attente de votre connexion. La commande se termine d’elle-même dès que cet ordinateur est sur le réseau."
+}

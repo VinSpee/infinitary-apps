@@ -45,6 +45,9 @@ export function backlogActivitySaid(actor: "captain" | "firstmate", reason?: str
     : said("recordNoteTaskBacklogFirstmate");
 }
 
+/** The record's Activity line when the captain saves a plan: the same task waits in the backlog. */
+export const SAVED_PLAN_ACTIVITY = saidLine(said("taskBacklogSavedPlan"));
+
 /** The crew's words without the sentence's closing mark, which the line supplies. */
 function clause(words: string): string {
   return words.trim().replace(/[.!?]+$/, "");
@@ -61,8 +64,12 @@ export function crewStopActivity(stop: CrewStop): { text: string; said: Said } {
   );
 }
 
-/** What a start from the backlog rested on: the captain's words the first mate cited, or the reason that cleared. */
-export type BacklogStart = { words: string } | { reason: string };
+/**
+ * What a start from the backlog rested on: the captain's words the first mate
+ * cited, with the card whose own words they are where they pressed its button
+ * (`HoldOverride.card`), or the reason that cleared.
+ */
+export type BacklogStart = { words: string; card?: string } | { reason: string };
 
 /** The record's Activity line when Start picks a started task up from the backlog. */
 export function leftBacklogActivity(actor: "captain" | "firstmate"): string {
@@ -74,6 +81,11 @@ export function leftBacklogActivitySaid(actor: "captain" | "firstmate"): Said {
   return actor === "captain"
     ? said("recordNoteTaskLeftBacklogYou")
     : said("recordNoteTaskLeftBacklogFirstmate");
+}
+
+/** The record's Activity line when a saved plan's start brings its card back: nothing starts building. */
+export function reopenedPlanSaid(actor: "captain" | "firstmate"): Said {
+  return actor === "captain" ? said("taskReopenedPlanYou") : said("taskReopenedPlanFirstmate");
 }
 
 /** The record's Activity line when the first mate starts a task from the backlog on a basis it named. */

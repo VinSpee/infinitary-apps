@@ -19,6 +19,7 @@ long docs lines (`reflow-docs.ts --write`) and Biome's safe fixes on the changed
 Then it runs groups of checks side by side:
 
 - The phone generators that read a changed file (see below).
+- The [phone gap ledger](../phone-request-gaps.json) against the published view requests and the phone generator’s requests.
 - The release note check (`release-notes-change.sh`,
   once the branch has a commit),
   size headroom,

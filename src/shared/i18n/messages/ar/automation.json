@@ -34,7 +34,7 @@
     "other": "مستمرة: {count}"
   },
   "automationPanelKeptHeading": "يستمر في العمل",
-  "automationPanelKeptRow": "{label} · {computer} · فتح في الإعدادات",
+  "automationPanelKeptRow": "{label}، {computer}، فتح في الإعدادات",
   "automationPanelListLabel": "عمليات الأتمتة",
   "automationPanelPausedCount": {
     "plural": "count",

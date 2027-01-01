@@ -243,8 +243,9 @@ fun MessageBox(
 
 
     val canChange = changesOff == null
-    // The turn the box offers to interrupt; a phone that may change nothing offers none.
-    val interruptible = mateTurn?.takeIf { it.offered && canChange }
+    // The turn the box offers to interrupt; a phone that may change nothing offers none, and neither does the small box
+    // beside the pill, where a finger meant for the words would press it.
+    val interruptible = mateTurn?.takeIf { it.offered && canChange && !besideRest }
     // The revert icon and Edit stand beside the newest message the computer named, not one still sending, for the minute
     // it may be taken back. The clock is read on every draw, as on the iPhone, since the strip can be hidden while the
     // minute ends; the tick only draws again when it does.
@@ -871,6 +872,17 @@ class MessageDraft(val text: TextFieldState, val replacing: MutableState<String?
     fun put(words: String) {
         text.setTextAndPlaceCursorAtEnd(if (text.text.isEmpty()) words else "$words ${text.text}")
         puts.intValue++
+    }
+
+    /**
+     * What a refused press carried goes in front of what is typed here once its question is gone, unsent and without the
+     * keyboard's focus, which nobody asked for.
+     */
+    fun takeBack(words: String, pictures: List<PhonePhoto>, sets: Boolean) {
+        if (words.isEmpty() && pictures.isEmpty()) return
+        text.setTextAndPlaceCursorAtEnd(listOf(words, text.text.toString()).filter { it.isNotEmpty() }.joinToString("\n\n"))
+        val kept = PhonePictureBudget.kept(pictures + photos, sets) { it.data.size }
+        photos.clear(); photos.addAll(kept)
     }
 
     /** A quote goes after what is typed, a blank line between them, as the Mac's message box takes Use in my reply. */

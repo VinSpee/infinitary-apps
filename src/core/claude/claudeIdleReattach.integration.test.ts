@@ -40,18 +40,22 @@ vi.mock("../platform", async (importOriginal) => ({
 /**
  * Reads of the working copy that never answer, as on a disk that does not:
  * the ones whose key holds `reads.held`, given up at a limit short enough to
- * wait for. Every other read is real.
+ * wait for. Every other read is real and has no limit, so a slow disk never
+ * has one given up.
  */
 const reads = vi.hoisted(() => ({ held: undefined as string | undefined }));
 vi.mock("../workspace/heldReads", async (importOriginal) => {
   const real = await importOriginal<typeof import("../workspace/heldReads")>();
+  const never = new Promise<never>(() => {});
   return {
     ...real,
-    FOLDER_READ_LIMIT_MS: 1_000,
     sharedRead: <T>(key: string, read: () => Promise<T>) =>
-      reads.held && key.includes(reads.held)
-        ? new Promise<T>(() => {})
-        : real.sharedRead(key, read),
+      reads.held && key.includes(reads.held) ? never : real.sharedRead(key, read),
+    ReadLimit: class extends real.ReadLimit {
+      override within<T>(read: Promise<T>) {
+        return read === never ? new real.ReadLimit(1_000).within(read) : read;
+      }
+    },
   };
 });
 

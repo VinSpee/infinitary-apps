@@ -6,7 +6,7 @@
   "uiCallEnd": "Colgar",
   "uiCallMute": "Silenciar",
   "uiCallMuted": "Silenciado",
-  "uiCallMutedKey": "Silenciado · {key} derecha abre el micrófono",
+  "uiCallMutedKey": "Silenciado, {key} derecha abre el micrófono",
   "uiCallOtherDevice": "Hay una llamada en curso en {device}",
   "uiCallOtherDeviceUnnamed": "Hay una llamada en curso en otro dispositivo",
   "uiCallSpoken": "Dicho en una llamada",
@@ -45,7 +45,7 @@
   "uiCardNextQuestion": "Pregunta siguiente",
   "uiCardPreviousQuestion": "Pregunta anterior",
   "uiCardPutEveryCardAside": "Apartar todas las tarjetas",
-  "uiCardPutEveryCardAsideRest": "Apartar todas las tarjetas · cada una espera en Tareas y vuelve cuando cambie",
+  "uiCardPutEveryCardAsideRest": "Apartar todas las tarjetas\u2003cada una espera en Tareas y vuelve cuando cambie",
   "uiCardRestore": "Restaurar la tarjeta",
   "uiCardStackMarkShownRead": "Marcar esta tarjeta como leída",
   "uiCardStackNew": {
@@ -140,9 +140,9 @@
   "uiPictureViewerCopyPicture": "Copiar imagen",
   "uiPictureViewerDemoFrom": "Demo de {title}",
   "uiPictureViewerFitToWindow": "Ajustar a la ventana",
-  "uiPictureViewerHintFitted": "{size} · ajustada · haz clic o pulsa Z para 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · arrastra o desplázate para moverla",
-  "uiPictureViewerHintOwn": "{size} · se muestra a su propio tamaño",
+  "uiPictureViewerHintFitted": "{size}\u2003ajustada\u2003haz clic o pulsa Z para 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003arrastra o desplázate para moverla",
+  "uiPictureViewerHintOwn": "{size}\u2003se muestra a su propio tamaño",
   "uiPictureViewerMenu": "Acciones de la imagen",
   "uiPictureViewerNext": "Imagen siguiente",
   "uiPictureViewerPartFrom": "{title}, pantalla completa",
@@ -203,9 +203,9 @@
   "uiTaskFactsPlanDotsName": "Progreso: {done} de {total} hechos",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "one": "· {count} omitido",
-    "many": "· {count} omitidos",
-    "other": "· {count} omitidos"
+    "one": "{count} omitido",
+    "many": "{count} omitidos",
+    "other": "{count} omitidos"
   },
   "uiTaskFactsPriority": "Prioridad",
   "uiTaskFactsProgress": "Progreso",
@@ -225,7 +225,7 @@
   "uiTaskFactsReasoning": "Razonamiento",
   "uiTaskFactsResets": "se renueva: {when}",
   "uiTaskFactsReview": "Revisión",
-  "uiTaskFactsShowEarlier": "Mostrar anteriores · {count}",
+  "uiTaskFactsShowEarlier": "Mostrar anteriores\u2003{count}",
   "uiTaskFactsSkipped": "omitido",
   "uiTaskFactsTask": "Tarea",
   "uiTaskPriorityHigh": "Alta",
@@ -239,31 +239,31 @@
   "uiTaskResourceRunAhead": "{ahead} por delante",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "one": "{processors} procesador · {memory} GB declarados",
-    "many": "{processors} procesadores · {memory} GB declarados",
-    "other": "{processors} procesadores · {memory} GB declarados"
+    "one": "{processors} procesador\u2003{memory} GB declarados",
+    "many": "{processors} procesadores\u2003{memory} GB declarados",
+    "other": "{processors} procesadores\u2003{memory} GB declarados"
   },
-  "uiTaskResourceRunDisk": "esperando espacio en disco · {space} GB libres",
+  "uiTaskResourceRunDisk": "esperando espacio en disco\u2003{space} GB libres",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "one": "primero en la fila · {processors} procesador y {memory} GB libres",
-    "many": "primero en la fila · {processors} procesadores y {memory} GB libres",
-    "other": "primero en la fila · {processors} procesadores y {memory} GB libres"
+    "one": "primero en la fila\u2003{processors} procesador y {memory} GB libres",
+    "many": "primero en la fila\u2003{processors} procesadores y {memory} GB libres",
+    "other": "primero en la fila\u2003{processors} procesadores y {memory} GB libres"
   },
   "uiTaskResourceRunHigh": "prioridad alta",
   "uiTaskResourceRunLow": "prioridad baja",
   "uiTaskResourceRunPressure": "presión de memoria",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "one": "Programa terminado en {computer} · queda {processes} proceso",
-    "many": "Programa terminado en {computer} · quedan {processes} procesos",
-    "other": "Programa terminado en {computer} · quedan {processes} procesos"
+    "one": "Programa terminado en {computer}\u2003queda {processes} proceso",
+    "many": "Programa terminado en {computer}\u2003quedan {processes} procesos",
+    "other": "Programa terminado en {computer}\u2003quedan {processes} procesos"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "one": "Programa terminado en esta computadora · queda {processes} proceso",
-    "many": "Programa terminado en esta computadora · quedan {processes} procesos",
-    "other": "Programa terminado en esta computadora · quedan {processes} procesos"
+    "one": "Programa terminado en esta computadora\u2003queda {processes} proceso",
+    "many": "Programa terminado en esta computadora\u2003quedan {processes} procesos",
+    "other": "Programa terminado en esta computadora\u2003quedan {processes} procesos"
   },
   "uiTaskResourceRunReadingsUnavailable": "sin lecturas",
   "uiTaskResourceRunRebuild": "pasa delante: rehace un cambio aprobado",

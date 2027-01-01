@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "withdrawn-answer-stops-waiting",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A withdrawn answer no longer waits on you",
+      "body": "When a crewmate takes back the answer it gave you, its task now leaves Waiting on you, no longer asks you to read the answer or mark it Done, and your first mate can close it. Before, the task stayed there with nothing left to read. Tasks already stuck this way clear by themselves. An answer you only put away still waits for your Done.",
+      "noPicture": "Nothing is drawn differently: a task only leaves a list it no longer belongs in.",
+      "noDocsSite": "The pages already say Waiting on you lists tasks with a card for you.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

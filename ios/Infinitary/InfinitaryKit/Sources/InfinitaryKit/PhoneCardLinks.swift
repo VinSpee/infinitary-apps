@@ -314,7 +314,7 @@ public enum PhoneCardLinks {
 
     /// The count on a shared card's bar: its votes and notes.
     public static func countWords(votes: Int, notes: Int) -> String {
-        "\(PhoneMessages.cardLinkVoteCount(count: votes)) · \(PhoneMessages.cardLinkNoteCount(count: notes))"
+        "\(PhoneMessages.cardLinkVoteCount(count: votes))\(PhoneWords.factGap)\(PhoneMessages.cardLinkNoteCount(count: notes))"
     }
 
     /// A typed name with its control and format characters made spaces, so a name cannot start a line of its own or turn

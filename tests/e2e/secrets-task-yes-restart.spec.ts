@@ -6,7 +6,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { askTitle, pressAllow } from "./allowMenu";
 import type { LaunchedApp } from "./launch";
 import { TOKEN } from "./secretsFixtures";
-import { launchSecrets, type SecretsJourneyGlobal } from "./secretsHarness";
+import { launchSecrets, type SecretsJourneyGlobal, withHeldEndAccess } from "./secretsHarness";
 import { settingsSection } from "./settings";
 import { shownCard } from "./stack";
 import { pressKey, runFromSearch } from "./windowKeys";
@@ -78,11 +78,17 @@ test("Allow for this task covers the task's next run after a restart, until End 
     });
     open = true;
   };
-  const endAccess = async () => {
+  const allowanceRow = async () => {
     await runFromSearch(launched.app, launched.page, "settings.secrets");
-    return settingsSection(launched.page, "secrets")
-      .locator(`[data-secret-row="${ENTRY.ref}"]`)
-      .getByRole("button", { name: m.settingsSecretsEndAllowance(), exact: true });
+    const row = settingsSection(launched.page, "secrets").locator(
+      `[data-secret-row="${ENTRY.ref}"]`,
+    );
+    return {
+      line: row.getByText(
+        m.settingsSecretsAllowedForTaskRow({ task: TASK.title, secrets: ENTRY.label }),
+      ),
+      end: row.getByRole("button", { name: m.settingsSecretsEndAllowance(), exact: true }),
+    };
   };
 
   try {
@@ -113,10 +119,15 @@ test("Allow for this task covers the task's next run after a restart, until End 
     const older = join(cwd, "older-task-uses.json");
     await test.step("End access in Settings ends it", async () => {
       copyFileSync(saved, older);
-      const end = await endAccess();
-      await expect(end).toBeVisible();
-      await pressKey(end, "Enter");
-      await expect(end).toHaveCount(0);
+      const { line, end } = await allowanceRow();
+      await expect(line).toBeVisible();
+      await withHeldEndAccess(launched.app, "allowance-save", async (reached) => {
+        await pressKey(end, "Enter");
+        await reached();
+        await expect(end).toHaveCount(0);
+        await expect(line).toBeVisible();
+      });
+      await expect(line).toHaveCount(0);
     });
 
     await test.step("it stays ended after a restart, with the older saved file put back", async () => {

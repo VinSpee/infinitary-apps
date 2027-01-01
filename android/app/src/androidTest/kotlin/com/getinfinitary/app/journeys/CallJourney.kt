@@ -47,6 +47,9 @@ class CallJourney : TalkJourney() {
         phoneCallSound = { _, ask -> Tone(ask) }
         launchJoined()
         val other = home("call-card").getString("title")
+        // The pager shows once the second card has reached the phone. A new look makes the window anew, and its row opens at
+        // the place the last one stood at, so a card that comes in right then, ahead of the join card, takes the front.
+        requireVisible(By.res("card-pager"), "the pager under two cards", REACH_MS)
         showCard(JOIN_CARD)
 
         // With no voice picked on the computer, the line says where to pick one, and the microphone is not asked for.

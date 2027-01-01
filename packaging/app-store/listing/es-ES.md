@@ -38,13 +38,8 @@ Para empezar: instala Infinitary en tu computadora Mac, Windows o Linux desde ge
 
 ## What's New
 
-- Corregimos un bloqueo que podía ocurrir aproximadamente una vez por minuto mientras la app estaba inactiva.
-- Encuentra y añade guías de trabajo y paneles compartidos en Comunidad, dentro de Ajustes.
-- Encuentra tareas anteriores buscando palabras en sus mensajes, tarjetas e informes.
-- Al deslizar para responder a una tarjeta de fusión, tu elección se conserva si solo cambia el estado de las comprobaciones.
-- Al cancelar una nota, se borra la selección de texto en la tarjeta.
-
-Algunos de estos cambios requieren la última versión de Infinitary en tu ordenador.
+- Al desplazarte rápidamente, ahora llegas hasta el final de la tarjeta.
+- Si respondes deslizando una tarjeta, la siguiente se abre desde el principio.
 
 ## URLs
 

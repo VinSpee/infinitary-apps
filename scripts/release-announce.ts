@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { printErrors } from "./github-errors.ts";
+import { requireInstalledBrowsers } from "./installed-browser.ts";
 import { type CardPicture, drawReleaseCard, type Read } from "./release-card.ts";
 import { announceOnX, type XChannel } from "./x-announcement.ts";
 import { saveXGrant } from "./x-announcement-auth.ts";
@@ -664,8 +665,10 @@ async function main(): Promise<void> {
       repository,
       apiUrl: process.env.GITHUB_API_URL || "https://api.github.com",
       token,
-      card: (version, publishedAt, releasedAt, read) =>
-        drawReleaseCard({ root: ROOT, version, publishedAt, releasedAt, read, fetch: (url, init) => fetch(url, init), chrome }),
+      card: (version, publishedAt, releasedAt, read) => {
+        requireInstalledBrowsers("The release card's picture");
+        return drawReleaseCard({ root: ROOT, version, publishedAt, releasedAt, read, fetch: (url, init) => fetch(url, init), chrome });
+      },
       ...(x ? { x: (version, highlights, card) => ({
         draft: () => x.buildXDraft(ROOT, version, card, highlights, whatsNewPage(version)),
         preview: (draft) => {

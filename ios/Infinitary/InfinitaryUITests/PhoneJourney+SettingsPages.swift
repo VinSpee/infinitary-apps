@@ -33,10 +33,10 @@ extension PhoneJourney {
         for (above, below) in zip(rows, rows.dropFirst()) { XCTAssertLessThan(above.frame.maxY, below.frame.minY + 1, "\(above) sits above \(below)") }
         let on = books.values.filter { $0 }.count
         settingsShows(rows[1], "2 projects")
-        settingsShows(rows[2], "4 accounts · 1 needs a sign-in")
-        settingsShows(rows[3], "\(on) on · \(books.count - on) off")
-        settingsShows(rows[4], "19.00M tokens · Last 30 days")
-        settingsShows(rows[5], "1 active · 1 paused")
+        settingsShows(rows[2], "4 accounts\u{2003}1 needs a sign-in")
+        settingsShows(rows[3], "\(on) on\u{2003}\(books.count - on) off")
+        settingsShows(rows[4], "19.00M tokens\u{2003}Last 30 days")
+        settingsShows(rows[5], "1 active\u{2003}1 paused")
         try await appearances("settings-pages", showing: rows[2])
 
         try await settingsIntelligence(from: rows[2])
@@ -72,12 +72,12 @@ extension PhoneJourney {
         tapOnPhone(row, repeatDiscarded: false)
         let summary = app.staticTexts["intelligence-summary"]
         XCTAssertTrue(summary.waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertEqual(summary.label, "4 accounts · 1 needs a sign-in")
+        XCTAssertEqual(summary.label, "4 accounts\u{2003}1 needs a sign-in")
         let accounts = ["personal", "work", "team", "metered"].map { settingsPart("intelligence-account-acct_phone_\($0)") }
         for account in accounts { XCTAssertTrue(account.waitForPresence(timeout: 10), "\(account)\n\(app.debugDescription)") }
         for (above, below) in zip(accounts, accounts.dropFirst()) { XCTAssertLessThan(above.frame.minY, below.frame.minY, "The computer's order") }
         settingsShows(accounts[0], "Personal")
-        settingsShows(accounts[0], "Plus · ada@example.com")
+        settingsShows(accounts[0], "Plus\u{2003}ada@example.com")
         let session = settingsPart("intelligence-meter-session")
         XCTAssertTrue(session.label.hasPrefix("session, 74%"), session.label)
         XCTAssertTrue(settingsPart("intelligence-meter-weekly").label.hasPrefix("weekly, 62%"))
@@ -93,7 +93,7 @@ extension PhoneJourney {
         // INF-10022: a pay-per-use account with no allowance reader says what it spent this month, its replies with no
         // price counted.
         let month = settingsPart("intelligence-state-acct_phone_metered")
-        settingsShows(month, "About $0.0036 this month, estimated · 1 reply had no price")
+        settingsShows(month, "About $0.0036 this month, estimated\u{2003}1 reply had no price")
 
         let later = try await home("settings-allowance")
         let left = try XCTUnwrap(later["session"] as? Int)
@@ -114,7 +114,7 @@ extension PhoneJourney {
         XCTAssertTrue(other.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertLessThan(home.frame.minX, other.frame.minX, "The first mate's computer comes first")
         XCTAssertTrue(home.isSelected, "Intelligence opens on the first mate's computer")
-        XCTAssertEqual(home.label, "Test Mac mini: 4 accounts · 1 needs a sign-in")
+        XCTAssertEqual(home.label, "Test Mac mini: 4 accounts\u{2003}1 needs a sign-in")
         // Never reached since its computer started, Builder Mac reads connecting or out of reach.
         XCTAssertTrue(other.label.hasPrefix("Builder Mac: "), other.label)
         let group = settingsPart("intelligence-group-dev_phone_builder")

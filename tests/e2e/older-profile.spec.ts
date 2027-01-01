@@ -331,7 +331,7 @@ test("GitHub sign-in keeps distinct integration names and the crew reaches both"
         [GITHUB_SERVER_NAME, null],
       ]);
     await expect(tab.locator('[data-integration-row="github"]')).toContainText(
-      `GitHub · ${STUB_LOGIN}`,
+      `GitHub\u2003${STUB_LOGIN}`,
     );
     await page.evaluate(() => window.infinitary.forges.projects("github.com"));
     expect(github.requests()).toContain("GET /user/repos");
@@ -657,6 +657,7 @@ test("a task's history an older release saved reads the same after the upgrade",
   }
 });
 
+const PLAN_TITLE = "Plan the usage chart";
 /** The tasks a profile's relationships are seeded on, by role. */
 const RELATED = {
   plan: "upgraded-plan",
@@ -681,7 +682,7 @@ function seedRelationships(userDataDir: string): Record<keyof typeof RELATED, st
   try {
     seedTask(tasks, {
       id: RELATED.plan,
-      title: "Plan the usage chart",
+      title: PLAN_TITLE,
       status: "completed",
       outcome: "Draw B.",
     });
@@ -835,7 +836,13 @@ test("tasks an older release related by name read the same after the upgrade", a
       blocked_by: [keys.wip],
     });
     expect(before.window[RELATED.waiting]?.basis).toEqual({ ref: UNNAMED_BASIS, verified: false });
-    expect(before.window[RELATED.retry]?.basis).toEqual({ ref: keys.plan, verified: true });
+    // The task the reference finds, for the record's Builds on row; the plan has no answered card.
+    const planBasis = {
+      ref: keys.plan,
+      verified: true,
+      task: { id: RELATED.plan, key: keys.plan, title: PLAN_TITLE },
+    };
+    expect(before.window[RELATED.retry]?.basis).toEqual(planBasis);
     await app.close();
     app = undefined;
     const recorded = savedRelationships(userDataDir).references;
@@ -892,7 +899,7 @@ test("tasks an older release related by name read the same after the upgrade", a
       const after = await relationshipsAsRead(app, keys);
       expect(after.window[RELATED.waiting]).toEqual({
         ...before.window[RELATED.waiting],
-        basis: { ref: keys.plan, verified: true },
+        basis: planBasis,
       });
       expect(after.firstmate.waiting).toEqual({ ...before.firstmate.waiting, basis: keys.plan });
       expect(builtOnKeys(after.firstmate).sort()).toEqual([keys.retry, keys.waiting].sort());

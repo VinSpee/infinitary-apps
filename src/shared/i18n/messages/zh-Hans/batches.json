@@ -16,7 +16,7 @@
   "batchesPanelBatchName": "第 #{number} 批",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "other": "第 #{number} 批 · {count} 个改动"
+    "other": "第 #{number} 批\u2003{count} 个改动"
   },
   "batchesPanelChangeClashesKey": "与 {key} 冲突",
   "batchesPanelChangeClashesTrial": "在 #{number} 的提前运行上冲突",
@@ -57,7 +57,7 @@
   "batchesPanelCountQueued": "在 CI 队列中等待 {count}",
   "batchesPanelCountQueuedFor": "已在 CI 队列中等待 {duration}",
   "batchesPanelEmpty": "这个项目没有批量拉取请求",
-  "batchesPanelEndedTook": "{time} · 用时 {took}",
+  "batchesPanelEndedTook": "{time}\u2003用时 {took}",
   "batchesPanelFix": "修复：{keys}",
   "batchesPanelFixRunFailed": "批准前带着修复 {key} 的检查失败",
   "batchesPanelFixRunPassed": "批准前带着修复 {key} 的检查已通过",
@@ -65,6 +65,7 @@
   "batchesPanelHeld": "已暂缓 {duration}",
   "batchesPanelHoldChecks": "自 {time} 起暂缓：检查未通过",
   "batchesPanelHoldMergeWay": "自 {time} 起暂缓：项目的合并设置不允许这种合并方式",
+  "batchesPanelHoldMergedUnknown": "自 {time} 起暂缓：它已在项目托管处合并，但合并的版本是 Infinitary 不认识的",
   "batchesPanelHoldRefused": "自 {time} 起暂缓：合并被拒绝（{detail}）",
   "batchesPanelHoldRules": "自 {time} 起暂缓：项目的分支规则拒绝了合并",
   "batchesPanelHoldUnconfirmed": "自 {time} 起暂缓：项目托管处没有确认合并，拉取请求仍然开着",
@@ -99,7 +100,7 @@
   "batchesPanelNewBatch": "新一批",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "other": "新一批 · {count} 个改动"
+    "other": "新一批\u2003{count} 个改动"
   },
   "batchesPanelNext": "下一批 {time}",
   "batchesPanelNextAfter": "排在 {key} 之后",
@@ -238,6 +239,7 @@
   "batchesPanelWhoFixRunning": "检查正在带着 {key} 的修复重新运行。",
   "batchesPanelWhoFixRunningFailed": "检查正在带着 {key} 的修复重新运行，部分已失败。",
   "batchesPanelWhoFixing": "{key} 做好了修正。它会加入这批改动，检查会重新运行。",
+  "batchesPanelWhoMergedUnknown": "Infinitary 无法判断哪些改动已进入。重试会让它们重新排队，等待新的拉取请求，已合并的除外。",
   "batchesPanelWhoNoWay": "项目的合并设置不允许这种合并方式。",
   "batchesPanelWhoNone": "目前没人在修这批改动。暂缓时已通知你的大副。",
   "batchesPanelWhoOwn": "{key} 正在修正自己的改动。不需要你做什么。",

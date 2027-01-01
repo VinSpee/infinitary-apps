@@ -10,8 +10,9 @@ import org.junit.Assert.assertTrue
 import java.util.regex.Pattern
 
 /**
- * What the parts that go from card to card on Home share (`cards-merge` and `cards-stack`): the shown card's page, its
- * controls found inside that page, its back, its minus, and the pager's way to another card.
+ * What the parts that go from card to card on Home (`cards-merge` and `cards-stack`) or press a card's controls
+ * (`cards-build`) share: the shown card's page, its controls found inside that page, its back, its minus, and the
+ * pager's way to another card.
  */
 abstract class CardPagesJourney : Journey() {
     /**

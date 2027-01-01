@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { COMPUTER, HERE } from "./deviceNames";
+import * as m from "./i18n/messages.generated";
 import {
+  addressParts,
   type RemoteLoginReach,
   remoteLoginPasswordQuestionSchema,
   remoteLoginRefusalSchema,
@@ -26,6 +28,12 @@ export const joinAtOptionsSchema = z.strictObject({
    * (`join-by-address-reach`); a first mate answers `reach` only when asked.
    */
   reach: z.literal(true).optional(),
+  /**
+   * The asking program reads what else the address found
+   * (`join-by-address-finds`): `organization` and `works-for`, which a first
+   * mate answers only when asked, and as `no-link` and `not-open` otherwise.
+   */
+  finds: z.literal(true).optional(),
 });
 export type JoinAtOptions = z.infer<typeof joinAtOptionsSchema>;
 
@@ -40,10 +48,24 @@ export type JoinAtOptions = z.infer<typeof joinAtOptionsSchema>;
  * - `controls`: the Infinitary open there controls another computer.
  * - `no-link`: it answered without a link.
  * - `self`: the link it made is this app's own.
+ * - `organization`: the organization of the computer there lets no other
+ *   computer control the first mate on it.
+ * - `works-for`: no first mate lives there; that account runs work for one
+ *   on another computer.
  */
 export const joinAtRefusalSchema = z.union([
   remoteLoginRefusalSchema,
-  z.enum(["not-an-address", "not-open", "too-old", "no-curl", "controls", "no-link", "self"]),
+  z.enum([
+    "not-an-address",
+    "not-open",
+    "too-old",
+    "no-curl",
+    "controls",
+    "no-link",
+    "self",
+    "organization",
+    "works-for",
+  ]),
 ]);
 export type JoinAtRefusal = z.infer<typeof joinAtRefusalSchema>;
 
@@ -79,6 +101,23 @@ const refusedSchema = z.strictObject({
 });
 
 /**
+ * A refusal as the window reads it: with `works-for`, the name of the first
+ * mate the account there works for, where this computer keeps that one.
+ */
+const joinRefusedSchema = refusedSchema.extend({
+  worksFor: z.string().min(1).max(128).optional(),
+});
+
+/**
+ * A refusal as the first mate answers it: with `works-for`, the public pin
+ * of the home the account there works for, and whether that is itself.
+ */
+const linkRefusedSchema = refusedSchema.extend({
+  home: z.string().min(1).max(128).optional(),
+  own: z.literal(true).optional(),
+});
+
+/**
  * What one step answers: the key line to compare, the password question,
  * the paste path's question once a link is held, or why it stopped.
  */
@@ -92,7 +131,7 @@ export const joinAtAnswerSchema = z.union([
     /** The link also names a private-network address. */
     alsoPrivate: z.boolean(),
   }),
-  refusedSchema,
+  joinRefusedSchema,
 ]);
 export type JoinAtAnswer = z.infer<typeof joinAtAnswerSchema>;
 
@@ -111,7 +150,7 @@ export const linkAtAnswerSchema = z.union([
     link: z.string().min(1).max(1024),
     host: z.string().min(1).max(255).nullable(),
   }),
-  refusedSchema,
+  linkRefusedSchema,
 ]);
 export type LinkAtAnswer = z.infer<typeof linkAtAnswerSchema>;
 
@@ -121,11 +160,15 @@ export function computerOf(address: string): string {
   return at < 0 ? address : address.slice(at + 1);
 }
 
-/** The warning for each refusal, naming the address as typed, and the step and port `unreachable` stopped at. */
+/**
+ * The warning for each refusal, naming the address as typed, the step and
+ * port `unreachable` stopped at, and the kept first mate `works-for` found.
+ */
 export function joinAtRefusalWords(
   refused: JoinAtRefusal,
   address: string,
   reach?: RemoteLoginReach,
+  worksFor?: string,
 ): string {
   switch (refused) {
     case "not-an-address":
@@ -142,6 +185,12 @@ export function joinAtRefusalWords(
       return `Infinitary on ${address} made no link. Make one there, in Settings → Devices, and paste it instead.`;
     case "self":
       return `${address} is ${HERE.this}. Type the address of the ${COMPUTER.one} your first mate is on.`;
+    case "organization":
+      return m.devicesJoinAtOrganization({ name: computerOf(addressParts(address).address) });
+    case "works-for":
+      return worksFor
+        ? m.devicesJoinAtWorksFor({ address, name: worksFor })
+        : m.devicesJoinAtWorksForAnother({ address });
     case "password-off":
       return `${address} did not accept your SSH key, and does not take a password. Let your SSH key in there, then try again.`;
     case "key-not-taken":

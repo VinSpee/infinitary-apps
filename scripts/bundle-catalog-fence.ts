@@ -26,19 +26,31 @@ type Statement = {
  * the catalog for the messages it calls. So the refusal follows the names in
  * the code the bundler kept, from the table back to a statement no other
  * reads, and then the imports from the entry to that statement's module.
+ *
+ * `only` names one entry of a build whose other entries may hold the table.
+ * Those share the catalog's file, so a single import that reaches the catalog
+ * loads all of it, whatever it calls there: that refusal names the imports
+ * alone.
  */
-export function bundleCatalogFencePlugin(root: string): Plugin {
+export function bundleCatalogFencePlugin(root: string, only?: string): Plugin {
   return {
     name: "bundle-catalog-fence",
     apply: "build",
     generateBundle(_options, bundle) {
-      const chunks = Object.values(bundle).filter((file) => file.type === "chunk");
-      const keeps = chunks.some((chunk) =>
-        Object.entries(chunk.modules).some(
+      const chunks = only === undefined ? chunksOf(bundle) : chunksLoadedBy(this, bundle, only);
+      const catalog = chunks
+        .flatMap((chunk) => Object.entries(chunk.modules))
+        .find(
           ([id, module]) => show(root, id) === COMPILED_PATH && module.renderedExports.includes(TABLE),
-        ),
-      );
-      if (!keeps) return;
+        );
+      if (!catalog) return;
+      const kept = new Set(chunks.flatMap((chunk) => Object.keys(chunk.modules)));
+      if (only !== undefined) {
+        const imports = importsTo(this, catalog[0], kept, entryOf(bundle, only)?.facadeModuleId);
+        this.error(
+          `${only} loads ${COMPILED_PATH} with its table of every message (${TABLE}); it came in through ${imports.map((id) => show(root, id)).join(" -> ")}. Import what ${only} needs from a file that reaches no message (docs/i18n/bundles-without-the-table.md).`,
+        );
+      }
       const statements = chunks.flatMap((chunk) =>
         Object.entries(chunk.modules).flatMap(([id, { code }]) =>
           code ? statementsOf(id, this.parse(code)) : [],
@@ -46,7 +58,6 @@ export function bundleCatalogFencePlugin(root: string): Plugin {
       );
       const reads = chainToTable(root, statements);
       const [first] = reads;
-      const kept = new Set(chunks.flatMap((chunk) => Object.keys(chunk.modules)));
       const imports = first ? importsTo(this, first.module, kept).map((id) => show(root, id)) : [];
       const names = reads.map(({ names }) => names[0] ?? "code run at load");
       this.error(
@@ -54,6 +65,31 @@ export function bundleCatalogFencePlugin(root: string): Plugin {
       );
     },
   };
+}
+
+function chunksOf(bundle: Rollup.OutputBundle): Rollup.OutputChunk[] {
+  return Object.values(bundle).filter((file) => file.type === "chunk");
+}
+
+function entryOf(bundle: Rollup.OutputBundle, name: string): Rollup.OutputChunk | undefined {
+  return chunksOf(bundle).find((chunk) => chunk.isEntry && chunk.name === name);
+}
+
+/** The entry's own chunk and every chunk it may load, at its start or later. */
+function chunksLoadedBy(
+  context: Rollup.PluginContext,
+  bundle: Rollup.OutputBundle,
+  name: string,
+): Rollup.OutputChunk[] {
+  const entry = entryOf(bundle, name);
+  if (!entry) context.error(`This build has no entry named ${name} to keep the catalog out of.`);
+  const loaded = new Set([entry]);
+  for (const chunk of loaded)
+    for (const file of [...chunk.imports, ...chunk.dynamicImports]) {
+      const next = bundle[file];
+      if (next?.type === "chunk") loaded.add(next);
+    }
+  return [...loaded];
 }
 
 /**
@@ -84,14 +120,22 @@ function chainToTable(root: string, statements: readonly Statement[]): Statement
   return chains.at(-1) ?? [];
 }
 
-/** The shortest imports from an entry to `module`, through modules whose code the bundle kept where it can. */
-function importsTo(context: Rollup.PluginContext, module: string, kept: ReadonlySet<string>): string[] {
+/**
+ * The shortest imports from an entry, or from the one given, to `module`,
+ * through modules whose code the bundle kept where it can.
+ */
+function importsTo(
+  context: Rollup.PluginContext,
+  module: string,
+  kept: ReadonlySet<string>,
+  from?: string | null,
+): string[] {
   const shortest = (through: (id: string) => boolean): string[] | undefined => {
     const chains = [[module]];
     const seen = new Set([module]);
     for (const chain of chains) {
       const info = context.getModuleInfo(chain[0] as string);
-      if (!info || info.isEntry) return chain;
+      if (!info || (from ? info.id === from : info.isEntry)) return chain;
       for (const next of [...info.importers, ...info.dynamicImporters]) {
         if (seen.has(next) || !through(next)) continue;
         seen.add(next);

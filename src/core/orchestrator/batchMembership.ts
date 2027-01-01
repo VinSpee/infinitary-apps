@@ -21,7 +21,7 @@ export function approvalReview(
 }
 
 /**
- * Whether the project's batch takes an approval: a reviewed outside pull request joins only
+ * Whether the project's batch takes an approval: a reviewed pull request joins only
  * where its review read that it does, and any other approval only on the task's own branch.
  */
 export function batchTakes(

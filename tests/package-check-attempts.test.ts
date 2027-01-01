@@ -53,8 +53,10 @@ it.for(names.flatMap((first) => names.map((second) => [first, second] as const))
 // Alpha.178's openSUSE Tumbleweed check: download.opensuse.org sent a file
 // repo-oss's index named on to a mirror that answered 404, and the retry two
 // seconds later met the same mirror. A zypper retry reads openSUSE's files from
-// the host that serves them itself.
-it("retries a failed zypper call from the host that serves openSUSE's files itself", () => {
+// the host that serves them itself. Only codecs.opensuse.org serves the codec
+// repository, so a retry during alpha cut run 307's openSUSE outage read every
+// other repository and failed on that one; a retry leaves it out.
+it("retries a failed zypper call from the host that serves openSUSE's files itself, without the codec repository", () => {
   const root = scratchDir("inf-package-attempt-zypper-");
   const bin = join(root, "bin");
   const repos = join(root, "etc", "zypp", "repos.d");
@@ -80,6 +82,10 @@ it("retries a failed zypper call from the host that serves openSUSE's files itse
     `[openSUSE:repo-oss]\nenabled=1\nautorefresh=1\nbaseurl=${leapOss("cdn.opensuse.org")}\ngpgkey=${leapOss("cdn.opensuse.org")}/repodata/repomd.xml.key\nservice=openSUSE\n`,
   );
   writeFileSync(
+    join(repos, "openSUSE:repo-openh264.repo"),
+    "[openSUSE:repo-openh264]\nenabled=1\nautorefresh=1\nbaseurl=https://codecs.opensuse.org/openh264/openSUSE_Leap_16\nservice=openSUSE\n",
+  );
+  writeFileSync(
     join(service, "repoindex.xml"),
     [
       '<repoindex ttl="0"',
@@ -94,11 +100,16 @@ it("retries a failed zypper call from the host that serves openSUSE's files itse
       '    name="%{alias} (%{distver})"',
       '    enabled="true"',
       '    autorefresh="true"/>',
+      '<repo url="https://codecs.opensuse.org/openh264/openSUSE_Leap_16"',
+      '    alias="repo-openh264"',
+      '    enabled="true"',
+      '    autorefresh="true"/>',
       "</repoindex>",
       "",
     ].join("\n"),
   );
-  // A stand-in zypper that notes the addresses each attempt reads, failing
+  // A stand-in zypper that notes the addresses each attempt reads and which
+  // repositories are on, in their files and in the service's index, failing
   // the first as zypper does when a repository's metadata cannot be fetched.
   writeFileSync(
     join(bin, "zypper"),
@@ -107,7 +118,10 @@ it("retries a failed zypper call from the host that serves openSUSE's files itse
       'echo "attempt" >> "$READINGS"',
       'repos="$PACKAGE_CHECK_ROOT/etc/zypp/repos.d"',
       'grep -h "^baseurl=\\|^gpgkey=" "$repos"/*.repo | LC_ALL=C sort >> "$READINGS"',
-      'grep -ho "disturl=.*" "$PACKAGE_CHECK_ROOT"/usr/share/zypp/local/service/*/repo/*.xml >> "$READINGS"',
+      'index="$(echo "$PACKAGE_CHECK_ROOT"/usr/share/zypp/local/service/*/repo/*.xml)"',
+      'grep -ho "disturl=.*" "$index" >> "$READINGS"',
+      'for file in "$repos"/*.repo; do echo "$(basename "$file") $(grep "^enabled=" "$file")"; done | LC_ALL=C sort >> "$READINGS"',
+      'grep -o "alias=.*\\|enabled=.*" "$index" | xargs -n 2 >> "$READINGS"',
       '[[ "$(grep -c "^attempt" "$READINGS")" -gt 1 ]] || exit 4',
     ].join("\n"),
     { mode: 0o755 },
@@ -132,14 +146,28 @@ it("retries a failed zypper call from the host that serves openSUSE's files itse
     `baseurl=${leapOss("cdn.opensuse.org")}`,
     "baseurl=http://codecs.opensuse.org/openh264/openSUSE_Tumbleweed",
     "baseurl=http://download.opensuse.org/tumbleweed/repo/oss/",
+    "baseurl=https://codecs.opensuse.org/openh264/openSUSE_Leap_16",
     `gpgkey=${leapOss("cdn.opensuse.org")}/repodata/repomd.xml.key`,
     'disturl="http://cdn.opensuse.org"',
+    "openSUSE:repo-openh264.repo enabled=1",
+    "openSUSE:repo-oss.repo enabled=1",
+    "repo-openh264.repo enabled=1",
+    "repo-oss.repo enabled=1",
+    "alias=repo-oss enabled=true",
+    "alias=repo-openh264 enabled=true",
     "attempt",
     "baseurl=http://codecs.opensuse.org/openh264/openSUSE_Tumbleweed",
     `baseurl=${leapOss("downloadcontent.opensuse.org")}`,
     "baseurl=http://downloadcontent.opensuse.org/tumbleweed/repo/oss/",
+    "baseurl=https://codecs.opensuse.org/openh264/openSUSE_Leap_16",
     `gpgkey=${leapOss("downloadcontent.opensuse.org")}/repodata/repomd.xml.key`,
     'disturl="http://downloadcontent.opensuse.org"',
+    "openSUSE:repo-openh264.repo enabled=0",
+    "openSUSE:repo-oss.repo enabled=1",
+    "repo-openh264.repo enabled=0",
+    "repo-oss.repo enabled=1",
+    "alias=repo-oss enabled=true",
+    "alias=repo-openh264 enabled=false",
   ]);
   expect(result.status).toBe(0);
   expect(result.stderr).toContain("retrying once from downloadcontent.opensuse.org");

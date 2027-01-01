@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "antigravity-five-hour-limit",
+      "kind": "fix",
+      "title": "Antigravity's five-hour limit shows beside the weekly one",
+      "body": "On a Google AI plan with a five-hour limit, Settings → Intelligence now shows it beside the weekly one for each group of models. New work also counts it: while the latest reading is current and shows a group with its five-hour limit used up, that group reads as having no room. Once the limit resets, the old reading stays dimmed until a new one arrives.",
+      "area": "subscriptions",
+      "picture": {
+        "dark": "antigravity-five-hour-limit-dark.webp",
+        "light": "antigravity-five-hour-limit-light.webp",
+        "alt": "An Antigravity subscription showing a weekly and a five-hour limit for each group of models, with Gemini's five-hour limit used up"
+      },
+      "docsSite": ["subscriptions-and-quota"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

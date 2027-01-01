@@ -1,5 +1,7 @@
 import { existsSync } from "node:fs";
+import type { Said } from "@shared/i18n/said";
 import { seatTool } from "../axi/appToolWords";
+import { notInPlace } from "../computers/copyClose";
 import { errorText } from "../personal/errorText";
 import type { TaskRecord } from "../storage/taskRecords";
 import { TaskGraphRefusal } from "../tasks/taskGraph";
@@ -19,9 +21,10 @@ export type RepositoryMoveHost = Pick<
    * Closes the task's conversation on that computer and removes its working
    * copy there. Each ask is its own close order: nothing saves this move
    * between asks, and a conversation opened there since must close too,
-   * which an answer remembered from an earlier ask would skip.
+   * which an answer remembered from an earlier ask would skip. Answers the
+   * record's line when the folder there was not the task's copy, so it stands.
    */
-  retireThere?: (deviceId: string, taskId: string) => Promise<void>;
+  retireThere?: (deviceId: string, taskId: string) => Promise<Said | undefined>;
   /** Whether a move to another model or computer holds the task now (`TaskMoves.isMoving`). */
   moving: (taskId: string) => boolean;
   /** The moved task goes where its next start runs (`TaskPlacement.runsOnChanged`). */
@@ -99,9 +102,10 @@ export class RepositoryMoves {
       const after = await this.workRefusal(record, target.name);
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
       if (after) return { ok: false, text: `${key}'s crewmate stopped, but ${after}` };
-      const removed = await this.removeCopy(record);
+      const { refused: stays, left } = await this.removeCopy(record);
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
-      if (removed) return { ok: false, text: `${key}'s crewmate stopped, but ${removed}` };
+      if (stays) return { ok: false, text: `${key}'s crewmate stopped, but ${stays}` };
+      if (left) this.host.tasks.note(taskId, left, { news: true, feed: true });
       const now = this.host.tasks.get(taskId);
       if (!now || TaskService.isClosed(now))
         // i18n-exempt: a tool answer served to the first mate, not shown to a person
@@ -112,7 +116,7 @@ export class RepositoryMoves {
       return {
         ok: true,
         // i18n-exempt: a tool answer served to the first mate, not shown to a person
-        text: `Moved ${key} to the ${target.name} repository: its crewmate stopped, its empty working copy was removed, and it starts again there with its key, brief and the captain's consents.`,
+        text: `Moved ${key} to the ${target.name} repository: its crewmate stopped, ${left ? "its working copy was not in its place, so the folder there was left as it is" : "its empty working copy was removed"}, and it starts again there with its key, brief and the captain's consents.`,
       };
     } finally {
       lease.release();
@@ -180,13 +184,19 @@ export class RepositoryMoves {
     return undefined;
   }
 
-  /** Removes its empty working copy; answers why it could not, else undefined. */
-  private async removeCopy(record: TaskRecord): Promise<string | undefined> {
+  /**
+   * Removes its empty working copy; answers why it could not, or the
+   * record's line when the folder in its place is not the task's and stands.
+   */
+  private async removeCopy(
+    record: TaskRecord,
+  ): Promise<{ refused?: string; left?: Said | undefined }> {
     try {
       if (record.deviceId) {
         // i18n-exempt: a tool answer served to the first mate, not shown to a person
-        if (!this.host.retireThere) return "its computer cannot remove its working copy.";
-        await this.host.retireThere(record.deviceId, record.id);
+        if (!this.host.retireThere)
+          return { refused: "its computer cannot remove its working copy." };
+        return { left: await this.host.retireThere(record.deviceId, record.id) };
       } else if (record.worktreeDir && existsSync(record.worktreeDir)) {
         // Whatever it holds that never landed is saved on the task's kept
         // ref first, and the copy stays when that save fails.
@@ -198,15 +208,27 @@ export class RepositoryMoves {
         });
         if (retired.outcome === "kept" && retired.mounts)
           // i18n-exempt: a tool answer served to the first mate, not shown to a person
-          return `its working copy could not be removed (${retired.reason}), so it keeps its repository; try the move again.`;
+          return {
+            refused: `its working copy could not be removed (${retired.reason}), so it keeps its repository; try the move again.`,
+          };
+        if (retired.outcome === "kept" && retired.inUse)
+          // i18n-exempt: a tool answer served to the first mate, not shown to a person
+          return {
+            refused: `a program is using its working copy, so nothing in it was deleted (${retired.reason}) and it keeps its repository; try the move again once that program has ended.`,
+          };
         if (retired.outcome === "kept")
           // i18n-exempt: a tool answer served to the first mate, not shown to a person
-          return `its working copy could not be saved before removal (${retired.reason}), so it keeps its repository; try the move again.`;
+          return {
+            refused: `its working copy could not be saved before removal (${retired.reason}), so it keeps its repository; try the move again.`,
+          };
+        if (retired.left) return { left: notInPlace(undefined) };
       }
-      return undefined;
+      return {};
     } catch (caught) {
       // i18n-exempt: a tool answer served to the first mate, not shown to a person
-      return `its working copy could not be removed (${errorText(caught)}), so it keeps its repository; try the move again.`;
+      return {
+        refused: `its working copy could not be removed (${errorText(caught)}), so it keeps its repository; try the move again.`,
+      };
     }
   }
 }

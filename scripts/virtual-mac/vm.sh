@@ -38,6 +38,14 @@ start_vm() {
   return 1
 }
 
+# mark_disposable_vm <name>: this clone is thrown away after its run, so tests
+# in it may start an installed browser (scripts/installed-browser.ts reads the
+# mark). Each clone is marked and the image is not: only a run's own machine is
+# known to be thrown away.
+mark_disposable_vm() {
+  vm_exec "$1" 30 sudo -n /usr/bin/touch /etc/infinitary-disposable-vm
+}
+
 # Image publication requires a guest shutdown, not just stopping the host's
 # Tart process: an abrupt stop can lose the launchd plist edits. Wait for the
 # VM process to exit cleanly; the EXIT trap still force-cleans a failed build.

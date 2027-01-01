@@ -113,7 +113,7 @@ export function VoiceInput({mode="idle",keybindHint="type, or press/hold right �
         {send}
       </>:<>
         <span style={{flex:1,display:"flex",alignItems:"center",gap:4,padding:"0 8px",fontSize:"var(--text-sm)",color:"var(--fg-3)"}}>
-          {fence?<>in a code block <KeyCap>⏎</KeyCap> adds a line · <KeyCap>⌘⏎</KeyCap> sends</>:<><KeyCap>⏎</KeyCap> send · <KeyCap>⇧⏎</KeyCap> new line</>}
+          {fence?<>in a code block <KeyCap>⏎</KeyCap> adds a line <KeyCap>⌘⏎</KeyCap> sends</>:<><KeyCap>⏎</KeyCap> send <KeyCap>⇧⏎</KeyCap> new line</>}
         </span>
         {stop}
         {sendable&&!disabled?send:null}

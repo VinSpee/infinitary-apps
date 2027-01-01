@@ -20,6 +20,7 @@ import {
   type WorkOutcome,
 } from "@shared/remoteLogin";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { reachMark } from "../../../tests/helpers/reachMark";
 import {
   addChecked,
   closeEach,
@@ -53,7 +54,11 @@ import { UBUNTU_PACKAGE_BIN } from "./ubuntuPackage";
 // fastest 2.1 s, docs/test-cohorts.md "Budgets").
 vi.setConfig({ testTimeout: 15_000 });
 
-afterEach(closeEach);
+afterEach(async () => {
+  // What `closeEach` closes may wait on timers of its own.
+  vi.useRealTimers();
+  await closeEach();
+});
 
 // The size root's step reads is the size sent: a file that grew or shrank
 // after its size was read never sends more, and says when it sent less.
@@ -133,6 +138,25 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       path: `${bin}:/usr/bin:/bin:/usr/sbin:/sbin`,
       sudo: join(bin, "sudo"),
       osRelease,
+    };
+  }
+
+  /**
+   * A step of a stand-in there that marks `started`, then waits for `finish`:
+   * with the time limits on a fake clock, it takes the time the test moves
+   * that clock by, however slow this computer is.
+   */
+  function heldStep(record: string, name: string) {
+    const mark = join(record, `${name}-started`);
+    const done = join(record, `${name}-done`);
+    const finish = () => writeFileSync(done, "");
+    onTestFinished(finish);
+    return {
+      mark,
+      started: reachMark(mark),
+      finish,
+      // It ends with its scratch folder too, so nothing outlives the run.
+      run: `printf started >> ${shellWord(mark)}; while [ -e ${shellWord(mark)} ] && [ ! -e ${shellWord(done)} ]; do sleep 0.05; done`,
     };
   }
 
@@ -671,23 +695,25 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
   });
 
   it("gives the send and the install each the time limit", { timeout: 40_000 }, async () => {
+    const limit = 3_000;
     const sshd = await server();
     const them = otherUser();
     const record = scratchDir("infinitary-ubuntu-limits-record-");
     const program = standInProgram(standInFirstmate(join(record, "started"), THEIR_UID));
     const there = ubuntu(record, "on");
     writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
-    // Root's receive of the package, and the installer, each take as long as their file says.
-    const sendFor = join(record, "send-seconds");
-    const installFor = join(record, "install-seconds");
+    // Root's receive of the package, the first of them late, and the installer are held here.
+    const lateSend = heldStep(record, "late-send");
+    const send = heldStep(record, "send");
+    const install = heldStep(record, "install");
     writeFileSync(
       join(there.bin, "head"),
-      `#!/bin/sh\nif [ "$1" = -c ]; then sleep "$(cat ${shellWord(sendFor)})"; fi\nexec /usr/bin/head "$@"\n`,
+      `#!/bin/sh\nif [ "$1" = -c ]; then\n  if [ -s ${shellWord(lateSend.mark)} ]; then ${send.run}; else ${lateSend.run}; fi\nfi\nexec /usr/bin/head "$@"\n`,
       { mode: 0o755 },
     );
     writeFileSync(
       join(there.bin, "apt-get"),
-      `#!/bin/sh\nsleep "$(cat ${shellWord(installFor)})"\nprintf ran > ${shellWord(join(record, "apt-ran"))}\n`,
+      `#!/bin/sh\n${install.run}\nprintf ran > ${shellWord(join(record, "apt-ran"))}\n`,
       { mode: 0o755 },
     );
     const deb = randomBytes(64_000);
@@ -708,7 +734,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
       },
     });
-    const at = await home({ ssh, bundle: null, builds, sendTimeoutMs: 3_000 });
+    const at = await home({ ssh, bundle: null, builds, sendTimeoutMs: limit });
     const { link } = at.pairing.invite({ kind: "work", at: `127.0.0.1:${at.port}` });
     await at.settled();
     const grant = await claimLink(link, {
@@ -722,19 +748,25 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     if (!("asks" in check) || check.asks !== "confirm")
       throw new Error("Expected the address check before installing.");
     const confirmed = { ...options, confirm: check.line };
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     // A send past the limit stops before the installer starts: nothing may have changed there.
-    writeFileSync(sendFor, "4");
-    writeFileSync(installFor, "0");
-    const stopped = await at.remote
-      .update(grant.deviceId, confirmed)
-      .catch((error: unknown) => error);
+    const late = at.remote.update(grant.deviceId, confirmed).catch((error: unknown) => error);
+    await Promise.race([lateSend.started, late]);
+    await vi.advanceTimersByTimeAsync(limit);
+    const stopped = await late;
+    lateSend.finish();
     expect(stopped).toMatchObject({ lines: expect.any(Array) });
     expect(stopped).not.toMatchObject({ uncertain: true });
     expect(existsSync(join(record, "apt-ran"))).toBe(false);
-    // A send and an install each within the limit, together past it, finish.
-    writeFileSync(sendFor, "2");
-    writeFileSync(installFor, "2");
-    expect(await at.remote.update(grant.deviceId, confirmed)).toMatchObject({ id: grant.deviceId });
+    // A send and an install that each take all but the limit's last millisecond both finish.
+    const updated = at.remote.update(grant.deviceId, confirmed);
+    await Promise.race([send.started, updated]);
+    await vi.advanceTimersByTimeAsync(limit - 1);
+    send.finish();
+    await Promise.race([install.started, updated]);
+    await vi.advanceTimersByTimeAsync(limit - 1);
+    install.finish();
+    expect(await updated).toMatchObject({ id: grant.deviceId });
     expect(existsSync(join(record, "apt-ran"))).toBe(true);
   });
 
@@ -746,7 +778,9 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
     const there = ubuntu(record, "on");
     writeFileSync(join(there.bin, "dpkg-query"), "#!/bin/sh\necho 0.12.0\n");
     // The installer outlasts the time limit there.
-    writeFileSync(join(there.bin, "apt-get"), "#!/bin/sh\nsleep 4\n", { mode: 0o755 });
+    const limit = 1_500;
+    const install = heldStep(record, "install");
+    writeFileSync(join(there.bin, "apt-get"), `#!/bin/sh\n${install.run}\n`, { mode: 0o755 });
     const deb = randomBytes(64_000);
     const builds = new FarBuilds({
       own: () => null,
@@ -765,7 +799,7 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
         [`${shellWord("sudo")} ${shellWord("-n")}`]: `${shellWord(there.sudo)} ${shellWord("-n")}`,
       },
     });
-    const at = await home({ ssh, bundle: null, builds, sendTimeoutMs: 1_500 });
+    const at = await home({ ssh, bundle: null, builds, sendTimeoutMs: limit });
     const { link } = at.pairing.invite({ kind: "work", at: `127.0.0.1:${at.port}` });
     await at.settled();
     const grant = await claimLink(link, {
@@ -780,9 +814,13 @@ describe.runIf(SSH_SERVER_AVAILABLE)("adding an Ubuntu computer by its address",
       throw new Error("Expected the address check before installing.");
     const [worker] = at.pairing.list();
     if (!worker) throw new Error("Expected the worker on the list.");
-    await expect(
-      at.remote.update(grant.deviceId, { ...options, confirm: check.line }),
-    ).rejects.toMatchObject({
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const ran = at.remote
+      .update(grant.deviceId, { ...options, confirm: check.line })
+      .catch((error: unknown) => error);
+    await Promise.race([install.started, ran]);
+    await vi.advanceTimersByTimeAsync(limit);
+    expect(await ran).toMatchObject({
       refusal: "failed",
       uncertain: true,
       lines: remoteLoginWords.uncertain(deviceLabel(worker)),

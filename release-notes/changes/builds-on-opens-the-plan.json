@@ -1,0 +1,25 @@
+{
+  "entries": [
+    {
+      "id": "builds-on-opens-the-plan",
+      "kind": "improvement",
+      "area": "tasks",
+      "title": "Read a plan again from the work built on it",
+      "body": "The plan you approved was hard to find again once its work was under way. A task built from another one now has a Builds on line on its Info tab, with that task's name. When it is a plan you answered, press it to read the plan with your answers, ask about it, and hide it to return to the task. A plan you saved in an earlier version, which has a separate build, opens from that build the same way. It works on the desktop app, iPhone, iPad and Android.",
+      "docsSite": [
+        "tasks-and-crewmates",
+        "what-you-can-ask-for",
+        "cards-and-decisions"
+      ],
+      "picture": {
+        "dark": "builds-on-opens-the-plan-dark.webp",
+        "light": "builds-on-opens-the-plan-light.webp",
+        "alt": "The record of a task named Build: a tilted glass dial, with the plan's name as a link beside Builds on."
+      },
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

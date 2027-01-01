@@ -8,7 +8,7 @@ import { appExecutable } from "./appExecutable";
 import { keepFaultSignalsFatal } from "./faultSignals";
 import { preferHybridKeyExchange } from "./hybridKeyExchange";
 import { linkCommand, runLinkCommand } from "./linkCommand";
-import { hasNoScreen, NO_SCREEN_WORDS } from "./noScreen";
+import { hasNoScreen, NO_SCREEN_WORDS, unknownWord } from "./noScreen";
 import { personWordArg } from "./personWordArg";
 import { errorText, installMainProcessErrorHandlers } from "./processErrors";
 import { resetCommand } from "./reset/command";
@@ -17,6 +17,7 @@ import { takeRunAgentMark } from "./runEnvironment";
 import { statusCommand } from "./runStatus";
 import { helpCommand, startAtBootCommand } from "./startAtBoot";
 import { windowStartFailed } from "./startFailed";
+import { runTailscaleCommand, tailscaleCommand } from "./tailscaleCommand";
 import { commandWords, workCommand } from "./workCommand";
 
 /**
@@ -26,6 +27,8 @@ import { commandWords, workCommand } from "./workCommand";
  * `<app> run`, it is the app itself with no window (./runCommand.ts,
  * docs/run.md); `<app> status` and `<app> link` read that app's status or ask
  * it for a link, and start nothing (./runStatus.ts, ./linkCommand.ts);
+ * `<app> tailscale` turns that app's built-in Tailscale on and off
+ * (./tailscaleCommand.ts);
  * `<app> allow [name]` answers a managed local approval in the running core;
  * `<app> start-at-boot` sets that run up to start at boot, and `<app> help`
  * says how to start it (./startAtBoot.ts); `<app> reset` resets Infinitary
@@ -77,6 +80,7 @@ const help =
   work || run || status || link || boot
     ? null
     : helpCommand(process.argv, Boolean(process.defaultApp));
+const tailscale = work || run ? null : tailscaleCommand(process.argv, Boolean(process.defaultApp));
 const reset =
   work || run || status || link || boot || help
     ? null
@@ -183,20 +187,39 @@ if (word) {
   const { POLICY_ADDRESS_FOLDER, policyUserAgent } = await import("../core/policy/policyAddress");
   const { readStandIns } = await import("../core/standIns");
   const dataDir = await commandDataDir();
-  const result = await runLinkCommand(link, dataDir, undefined, async () => {
-    const policy = await readManagedPolicy({
-      standIns: readStandIns(app.isPackaged, process.env),
-      address: {
-        folder: join(dataDir, POLICY_ADDRESS_FOLDER),
-        userAgent: policyUserAgent(app.getVersion()),
-        loadOnly: true,
-      },
-    });
-    return policy.effective;
-  });
+  const { ownCommandLine, ownStartLeft } = await import("./startAtBootContext");
+  const result = await runLinkCommand(
+    link,
+    dataDir,
+    undefined,
+    async () => {
+      const policy = await readManagedPolicy({
+        standIns: readStandIns(app.isPackaged, process.env),
+        address: {
+          folder: join(dataDir, POLICY_ADDRESS_FOLDER),
+          userAgent: policyUserAgent(app.getVersion()),
+          loadOnly: true,
+        },
+      });
+      return policy.effective;
+    },
+    async () => ({
+      // i18n-exempt: the command's own words, the same in every language
+      turnOn: ownCommandLine("tailscale on"),
+      start: await ownStartLeft(dataDir),
+    }),
+  );
   if (result.out) await new Promise((done) => process.stdout.write(result.out, done));
   if (result.error) await new Promise((done) => process.stderr.write(result.error, done));
   process.exit(result.code);
+} else if (tailscale) {
+  // Asked at the running app's local door, as link asks its own: no screen, Dock icon, lock or core.
+  if (hostPlatform() === "darwin") (await import("electron")).app.setActivationPolicy("prohibited");
+  const { ownCommandLine } = await import("./startAtBootContext");
+  const dataDir = await commandDataDir();
+  // Awaited here through the whole sign-in: a finished module lets Chromium open a display, which a server has none of.
+  const code = await runTailscaleCommand(tailscale, dataDir, ownCommandLine);
+  process.exit(code);
 } else if (reset) {
   // Reset Infinitary from a terminal (./reset/command.ts): no Dock icon or
   // window, and readiness awaited off this module's own top level.
@@ -255,7 +278,13 @@ if (word) {
   }
 } else if (hasNoScreen(hostPlatform(), process.env, process.argv)) {
   // The window cannot open with no screen: say what to do instead, with no crash.
-  process.stderr.write(`${NO_SCREEN_WORDS.join("\n")}\n`);
+  const unknown = unknownWord(terminal);
+  const { answerUnknownCommand, ownCommandLine } = await import("./startAtBootContext");
+  if (unknown) {
+    process.stderr.write(answerUnknownCommand(unknown));
+    process.exit(2);
+  }
+  process.stderr.write(`${NO_SCREEN_WORDS(ownCommandLine("help")).join("\n")}\n`);
   process.exit(1);
 } else {
   // A start that throws before the app is ready - loading the app's code, or making and keeping

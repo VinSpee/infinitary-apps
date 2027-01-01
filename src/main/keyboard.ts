@@ -312,6 +312,30 @@ export function recordWindowKeys(contents: WebContents, recording: boolean): voi
   recorders.get(contents)?.(recording);
 }
 
+/** Each window's terminal switch, by its page, for the page's own request. */
+const inTerminals = new WeakMap<WebContents, (typing: boolean) => void>();
+
+/** The person's keyboard went into a terminal on this page, or left it. */
+export function typesInTerminal(contents: WebContents, typing: boolean): void {
+  inTerminals.get(contents)?.(typing);
+}
+
+/**
+ * The commands' map for a key pressed in a terminal (docs/keyboard.md, "In a
+ * terminal"), or undefined for a key that is the terminal's alone: Control
+ * and a letter or one of the signs a shell reads with it, and on a Ctrl
+ * system the keys that copy and paste there. Ctrl+Shift+K stands for the
+ * Ctrl+K the shell takes.
+ */
+function pressInTerminal(press: KeyPress, system: KeySystem): KeyPress | undefined {
+  if (!press.ctrl || press.meta || press.alt) return press;
+  if (system === "mac") return undefined;
+  if (!press.shift) return /^[a-z@[\\\]^_ ]$/i.test(press.key) ? undefined : press;
+  const letter = press.key.toLowerCase();
+  if (letter === "c" || letter === "v") return undefined;
+  return letter === "k" ? { ...press, key: "k", shift: false } : press;
+}
+
 /**
  * The window's commands (docs/keyboard.md): the main process hears their
  * keys before the page, so they work wherever focus is in the window, card
@@ -360,6 +384,7 @@ export function followWindowCommands(
 ): void {
   const contents = win.webContents;
   let recording = false;
+  let inTerminal = false;
   let waiting: {
     first: KeyPress;
     notTyping: boolean;
@@ -413,6 +438,9 @@ export function followWindowCommands(
     stopWaiting();
     recording = on;
   });
+  inTerminals.set(contents, (typing) => {
+    inTerminal = typing;
+  });
   win.on("blur", () => {
     stop();
     pressedForMoves.delete(contents);
@@ -424,6 +452,7 @@ export function followWindowCommands(
     // pressed in that frame and the window page's keys wait for their offer.
     if (details.isMainFrame) {
       stop();
+      inTerminal = false;
       return;
     }
     witnessed = witnessed.filter((seen) => seen.frame !== details.frame);
@@ -564,7 +593,15 @@ export function followWindowCommands(
       pressed.shift();
       return;
     }
-    const press = pressOfInput(input);
+    let press = pressOfInput(input);
+    if (inTerminal && !recording && contents.focusedFrame === contents.mainFrame) {
+      const windows = pressInTerminal(press, desktop.system);
+      if (!windows) {
+        stopWaiting();
+        return;
+      }
+      press = windows;
+    }
     if (recording) {
       if (press.composing || MODIFIER_KEYS.has(press.key)) return;
       event.preventDefault();

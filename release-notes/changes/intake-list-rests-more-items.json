@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "intake-list-rests-more-items",
+      "reason": "Repository intake tooling: the list of outside items, and the daily sweep of waiting tasks, leave out what an earlier look owed nothing until something changes on it. Nothing in the apps changes."
+    }
+  ]
+}

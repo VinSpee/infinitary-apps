@@ -28,7 +28,7 @@
     "other": "en marcha: {count}"
   },
   "automationPanelKeptHeading": "Sigue en marcha",
-  "automationPanelKeptRow": "{label} · {computer} · Abrir en Configuración",
+  "automationPanelKeptRow": "{label}, {computer}, Abrir en Configuración",
   "automationPanelListLabel": "Automatizaciones",
   "automationPanelPausedCount": {
     "plural": "count",

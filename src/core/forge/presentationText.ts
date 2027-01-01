@@ -1,3 +1,6 @@
+/** How a story's hidden lines open, whichever change they belong to. */
+const STORY_LINE = "<!-- infinitary-story:";
+
 /**
  * The hidden lines around a story in a fork review's story comment, and in a
  * description an older version of the app wrote; a new description carries
@@ -6,8 +9,8 @@
 export function presentationRegionMarkers(taskId: string): { start: string; end: string } {
   if (!/^[A-Za-z0-9_-]+$/.test(taskId)) throw new Error("Invalid story task identity.");
   return {
-    start: `<!-- infinitary-story:${taskId}:start -->`,
-    end: `<!-- infinitary-story:${taskId}:end -->`,
+    start: `${STORY_LINE}${taskId}:start -->`,
+    end: `${STORY_LINE}${taskId}:end -->`,
   };
 }
 
@@ -18,6 +21,16 @@ export function presentationRegionMarkers(taskId: string): { start: string; end:
  * request's comments, to rewrite or delete them as the batch changes.
  */
 export const BATCH_STORIES_MARKER = "<!-- infinitary-batch-stories -->";
+
+/**
+ * Whether a pull request comment is one the app wrote to carry a story: each
+ * host's comment reader marks it `story`, and the comment wake skips it
+ * (docs/forge.md, "Comments on a pull request"). The batch line counts only
+ * where it opens the comment, so a person who quotes it is still heard.
+ */
+export function isAppStoryComment(body: string): boolean {
+  return body.includes(STORY_LINE) || body.startsWith(BATCH_STORIES_MARKER);
+}
 
 /** Deliberately plain, escaped author prose; general card HTML is never scraped or exported. */
 export function presentationHtmlText(value: string): string {

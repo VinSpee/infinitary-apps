@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "interrupt-small-box-phones",
+      "kind": "improvement",
+      "area": "message-box",
+      "title": "The small message box on your phone no longer shows Interrupt",
+      "body": "While a card shows in the iPhone, iPad or Android app, the small message box beside the card count has no Interrupt button, so there is more room to tap it. Tap the box and it opens with Interrupt as the first of its buttons, right after your words.",
+      "picture": {
+        "dark": "interrupt-small-box-phones-dark.webp",
+        "light": "interrupt-small-box-phones-light.webp",
+        "alt": "The foot of a phone showing a card, with the card count on the left and a small message box beside it that holds only its words and the Call button"
+      },
+      "docsSite": ["the-first-mate"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

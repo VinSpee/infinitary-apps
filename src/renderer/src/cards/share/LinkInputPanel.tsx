@@ -1,4 +1,5 @@
 import type { CardLinkInput, LinkNote, LinkVoter } from "@shared/cardLinkInput";
+import { FACT_GAP } from "@shared/factGap";
 import { formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
@@ -6,7 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useShellStore } from "../../app/store";
 import { Button } from "../../design";
-import { useCardLinkCounts, useCardLinkInput } from "./cardLinkInputView";
+import { useCardLinkCounts, useCardLinkInput, useCardLinkNotes } from "./cardLinkInputView";
 import { useLinkInputPanel } from "./linkInputPanelStore";
 
 /** The shown card's count of what came in from its links (`cards.link-input`). */
@@ -44,8 +45,8 @@ const VISUALLY_HIDDEN: React.CSSProperties = {
 };
 
 const COUNT: React.CSSProperties = {
-  fontFamily: "var(--font-mono)",
-  fontSize: "var(--text-xs)",
+  fontFamily: "var(--font-ui)",
+  fontSize: "var(--text-sm)",
   color: "var(--fg-2)",
 };
 
@@ -121,7 +122,7 @@ export function LinkInputCount({ cardId }: { cardId: string }) {
   const counts = useCardLinkCounts(cardId);
   const open = useLinkInputPanel((s) => s.open);
   if (!counts) return null;
-  const words = `${m.cardLinkVoteCount({ count: counts.votes })} · ${m.cardLinkNoteCount({ count: counts.notes })}`;
+  const words = `${m.cardLinkVoteCount({ count: counts.votes })}${FACT_GAP}${m.cardLinkNoteCount({ count: counts.notes })}`;
   return (
     <button
       type="button"
@@ -227,9 +228,7 @@ export function LinkInputPanel({ cardId, onClose }: { cardId: string; onClose: (
   const root = useRef<HTMLDivElement>(null);
   const beside = useBesideCard(cardId);
   const titleId = useId();
-  const input = useCardLinkInput(cardId);
-  const [failed, setFailed] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
+  const { input, errors, remove: removeNote } = useCardLinkNotes(cardId);
 
   // Focus starts in the view and goes back to what had it, as a dialog's does; the card stays usable, uncovered
   // wherever the window has room beside it, so Tab is not held inside.
@@ -241,20 +240,11 @@ export function LinkInputPanel({ cardId, onClose }: { cardId: string; onClose: (
     };
   }, []);
 
-  const remove = async (noteId: string) => {
-    setRemoving(noteId);
-    setFailed(false);
-    try {
-      const answer = await window.infinitary.cardLinks.removeNote(cardId, noteId);
-      // The pressed Remove button leaves with its note; focus moves to the view first so it is not dropped onto the
-      // page, where Escape and Tab would no longer reach this view.
-      if (answer.ok) root.current?.focus();
-      else setFailed(true);
-    } catch {
-      setFailed(true);
-    } finally {
-      setRemoving(null);
-    }
+  const remove = (noteId: string) => {
+    void removeNote(noteId);
+    // The pressed Remove button leaves with its note; focus moves to the view so it is not dropped onto the page,
+    // where Escape and Tab would no longer reach this view.
+    root.current?.focus();
   };
 
   const use = (note: LinkNote) => {
@@ -322,11 +312,6 @@ export function LinkInputPanel({ cardId, onClose }: { cardId: string; onClose: (
         </Button>
       </div>
       <p style={QUIET}>{m.cardLinkInputLead()}</p>
-      {failed ? (
-        <p role="alert" style={{ ...QUIET, color: "var(--danger)" }}>
-          {m.cardLinkNoteRemoveFailed()}
-        </p>
-      ) : null}
       {input === null ? null : empty ? (
         <p style={QUIET}>{m.cardLinkInputEmpty()}</p>
       ) : (
@@ -335,7 +320,7 @@ export function LinkInputPanel({ cardId, onClose }: { cardId: string; onClose: (
           <Notes
             notes={input.now}
             heading={m.shareNotesHeading()}
-            removing={removing}
+            errors={errors}
             onUse={use}
             onRemove={remove}
           />
@@ -354,7 +339,7 @@ export function LinkInputPanel({ cardId, onClose }: { cardId: string; onClose: (
                   ))}
                 </ul>
               ) : null}
-              <Notes notes={input.earlier} removing={removing} onUse={use} onRemove={remove} />
+              <Notes notes={input.earlier} errors={errors} onUse={use} onRemove={remove} />
             </section>
           ) : null}
         </>
@@ -452,13 +437,14 @@ function placeWords(note: LinkNote): string {
 function Notes({
   notes,
   heading,
-  removing,
+  errors,
   onUse,
   onRemove,
 }: {
   notes: readonly LinkNote[];
   heading?: string;
-  removing: string | null;
+  /** Why a note is back after Remove, by its id. */
+  errors: Readonly<Record<string, string>> | undefined;
   onUse: (note: LinkNote) => void;
   onRemove: (noteId: string) => void;
 }) {
@@ -504,16 +490,15 @@ function Notes({
               <Button variant="secondary" size="sm" onClick={() => onUse(note)}>
                 {m.cardLinkNoteUse()}
               </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                pending={removing === note.id}
-                disabled={removing !== null && removing !== note.id}
-                onClick={() => onRemove(note.id)}
-              >
+              <Button variant="ghost" size="sm" onClick={() => onRemove(note.id)}>
                 {m.cardLinkNoteRemove()}
               </Button>
             </div>
+            {errors?.[note.id] ? (
+              <p role="alert" style={{ ...QUIET, color: "var(--danger)" }}>
+                {errors[note.id]}
+              </p>
+            ) : null}
           </li>
         ))}
       </ul>

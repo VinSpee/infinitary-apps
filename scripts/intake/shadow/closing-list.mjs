@@ -12,11 +12,10 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { PR_WELCOME } from "../../intake-labels.mjs";
 import { GITHUB_CLOSES } from "../sending.mjs";
-import { dayOf } from "./day.mjs";
+import { dayOf, FULL_BATCH } from "./day.mjs";
 import { newestDigests, readDigestFiles, readOpenIssues } from "./digest-store.mjs";
 import { newestOutsideAct, owesReply, readMetas } from "./gate.mjs";
 import { gitHubReader } from "./github.mjs";
-import { FULL_BATCH } from "./list.mjs";
 import { readReleases } from "./releases.mjs";
 
 /** Reading one issue took about 350,000 tokens where these were tried, nearly all of them cached input. */

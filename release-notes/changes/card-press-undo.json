@@ -1,0 +1,19 @@
+{
+  "entries": [
+    {
+      "id": "card-press-undo",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Undo a choice on a card for 4 seconds",
+      "body": "Pressed the wrong button on a card? Undo now stands where the card count was for 4 seconds, and nothing is sent until they are up. Click it, or press ⌘Z or Ctrl+Z, and the same card is back with your note, picks and files. Choices that open something or ask first still go at once.",
+      "picture": {
+        "dark": "card-press-undo-dark.webp",
+        "light": "card-press-undo-light.webp",
+        "alt": "Undo and Take the east harbour on one button, with a ring showing the time left, between the two arrows under the next card"
+      },
+      "docsSite": ["cards-and-decisions"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

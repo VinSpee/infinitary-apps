@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "glob-15-security-fix",
+      "reason": "Development tooling upgrade: the packager's glob moves to 15.0.21 to fix its open security alerts; the built app is unchanged and nothing a person does in the app changes."
+    }
+  ]
+}

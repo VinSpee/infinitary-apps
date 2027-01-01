@@ -9,8 +9,10 @@ import {
 } from "@shared/batches";
 import { currentCheckStatus } from "@shared/checkSnapshot";
 import { type Said, saidPart } from "@shared/i18n/said";
+import { isForkReview, type MergeReview } from "@shared/mergeReview";
 import type { RepoView } from "@shared/repos";
 import { Batches, type BatchesOptions } from "../batches/batches";
+import type { BatchNames } from "../batches/batchNames";
 import { headHere } from "../batches/combine";
 import { isBatchBranch } from "../batches/leftovers";
 import { unread } from "../batches/stackReplay";
@@ -24,8 +26,9 @@ import { TaskGraph } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
 import { unnamedBase } from "./baseFollow";
 import { approvalReview, batchTakes } from "./batchMembership";
+import { BATCH_SENT_BACK_WORDS } from "./batchSentBackWords";
 import type { ChangePresentations } from "./changePresentations";
-import { BATCH_SENT_BACK_WORDS, type RunBatchFacts } from "./deliveryWakes";
+import type { RunBatchFacts } from "./deliveryWakes";
 import type { FirstmateAgent } from "./firstmateAgent";
 import type { KeptApproval } from "./keptApproval";
 import {
@@ -41,6 +44,15 @@ import { approvalOwner, askedHead, NEW_MERGE_OFFER, offerHead } from "./mergeIss
 import type { PullComments } from "./pullComments";
 import { approvedWhere, stackReplayFor } from "./stackApproval";
 import { TICK_PERIOD_MS, type Ticker } from "./ticker";
+
+/** What a wake says of the pull request an approval named: not the task's own change, and whose branch it is on. */
+function reviewedFacts(review: MergeReview | undefined): {
+  outside?: true;
+  projectBranch?: true;
+} {
+  if (!review) return {};
+  return { outside: true, ...(isForkReview(review) ? {} : { projectBranch: true as const }) };
+}
 
 /** Keep one batch's closes from running back to back in the same event-loop turn. */
 export async function settleBatchMembers(
@@ -68,12 +80,14 @@ export async function settleBatchMembers(
  * once, with its changes' earlier send-backs. The first pass after a start reconciles every open batch from the host.
  */
 export function createOwnBatches(owners: {
+  /** The project's batch branch name while another waits or leaves; absent, the one it has. */
+  names?: Pick<BatchNames, "forBatch" | "merged">;
   repos: BatchesOptions["repos"];
   forgeFor: BatchesOptions["forgeFor"];
   ticker: Pick<Ticker, "now" | "register">;
   tasks: TaskService;
   presentations: Pick<ChangePresentations, "batchRegion" | "batchSubject" | "confirmedOnBranch">;
-  inbox: Pick<InboxStore, "enqueue" | "enqueueWake">;
+  inbox: Pick<InboxStore, "enqueue" | "enqueueWake" | "allOfKind" | "withdraw">;
   /** Owners built after this one, read when a callback runs. */
   late: () => {
     /** Comments on the batch's pull request, handed to the changes they are about. */
@@ -190,6 +204,12 @@ export function createOwnBatches(owners: {
     repos: owners.repos,
     forgeFor,
     now: owners.ticker.now,
+    ...(owners.names
+      ? {
+          batchName: owners.names.forBatch.bind(owners.names),
+          batchMerged: owners.names.merged.bind(owners.names),
+        }
+      : {}),
     request: currentRequest,
     // A pass asks the merge question for every approved change, and each answer reads the
     // project, whose row holds the whole batch, and its standing directions: one projection
@@ -307,7 +327,7 @@ export function createOwnBatches(owners: {
         member.branch,
         member.head,
         forge,
-        // An outside pull request's story is kept by its number, its branch being its author's.
+        // A reviewed pull request's story is kept by its number, its branch being its author's.
         member.fork !== undefined ? member.number : undefined,
       );
       return { region, projectText: story.projectText ?? "" };
@@ -338,6 +358,7 @@ export function createOwnBatches(owners: {
           kind: "batch-sent-back",
           ...named(repo, sent),
           ...(change.fork !== undefined ? { outside: true as const } : {}),
+          ...(change.projectBranch ? { projectBranch: true as const } : {}),
           ...(offerHead(front ?? past) ? { exactOffer: true as const } : {}),
           earlier: earlier.map((entry) => named(repo, entry)),
           ...(front && change.fork === undefined
@@ -443,7 +464,7 @@ export function createOwnBatches(owners: {
         why: ended.reason ?? "it no longer stands",
         ...(ended.issuer !== "captain" ? { app: true as const } : {}),
         ended: `${ended.id}:${ended.generation}`,
-        ...(reviewOf(record, ended) ? { outside: true as const } : {}),
+        ...reviewedFacts(reviewOf(record, ended)),
       };
       // Once per ended approval and lane: a later pass that withdraws it again tells no one.
       const once = `approval-left-line:${facts.ended}`;
@@ -473,7 +494,7 @@ export function createOwnBatches(owners: {
           kind: "batch-clash-merged",
           head,
           ahead: { task: before?.key || ahead, title: before?.title ?? "" },
-          ...(last && reviewOf(record, last) ? { outside: true as const } : {}),
+          ...(last ? reviewedFacts(reviewOf(record, last)) : {}),
         },
       });
     },
@@ -569,6 +590,71 @@ export function createOwnBatches(owners: {
           facts: { ...facts, other: target?.key || taskId },
         });
     },
+    // An approved fix that stopped on its way into its held batch reaches the first mate and the
+    // batch's repair, or the fix's own crewmate where none is recorded, once for each wait and
+    // cause (docs/forge.md, "An approved fix that stops moving"); each look while it lasts tells
+    // it again and the inbox's once rule drops a repeat.
+    fixStopped: ({ repo, open, fix, wait, ...stopped }) => {
+      const recorded = repairOf(repo, open);
+      const repair = recorded && !TaskService.isClosed(recorded) ? recorded : tasks.get(fix.taskId);
+      const facts = {
+        kind: "batch-fix-stopped" as const,
+        project: { id: repo.id, name: repo.name },
+        wait,
+        fix: { task: tasks.get(fix.taskId)?.key || fix.taskId, head: fix.head },
+        held: open.head,
+        ...(open.number === undefined
+          ? {}
+          : {
+              change: forgeFor(repo).label({
+                number: open.number,
+                branch: open.branch,
+                headSha: open.head,
+                url: null,
+              }),
+            }),
+        ...(open.url ? { url: open.url } : {}),
+        stage: stopped.stage,
+        waitedMs: stopped.waitedMs,
+        passes: stopped.passes,
+        ...(stopped.reason ? { reason: stopped.reason } : {}),
+        ...(stopped.cause === "quiet"
+          ? {
+              quiet: {
+                ms: stopped.quietMs,
+                state: stopped.state,
+                ...(stopped.doing ? { doing: stopped.doing } : {}),
+                ...(stopped.asked ? { asked: stopped.asked } : {}),
+              },
+            }
+          : {}),
+      };
+      const once = `batch-fix-stopped:${repo.id}:${wait}:${stopped.cause}`;
+      owners
+        .firstmate()
+        ?.notifyOp({ facts: { ...facts, lane: "firstmate" }, once: `${once}:firstmate` }, "agent");
+      if (repair && !TaskService.isClosed(repair))
+        owners.inbox.enqueueWake(
+          repair.id,
+          {
+            facts: {
+              ...facts,
+              lane: "crewmate",
+              fix: { ...facts.fix, ...(repair.id === fix.taskId ? { own: true as const } : {}) },
+            },
+            once: `${once}:crewmate`,
+          },
+          "agent",
+          repair.id,
+        );
+    },
+    fixWaitOver: (wait) =>
+      owners.inbox.withdraw(
+        owners.inbox
+          .allOfKind("batch-fix-stopped")
+          .filter((row) => row.facts.wait === wait)
+          .map((row) => row.id),
+      ),
     // A batch version GitHub, or any host, never started a check for reaches the first
     // mate once (docs/forge.md, "A project with no checks"); each pass past the two hours
     // tells it again and the inbox's once rule drops a repeat.
@@ -644,6 +730,33 @@ export function createOwnBatches(owners: {
         },
         "agent",
       ),
+    // A batch the host merged at a version its record does not name is held, and the first mate
+    // hears it once for that version (#2971); each pass tells it and the once rule drops a repeat.
+    mergedUnknown: ({ repo, open, merged }) =>
+      owners.firstmate()?.notifyOp(
+        {
+          facts: {
+            kind: "batch-merged-unknown",
+            project: { id: repo.id, name: repo.name },
+            change:
+              open.number === undefined
+                ? // i18n-exempt: a wake's words served to the first mate, never shown to a person
+                  "its pull request"
+                : forgeFor(repo).label({
+                    number: open.number,
+                    branch: open.branch,
+                    headSha: merged ?? open.head,
+                    url: null,
+                  }),
+            ...(open.url ? { url: open.url } : {}),
+            ...(merged ? { merged } : {}),
+            head: open.head,
+            members: open.members.map((member) => tasks.get(member.taskId)?.key ?? member.taskId),
+          },
+          once: `batch-merged-unknown:${repo.id}:${merged ?? open.head}`,
+        },
+        "agent",
+      ),
     held: ({ repo, batch, sentBack }) => {
       const repair = repairIdOf(repo, batch);
       owners.firstmate()?.notifyOp(
@@ -683,7 +796,11 @@ export function createOwnBatches(owners: {
     taskNote: (taskId, line) => tasks.note(taskId, line, { news: true }),
     ...owners.git,
   });
-  owners.ticker.register("batches", TICK_PERIOD_MS, () => batches.sweep());
+  owners.ticker.register("batches", TICK_PERIOD_MS, () => {
+    // Before this tick asks for its passes, so the look reads the queue as the last ones left it.
+    batches.lookAtFixes();
+    return batches.sweep();
+  });
   if (owners.stalled) tellStalled(owners, owners.stalled, batches);
   return batches;
 }

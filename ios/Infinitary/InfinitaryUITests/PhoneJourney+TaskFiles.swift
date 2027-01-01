@@ -45,6 +45,23 @@ extension PhoneJourney {
         // The record's tabs as they stand, before any Files step: the change's Before and After of the tab strip.
         picture("task-record-tabs")
 
+        // Outside request #471: the plan the task builds on opens from its Builds on row as the past card its choice left
+        // on Home, and hiding that card opens this record again.
+        let plan = try XCTUnwrap(fixture["plan"] as? [String: String])
+        let buildsOn = app.buttons["task-record-builds-on-open"]
+        XCTAssertTrue(buildsOn.waitForPresence(timeout: 10), "The record has no Builds on row\n\(app.debugDescription)")
+        XCTAssertEqual(buildsOn.label, plan["task"])
+        try await appearances("task-record-builds-on", showing: buildsOn)
+        tapOnPhone(buildsOn)
+        XCTAssertTrue(cardHeading(try XCTUnwrap(plan["card"])).waitForPresence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(app.staticTexts["Past"].waitForPresence(timeout: 10), app.debugDescription)
+        waitForShownBodyRevealed()
+        let planWords = app.webViews.staticTexts[try XCTUnwrap(plan["words"])].firstMatch
+        XCTAssertTrue(planWords.waitForPresence(timeout: 20), "The plan opened without its words\n\(app.debugDescription)")
+        picture("plan-from-builds-on")
+        tapOnPhone(app.buttons["put-aside-card"])
+        XCTAssertTrue(buildsOn.waitForPresence(timeout: 20), "Hiding the plan did not open the record again\n\(app.debugDescription)")
+
         // #457's phone part: the Timeline tab sits after Info and before Cards and draws the desktop's lanes on one
         // clock; a press on a lane picks it and lists its stretches.
         let timelineTab = app.buttons["record-tab-timeline"]

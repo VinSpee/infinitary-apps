@@ -32,11 +32,13 @@ export const STEP_MODULES: Record<IntakeStep, { modules: readonly string[]; case
       "lines-wake-review-waiting-moved",
       "lines-wake-review-drop",
       "high-wake-reproduce-priority",
+      "left-wake-starts-repair",
+      "left-wake-repair-open",
     ],
   },
   list: {
     modules: ["scripts/evals/intakeReplayList.ts"],
-    cases: ["inc-10-list-new-comment", "inc-25-list-every-owed-item", "inc-30-list-oldest-no-reply"],
+    cases: ["inc-10-list-new-comment", "inc-25-list-every-owed-item", "inc-30-list-oldest-no-reply", "left-list-names-issues"],
   },
   reader: {
     modules: ["scripts/evals/intakeReplayReader.ts"],
@@ -137,6 +139,8 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   // A builder reads it, and the wake writes it into the goals of the work it files.
   "The line in the commit": ["wake"],
   "The review": ["wake", "proposer"],
+  // The first yes is the round's answer too; the rest is read by whoever reviews, which GitHub's live run covers.
+  "What earns a yes and what goes back": ["proposer"],
   "Carrying it to the merge": ["wake"],
   "The send task": ["wake", "proposer", "picks", "send"],
   "What is odd": ["reader", "proposer", "picks", "send"],
@@ -157,6 +161,8 @@ export const SECTION_TO_STEPS: Readonly<Record<string, readonly IntakeStep[]>> =
   "Reproduced on GitHub": ["list"],
   // It describes GitHub's side, as "On GitHub" does.
   "Reviewed on GitHub": [],
+  // Only a review's crewmate acts on it, and no replay case runs that seat.
+  "Main's checks from GitHub": [],
   // Only GitHub's closers read it, which scripts/evals/intake-closing.ts scores.
   "Fixed or repeated": [],
   "Closed on GitHub": [],
@@ -223,7 +229,7 @@ export type ReplayPlan = {
 };
 
 /** The agents that read pull requests: the GitHub cases, all of them issues, replay the others. */
-const PULL_AGENTS = ["reviewer", "confirmer"];
+const PULL_AGENTS = ["reviewer", "states", "callers", "rules", "confirmer"];
 
 /** GitHub's agents whose prompt holds any of the sections, a named section's subsections included. */
 export function agentsForSections(page: string, sections: readonly string[]): string[] {

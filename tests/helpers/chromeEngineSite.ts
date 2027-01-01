@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { connect } from "node:net";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, vi } from "vitest";
+import { installedBrowser, installedBrowserRefusal } from "../../scripts/installed-browser";
 import {
   type ConnectionGuardHandle,
   startConnectionGuard,
@@ -19,7 +19,6 @@ import type {
   InstalledBrowser,
 } from "../../src/core/host";
 import { type ChromeEngine, createChromeEngine } from "../../src/main/host/chrome/chromeEngine";
-import { findInstalledBrowser } from "../../src/main/host/chrome/findChrome";
 import { chromiumTempEnv } from "./browserChromiumTemp";
 import { scratchDir } from "./scratchDirs";
 
@@ -30,10 +29,12 @@ import { scratchDir } from "./scratchDirs";
  * guard, and the core's side of a browser as a case records it.
  */
 
-/** This computer's own copy of an installed browser, if it has one. */
+/** This computer's own copy of an installed browser, if it has one a run here may start. */
 export const installed = (browser: InstalledBrowser): string | undefined =>
-  findInstalledBrowser(browser, process.platform, process.env, homedir());
+  installedBrowser(browser);
 
+/** Whether a run here may start no installed browser, whatever is installed. */
+export const browsersRefused = installedBrowserRefusal() !== undefined;
 /** The Chrome to drive: this computer's. On Linux it needs no display, since it draws to none. */
 export const chrome = installed("chrome");
 /**

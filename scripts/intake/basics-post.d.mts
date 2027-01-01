@@ -61,7 +61,11 @@ export type AskFacts = {
   said?: boolean;
   crewUpdate?: boolean;
   approved?: boolean;
+  /** Whether a pass of the crew's names this version. */
+  passed?: boolean;
   lacks?: boolean;
+  /** Whether a conflict with main is all it lacks. */
+  onlyMain?: boolean;
 };
 type Core = {
   info(text: string): void;
@@ -73,7 +77,6 @@ export function basicsComment(ask: {
   head: string;
   missing: Missing;
   project: string;
-  passed?: boolean;
   unanswered?: boolean;
 }): string;
 export function askFacts(read: { on: boolean; item: TurnItem | null; head: string; missing: Missing; now: number }): AskFacts;

@@ -4,6 +4,7 @@ import {
   FRAME_COMPARE_WORDS_ATTRIBUTE,
   FRAME_COPIED_WORD_ATTRIBUTE,
   FRAME_COPY_WORD_ATTRIBUTE,
+  FRAME_KEPT_WORDS_ATTRIBUTE,
 } from "./bridge";
 import { FRAME_CSP } from "./containment";
 import {
@@ -18,8 +19,9 @@ import {
 import { FRAME_BRIDGE_SCRIPT } from "./frameScript";
 
 // The bridge's Copy on a block of text to take out reads its words, the catalog's English
-// Copy and Copied here, from the document's <html> (docs/card-authoring.md, "Text to take out").
-const COPY_WORDS = `${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied"`;
+// Copy and Copied here, from the document's <html> (docs/card-authoring.md, "Text to take out"),
+// and its heading over kept words there too ("Words a revision has no field for").
+const COPY_WORDS = `${FRAME_COPY_WORD_ATTRIBUTE}="Copy" ${FRAME_COPIED_WORD_ATTRIBUTE}="Copied" ${FRAME_KEPT_WORDS_ATTRIBUTE}="Words you typed that were not sent"`;
 // INF-16998's approved plan: the bridge draws a Before and After pair's words from the catalog in
 // the document's language; the value keeps both shares as placeholders it fills as the line moves.
 const COMPARE_WORDS = `${FRAME_COMPARE_WORDS_ATTRIBUTE}="${JSON.stringify({

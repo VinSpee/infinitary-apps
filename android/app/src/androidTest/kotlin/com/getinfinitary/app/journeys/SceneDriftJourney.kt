@@ -89,5 +89,7 @@ class SceneDriftJourney : Journey() {
         requireVisible(action.enabled(true), "The card's Got it can be pressed").tapWhenStill()
         if (!waitForGone(By.res("card-title").text(title), 20_000)) fail("The card $title never left\n${dump()}")
         requireVisible(By.res("crew-scene"), "The scene comes back")
+        // Undo stands under the scene and takes some of its height until it leaves.
+        undoRunsOut()
     }
 }

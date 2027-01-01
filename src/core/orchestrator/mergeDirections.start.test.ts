@@ -1,6 +1,8 @@
 import { expect, it, vi } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import { freshDatabase } from "../../../tests/helpers/database";
 import { fakeClockEachTest, setup, toolsOf } from "../../../tests/helpers/firstmateHarness";
+import type { KnowledgeService } from "../knowledge/knowledgeService";
 import { DecisionStore } from "../storage/decisionStore";
 
 fakeClockEachTest();
@@ -13,6 +15,7 @@ it("rejects a direction on update and spawn before either one changes the task b
   const words = "Ask me before merging the meter fix or the settings fix.";
   const h = setup({
     db,
+    crewKnowledge: true,
     seedTasks: [{ id: "meter-fix", title: "Fix the meter", status: "queued" }],
     mergeDecision: {
       models: { allowsUse: () => on, switchMark: () => 0, decide },
@@ -21,11 +24,24 @@ it("rejects a direction on update and spawn before either one changes the task b
       directions: () => [],
     },
   });
+  // Confirmed, so with the use off it may stand behind the edit; one that is not is refused there too.
+  for (const id of ["d-meter", "d-guess"])
+    (h.knowledge as KnowledgeService).directions.change(
+      {
+        op: "add",
+        id,
+        scope: "everywhere",
+        text: "The meter fix merges on its own once its checks pass.",
+        reason: "The captain said so.",
+        heard: { from: "turn" },
+      },
+      id === "d-meter" ? CONFIRMED : {},
+    );
   await h.agent.converse(words);
   const tools = toolsOf(h.specs);
   const run = async (name: string, params: Record<string, unknown>) => {
     const tool = tools.get(name);
-    if (!tool) throw Error(`Missing tool ${name}`);
+    if (!tool) throw new Error(`Missing tool ${name}`);
     try {
       return (await tool.execute(name, params)).content[0]?.text ?? "";
     } catch (e) {
@@ -53,6 +69,16 @@ it("rejects a direction on update and spawn before either one changes the task b
     { value: false, source: "task" },
   );
   on = false;
+  const guess = { direction: "d:d-guess" };
+  expect(await run("update_task", { ...update, ...guess, autonomy: "on" })).toContain(
+    "Not updated:",
+  );
+  expect(meter()).toEqual({ value: false, source: "task" });
+  const merging = { ...spawn, title: "Fix the dial", shape: { kind: "fix", autonomy_ask: true } };
+  expect(await run("spawn_crewmate", { ...merging, ...guess })).toContain("Nothing spawned:");
+  expect(h.tasks.list().map((t) => t.title)).not.toContain(merging.title);
+  await run("spawn_crewmate", { ...merging, ...from });
+  expect(h.tasks.list().map((t) => t.title)).toContain(merging.title);
   await run("update_task", { ...update, ...from, autonomy: "on" });
   expect(meter()).toEqual({ value: true, source: "task" });
   expect(decide).not.toHaveBeenCalled();

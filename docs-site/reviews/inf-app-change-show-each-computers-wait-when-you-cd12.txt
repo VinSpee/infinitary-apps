@@ -1,0 +1,11 @@
+reviewed ar/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed de/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed es/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed fr/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed ja/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed ko/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed pt-br/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed ru/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed vi/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed zh-hans/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5
+reviewed zh-hant/cards-and-decisions.md #choose-settings-as-you-approve-a-plan read=5634095490e4b4c3 lines=86ed3840,9e06271b,3e47ffa5

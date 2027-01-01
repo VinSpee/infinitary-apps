@@ -1,6 +1,7 @@
 import type { DecisionAnswer } from "@shared/decisions";
 import { describe, expect, it } from "vitest";
 import { macMini, pickWorld } from "../../../tests/helpers/automaticPlacementWorld";
+import { type JevDirection, jevReplies } from "../../../tests/helpers/jevComputerReadings";
 import { seedTask } from "../tasks/seedTask";
 import { computerChooser } from "./computerChoice";
 
@@ -12,17 +13,26 @@ import { computerChooser } from "./computerChoice";
  * an unsure or failed answer moves nothing while a direction applies.
  */
 const CODE = "Coding work runs on this MacBook, never on the Mac mini.";
+/** The same rule as Jev's recorded readings know it, and a direction about something else. */
+const CODE_FOR_JEV: JevDirection = "Code changes run on Kun's MacBook Pro.";
+const MESSAGES: JevDirection = "Commit messages stay under 72 characters.";
 const answered = (value: string): DecisionAnswer => ({
   outcome: "answered",
   value,
   version: "cc-x",
 });
+const FAILED: DecisionAnswer = {
+  outcome: "failed",
+  value: "unsure",
+  version: "cc-x",
+  reason: "network",
+};
 const UNSURE: DecisionAnswer = { outcome: "abstained", value: "unsure", version: "cc-x" };
 
 /** A started task here whose run waits, the Mac mini the one computer with room. */
 async function target(
   native: boolean,
-  answer: (question: string, about: string) => DecisionAnswer | undefined,
+  answer: ((question: string, about: string) => DecisionAnswer | undefined) | "jev",
   { allowed = true, directions = [CODE] }: { allowed?: boolean; directions?: string[] } = {},
 ) {
   let asks = 0;
@@ -31,8 +41,9 @@ async function target(
       {
         allowsUse: () => allowed,
         active: () => ({ native }),
-        decide: async (_caller, _state, questions) => {
+        decide: async (_caller, state, questions) => {
           asks += 1;
+          if (answer === "jev") return jevReplies(state, questions);
           return Object.fromEntries(
             Object.entries(questions).flatMap(([id, question]) => {
               const given = answer(id, JSON.stringify(question));
@@ -66,21 +77,20 @@ async function target(
 }
 
 describe("where a waiting task may move, by a native decision model such as Jev", () => {
-  it("goes to the computer with room when no direction decides, asking once", async () => {
-    expect(await target(true, () => answered("usual"))).toEqual({ to: macMini.id, asks: 1 });
+  it("goes to the computer with room when no direction decides, asking once of the task and of each direction", async () => {
+    expect(await target(true, "jev", { directions: [MESSAGES] })).toEqual({
+      to: macMini.id,
+      asks: 2,
+    });
   });
 
   it("stays when the directions keep such work on its computer though that is busy", async () => {
-    // The two-question version names a computer by its option, then says to wait for it.
-    const answer = (question: string, about: string) =>
-      question === "computer"
-        ? answered(/"(on[a-z]*)":"This task belongs on Kun's MacBook Pro/.exec(about)?.[1] ?? "")
-        : answered("wait");
-    expect((await target(true, answer)).to).toBe("stays");
+    expect((await target(true, "jev", { directions: [CODE_FOR_JEV] })).to).toBe("stays");
   });
 
   it("stays on an unsure or failed answer", async () => {
     expect((await target(true, () => UNSURE)).to).toBe("unsure");
+    expect((await target(true, () => FAILED)).to).toBe("unsure");
     expect((await target(true, () => undefined)).to).toBe("unsure");
   });
 });

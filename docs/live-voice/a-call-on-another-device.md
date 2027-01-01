@@ -25,6 +25,7 @@ Pressing Call as another device's call starts is refused with "Studio is already
 
 End call, `call.toggle` (⌥⌘C) and the first mate's `app_change` action `call-end` (`src/shared/callActions.ts`) all send `inf:call:end` with the call's id, which the home takes from any device.
 The row stays until the home says the call is over, so an end that never arrived never looks like one that did.
+End reads as working from the press until the home answers it, and a refused one says why in the row (`endOtherCall`; `primitives/predicted-changes.md`).
 End is off, with the reason, while the first mate's computer is out of reach.
 The first mate's end waits behind no other change and leaves an Activity line naming the device.
 

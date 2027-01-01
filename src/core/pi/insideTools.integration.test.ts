@@ -25,6 +25,8 @@ const PNG = Buffer.from(
 let cwd: string;
 let skill: string;
 let given: number;
+/** Seconds between the end of a command's output and its exit, as over SSH. */
+let exitsLate: string;
 let inside: (path: string) => string;
 let call: (tool: string, input: Record<string, unknown>) => Promise<string>;
 
@@ -50,12 +52,16 @@ beforeEach(async () => {
     writeFileSync(path, content);
   }
   const start = async (command: readonly string[]) => {
-    const child = spawn("/bin/sh", [script, "exec", "e1", "--", ...command]);
+    const child = spawn("/bin/sh", [
+      ...["-c", '/bin/sh "$@"; code=$?; exec >&- 2>&-; sleep "$0"; exit "$code"', exitsLate],
+      ...[script, "exec", "e1", "--", ...command],
+    ]);
     const ended = new Promise<{ code: number | null; signal: NodeJS.Signals | null }>((done) =>
       child.once("close", (code, signal) => done({ code, signal })),
     );
     return { child, ended };
   };
+  exitsLate = "0";
   await (await start(["git", "init", "--quiet", cwd])).ended;
   given = 0;
   const give = async () => {
@@ -126,6 +132,13 @@ describe.skipIf(process.platform === "win32")("file tools inside an environment"
     );
     expect(await call("grep", { pattern: "absent" })).toBe("No matches found");
     await expect(call("grep", { pattern: "x", path: "gone" })).rejects.toThrow("Path not found");
+  });
+
+  // Over SSH a search's exit code arrives after its output has ended.
+  it("wait for a search's exit code after its output ended", async () => {
+    exitsLate = "0.3";
+    expect(await call("grep", { pattern: "a needle" })).toBe("src/deep/Part.tsx:1: a needle");
+    expect(await call("grep", { pattern: "nowhere" })).toBe("No matches found");
   });
 
   it("read the skills the session was served on the computer, and no other file of it", async () => {

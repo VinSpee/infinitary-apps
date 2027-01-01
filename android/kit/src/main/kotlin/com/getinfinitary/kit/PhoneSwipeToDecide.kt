@@ -227,6 +227,26 @@ object PhoneSwipeDecision {
     /** A plan's Critique (#426) or a finding card's Advise answers nothing, so no throw presses it; its tap sends the card away like any other. */
     fun asksSecondRead(action: JsonElement): Boolean = PhoneCard.asksSecondRead(action)
 
+    /** Host operations whose press opens something on the computer's screen, its password prompt included. */
+    private val OPENS = setOf(
+        "restore-account", "run-terminal-step",
+        "restart-fseventsd", "restart-fseventsd-automatic", "turn-off-fseventsd-automatic",
+    )
+
+    /**
+     * Whether a tapped footer choice waits for Undo (primitives/predicted-changes.md, "The wait before a send"): every
+     * press that closes its card does, except one that opens something, one that asked first, any on a Secrets card and a
+     * request for a second read. The iPhone kit's `PressWait.json` holds the choices every app agrees on.
+     */
+    fun waits(action: JsonElement, card: PhoneCard): Boolean {
+        val effect = action["effect"]
+        if (action["keepsOpen"].flag || asksSecondRead(action)) return false
+        if (action["confirmDiscard"].flag || effect["kind"].text == "settle") return false
+        if (action["care"].text == "reviewed" && card.value["theirs"]["careful"].flag) return false
+        if (card.actions.any { it["effect"]["kind"].text == "host" && it["effect"]["op"].text.orEmpty().startsWith("secrets-") }) return false
+        return !(effect["kind"].text == "open" || (effect["kind"].text == "host" && effect["op"].text in OPENS))
+    }
+
     /** Which way a tapped button flies the card off the deck. */
     fun tapDirection(action: JsonElement, card: PhoneCard): PhoneSwipeTapDirection {
         if (action["default"].flag) return PhoneSwipeTapDirection.TowardMain
@@ -307,15 +327,29 @@ data class PhoneSwipeCardVersion(
     val currentUpdateId: String? = null,
     val face: String = "",
     val actions: List<JsonElement> = emptyList(),
+    /** Its author ended it, so a choice made before that answers a card that no longer asks. */
+    val ended: Boolean = false,
 ) {
+    /** Why a choice made on this version can no longer be sent, by the computer's own open cards; null while it can. */
+    internal fun goneFrom(live: List<PhoneSwipeCardVersion>): PhoneSwipeDropReason? {
+        val now = live.firstOrNull { it.cardId == cardId } ?: return PhoneSwipeDropReason.Closed
+        if (now.lifecycleId != lifecycleId || now.ended != ended) return PhoneSwipeDropReason.Closed
+        return if (now == this) null else PhoneSwipeDropReason.Changed
+    }
+
     companion object {
-        fun of(card: PhoneCard) = PhoneSwipeCardVersion(card.id, card.offerId, card.lifecycleId, card.currentUpdateId, card.faceId, card.actions)
+        fun of(card: PhoneCard) = PhoneSwipeCardVersion(
+            card.id, card.offerId, card.lifecycleId, card.currentUpdateId, card.faceId, card.actions, ended = !card.value["ended"].isNull,
+        )
     }
 }
 
+/** Why a held choice was dropped unsent. */
+enum class PhoneSwipeDropReason { Changed, Closed, Unreachable }
+
 /**
- * The 4-second Undo hold on a thrown choice or menu pick, the iPhone's `PhoneSwipeHold`. INF-9611's second rule: a held
- * choice is sent at most once, and never after Undo, after its card changed or closed, or after the phone lost its
+ * The 4-second Undo hold on a choice, thrown or tapped, whether Swipe to decide is on or off: the iPhone's
+ * `PhoneSwipeHold`. INF-9611's second rule: a held choice is sent at most once, and never after Undo, after its card changed or closed, or after the phone lost its
  * computer.
  */
 class PhoneSwipeHold<P> {
@@ -325,7 +359,7 @@ class PhoneSwipeHold<P> {
         data object None : Effect<Nothing>
         data class Send<P>(val entry: Entry<P>) : Effect<P>
         data class Undone<P>(val entry: Entry<P>) : Effect<P>
-        data class Dropped<P>(val entry: Entry<P>) : Effect<P>
+        data class Dropped<P>(val entry: Entry<P>, val why: PhoneSwipeDropReason) : Effect<P>
     }
 
     var current: Entry<P>? = null
@@ -341,9 +375,13 @@ class PhoneSwipeHold<P> {
     /** The cards the deck leaves out: the one held for Undo and the ones leaving. */
     val hidden: Set<String> get() = current?.let { leaving + it.version.cardId } ?: leaving
 
-    /** Holds a new choice; a choice still held is sent at once. */
+    /** Whether `cardId`'s own choice waits, so another press on it is a late echo, not a press of its own. */
+    fun holds(cardId: String): Boolean = current?.version?.cardId == cardId
+
+    /** Holds a new choice; another card's choice still held is sent at once, and a second one on the card held changes nothing. */
     fun hold(version: PhoneSwipeCardVersion, label: String, payload: P): Pair<Long, Effect<P>> {
         val previous = current
+        if (previous != null && holds(version.cardId)) return previous.token to Effect.None
         val token = nextToken++
         current = Entry(token, version, label, payload)
         return token to (previous?.let(::sending) ?: Effect.None)
@@ -362,7 +400,7 @@ class PhoneSwipeHold<P> {
         return sending(held)
     }
 
-    /** Sends the held choice now: the next throw, a button tap, opening the menu, leaving the app or the switch going off. */
+    /** Sends the held choice now: before a press that goes at once, opening the menu, leaving the app or the switch going off. */
     fun flush(): Effect<P> {
         val held = current ?: return Effect.None
         current = null
@@ -374,14 +412,14 @@ class PhoneSwipeHold<P> {
     /** A send that finished, was refused or never went: the stack, not the deck, now says whether its card shows. */
     fun settled(cardId: String) { leaving = leaving - cardId }
 
-    /** The stack changed: a held choice whose card closed or changed is dropped unsent. */
+    /** The stack changed: a held choice whose card closed or changed is dropped unsent, with why. */
     fun stackChanged(versions: List<PhoneSwipeCardVersion>): Effect<P> {
         val ids = versions.map { it.cardId }.toSet()
         leaving = leaving.filter { it in ids }.toSet()
         val held = current ?: return Effect.None
-        if (versions.firstOrNull { it.cardId == held.version.cardId } == held.version) return Effect.None
+        val why = held.version.goneFrom(versions) ?: return Effect.None
         current = null
-        return Effect.Dropped(held)
+        return Effect.Dropped(held, why)
     }
 
     /** A held choice is dropped unsent once the phone can no longer change its computer. */
@@ -389,7 +427,7 @@ class PhoneSwipeHold<P> {
         if (canChange) return Effect.None
         val held = current ?: return Effect.None
         current = null
-        return Effect.Dropped(held)
+        return Effect.Dropped(held, PhoneSwipeDropReason.Unreachable)
     }
 
     private fun sending(entry: Entry<P>): Effect<P> {

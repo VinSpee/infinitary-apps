@@ -49,6 +49,7 @@ import { answersDir, savedAnswerText } from "../session/answerFiles";
 import { compactionNow, SESSION_COMPACTION } from "../session/compaction";
 import type { ConversationFacts } from "../session/conversationRules";
 import type { ModelSession, SessionEvent, SessionSpec } from "../session/session";
+import { keepWorkBelowUi, workStaysBelowUi } from "../workPriority";
 import { PlacedTasks } from "./placedTasks";
 import type { SessionHostOptions } from "./sessionHostOptions";
 import { PLACED_REQUEST_WAIT_MS } from "./toolWait";
@@ -414,12 +415,16 @@ describe("a conversation held on a computer that runs work", () => {
     // after the state the trim carries, which counts the turn's end (INF-17462).
     const outbox = join(placedTaskFolders(join(at.dataDir, "tasks"), TASK).root, "outbox.jsonl");
     const newest = at.home.events.at(-1);
-    await expect
-      .poll(() => readFileSync(outbox, "utf8").split("\n").at(-2))
-      .toBe(JSON.stringify(newest));
-    const [carried, ...rest] = readFileSync(outbox, "utf8").trimEnd().split("\n");
-    expect(rest).toEqual([JSON.stringify(newest)]);
-    expect(JSON.parse(carried ?? "")).toMatchObject({ state: { turn: 1, seq: newest?.seq } });
+    // The trim is a later write than the newest line's, and an earlier trim can leave
+    // that line under an older state, so the wait is for the whole trimmed file.
+    const trimmed = () => {
+      const [carried, ...rest] = readFileSync(outbox, "utf8").trimEnd().split("\n");
+      return { carried: JSON.parse(carried ?? ""), rest };
+    };
+    await expect.poll(trimmed).toMatchObject({
+      carried: { state: { turn: 1, seq: newest?.seq } },
+      rest: [JSON.stringify(newest)],
+    });
   });
 
   // INF-14680, from INF-14670's approved plan: a computer that runs work
@@ -1521,9 +1526,11 @@ describe("a conversation held on a computer that runs work", () => {
 
   it("keeps a crewmate's builds and tests below the UI as another user on the home's own Mac", async () => {
     // Captain on INF-255. This world joins by a link for another user here (`work`).
+    // From the other answer, so only the run's own word can put it back.
+    keepWorkBelowUi(false);
     const at = await placed();
     await at.open();
-    expect(at.belowUi()).toBe(true);
+    expect(workStaysBelowUi()).toBe(true);
   });
 
   // A user's report: crew conversations summarized far past their model's

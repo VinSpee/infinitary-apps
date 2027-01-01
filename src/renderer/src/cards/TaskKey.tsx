@@ -220,25 +220,19 @@ export function CardProjectParts({
   return (
     <span
       data-card-projects=""
-      style={{ display: "inline-flex", gap: "1ch", whiteSpace: "nowrap" }}
+      style={{ display: "inline-flex", gap: "var(--space-3)", whiteSpace: "nowrap" }}
     >
-      {shown.map((project, index) => (
-        <span key={project.projectId} style={{ display: "contents" }}>
-          {index > 0 && <span aria-hidden="true">·</span>}
-          <CardProjectPart project={project} cardId={cardId} />
-        </span>
+      {shown.map((project) => (
+        <CardProjectPart key={project.projectId} project={project} cardId={cardId} />
       ))}
       {more > 0 && (
-        <>
-          <span aria-hidden="true">·</span>
-          <span
-            data-card-projects-more=""
-            role="img"
-            aria-label={m.cardHeadMoreProjectsLabel({ count: more })}
-          >
-            {m.cardHeadMoreProjects({ count: String(more) })}
-          </span>
-        </>
+        <span
+          data-card-projects-more=""
+          role="img"
+          aria-label={m.cardHeadMoreProjectsLabel({ count: more })}
+        >
+          {m.cardHeadMoreProjects({ count: String(more) })}
+        </span>
       )}
     </span>
   );

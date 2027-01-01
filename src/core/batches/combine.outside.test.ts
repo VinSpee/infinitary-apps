@@ -71,6 +71,27 @@ describe("an outside pull request in a batch", () => {
     expect(run(at.home, "diff", "--name-only", own, merge)).toBe("src/report.ts");
   });
 
+  // Intent: the approved plan for outside request #3698: a reviewed pull request on a branch of
+  // the project itself goes in the same way, and the project's own history never calls it outside.
+  it("carries a pull request on a branch of the project the same way, under its own trailer", async () => {
+    const at = host();
+    const outside = outsidePull(at);
+    const own = { ...outside.change, fork: "acme/meter", projectBranch: true as const };
+
+    const result = await combine({
+      repoDir: at.home,
+      defaultBranch: "main",
+      changes: [own],
+      at: AT,
+    });
+
+    const merge = result.head ?? "";
+    expect(run(at.home, "rev-parse", `${merge}^2`)).toBe(own.head);
+    expect(run(at.home, "log", "-1", "--format=%B", merge)).toBe(
+      "feat(report): add a total row\n\n- A report ends with its total.\n\nInfinitary-Pull-Request: acme/meter#7",
+    );
+  });
+
   // A merge commit lands on the project's public history, so a computer with no git name saved
   // must never put one git guessed from its account and computer names there.
   it("goes in under the app's name when the computer saves no git name", async () => {

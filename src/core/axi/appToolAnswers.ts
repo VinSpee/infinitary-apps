@@ -842,6 +842,7 @@ function shapeCheckChangeAnswer(rawText: string): ShapedAppAnswer | undefined {
     ...(c.failureAllowed === true ? { failureAllowed: true } : {}),
     ...(c.queued === true ? { queued: true } : {}),
     ...(c.awaited === true ? { awaited: true } : {}),
+    ...(c.onReady === true ? { onReady: true } : {}),
     ...(c.queued === true && typeof c.queuedAt === "number" ? { queuedAt: c.queuedAt } : {}),
   }));
 

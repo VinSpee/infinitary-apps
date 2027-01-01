@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-check-microphone-first",
+      "reason": "Internal: the iPhone check answers its throwaway Mac's microphone question before it starts a simulator, so an earlier test's sound no longer makes the camera test's card stop responding; nothing a person sees in the app changes."
+    }
+  ]
+}

@@ -33,6 +33,7 @@ import { FRAME_BRIDGE_VERSION } from "../../../src/shared/plugins/bridge";
 import { changesSettings, panelPageActions, type PhonePagePanel, phonePanelChanges } from "./panelActions";
 import { pageScheme } from "./pageScheme";
 import { panelSettling } from "./panelSettling";
+import { personPress } from "./personPress";
 import { phonePanelStore, phoneReads } from "./phoneReads";
 import { phonePressRule } from "./pressRule";
 import { phoneTextRule, textScale } from "./textSize";
@@ -48,7 +49,7 @@ import { type PhoneColorTheme, phoneThemeRule } from "./themeRule";
  * Piece 3: the same page draws one of the panel's cards on Home (`cards/<view>.mjs`, the desktop's `FramedCard`), and
  * either page puts up, closes and lists the panel's cards and points at a task, each answered by native code, which
  * holds the cards and opens the task. A card comes to the front, and a task opens, only from the captain's own tap in
- * the page, read as the card host reads one (cardHost.ts): the page has focus and the browser's own user activation.
+ * the page, read as the card host reads one (personPress.ts).
  *
  * `files.show` on the captain's own panel with background work, from its page or its card, asks native code to open a
  * file that work kept, again only from the captain's own tap: native code reads it from the computer into the system
@@ -179,10 +180,10 @@ function shownOf(value: unknown): boolean | undefined {
   return undefined;
 }
 
-/** The captain's own tap holds this page, read as the card host reads one: the page has focus and the browser's own activation. */
-const pressed = () => document.hasFocus() && navigator.userActivation.isActive;
-/** The same check as the gate a window's panel actions take (`panelSettings`, `panelTasks`). */
-const tapped = async () => pressed();
+/** The captain's own press in this page, the gate a window's panel actions take too (`panelSettings`, `panelTasks`). */
+const pressed = () => personPress(native);
+/** Settles once each card put up so far has its press read, so the card asks reach native code in the panel's own order. */
+let cardsRead: Promise<unknown> = Promise.resolve();
 
 /** Why `cards.emit` refused, in the words the desktop's host gives at the call (`emitPanelCard`). */
 function emitRefusal(error: { issues: { path: PropertyKey[]; message: string }[] }): Error {
@@ -200,15 +201,20 @@ async function onCardAction(id: string, value: unknown): Promise<unknown> {
       if (!input.cardViews.includes(parsed.data.view)) {
         throw new Error(`cards.emit: "${parsed.data.view}" is not one of this panel's card views; write cards/${parsed.data.view}.tsx`);
       }
-      return native({ type: "cards", op: "emit", card: parsed.data, front: pressed() });
+      const read = Promise.all([cardsRead, pressed()]);
+      cardsRead = read;
+      const [, front] = await read;
+      return native({ type: "cards", op: "emit", card: parsed.data, front });
     }
     case "cards.close": {
       const parsed = panelCardIdSchema.safeParse((value as { id?: unknown } | null)?.id);
       if (!parsed.success) throw new Error("cards.close: name the card by its id");
+      await cardsRead;
       await native({ type: "cards", op: "close", id: parsed.data });
       return undefined;
     }
     case "cards.open":
+      await cardsRead;
       return native({ type: "cards", op: "open" });
     case "card.keep": {
       if (!input.card) throw new Error("card.keep: only a card's own page keeps a place");
@@ -235,7 +241,7 @@ async function onPointAction(id: string, value: unknown): Promise<unknown> {
     case PANEL_DRAFT_ACTION: {
       const parsed = panelDraftSchema.safeParse(arg?.text);
       if (!parsed.success) throw new Error(`point.draft: words on one line, at most ${PANEL_DRAFT_MAX} characters`);
-      if (!pressed()) return false;
+      if (!(await pressed())) return false;
       return native({ type: "point", op: "draft", text: parsed.data });
     }
     case PANEL_OPEN_SETTINGS_ACTION: {
@@ -243,15 +249,15 @@ async function onPointAction(id: string, value: unknown): Promise<unknown> {
       if (!parsed.success) {
         throw new Error("point.openSettings: a Settings section's id, and an item of at most 128 characters on one line");
       }
-      if (!pressed()) return false;
+      if (!(await pressed())) return false;
       return native({ type: "point", op: "settings", section: parsed.data.section, ...(parsed.data.item ? { item: parsed.data.item } : {}) });
     }
     case "point.openTask":
     case "point.openRecord":
-      if (typeof arg?.taskId !== "string" || !pressed()) return false;
+      if (typeof arg?.taskId !== "string" || !(await pressed())) return false;
       return native({ type: "point", op: id === "point.openTask" ? "task" : "record", taskId: arg.taskId });
     case "point.showCard":
-      if (typeof arg?.cardId !== "string" || !pressed()) return false;
+      if (typeof arg?.cardId !== "string" || !(await pressed())) return false;
       return native({ type: "point", op: "card", cardId: arg.cardId });
     case "point.peekTask":
     case PANEL_LINE_PEEK_ACTION:
@@ -276,7 +282,7 @@ async function onAction(id: string, value: unknown): Promise<unknown> {
     const fileId = (value as { id?: unknown } | null)?.id;
     if (typeof fileId !== "string" || !PANEL_KEPT_FILE_ID.test(fileId)) throw new Error("files.show: a kept file's id");
     // The viewer covers the screen: only the captain's own tap in this page opens it.
-    if (!pressed()) return false;
+    if (!(await pressed())) return false;
     return (await native({ type: "files", op: "show", id: fileId })) === true;
   }
   if (id === PANEL_INTEGRATIONS_ACTION && panel.source !== "app") return ask("inf:plugins:integrations", [panel.id, value as PanelIntegrationsRequest]);
@@ -311,7 +317,7 @@ window.phonePanel = {
   async mount(value) {
     setCurrentLanguage(value.language ?? "en");
     input = value;
-    changes = phonePanelChanges(value.panel, tapped, ask);
+    changes = phonePanelChanges(value.panel, pressed, ask);
     focusedProjectId = value.focusedProjectId ?? null;
     scale = textScale(value.textScale);
     const { panel, mount, card } = value;

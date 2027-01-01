@@ -27,6 +27,7 @@ import {
   costProjectOptions,
   costReadouts,
   costUnitLine,
+  figureFont,
   formatUsage,
   momentDate,
 } from "./usageWords";
@@ -159,7 +160,9 @@ export function CostBody({
             data-usage-value={figures[index] ?? ""}
           >
             <span className="fm-usage-readout-label">{readout.label}</span>
-            <span className="fm-usage-readout-value fm-usage-mono">{readout.value}</span>
+            <span className={`fm-usage-readout-value ${figureFont(readout.value) ?? ""}`}>
+              {readout.value}
+            </span>
             <span className="fm-usage-muted">{readout.note}</span>
           </div>
         ))}
@@ -298,10 +301,16 @@ function CostChart({
             />
           </g>
         ))}
-        <text x={LEFT} y={HEIGHT - 4} className="fm-usage-cost-tick">
+        <text x={LEFT} y={HEIGHT - 4} className="fm-usage-cost-tick" data-day="">
           {since === null ? "" : momentDate(since)}
         </text>
-        <text x={WIDTH - RIGHT} y={HEIGHT - 4} textAnchor="end" className="fm-usage-cost-tick">
+        <text
+          x={WIDTH - RIGHT}
+          y={HEIGHT - 4}
+          textAnchor="end"
+          className="fm-usage-cost-tick"
+          data-day=""
+        >
           {m.settingsUsageToday()}
         </text>
         {at !== null && (
@@ -356,9 +365,13 @@ function CostValues({
             {rows.map((row, index) => (
               <tr key={row.at}>
                 <td>{index === rows.length - 1 ? m.settingsUsageToday() : momentDate(row.at)}</td>
-                <td>{formatUsage(row.median, unit)}</td>
-                <td>{costMiddleHalf(row, unit)}</td>
-                <td>{row.tasks}</td>
+                <td className={figureFont(formatUsage(row.median, unit))}>
+                  {formatUsage(row.median, unit)}
+                </td>
+                <td className={figureFont(costMiddleHalf(row, unit))}>
+                  {costMiddleHalf(row, unit)}
+                </td>
+                <td className="fm-usage-mono">{row.tasks}</td>
               </tr>
             ))}
           </tbody>

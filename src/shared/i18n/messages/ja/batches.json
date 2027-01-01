@@ -16,7 +16,7 @@
   "batchesPanelBatchName": "一括プルリクエスト #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "other": "一括プルリクエスト #{number} · 変更{count}件"
+    "other": "一括プルリクエスト #{number}\u2003変更{count}件"
   },
   "batchesPanelChangeClashesKey": "{key} と競合",
   "batchesPanelChangeClashesTrial": "#{number} の先行実行で競合",
@@ -57,7 +57,7 @@
   "batchesPanelCountQueued": "CI のキューで待機中 {count}",
   "batchesPanelCountQueuedFor": "CI のキューで {duration} 待機中",
   "batchesPanelEmpty": "このプロジェクトに一括プルリクエストはありません",
-  "batchesPanelEndedTook": "{time} · 所要時間 {took}",
+  "batchesPanelEndedTook": "{time}\u2003所要時間 {took}",
   "batchesPanelFix": "修正：{keys}",
   "batchesPanelFixRunFailed": "承認前の修正 {key} を含めたチェックが失敗",
   "batchesPanelFixRunPassed": "承認前の修正 {key} を含めたチェックに合格",
@@ -65,6 +65,7 @@
   "batchesPanelHeld": "保留中 {duration}",
   "batchesPanelHoldChecks": "{time} から保留中：チェックに失敗しました",
   "batchesPanelHoldMergeWay": "{time} から保留中：プロジェクトのマージ設定で、このマージ方法が許可されていません",
+  "batchesPanelHoldMergedUnknown": "{time} から保留中：プロジェクトの保管先で、Infinitary が把握していないバージョンでマージされました",
   "batchesPanelHoldRefused": "{time} から保留中：マージが拒否されました（{detail}）",
   "batchesPanelHoldRules": "{time} から保留中：プロジェクトのブランチルールによりマージが拒否されています",
   "batchesPanelHoldUnconfirmed": "{time} から保留中：プロジェクトの保管先でマージが確認されておらず、プルリクエストはまだ開いています",
@@ -99,7 +100,7 @@
   "batchesPanelNewBatch": "新しい一括プルリクエスト",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "other": "新しい一括プルリクエスト · 変更{count}件"
+    "other": "新しい一括プルリクエスト\u2003変更{count}件"
   },
   "batchesPanelNext": "次は {time}",
   "batchesPanelNextAfter": "{key} の後",
@@ -238,6 +239,7 @@
   "batchesPanelWhoFixRunning": "{key} の修正を含めてチェックを再実行中です。",
   "batchesPanelWhoFixRunningFailed": "{key} の修正を含めてチェックを再実行中で、すでに一部が失敗しています。",
   "batchesPanelWhoFixing": "{key} が修正しました。このバッチに加わり、チェックが再実行されます。",
+  "batchesPanelWhoMergedUnknown": "どの変更が入ったか Infinitary には分かりません。再試行すると、マージ済みのものを除いて、新しいプルリクエストの順番待ちに戻します。",
   "batchesPanelWhoNoWay": "プロジェクトのマージ設定で、このマージ方法が許可されていません。",
   "batchesPanelWhoNone": "このバッチを修正している人はいません。保留時に一等航海士へ伝えました。",
   "batchesPanelWhoOwn": "{key} が自身の変更を修正しています。あなたの操作は不要です。",

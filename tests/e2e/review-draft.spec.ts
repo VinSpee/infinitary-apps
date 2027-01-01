@@ -22,6 +22,7 @@ import {
   MOCK_GITHUB_CHANGE,
 } from "./scenarios/githubChange";
 import { publishOverDraft } from "./scenarios/publishOverDraft";
+import { githubChangeAfterTaskBranchRename } from "./scenarios/renamedReviewDraft";
 import { REVIEWER_REPLY, REVIEWER_REPLY_ANSWER, reviewerReply } from "./scenarios/reviewerReply";
 import { cardReply, expectNoCard, factsStrip, shownCard, shownEntry } from "./stack";
 import { pressKey } from "./windowKeys";
@@ -30,7 +31,7 @@ import { pressKey } from "./windowKeys";
  * INF-8759's approved plan, piece 2, from publication to merge: in a project
  * whose merges need a review, the crew's pull request opens as a draft, so
  * no teammate is asked before the captain's click; the strip reads "#42 ·
- * draft · your click marks it ready" and names who the click asks;
+ * draft, your click marks it ready" and names who the click asks;
  * the button reads Send for review, and one click marks the draft ready and
  * keeps the approval; Activity names who the host asked; once a reviewer
  * approves, the kept approval merges that version, once.
@@ -148,7 +149,7 @@ test("github: the crew's draft goes for review on the click, a named reviewer is
     const button = page.getByRole("button", { name: m.mergeButtonSendForReview(), exact: true });
     await expect(button).toBeVisible({ timeout: 30_000 });
     const strip = factsStrip(cardBody(page, MOCK_GITHUB_CHANGE.title));
-    await expect(strip.cell("change")).toContainText(`#100 · ${m.settleChangeDraft()}`);
+    await expect(strip.cell("change")).toContainText(`#100\u2003${m.settleChangeDraft()}`);
     await expect(strip.approval).toContainText(m.settleApprovalDraftAsksOwners({ who: "@alice" }));
     await regionShot(card, test.info().outputPath("evidence", "github-draft-card.png"));
     await heroShot(launched.app, page, {
@@ -196,7 +197,7 @@ test("github: the crew's draft goes for review on the click, a named reviewer is
 
     // Alice approves. The kept merge reads the review again on every start
     // (unit tests own its timed read); the start stands in for it.
-    github.setReview(100, undefined);
+    github.setReview(100, { decision: "APPROVED", approvedBy: ["alice"] });
     await launched.close();
     launched = await launchApp({
       withMockProvider: true,
@@ -211,6 +212,143 @@ test("github: the crew's draft goes for review on the click, a named reviewer is
       .toEqual([{ number: 100, sha: head }]);
     expect(github.readied()).toEqual([100]);
     expect(github.reviewRequests()).toHaveLength(1);
+  } finally {
+    await launched.close();
+    await github.close();
+  }
+});
+
+// Intent: INF-9's approved extension and review finding 8135108087.
+// Keep review facts and draft state after the task branch rename opens its draft.
+test("github: a renamed task branch keeps review facts through the draft handoff", async () => {
+  const userDataDir = scratchDir("infinitary-renamed-review-draft-");
+  const project = seedPushedProject(
+    userDataDir,
+    "meterlab",
+    "https://github.com/octo/meterlab.git",
+  );
+  seedGitHubSignIn(userDataDir);
+  const github = await startGitHubStub();
+  github.headOf(project.head);
+  github.setRulesets([
+    {
+      id: 7,
+      name: "main",
+      bypass: "never",
+      rules: [{ type: "pull_request", parameters: { required_approving_review_count: 1 } }],
+    },
+  ]);
+  github.setOpenedReview({ decision: "REVIEW_REQUIRED", requested: [{ login: "alice" }] });
+  github.setOpenedFiles(["src/meter.ts"]);
+  github.setCheckFiles({ ".github/CODEOWNERS": "/src/ @alice\n" });
+  const branch = "bugfix/abo/renamed-meter";
+  const scenarios = [githubChangeAfterTaskBranchRename(branch)];
+  const launched = await launchApp({
+    withMockProvider: true,
+    scenarios,
+    userDataDir,
+    env: { ...github.env, ...SHORT_TICK },
+  });
+  try {
+    const { page } = launched;
+    const title = `meterlab ${GITHUB_CHANGE_PROMPT_MARKER}`;
+    await send(page, `${SPAWN_PROMPT_MARKER} ${title}`);
+    const card = shownCard(page, MOCK_GITHUB_CHANGE.title);
+    await expect(card).toBeVisible({ timeout: 45_000 });
+    const task = await taskOf(page, title);
+    const head = project.head(branch);
+    const delivery = () =>
+      readSavedData(userDataDir, (db) => new TaskStore(db).get(task.id)?.delivery);
+
+    expect(github.pulls()).toMatchObject([{ number: 100, branch, draft: true }]);
+    await expect.poll(delivery, { timeout: 20_000 }).toMatchObject({
+      reviewDraft: { number: 100, draft: true },
+      pullReview: { number: 100, head, asks: [{ name: "alice", codeOwner: true }] },
+    });
+    const button = page.getByRole("button", { name: m.mergeButtonSendForReview(), exact: true });
+    await expect(button).toBeVisible({ timeout: 30_000 });
+    await expect(factsStrip(cardBody(page, MOCK_GITHUB_CHANGE.title)).approval).toContainText(
+      m.settleApprovalDraftAsksOwners({ who: "@alice" }),
+    );
+    await regionShot(card, test.info().outputPath("evidence", "renamed-draft-reviewers.png"));
+    expect(github.readied()).toEqual([]);
+    expect(github.merges()).toEqual([]);
+
+    await pressKey(button, "Enter");
+    await expectNoCard(page, MOCK_GITHUB_CHANGE.title);
+    await expect.poll(() => github.readied(), { timeout: 20_000 }).toEqual([100]);
+    await expect.poll(delivery, { timeout: 20_000 }).toMatchObject({
+      mergeAuthorization: { status: "standing", waiting: { on: "review" } },
+      reviewDraft: { number: 100, draft: false, sent: { head } },
+      pullReview: { number: 100, head, state: "required", waitsOn: [{ name: "alice" }] },
+    });
+    expect(github.merges()).toEqual([]);
+  } finally {
+    await launched.close();
+    await github.close();
+  }
+});
+
+test("github: a renamed task branch shows merge wording when the sign-in may skip review", async () => {
+  const userDataDir = scratchDir("infinitary-renamed-review-draft-admin-");
+  const project = seedPushedProject(
+    userDataDir,
+    "meterlab",
+    "https://github.com/octo/meterlab.git",
+  );
+  seedGitHubSignIn(userDataDir);
+  const github = await startGitHubStub();
+  github.headOf(project.head);
+  github.setRulesets([
+    {
+      id: 7,
+      name: "main",
+      bypass: "never",
+      rules: [{ type: "pull_request", parameters: { required_approving_review_count: 1 } }],
+    },
+  ]);
+  const review = {
+    decision: "REVIEW_REQUIRED" as const,
+    requested: [{ login: "alice" }],
+    adminMayMerge: true,
+  };
+  github.setOpenedReview(review);
+  github.setReview(100, review);
+  const branch = "bugfix/abo/renamed-meter";
+  const scenarios = [githubChangeAfterTaskBranchRename(branch)];
+  const launched = await launchApp({
+    withMockProvider: true,
+    scenarios,
+    userDataDir,
+    env: { ...github.env, ...SHORT_TICK },
+  });
+  try {
+    const { page } = launched;
+    const title = `meterlab ${GITHUB_CHANGE_PROMPT_MARKER}`;
+    await send(page, `${SPAWN_PROMPT_MARKER} ${title}`);
+    const card = shownCard(page, MOCK_GITHUB_CHANGE.title);
+    await expect(card).toBeVisible({ timeout: 45_000 });
+    const task = await taskOf(page, title);
+    const delivery = () =>
+      readSavedData(userDataDir, (db) => new TaskStore(db).get(task.id)?.delivery);
+
+    expect(github.pulls()).toMatchObject([{ number: 100, branch, draft: true }]);
+    await expect.poll(delivery, { timeout: 20_000 }).toMatchObject({
+      reviewDraft: { number: 100, draft: true },
+      pullReview: { number: 100, signInMaySkip: true },
+    });
+    await expect(
+      page.getByRole("button", { name: m.mergeButtonPullRequest(), exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.getByRole("button", { name: m.mergeButtonSendForReview(), exact: true }),
+    ).toHaveCount(0);
+    await expect(factsStrip(cardBody(page, MOCK_GITHUB_CHANGE.title)).approval).toContainText(
+      m.settleApprovalDraftSignInMaySkip(),
+    );
+    await regionShot(card, test.info().outputPath("evidence", "renamed-draft-admin.png"));
+    expect(github.readied()).toEqual([]);
+    expect(github.merges()).toEqual([]);
   } finally {
     await launched.close();
     await github.close();
@@ -271,7 +409,7 @@ test("github, autonomy on: the app sends the crew's draft for review once with n
     expect(github.reviewRequests()).toEqual([]);
 
     // Alice approves; the start stands in for the kept merge's timed read.
-    github.setReview(100, undefined);
+    github.setReview(100, { decision: "APPROVED", approvedBy: ["alice"] });
     await launched.close();
     launched = await launchApp({
       withMockProvider: true,
@@ -338,7 +476,7 @@ test("gitlab: the crew's draft goes for review on the click, names who may appro
     const button = page.getByRole("button", { name: m.mergeButtonSendForReview(), exact: true });
     await expect(button).toBeVisible({ timeout: 30_000 });
     const strip = factsStrip(cardBody(page, MOCK_GITHUB_CHANGE.title));
-    await expect(strip.cell("change")).toContainText(`!1 · ${m.settleChangeDraft()}`);
+    await expect(strip.cell("change")).toContainText(`!1\u2003${m.settleChangeDraft()}`);
     // GitLab requests no one on ready: Alice is who may approve, never "asked".
     await expect(strip.approval).toContainText(m.settleApprovalDraftEligible({ who: "@alice" }));
     await regionShot(card, test.info().outputPath("evidence", "gitlab-draft-card.png"));
@@ -365,7 +503,7 @@ test("gitlab: the crew's draft goes for review on the click, names who may appro
     ).toHaveCount(1, { timeout: 20_000 });
     await page.screenshot({ path: test.info().outputPath("evidence", "gitlab-draft-sent.png") });
 
-    gitlab.approve(1);
+    gitlab.approve(1, "alice");
     await launched.close();
     launched = await launchApp({
       withMockProvider: true,
@@ -373,6 +511,96 @@ test("gitlab: the crew's draft goes for review on the click, names who may appro
       userDataDir,
       env: { ...gitlab.env, ...SHORT_TICK },
     });
+    await expect
+      .poll(() => gitlab.merges().map((merge) => ({ iid: merge.iid, sha: merge.sha })), {
+        timeout: 60_000,
+      })
+      .toEqual([{ iid: 1, sha: head }]);
+    expect(gitlab.readied()).toEqual([1]);
+  } finally {
+    await launched.close();
+    await gitlab.close();
+  }
+});
+
+// Outside issue #2536: one press of Send for review marked the draft ready and
+// merged it at once wherever the host itself asked for no approval. Unit tests
+// (projectReview.hosts.test.ts) own the rule on every host; this carries it
+// through the real app where the project's one rule asks for no approval.
+test("gitlab, no approval required: Send for review waits for an approval, and the card offers a merge without one (#2536)", async () => {
+  const userDataDir = scratchDir("infinitary-review-draft-optional-");
+  const host = "gitlab.com";
+  const project = seedPushedProject(
+    userDataDir,
+    "field-notes",
+    `https://${host}/${GITLAB_STUB_PROJECT}.git`,
+  );
+  seedGitLabSignIn(userDataDir, host);
+  const gitlab = await startGitLabStub(host);
+  gitlab.headOf(project.head);
+  gitlab.setProjectApprovalRules([
+    { id: 1, name: "All Members", rule_type: "any_approver", approvals_required: 0 },
+  ]);
+  const scenarios = [githubChange];
+  const launch = () =>
+    launchApp({
+      withMockProvider: true,
+      scenarios,
+      userDataDir,
+      env: { ...gitlab.env, ...SHORT_TICK },
+    });
+  let launched = await launch();
+  try {
+    const { page } = launched;
+    // The person's own Merges need a review: these rules never turn it on.
+    await page.evaluate(
+      (id) => window.infinitary.repos.configure(id, { reviewGate: true }),
+      "repo-field-notes",
+    );
+    const title = `field-notes ${GITHUB_CHANGE_PROMPT_MARKER}`;
+    await send(page, `${SPAWN_PROMPT_MARKER} ${title}`);
+    const card = shownCard(page, MOCK_GITHUB_CHANGE.title);
+    await expect(card).toBeVisible({ timeout: 45_000 });
+    const task = await taskOf(page, title);
+    const head = project.head(task.repo?.branch ?? "");
+    const button = page.getByRole("button", { name: m.mergeButtonSendForReview(), exact: true });
+    await expect(button).toBeVisible({ timeout: 30_000 });
+    const without = page.getByRole("button", {
+      name: m.mergeButtonWithoutApproval(),
+      exact: true,
+    });
+    await expect(without).toBeVisible();
+    const strip = factsStrip(cardBody(page, MOCK_GITHUB_CHANGE.title));
+    await expect(strip.approval).toContainText(m.settleApprovalDraftNoOneWaits());
+    await regionShot(card, test.info().outputPath("evidence", "gitlab-optional-card.png"));
+    await heroShot(launched.app, page, {
+      region: card,
+      anchors: [without, button],
+      name: "send-for-review-waits-for-approval",
+      dir: test.info().outputPath("hero"),
+    });
+
+    await pressKey(button, "Enter");
+    await expectNoCard(page, MOCK_GITHUB_CHANGE.title);
+    await expect.poll(() => gitlab.readied(), { timeout: 20_000 }).toEqual([1]);
+    await expect
+      .poll(() => readSavedData(userDataDir, (db) => new TaskStore(db).get(task.id)?.delivery), {
+        timeout: 20_000,
+      })
+      .toMatchObject({ mergeAuthorization: { status: "standing", waiting: { on: "review" } } });
+    expect(gitlab.merges()).toEqual([]);
+    await expandDock(page, "activity");
+    await expect(noteLines(page, task.key).filter({ hasText: m.keptReviewProject() })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.screenshot({
+      path: test.info().outputPath("evidence", "gitlab-optional-waits.png"),
+    });
+
+    // The start stands in for the kept merge's timed read, as above.
+    gitlab.approve(1, "alice");
+    await launched.close();
+    launched = await launch();
     await expect
       .poll(() => gitlab.merges().map((merge) => ({ iid: merge.iid, sha: merge.sha })), {
         timeout: 60_000,

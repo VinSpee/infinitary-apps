@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "replace-gateway-key-on-shared-computer",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Replace a Claude gateway key if others use your computer",
+      "body": "Before 0.8.23, the gateway headers, address and token command you set up for Claude Code were on the command line of each Claude session Infinitary started. On a shared Mac or Linux computer, other accounts could read them there while the session ran. Since 0.8.23, they are no longer there. If one of them held a key or password, replace it. Other accounts can still read the command line of any program your token command runs, so have that program read the key from a file only you can open.",
+      "noPicture": "Nothing on screen changes; the note asks people to replace a key an earlier version left readable.",
+      "noDocsSite": "No page describes the gateway settings Claude Code itself reads.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

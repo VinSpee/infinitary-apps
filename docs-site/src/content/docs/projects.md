@@ -172,7 +172,45 @@ Install the container app yourself and keep it running on each computer that run
 Antigravity runs its commands on the computer itself, so it takes no tasks in such a project.
 On a Mac with Apple silicon, the list also offers a Linux or a macOS virtual machine on **Tart**, which you install yourself. The macOS one comes with Xcode.
 A computer's first virtual machine downloads its system, often tens of gigabytes, and macOS lets one Mac run at most two macOS virtual machines at a time.
+On a Windows PC, **WSL** and **Hyper-V** give each task a Linux of its own instead, with the task's copy inside it.
+If Windows has yet to turn one on, or to let your account use Hyper-V, the task does not start and names the command to run in PowerShell.
+Claude takes no tasks there either, since its own tools work on the computer's files.
 A task that has started stays where it is when you change this.
+
+### Cloud sandboxes
+
+A cloud sandbox runs your crew's commands on a provider's computers, through your own account there.
+Connect E2B, boat.dev or Agent37 once in **Settings → Integrations**, and any of your projects can use it (see [how to connect one](/integrations/#cloud-sandboxes)).
+
+To send all of a project's new tasks there, choose **Cloud sandbox** under **Runs on**, on the project's page in **Settings → Projects**.
+To send one task, tell your first mate before it starts, such as "run the docs fix in a cloud sandbox".
+When you approve a plan, the menu beside the button offers it too, under **Computer**.
+
+To send one kind of work there, give your first mate a standing direction, such as "docs work runs in a cloud sandbox".
+Where a project's **Runs on** is **Automatic**, such a task then starts in a sandbox when the model that reads your directions finds that a sandbox can do it, and on a computer otherwise.
+A busy computer alone never sends a task there.
+
+When you choose **Cloud sandbox** for a project, Infinitary names the providers its code would go to, which charge your account there while a sandbox runs.
+It sends nothing there before you press **Allow**, and a provider you connect later asks for its own yes.
+When one task is the first to go, a card asks instead.
+It says what the monthly limit is and about how many tasks that covers.
+**Allow** also covers the project's later tasks, and **Run on a computer** starts the task on a computer.
+A new task goes to the first of those providers, in your order, whose key works and whose monthly limit has room.
+A task that no provider can take waits, for example while the monthly limit is reached or the provider is paused, and never runs on a computer instead.
+That holds for a task that you or its project sent there.
+One that a standing direction sends there starts on a computer instead, also while its project still needs your **Allow**.
+The card that asks for it quotes the direction, and **Run on a computer** then also stops it asking about that project until another direction sends work there.
+Its details say why it waits, and later which provider runs it and what it has cost so far.
+In the crew animation, grouped by computer, the crew at each provider orbit together under its name, and a crewmate's summary says when its sandbox is stopped.
+A task that has started stays with its provider until you move it out.
+To do that, press **Move to a computer** on its record, or tell your first mate.
+Its files and commits come to the computer where your first mate lives, the sandbox is deleted once they arrive, and the same conversation goes on there.
+When a crewmate says that its sandbox lacks something the work needs, such as Xcode, a card asks whether to move the task.
+A task that a standing direction sent there moves by itself.
+
+The API key stays in [Secrets](/secrets/) on the computer where your first mate lives, so that computer runs these tasks.
+It has to be a Mac or a Linux computer for now.
+Antigravity models cannot work there.
 
 ## Focus on one project
 
@@ -217,12 +255,14 @@ Leave it empty to use the project's default branch.
 A name that is not a branch where the project lives is refused, and work does not start from another branch instead.
 A pull request you aim at a different branch stays aimed there.
 When you name a branch for one piece of work, that task starts from it and its change goes into it.
+A plan you approve can name one for each part: the plan card shows it under that part, and approving the plan makes a branch the plan says is new.
 That change opens its own pull request and merges alone when you approve it, even when the project merges in batches.
-The task's details and its merge card name that branch.
+The task's details name that branch, and every merge card names the branch its change goes into.
 **Where changes go** offers:
 
 - **pull requests**: each change is offered as a pull request on GitHub, GitLab or Bitbucket.
 - **batched pull requests**: your approved changes are combined into one batch pull request, one commit for each change, and merged once its checks pass.
+  On GitHub, an open pull request your crew reviewed joins the batch when you approve it, its own commits unchanged, where the project's rules allow merge commits.
 - **local merge**: the change is merged into the project on the computer where your first mate lives, with no pull request.
 
 A project that lives only on the computer where your first mate lives offers **local merge** alone.
@@ -240,11 +280,13 @@ These buttons work the same in Infinitary's window on another computer that cont
 Its checks still running where the project lives are cancelled, except on Bitbucket Data Center, whose checks another service runs.
 **Try again** appears first on a held batch when a setting blocks the merge, no repair is working on it, or nothing is moving it (its repair stopped, no check runs and no fix is on its way), combining the batch again and running every check over.
 When nothing is moving a held batch, your first mate hears about it once and gets it moving: it nudges the repair, tries the batch again, or tells you what stops it.
+When an approved fix stops on its way into a held batch, because combining them failed or nothing moved for five minutes, your first mate and the repair hear about it once, with the reason.
 A batch waits for the checks its own pull request runs, even when each change's own branch ran none.
 When a batch waits two hours with no check started, your first mate hears about it once and offers a way out, such as turning off **Require pull request checks** for a project whose pull requests run no checks.
 Once a batch's checks pass, the **Batches** panel says **merging** instead of **checking**.
 If the merge fails where the project lives, such as during an outage there, Infinitary tries again at each look, and the batch's details say how many tries failed and the last answer it got.
 When a batch whose checks passed has still not merged half an hour later, your first mate hears about it once and tells you the way out that fits, such as waiting, stopping the batch and starting it again, or merging it yourself where the project lives.
+If a batch's pull request merges where the project lives, by hand or from a merge queue, while Infinitary is combining a newer version, the changes it carried are recorded as merged and the rest go back in line with their approvals; when Infinitary does not know the version that merged, the batch is held, and **Try again** puts its changes back in line for a new pull request.
 While a repair is working or a fix waits for your approval, the **Batches** panel shows status only (with **Review the fix** or **Open its card** when a card waits on you), and by-hand overrides stay in **Settings → Projects** under **Step in yourself**.
 The panel says what is happening, such as **repairing 14m** or **needs you 14m**, who has the next step and the repair's latest report, and shows its checks bar only while checks are running.
 Under its changes waiting, one line counts how many fit the next batch, are rebuilding, wait on a repair, wait for another change they are built on (named by its key) or are not checked yet, and names a held batch's fix waiting there, so the counts add up to the changes waiting.
@@ -263,6 +305,7 @@ It is on for a new project.
 When a crewmate offers a merge, the decision model checks your standing directions against the card and the list of changed files, not the diff.
 It also reads the card's risk drawing, so a direction can name its ratings, such as "merge a change rated low on everything without asking" or "ask me first about any change rated high on Undo"; a rating the crewmate left out never counts as low.
 It first reads what each direction itself says about merging, so a direction about how work is done, such as the order of your screenshots, approves no merge.
+A direction that lets changes merge only into a branch it names, such as staging, approves no merge into any other branch, and none into that branch either unless it is main, master, trunk or develop.
 If a direction that lets changes merge without you covers this change, the app merges the offered version and shows you which direction it followed.
 If your directions say to ask, or forbid the app to merge this change, the merge waits for your click.
 A direction that forbids some merges, such as "never merge billing changes yourself", holds them in a project that merges on its own too, and a change also waits there when the decision model cannot tell whether that direction covers it.
@@ -279,6 +322,7 @@ Anything that fails or needs you still comes as a card, and so does a note the c
 
 **Merges need a review** turns on by itself when the project's rules, or its first pull request, show that a merge waits for a person's review, and you can turn it on or off yourself.
 While it is on, each pull request opens as a draft, and **Send for review** on its merge card marks it ready for review.
+The merge then waits until Infinitary reads an approval, even where the project's host requires none, unless you click **Merge without an approval**.
 Where the project's host refuses drafts, the pull request does not open until you turn this off.
 
 With this setting off, a task can still send its existing draft for review without approving a merge.

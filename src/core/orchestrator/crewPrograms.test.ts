@@ -36,7 +36,7 @@ import { bindTool } from "../session/tools";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { CardStore } from "../storage/cardStore";
 import { DecisionStore } from "../storage/decisionStore";
-import { InboxStore } from "../storage/inboxStore";
+import { FIRSTMATE_RECIPIENT, InboxStore } from "../storage/inboxStore";
 import type { TaskRecord } from "../storage/taskRecords";
 import { queueWaitOf } from "../tasks/queueWait";
 import { seedTask } from "../tasks/seedTask";
@@ -750,7 +750,7 @@ describe("programs (INF-799 piece 2)", () => {
       const held = h.tasks.get(part.id) as TaskRecord;
       expect(held.shape?.placement_wait?.said).toEqual(fact);
       const tile = inLanguage("de", () => queueWaitOf(held, [], []));
-      expect(tile?.line).toMatch(new RegExp(`^${german.replace(/[.]/g, "\\.")} · seit `));
+      expect(tile?.line).toMatch(new RegExp(`^${german.replace(/[.]/g, "\\.")}\\u2003seit `));
       expect(tile?.said).toEqual(fact);
       const note = h.events.findLast(
         (event) => event.type === "firstmate_note" && event.taskId === part.id,
@@ -1100,6 +1100,36 @@ describe("programs (INF-799 piece 2)", () => {
     expect(h.tasks.latestResult(h.program.id)?.value).toEqual({ done: true });
   });
 
+  // Outside #2906, the captain on a crewmate that closes its unanswered ask for a kept yes: "Tell the
+  // first mate at once, whatever still runs." The program closes the part as it answers.
+  it("reads the answer of a part that closed its unanswered consent card, and its first mate still hears of the card", async () => {
+    const h = await programHarness(`return await task("Cap the meter.");`, 1);
+    const part = await h.part(0);
+    await h.specs[0]?.onCard?.({
+      id: "emulator",
+      title: "Start the emulator?",
+      body: "<p>The meter's screens need it.</p>",
+      allows: { action: "yes", covers: "starting the emulator" },
+      actions: [
+        { id: "yes", label: "Use the emulator", default: true },
+        { id: "no", label: "Read the code only" },
+      ],
+    });
+    const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === part.id);
+    if (!card) throw new Error("the card did not go up");
+    await h.specs[0]?.onCloseCard?.({ cardId: card.id, reason: "The code is enough." });
+    await h.report(0, "Capped the meter.");
+    await vi.waitFor(() => expect(h.tasks.get(h.program.id)?.status).toBe("done"), PROGRAM_WAIT);
+    expect(h.tasks.get(part.id)?.status).toBe("done");
+    // The inbox drops a closed task's own wakes, so this one is read as it stands there.
+    const naming = h.opWakes.filter(({ line }) => line.includes(card.id));
+    expect(naming).toHaveLength(1);
+    for (const { wake, origin, ref } of naming)
+      h.inbox.enqueueWake(FIRSTMATE_RECIPIENT, wake, origin, ref);
+    h.inbox.purgeTask(part.id);
+    expect(h.inbox.allFor(FIRSTMATE_RECIPIENT)).toHaveLength(1);
+  });
+
   async function unstartedPart() {
     const h = await programHarness(`return await task("Cap the meter.");`, 1);
     h.open.mockRejectedValueOnce(new Error("the provider did not answer"));
@@ -1202,8 +1232,18 @@ describe("programs (INF-799 piece 2)", () => {
       title: "Which limit should the meter use?",
       body: `<p>The meter needs one limit before the rest is capped.</p><fieldset data-inf-options-only><legend>Which limit?</legend><label><input type="radio" name="limit" value="four" required> 4 KiB, shorter lines</label><label><input type="radio" name="limit" value="eight"> 8 KiB, whole lines</label></fieldset>`,
       actions: [
-        { id: "send", label: "Send my answer", default: true },
-        { id: "not-now", label: "Not now", declines: true as const },
+        {
+          id: "send",
+          label: "Send my answer",
+          follows: "Its author takes it from here.",
+          default: true,
+        },
+        {
+          id: "not-now",
+          label: "Not now",
+          follows: "Its author takes it from here.",
+          declines: true as const,
+        },
       ],
     };
     type OpenPart = {

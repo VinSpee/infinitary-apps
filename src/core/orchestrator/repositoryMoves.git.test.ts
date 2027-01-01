@@ -7,9 +7,10 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { holdCopy } from "../../../tests/helpers/copyInUse";
 import {
   fakeCrewmate,
   fakeCrewTimersEachTest,
@@ -110,6 +111,27 @@ describe("a started task moves to another repository of its project", () => {
     );
   });
 
+  // Outside report #3591: a cleanup leaves a folder that is not the task's own copy and says so.
+  it("leaves a person's worktree in its copy's place, and says so in place of the removal", async () => {
+    const { supervisor, tasks, taskId, first, app } = await startedInAppRepository();
+    renameSync(first.worktreeDir, `${first.worktreeDir}-moved`);
+    git(app.dir, "worktree", "prune");
+    git(app.dir, "worktree", "add", "--quiet", "-b", "theirs", first.worktreeDir);
+    writeFileSync(join(app.dir, ".git", "info", "exclude"), ".env\n");
+    writeFileSync(join(first.worktreeDir, ".env"), "SECRET=1\n");
+
+    const outcome = await supervisor.repositoryMoves.move(taskId, "harbor-relay", "firstmate");
+
+    expect(outcome).toEqual({
+      ok: true,
+      text: `Moved ${first.key} to the harbor-relay repository: its crewmate stopped, its working copy was not in its place, so the folder there was left as it is, and it starts again there with its key, brief and the captain's consents.`,
+    });
+    expect(readFileSync(join(first.worktreeDir, ".env"), "utf8")).toBe("SECRET=1\n");
+    expect(tasks.timeline(taskId).map((event) => event.text)).toContain(
+      "working copy not in its place - the folder there is not marked as this task's, so it was left as it is",
+    );
+  });
+
   it("refuses a task with a commit of its own and changes nothing", async () => {
     const { supervisor, tasks, taskId, first, appRepo } = await startedInAppRepository();
     writeFileSync(join(first.worktreeDir, "relay.ts"), "export const relay = 1;\n");
@@ -150,6 +172,27 @@ describe("a started task moves to another repository of its project", () => {
     expect(tasks.get(taskId)).toMatchObject({ repoId: appRepo.id, worktreeDir: first.worktreeDir });
   });
 
+  // #3565: a copy in use stays whole, and the answer names the program rather than a save that failed.
+  it("says a program is using its working copy when that keeps it, and moves once it is free", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { supervisor, tasks, taskId, first, appRepo } = await startedInAppRepository();
+    const free = await holdCopy(first.worktreeDir);
+
+    const outcome = await supervisor.repositoryMoves.move(taskId, "harbor-relay", "firstmate");
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.text).toContain(
+      "a program is using its working copy, so nothing in it was deleted",
+    );
+    expect(tasks.get(taskId)).toMatchObject({ repoId: appRepo.id, worktreeDir: first.worktreeDir });
+    expect(existsSync(join(first.worktreeDir, ".git"))).toBe(true);
+
+    await free();
+    expect(
+      await supervisor.repositoryMoves.move(taskId, "harbor-relay", "firstmate"),
+    ).toMatchObject({ ok: true });
+  });
+
   it("answers a repository its project does not hold as a refusal and leaves the task where it is", async () => {
     const { supervisor, tasks, taskId, appRepo } = await startedInAppRepository();
     const project = tasks.projects.forRepo(appRepo.id);
@@ -178,4 +221,72 @@ describe("a started task moves to another repository of its project", () => {
     });
     expect(tasks.get(taskId)).toMatchObject({ repoId: appRepo.id, status: "active" });
   });
+});
+
+/**
+ * Outside issue #3589, part 1: a start that failed left its copy in the first
+ * repository, the task moved before it ran, and its next start worked there.
+ */
+describe("a task that moved before it ran", () => {
+  it.each([
+    ["repository of its project", true],
+    ["project", false],
+  ])(
+    "starts in its new %s, never in the copy a failed start left in the first one",
+    async (_, together) => {
+      const crewmate = fakeCrewmate();
+      const h = setup(crewmate, { realWorkspace: true });
+      const app = gitRepo("harbor-app");
+      const relay = gitRepo("harbor-relay");
+      const { repo: appRepo } = await h.repos.setup({
+        kind: "adopt",
+        path: app.dir,
+        name: "harbor-app",
+      });
+      const { repo: relayRepo } = await h.repos.setup({
+        kind: "adopt",
+        path: relay.dir,
+        name: "harbor-relay",
+        ...(together ? { project: h.tasks.projects.forRepo(appRepo.id)?.key } : {}),
+      });
+      const task = h.supervisor.intake.plan({
+        title: "Send card pushes to the new phone app",
+        intent: intentOf("Send card pushes to the new phone app."),
+        repoId: appRepo.id,
+      });
+      vi.spyOn(h.supervisor.sessions, "openCrewmate").mockRejectedValueOnce(
+        new Error("The conversation did not open."),
+      );
+      await h.supervisor.starts.startQueuedNow(task.id, { captainAsked: true });
+      const left = join(h.paths.worktreesDir, task.id);
+      await vi.waitFor(() => {
+        expect(existsSync(left)).toBe(true);
+        expect(h.tasks.get(task.id)?.status).toBe("open");
+        expect(h.tasks.starts.startAttemptOf(task.id)).toBeFalsy();
+      }, REAL_GIT_WAIT);
+      expect(repositoryOf(left)).toBe(realpathSync(app.dir));
+      writeFileSync(join(left, "draft.ts"), "export const draft = 1;\n");
+
+      h.tasks.updateFields(
+        task.id,
+        together
+          ? { repository: "harbor-relay" }
+          : { project: h.tasks.projects.forRepo(relayRepo.id)?.key },
+        "firstmate",
+      );
+      await h.supervisor.starts.startQueuedNow(task.id, { captainAsked: true });
+
+      await vi.waitFor(() => expect(crewmate.promptCalls).toHaveLength(1), REAL_GIT_WAIT);
+      const started = h.tasks.get(task.id);
+      expect(started).toMatchObject({ repoId: relayRepo.id, status: "active", worktreeDir: left });
+      expect(repositoryOf(left)).toBe(realpathSync(relay.dir));
+      expect(existsSync(join(left, "draft.ts"))).toBe(false);
+      expect(git(app.dir, "show", `refs/infinitary/kept/${task.id}:draft.ts`)).toBe(
+        "export const draft = 1;",
+      );
+      expect(git(app.dir, "for-each-ref", "--format=%(refname)", "refs/heads")).toBe(
+        "refs/heads/main",
+      );
+    },
+  );
 });

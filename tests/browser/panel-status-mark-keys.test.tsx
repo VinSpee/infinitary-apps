@@ -1,6 +1,6 @@
 import type { PersonalExtensionView } from "@shared/personal/manifest";
 import { expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   BACKGROUND_RETRY,
   BACKGROUND_STOPPED_LINE,
@@ -55,6 +55,7 @@ const GROWTH: PersonalExtensionView = {
   ],
 };
 
+const named = (name: string) => page.getByRole("button", { name, exact: true });
 const mark = () => document.querySelector<HTMLElement>('[data-panel-status-mark="growth"]');
 const details = () => document.querySelector<HTMLElement>('[data-panel-status-details="growth"]');
 const label = () => document.querySelector<HTMLElement>("[data-icon-label]")?.textContent ?? null;
@@ -92,7 +93,7 @@ test("a panel's status mark opens, closes and presses from the keyboard", async 
   expect(sections[0]?.textContent).toContain(BACKGROUND_STOPPED_LINE);
   expect(sections[1]?.textContent).toContain(FAILING_HEADING);
   expect(sections[1]?.textContent).toContain("429 Too Many Requests");
-  await expect.poll(() => document.activeElement?.textContent).toBe(BACKGROUND_RETRY);
+  await expect.element(named(BACKGROUND_RETRY)).toHaveFocus();
   expect(mark()?.getAttribute("aria-expanded")).toBe("true");
 
   // Section: Esc closes them and gives focus back to the mark.
@@ -103,9 +104,9 @@ test("a panel's status mark opens, closes and presses from the keyboard", async 
   // Section: Space opens them again; Tab to Ask the first mate and Enter sends it once.
   await userEvent.keyboard(" ");
   await expect.poll(details).not.toBeNull();
-  await expect.poll(() => document.activeElement?.textContent).toBe(BACKGROUND_RETRY);
+  await expect.element(named(BACKGROUND_RETRY)).toHaveFocus();
   await userEvent.keyboard("{Tab}");
-  expect(document.activeElement?.textContent).toBe(FAILING_ASK);
+  await expect.element(named(FAILING_ASK)).toHaveFocus();
   await userEvent.keyboard("{Enter}");
   await expect.poll(() => bridge.requests("inf:plugins:ask-firstmate")).toEqual([["growth"]]);
   expect(bridge.requests("inf:plugins:retry")).toEqual([]);

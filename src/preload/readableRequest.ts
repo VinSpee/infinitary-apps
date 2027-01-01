@@ -20,7 +20,7 @@ const SAVE_FILES = {
   prefix: "",
 } as const;
 
-const CARD_PRESS = { fallback: m.projectFilesApplyFailed(), prefix: "" } as const;
+const PRESS = { fallback: m.projectFilesApplyFailed(), prefix: "" } as const;
 
 const PROJECT_CHANGE = {
   fallback: "Could not save this project change. Please try again.",
@@ -65,6 +65,7 @@ export const REQUEST_COPY = {
   "inf:repos:remove": { fallback: "Could not remove this project. Please try again.", prefix: "" },
   "inf:repos:move": { fallback: "Could not move this repository. Please try again.", prefix: "" },
   "inf:repos:configure": PROJECT_CHANGE,
+  "inf:repos:batch-name-files": PROJECT_CHANGE,
   "inf:repos:apply-file-settings": { fallback: m.projectFilesApplyFailed(), prefix: "" },
   "inf:repos:batch-answer": {
     fallback: "Could not answer this held batch. Please try again.",
@@ -112,14 +113,43 @@ export const REQUEST_COPY = {
   },
   "inf:cards:act": { fallback: "Could not use this choice. Please try again.", prefix: "" },
   // A refused press shows the first mate's computer's own words on the card it returns.
-  "inf:cards:minimize": CARD_PRESS,
-  "inf:cards:close": CARD_PRESS,
-  "inf:cards:note-done": CARD_PRESS,
+  "inf:cards:minimize": PRESS,
+  "inf:cards:close": PRESS,
+  "inf:cards:note-done": PRESS,
   "inf:cards:reply": { fallback: "Could not send this reply. Please try again.", prefix: "" },
-  // The Crewmate tab words a failure with no reason itself, in the window's language.
+  // As a card's press does, on the row, the record or the board it is made from.
+  "inf:task:run": PRESS,
+  "inf:task:close-done": PRESS,
+  "inf:task:pin": PRESS,
+  "inf:task:interrupt": PRESS,
+  "inf:task:switch-model": PRESS,
+  "inf:task:switch-effort": PRESS,
+  "inf:conversation:take-back": PRESS,
+  "inf:firstmate:interrupt": PRESS,
+  "inf:firstmate:try-again": PRESS,
+  // The record's tags row and the Crewmate tab word a failure with no reason themselves.
+  "inf:task:tags": { fallback: "", prefix: "" },
   "inf:task:steer": { fallback: "", prefix: "" },
   // The task browser's address field words a failure with no reason itself.
   "inf:browser:input": { fallback: "", prefix: "" },
+  // The Browser view words a failure with no reason itself.
+  "inf:browser:stop": { fallback: "", prefix: "" },
+  "inf:browser:reopen": { fallback: "", prefix: "" },
+  "inf:call:end": PRESS,
+  // The share panel shows why beside the switch or the note that was pressed.
+  "inf:card-links:post-switch": PRESS,
+  "inf:card-links:show-decision": { fallback: m.cardShareRefusedUnavailable(), prefix: "" },
+  "inf:card-link-input:remove": { fallback: m.cardLinkNoteRemoveFailed(), prefix: "" },
+  // Pause all from the menu or the palette says why in the window.
+  "inf:automation:pause-all": PRESS,
+  // A panel's status mark shows why beside the button that asked.
+  "inf:plugins:retry": PRESS,
+  "inf:plugins:update": PRESS,
+  "inf:plugins:allow": PRESS,
+  "inf:plugins:ask-firstmate": PRESS,
+  "inf:plugins:ask-again": PRESS,
+  // A step's terminal words a start that never answered itself.
+  "inf:terminal:start-step": { fallback: "", prefix: "" },
   // Check for new models words a failure with no reason itself, under its row.
   "inf:models:check": { fallback: "", prefix: "" },
   "inf:cards:save-file": { fallback: "Could not save this file. Please try again.", prefix: "" },
@@ -229,6 +259,7 @@ export const REQUEST_COPY = {
   "inf:accounts:allowance-reader": { fallback: m.settingsSaveFailed(), prefix: "" },
   "inf:accounts:allowance-reader-check": { fallback: m.settingsSaveFailed(), prefix: "" },
   "inf:accounts:budget": { fallback: m.settingsSaveFailed(), prefix: "" },
+  "inf:accounts:try-again": { fallback: m.settingsSaveFailed(), prefix: "" },
   "inf:accounts:use-on": { fallback: m.settingsSaveFailed(), prefix: "" },
   "inf:accounts:set-enabled": {
     fallback: "Could not pause or resume this account. Please try again.",
@@ -319,6 +350,7 @@ export const REQUEST_COPY = {
   "inf:integrations:other-account": INTEGRATION_SIGN_IN,
   "inf:integrations:sign-in-again": INTEGRATION_SIGN_IN,
   "inf:integrations:discord": INTEGRATION_SIGN_IN,
+  "inf:integrations:cloud": INTEGRATION_SIGN_IN,
   // Settings shows why each of these was not made beside its control.
   "inf:settings:local-orchestrator:set": {
     fallback: m.settingsLocalSeatSaveFailed(),

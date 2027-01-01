@@ -1,8 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { appendFileSync, cpSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { sourceStamp } from "../scripts/build-tailscale";
 import { loadYamlFile, type WorkflowStep } from "./helpers/releaseWorkflows";
+import { scratchDir } from "./helpers/scratchDirs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -89,5 +91,18 @@ describe("Tailscale helper release contract", () => {
       expect.arrayContaining(["mac-installer.yml:build", "release.yml:release", "verify.yml:lane"]),
     );
     expect(missing).toEqual([]);
+  });
+
+  // A kept helper is built again only when this stamp changes, so a source file the stamp
+  // misses would ship the old program.
+  it("builds the helper again when any of its source files changes, in a folder of its own too", () => {
+    const helper = join(scratchDir("tailscale-stamp-"), "tailscale-helper");
+    cpSync(join(root, "tailscale-helper"), helper, { recursive: true });
+    const before = sourceStamp(helper);
+    expect(before).toBe(sourceStamp(join(root, "tailscale-helper")));
+    appendFileSync(join(helper, "pace/relay_test.go"), "// a test\n");
+    expect(sourceStamp(helper)).toBe(before);
+    appendFileSync(join(helper, "pace/relay.go"), "// a change\n");
+    expect(sourceStamp(helper)).not.toBe(before);
   });
 });

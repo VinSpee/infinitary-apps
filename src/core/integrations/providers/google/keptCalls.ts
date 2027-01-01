@@ -9,7 +9,7 @@ import { GOOGLE_DATA_KEPT } from "@shared/integrations";
  * earlier change never happens twice.
  */
 export type KeptCall = {
-  /** The service the call went to: gmail, calendar, drive, docs or sheets. */
+  /** The service the call went to: gmail, calendar, drive, docs, sheets or chat. */
   service: string;
   /** The service's name in words served to the crew, such as Google Drive. */
   label: string;

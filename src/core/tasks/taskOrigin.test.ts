@@ -214,7 +214,7 @@ describe("where a card's work came from", () => {
   });
 
   it("quotes the words a report passed on, counting back to the task they were typed on", () => {
-    // INF-3202 replays INF-3192's line, which read "You asked · 1:57 PM ·
+    // INF-3202 replays INF-3192's line, which read "You asked 1:57 PM ·
     // through 2 tasks" with INF-3106's first message. The captain had typed
     // message 4280 under INF-3106's plan card at 5:53 PM; its crewmate passed
     // it on, and INF-3188 was filed from that report, INF-3192 after
@@ -266,8 +266,8 @@ describe("where a card's work came from", () => {
   });
 
   it("names the task a change the first mate marked its own came from, never quoting its message", () => {
-    // INF-3653 replays INF-3650's merge card, which read "You asked · Nov 9,
-    // 10:39 AM · through 1 task" with INF-3323's lavish-axi message, though
+    // INF-3653 replays INF-3650's merge card, which read "You asked Nov 9,
+    // 10:39 AM through 1 task" with INF-3323's lavish-axi message, though
     // the first mate started INF-3650 itself after INF-3323's report. The
     // captain's rule A: "work the first mate marked its own reads "From" its task".
     const { tasks, said } = setup();
@@ -496,7 +496,7 @@ describe("where a card's work came from", () => {
     }
   });
 
-  // INF-10811 replays INF-9444's card, which read "You asked · Dec 4, 1:52 AM ·
+  // INF-10811 replays INF-9444's card, which read "You asked Dec 4, 1:52 AM ·
   // through 1 task" with INF-8917's TestFlight message, though INF-8917's
   // crewmate filed INF-9444 as a defect it found on main (the captain's words:
   // "this "you asked" line is completely wrong").

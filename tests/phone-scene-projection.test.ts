@@ -70,7 +70,7 @@ test("the phone scene receives each pending batch posture and the shared status 
       expect(
         scene.board.tasks.find((task: { id: string }) => task.id === scene.checks)?.workPosture,
       ).toEqual({ state: "active", reason: "checks", batch });
-      expect(scene.summaries[scene.checks].status).toBe("Working · Waiting for the batch check");
+      expect(scene.summaries[scene.checks].status).toBe("Working\u2003Waiting for the batch check");
     }
   } finally {
     await home.close();

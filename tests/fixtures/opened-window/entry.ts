@@ -16,8 +16,11 @@ export type OpenedWindowStep = {
   name: string;
   /** What the page's own script does to open a window; `reading(view)` tells whose a view's calls are. */
   script: string;
-  /** Whose first script tells what it reads: the page's own, or the opened page's or its frame's. */
-  reads: "page" | "opened page";
+  /**
+   * Whose first script tells what it reads: the page's own, or the opened page's or its frame's.
+   * "policy" waits for the opened page too, then tells the pages the address policy was asked about.
+   */
+  reads: "page" | "opened page" | "policy";
   /** What becomes of the window as the engine makes it, once the host has it. */
   ending?: "closes" | "cannot be prepared";
   /** What the engine runs in the page as it makes the window, before the host has it. */
@@ -55,8 +58,8 @@ const PAGE_SCRIPT = `
     frame.remove();
     return taken;
   };
-  const link = (href, rel) => {
-    const made = Object.assign(document.createElement("a"), { href, rel, target: "_blank" });
+  const link = (href, rel, target = "_blank") => {
+    const made = Object.assign(document.createElement("a"), { href, rel, target });
     document.body.append(made);
     made.click();
   };
@@ -64,7 +67,34 @@ const PAGE_SCRIPT = `
     const made = Object.assign(document.createElement("form"), { action, method: "post", target: "_blank" });
     document.body.append(made);
     made.submit();
+  };
+  // A page's script that does not end yet, so the page answers the host nothing.
+  const stayBusy = () => {
+    for (const end = Date.now() + 400; Date.now() < end; );
+  };
+  // The site's service worker answers this address; its server has no such page.
+  // "/apart" has a header that parts the page from its opener, and "/moved" sends the page to the other site.
+  const workerAnswers = async (scope) => {
+    const { installing } = await navigator.serviceWorker.register("/answering-worker.js", { scope });
+    await new Promise((done) => {
+      installing.onstatechange = () => installing.state === "activated" && done();
+    });
   };`;
+
+/**
+ * How long the main process holds still as a document commits in a window a
+ * page opened: longer than that document takes to run its first script, as a
+ * busy computer does (`COMMIT_PAUSE_MS`, tests/e2e/task-browser-user-agent.spec.ts).
+ */
+const COMMIT_PAUSE_MS = 200;
+
+app.on("web-contents-created", (_created, contents) => {
+  contents.on("did-create-window", (child) => {
+    child.webContents.on("did-navigate", () => {
+      for (const end = Date.now() + COMMIT_PAUSE_MS; Date.now() < end; );
+    });
+  });
+});
 
 let told: (reading: unknown) => void = () => undefined;
 
@@ -83,15 +113,27 @@ async function openSites(): Promise<{ site: string; other: string }> {
       response.end();
       return;
     }
+    const pageOf = (body: string) =>
+      `<!doctype html><title>Shop</title><body><script>const SITE = "${site}", OTHER = "${other}";${PAGE_SCRIPT}</script>${body}`;
+    const telling = `<script>fetch(SITE + "/told", { method: "POST", mode: "no-cors", body: JSON.stringify(reading(window)) })</script>`;
+    if (request.url === "/answering-worker.js") {
+      response.setHeader("content-type", "text/javascript");
+      response.end(`self.addEventListener("fetch", (event) => {
+        if (event.request.mode !== "navigate") return;
+        const { pathname } = new URL(event.request.url);
+        event.respondWith(pathname === "/moved" ? Response.redirect(${JSON.stringify(`${other}/opened`)})
+          : new Response(${JSON.stringify(pageOf(telling))}, { headers: { "content-type": "text/html",
+              ...(pathname === "/apart" ? { "cross-origin-opener-policy": "same-origin" } : {}) } }));
+      });`);
+      return;
+    }
     const bodies: Record<string, string> = {
-      "/opened": `<script>fetch(SITE + "/told", { method: "POST", mode: "no-cors", body: JSON.stringify(reading(window)) })</script>`,
+      "/opened": telling,
       // Its script keeps it busy, so its frame starts before the page can answer the host.
       "/framing": `<iframe src="${other}/opened"></iframe><script>for (const end = Date.now() + 300; Date.now() < end; );</script>`,
     };
     response.setHeader("content-type", "text/html; charset=utf-8");
-    response.end(
-      `<!doctype html><title>Shop</title><body><script>const SITE = "${site}", OTHER = "${other}";${PAGE_SCRIPT}</script>${bodies[request.url ?? ""] ?? "<p>Open a window</p>"}`,
-    );
+    response.end(pageOf(bodies[request.url ?? ""] ?? "<p>Open a window</p>"));
   });
   await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
   const { port } = server.address() as AddressInfo;
@@ -110,8 +152,20 @@ async function within(wait: Promise<unknown>, otherwise: string): Promise<unknow
 
 async function runSteps(run: OpenedWindowRun): Promise<Record<string, unknown>> {
   const { site, other } = await openSites();
+  const host = createTaskBrowserHost();
+  let judged: string[] = [];
   const browsers = new TaskBrowsers({
-    host: createTaskBrowserHost(),
+    host: {
+      ...host,
+      open: (input) =>
+        host.open({
+          ...input,
+          allow: (request) => {
+            if (request.topLevel) judged.push(request.url);
+            return input.allow(request);
+          },
+        }),
+    },
     evidenceDir: () => run.evidence,
   });
   const answers: Record<string, unknown> = {};
@@ -152,9 +206,14 @@ async function runSteps(run: OpenedWindowRun): Promise<Record<string, unknown>> 
     const telling = new Promise((resolve) => {
       told = resolve;
     });
+    judged = [];
     const wentOn = await within(page.executeJavaScript(step.script), "the page did not go on");
-    answers[step.name] =
+    const reading =
       step.reads === "page" ? wentOn : await within(telling, "the opened page told nothing");
+    answers[step.name] =
+      step.reads === "policy"
+        ? judged.map((url) => url.replace(site, "site").replace(other, "other site"))
+        : reading;
   }
   browsers.closeAll();
   return answers;

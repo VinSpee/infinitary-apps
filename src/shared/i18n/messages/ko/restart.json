@@ -5,6 +5,7 @@
   "restartWaiting": "앱을 다시 연 뒤 이어서 진행하지 않았습니다: {reason}.",
   "restartWhyComputerReopened": "실행 컴퓨터가 다시 열렸지만 아직 새 요청을 확인하지 않았습니다",
   "restartWhyComputerUpdate": "실행 컴퓨터를 먼저 업데이트해야 합니다",
+  "restartWhyFolderGone": "일등항해사가 있는 컴퓨터에 이 작업의 폴더가 없습니다",
   "restartWhyMustUpdateOn": "{computer}의 Infinitary를 먼저 업데이트해야 합니다",
   "restartWhyNewGuidance": "자동 복구가 확인되기 전에 새 지시가 도착했습니다",
   "restartWhyNoConversation": "저장된 대화를 사용할 수 없습니다",

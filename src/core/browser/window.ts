@@ -131,20 +131,17 @@ function contextStart(lines: readonly OutlineLine[], index: number): number {
   return Math.max(0, index - CONTEXT_PLAIN);
 }
 
+/** Whether what a line says holds the words a search asks for, however either is spaced. */
+export function holdsWords(said: string, words: string): boolean {
+  const wanted = flat(words).toLowerCase();
+  return wanted !== "" && flat(said).toLowerCase().includes(wanted);
+}
+
 /** The lines that hold some words, at or after a line, by their place in the outline. */
 export function linesHolding(lines: readonly OutlineLine[], words: string, from = 1): number[] {
-  const wanted = flat(words).toLowerCase();
-  if (!wanted) return [];
-  const found: number[] = [];
-  for (let index = Math.max(0, from - 1); index < lines.length; index += 1) {
-    if (
-      flat(lines[index]?.words ?? "")
-        .toLowerCase()
-        .includes(wanted)
-    )
-      found.push(index);
-  }
-  return found;
+  return lines.flatMap((line, index) =>
+    index + 1 >= from && holdsWords(line.words, words) ? [index] : [],
+  );
 }
 
 export function foundWords(words: string, found: readonly number[], from?: number): string {

@@ -28,7 +28,7 @@ Never paste the diagnostics yourself: the draft adds them and a hidden mark.
 
 Put the body in a Markdown file in your temporary folder, then run:
 
-`infinitary-feedback-axi draft --kind bug|idea --title "<title>" --body-file <file> [--comment-on <issue number>]`
+`infinitary-feedback-axi draft --kind bug|idea --title '<title>' --body-file <file> [--comment-on <issue number>]`
 
 A refusal names each personal detail it found and its kind: rewrite those sentences and draft again.
 Without the captain's words to go on, write a one-line draft that says so and ask on the card what went wrong.

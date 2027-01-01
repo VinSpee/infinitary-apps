@@ -1,17 +1,14 @@
 import type { AddedItem, AddedPanelView } from "@shared/addedItems";
 import { addedFromLine, addedStateLine } from "@shared/addedItemWords";
 import * as m from "@shared/i18n/messages.generated";
-import type { MineItem } from "@shared/listingShare";
 import type { ListedFound, ListedRow } from "@shared/listings";
 import type { RunbookView } from "@shared/runbooks";
 import { runbookName } from "@shared/runbookWords";
+import type { LinkedItem, UnmatchedListing } from "@shared/sharedCopies";
 import {
   communityLinks,
   foundHeading,
   joinedFound,
-  mineHasPage,
-  minePresses,
-  mineStandsLine,
   moreWords,
   noSharedItems,
   nothingFound,
@@ -22,6 +19,7 @@ import {
   sharedKindName,
   staleListWords,
 } from "./communityWords";
+import type { CopyReach } from "./copyWords";
 import { heldWords, orderWords } from "./itemWords";
 import { addsWords } from "./listedAddsWords";
 import {
@@ -29,14 +27,13 @@ import {
   openOf,
   type PhoneCommunityItem,
   type PhoneCommunityItemInput,
-  type PhoneCommunityOpen,
-  type PhoneCommunityPictures,
   picturesOf,
 } from "./phoneCommunityItem";
+import { madeRow, unmatchedRow } from "./phoneCommunityMine";
 import {
   listedStands,
+  type PhoneCommunityRow,
   type PhoneCommunitySaid,
-  type PhoneCommunityStands,
   pressError,
   updatePress,
 } from "./phoneCommunityRow";
@@ -56,19 +53,6 @@ export type PhoneCommunitySide = "find" | "added" | "mine";
  * answer it; `sample`, there is no computer.
  */
 export type PhoneCommunityReach = "ready" | "away" | "older" | "sample";
-
-/** `state` stands in the place of a button, and `error` says what is wrong or why its last press came to nothing. */
-export type PhoneCommunityRow = PhoneCommunityStands & {
-  id: string;
-  name: string;
-  lines: string[];
-  /** How often a shared item was added and what it holds, each on its own. */
-  facts?: string[];
-  /** A shared panel's; its row is then a tile. */
-  pictures?: PhoneCommunityPictures;
-  /** The item whose page the row opens; absent on one with none. */
-  open?: PhoneCommunityOpen;
-};
 
 type Choice = { value: string; label: string };
 type Choices = { name: string; choices: Choice[]; value: string };
@@ -114,7 +98,10 @@ export type PhoneCommunityInput = {
   answered: { question: Question; pages: [ListedFound, ...ListedFound[]] } | null;
   runbooks: RunbookView[] | null;
   panels: AddedPanelView[] | null;
-  mine: MineItem[] | null;
+  mine: LinkedItem[] | null;
+  /** The person's listings no item of theirs is linked to; none from a computer that links no copies. */
+  unmatched: UnmatchedListing[];
+  copies: CopyReach;
   /** What each row's last press answered, by the row's id. */
   said: Record<string, PhoneCommunitySaid>;
   /** The item whose page is open, or null while none is. */
@@ -350,32 +337,19 @@ function addedSide(input: PhoneCommunityInput): Side {
 }
 
 function mineSide(input: PhoneCommunityInput): Side {
-  const { mine, failed, said, asking } = input;
+  const { mine, unmatched, copies, failed, said, asking, now } = input;
   const rows = (kind: SharedKind) =>
-    mine
-      ?.filter((one) => one.kind === kind)
-      .map((item): PhoneCommunityRow => {
-        const id = `mine-${kind}-${item.id}`;
-        return {
-          id,
-          name: item.name,
-          lines: [mineStandsLine(item)],
-          ...(mineHasPage(item) ? { open: { id: item.id, kind, name: item.name } } : {}),
-          ...pressError(said[id]),
-          presses: minePresses(item).map(({ ask, label, name }) => ({
-            kind: ask,
-            id: item.id,
-            item: kind,
-            label,
-            name,
-          })),
-        };
-      });
+    mine && [
+      ...mine.filter((one) => one.kind === kind).map((item) => madeRow(item, copies, said, now)),
+      ...unmatched
+        .filter((one) => one.kind === kind)
+        .map((listing) => unmatchedRow(listing, mine, said)),
+    ];
   return {
     ...ownNotice(input, mine !== null, failed.mine ? m.communityMineFailed() : null),
     sections: ownSections(input.reach.own, asking && !failed.mine, {
-      runbook: rows("runbook"),
-      panel: rows("panel"),
+      runbook: rows("runbook") ?? undefined,
+      panel: rows("panel") ?? undefined,
       none: { runbook: m.communityMineNoRunbooks(), panel: m.communityMineNoPanels() },
     }),
   };

@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "step-runs-in-its-card",
+      "kind": "feature",
+      "area": "cards",
+      "title": "Run a step in a terminal inside its card",
+      "body": "A step only you can do, such as one that needs your administrator password, now has Run here. It shows the exact command in a terminal in the card, on the computer the step names, and runs it once you press Return. Answer its prompts there; the command keeps running if you close the window.",
+      "picture": {
+        "dark": "step-runs-in-its-card-dark.webp",
+        "light": "step-runs-in-its-card-light.webp",
+        "alt": "A card with a terminal inside it, showing a command and the password prompt it is waiting at"
+      },
+      "docsSite": [
+        "cards-and-decisions"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { customHomeDefinition } from "@shared/customApiFile";
 import { said, saidLine } from "@shared/i18n/said";
 import { remoteAllowed } from "@shared/remoteAccess";
@@ -9,13 +10,17 @@ import { type CoreDispatch, createCoreDispatcher } from "./dispatcher";
 import { asMade, onceOnDisk } from "./dispatcher/onceOnDisk";
 import { CoreEventBus } from "./events";
 import { unstepped } from "./freeze/passSteps";
+import { ArrivingHeldError } from "./homeMove/arrivingHeld";
+import { openArriving } from "./homeMove/arrivingState";
 import { bringKeptAside, repairHandedOver } from "./homeMove/handOverRepair";
+import { heldFile } from "./homeMove/heldFile";
 import {
   JoinHeldError,
   type JoinWorkOptions,
   joinedToTell,
   joinWorkHere,
 } from "./homeMove/joinHere";
+import { finishRecordAside, RecordLeftError } from "./homeMove/leaveRecord";
 import { forgetMoved, movedToTell } from "./homeMove/movedToTell";
 import type { HomeHandOver } from "./homeMove/outgoing";
 import { movePending } from "./homeMove/pendingMove";
@@ -65,6 +70,12 @@ export type Core = {
    * once the crewmates it cut mid-turn have settled, within a bound.
    */
   dispose: () => Promise<void>;
+  /**
+   * Lets go of the record's databases, its knowledge's too, after `dispose`
+   * and only for a first mate that leaves this computer: a quit leaves them to
+   * the process's end, since a late write would fail on a closed one.
+   */
+  closeRecord: () => void;
 };
 
 export type CoreOptions = {
@@ -205,6 +216,14 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       events.emit("inf:app:sign-in-page", { url, id, port: to.port });
     },
   };
+  // Before the join below stops the work service, which places the move or takes it back.
+  const arriving = await openArriving(host.app.userDataDir);
+  if (arriving) throw new ArrivingHeldError(arriving);
+  // Before the move's mark is read: a record a first mate left here goes aside with it.
+  const left = finishRecordAside(host.app.userDataDir, join(host.app.userDataDir, "work"), (line) =>
+    console.warn(`[home-move] ${line}`),
+  );
+  if (left) throw new RecordLeftError(await heldFile(left));
   // A home that stopped for a move and quit before its destination answered
   // keeps its first mate stopped and asks again (docs/devices.md, "The stop").
   const paused =
@@ -220,7 +239,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   // Until saved work whose ref is gone is named again (`nameSavedWork` below),
   // the app cleans up no project: git's cleanup deletes a save no ref names,
   // and a ref made midway through one is left naming nothing. Held from before
-  // the services start, since their first commits and merges would start git's.
+  // the services start, since their first fetches and merges would ask for one.
   const letCleanupsRun = paused ? () => {} : holdCleanups();
   const services = await createServices(host, events.emit, {
     ...(options.policy ? { policy: options.policy } : {}),
@@ -367,6 +386,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
   else if (!ownWindow) recordStartAtLogin(services.paths.userData, host.presence.getStartAtLogin());
   services.projectSetups.bindDispatch(pressed);
   services.projectChanges.bindDispatch(pressed);
+  services.directionCards.bindDispatch(pressed);
   services.settingPress.bindDispatch(pressed, () => standbys !== undefined && !remoteOff());
   // Each project's address is read against git in the background, so a
   // folder or a git that does not answer never keeps the door shut: a run
@@ -487,6 +507,7 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       // even when the shell's limit ends the process before it finishes.
       services.runNote.end();
       services.stopContainerAsks();
+      services.terminals.dispose();
       cancelDeferredIndexes();
       cancelEventSets();
       cancelSearchIndex();
@@ -564,6 +585,11 @@ export async function startCore(given: HostCapabilities, options: CoreOptions = 
       ])
         .then(() => services.placed.answersWritten())
         .then(() => services.stopGitRoute());
+    },
+    closeRecord: () => {
+      if (services.recordDatabase.open) services.recordDatabase.close();
+      // Its knowledge is a database of its own, open from its first use on.
+      services.knowledge?.close();
     },
   };
 }

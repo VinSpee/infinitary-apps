@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "custom-api-summary-no-cache",
+      "kind": "fix",
+      "area": "subscriptions",
+      "title": "Summaries on a custom connection no longer pay for a prompt cache",
+      "body": "When a long conversation on a custom connection is summarized, the summary request now asks for no prompt cache of its own, whatever the line's Cache retention, since nothing later reads it back. A line at Short or Long no longer pays a cache write for each summary. If a server refuses that request, the summary is sent once more at the line's own setting.",
+      "noPicture": "No screen changes: only the summary request a custom connection sends differs.",
+      "noDocsSite": "The docs site says what each Cache retention option offers, not what a summary request sends; docs/custom-api.md describes that and is updated.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -20,7 +20,7 @@ Tareas, a la derecha de la ventana, enumera tus tareas según en qué punto est�
 - **Pendientes**: espera a que la inicies.
   Presiona **Iniciar** en su fila cuando quieras que empiece.
   Una tarea asignada a tu primer oficial, como un paso que hace por sí mismo después de una fusión, también espera aquí: su **Iniciar** se la entrega a tu primer oficial en lugar de a un tripulante. Cuando tu primer oficial la tiene, pasa a **Trabajando**, dice *Con tu primer oficial* y ya no tiene **Iniciar**, y sigue ahí hasta que tu primer oficial la cierra.
-- **Terminadas · 7 d**: terminadas esta semana.
+- **Terminadas, 7 d**: terminadas esta semana.
 
 Una fila puede agregar una palabra después de su título, como «bloqueada», «retenida», «comprobaciones» o «no pudo iniciarse».
 Una tarea que no pudo iniciarse ofrece **Volver a intentar**.
@@ -93,7 +93,7 @@ El tablero muestra Esperándote arriba, y luego tres columnas: Pendientes, En co
 <img class="picture-dark" src="/pictures/task-board-dark.webp" alt="El tablero de tareas: una fila con las etiquetas del proyecto, una tarea que te espera arriba, y luego las columnas Backlog, Queued y Working." width="876" height="493" />
 <img class="picture-light" src="/pictures/task-board-light.webp" alt="El tablero de tareas: una fila con las etiquetas del proyecto, una tarea que te espera arriba, y luego las columnas Backlog, Queued y Working." width="876" height="493" />
 
-Sus vistas también enumeran todos los pendientes, Terminadas · 7 d y el trabajo abandonado esta semana.
+Sus vistas también enumeran todos los pendientes, **Terminadas, 7 d** y el trabajo abandonado esta semana.
 **Tus peticiones** enumera cada mensaje tuyo que inició trabajo en el tablero, el más reciente primero, con las tareas que inició.
 Una tarea fusionada dice si tu app ya la tiene, y las tareas terminadas se pliegan en una línea que puedes abrir.
 Escribe palabras en **Buscar una tarea** para filtrar todas las columnas por clave o título; **Coincidencias anteriores** muestra el trabajo terminado más antiguo que contiene las palabras en cualquier parte de su registro.
@@ -121,6 +121,7 @@ Abre una tarea para ver su tarjeta.
 Debajo de su título hay una fila de pestañas:
 
 - **Info**: lo que pediste, en qué punto está, sus etiquetas y cómo se entrega.
+  Si la tarea se basa en otra, como un plan que aprobaste, **Se basa en** abre ese plan tal como lo respondiste.
 - **Cronología**: en qué se fue el tiempo de la tarea, desde que se creó hasta que se cerró, o hasta ahora. Cada carril - Trabajando, Comprobaciones, Revisión, Esperándote, Esperando otro trabajo, Esperando a Iniciar, Esperando turno, Fusión y Nada registrado - muestra sus tramos en un mismo reloj y su total. Las esperas antes del inicio dicen por qué la tarea no había empezado: necesitaba antes otro trabajo, nadie había pedido aún su inicio o esperaba su turno. Los carriles pueden solaparse, así que sus totales pueden sumar más que el conjunto. Muévete entre carriles con las flechas arriba y abajo para oír el total de cada uno y ver sus tramos. Cuando una tarea se cierra, la app guarda su tiempo total y el total de cada carril, así que puedes preguntar al primer oficial en qué se fue el tiempo de las tareas de una semana, o mostrarlo en un panel propio.
 - **Tarjetas**: las tarjetas que la tarea te ha mostrado, con cuántas son.
 - **Archivos**: cada archivo, imagen, grabación y clip de sonido de las tarjetas de la tarea, cada uno una vez, con cuántos son. Guarda o abre los archivos, guárdalos todos a la vez y abre las imágenes y grabaciones en el visor de imágenes. Un archivo que es un PDF, una grabación, una imagen o un sonido tiene **Ver**, que lo abre en el visor propio de la app.

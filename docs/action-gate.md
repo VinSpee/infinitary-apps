@@ -43,6 +43,63 @@ A call the gate cannot decide - no gate to ask, a failed or late ask, an answer 
 
 `actionOrder.bounded.test.ts` runs the order over every combination of its facts, a hook's answer included, and each reviewer answer, and checks each rule above on its own.
 
+## Text the shell would change
+
+A shell fills in double-quoted text before it starts a command, so an amount such as `$14.99`, a name such as `$HOME` or a word in backticks reaches the app as something else, and the app cannot tell.
+People expect the text a crewmate writes to arrive as written,
+so each entry point reads the line first (`changedText`,
+`src/core/policy/shellText.ts`) and refuses it,
+before the pass and in every mode,
+when its shell would change text given to one of the app's text commands:
+task, card, change, forge, knowledge, panel, integrations, feedback and share,
+and the words a person reads in three more, `--reason`, `--name`, `--place` and `--how` of secrets, `--label` of stops and `--reason` of browser,
+whose programs, paths and page fields, and every word after `--`, keep their variables.
+An apostrophe typed inside single quotes ends them early, as in `'It's done'`, and leaves the rest of the sentence to the shell, so such a line is refused too.
+Nothing on the line runs, no yes lifts it and nobody is asked, since running it would still lose the text; only a hook's stop comes first, so the home records that.
+The words name what the shell would replace and the ways that pass: single quotes, a flag's file form such as `--text-file`, and a named variable set first on the same line (`changedTextRefusal`).
+
+The line is read as its shell reads it: zsh, bash and dash alike (`posixLine.ts`), or PowerShell (`powerShellLine.ts`) for the Claude client's PowerShell tool and Antigravity's commands on Windows.
+An expansion still passes where the line shows it is meant:
+
+- a variable the line itself sets,
+  by assignment,
+  a loop,
+  `read` or a function's parameters,
+  when what the line puts in it,
+  a heredoc handed to `read` included,
+  is a value with no space in it,
+  a path,
+  one command's answer,
+  a pipe's included,
+  or text that arrives as written;
+  a sentence the shell would change is refused behind a variable as it is in place;
+- `$1` or `$@` inside a function or after `set --`, judged by what the line hands them, but never an amount such as `$14.99`;
+- `$?` and `$!`, a command's exit code and process number, and PowerShell's `$LASTEXITCODE`, `$_` and `$PSItem`, but not `$null`, `$true` or `$false`, which a sentence about code names;
+- a whole value that is one file's words, `"$(cat FILE)"`, a heredoc whose tag is quoted, or, for a flag that takes JSON, one command's answer;
+- anything in a flag that takes a path, an address, an id or a number, where no sentence goes;
+- outside quotes, a variable set outside the line, and a command that is a flag's whole value.
+
+A variable set outside the line never passes in text,
+for a note only the app keeps as for a comment others read:
+its name was most likely the words themselves,
+so the value would not be the text written.
+
+What stays open:
+
+- On Windows the app's commands start through `.cmd` files,
+  and `cmd.exe` fills in `%NAME%` even inside quotes;
+  no line names `cmd.exe` as its shell,
+  so the gate does not read for it,
+  and a text file is the way to send such text there.
+- A file the line writes first, such as with `cat > note.txt <<EOF`, and a script it hands to another shell, such as `bash -c`, are not read.
+- bash's `${ command; }` runs a command whose own words are not read, only that it stands in a text.
+- A backslash pair in double quotes still arrives as one, and a name passes wherever on the line it is set.
+
+`shellText.test.ts` holds the shapes crewmates write,
+and `shellText.integration.test.ts` checks the double- and single-quoted reading against a real bash,
+and a real zsh where there is one,
+over every text of up to four pieces.
+
 ## Where it runs
 
 The first step and Full access read nothing the home holds alone, so a runtime decides them where the crewmate runs and records nothing, unless a hook stopped or held the call.
@@ -146,6 +203,7 @@ The gate lets that exact call run once and marks the yes used (`GateAllowances.s
 ## What a stopped call says
 
 The crewmate reads that the call did not run, why, and never to get the same effect another way (`blockedText`).
+A line whose text the shell would change says so instead, with the ways that pass ("Text the shell would change").
 A stop the captain's yes can lift names the key and how to ask; an administrator's refusal, a hook's stop and `hard-deny` say no yes lifts them.
 A crewmate's instructions name the mode when it is not Full access and say the same (`crewApprovalNote`, `src/core/pi/piResources.ts`).
 
@@ -155,7 +213,7 @@ Each verdict that decided something - an administrator's refusal, a hook's stop 
 A stop the captain's yes can lift also keeps the call's whole input, which its consent card shows, or `uncarried` for a call too long to carry.
 An after-call hook that failed a call's result adds a line too, with step `hook` and answer `fail-result`.
 The reviewer's verdict on an outside write, which the one consent check asks under Automatic review ([integrations](integrations.md), "The crew's mode"), adds a line `Action gate: reviewed the outside write <tool> (<key>): <why>; <next>.` with step `reviewer`, no runtime and never the input, since that write's own approval card is the captain's yes on it.
-A pass, Full access and a call the model's own reviewer decides add no line.
+A pass, Full access, a call the model's own reviewer decides and a line refused for its text add no line.
 
 ## Repeated stops
 

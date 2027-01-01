@@ -1,0 +1,11 @@
+reviewed ar/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed de/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed es/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed fr/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed ja/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed ko/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed pt-br/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed ru/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed vi/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed zh-hans/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9
+reviewed zh-hant/your-other-computers.md #let-heavy-runs-wait-their-turn read=dca5cf3921821d89 lines=5b66e8e9

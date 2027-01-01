@@ -129,7 +129,9 @@ export async function timeRecordPlaces(userDataDir: string, runs = 5): Promise<P
     now,
     readFacts: (read) => settings.readProjection(() => repos.readProjection(read)),
   });
-  tasks.delivery.terminalComputers.set(() => [{ id: TERMINAL_HOME_ID, name: "Home", opens: true }]);
+  tasks.delivery.terminalComputers.set(() => [
+    { id: TERMINAL_HOME_ID, name: "Home", opens: true, terminals: "here" },
+  ]);
   const cardStore = new CardStore(db);
   const inbox = new InboxStore(db, { now });
   const supervisor = new CrewSupervisor({

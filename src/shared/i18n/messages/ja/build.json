@@ -1,0 +1,30 @@
+{
+  "buildMenuAsProject": "このプロジェクトのとおり",
+  "buildMenuAsSoonAsItCan": "できるだけ早く",
+  "buildMenuAsksFirstDetail": "マージを許すルールがあっても確認します",
+  "buildMenuAt": "時刻",
+  "buildMenuAutomatic": "自動",
+  "buildMenuBuildsElsewhere": "タスクは {builds} で実行されます（{buildsWait}）。この計画は {plan} で実行されました（{planWait}）。",
+  "buildMenuChevron": "{button}の設定を選ぶ",
+  "buildMenuChevronPicked": "{button}の設定を選ぶ。現在は{picks}。Deleteで解除",
+  "buildMenuComputer": "コンピューター",
+  "buildMenuHead": "{button}の設定",
+  "buildMenuHeavyRunsWaiting": {
+    "plural": "count",
+    "other": "{count} 件の重い実行が待機中"
+  },
+  "buildMenuHighPriority": "優先度 高",
+  "buildMenuLowPriority": "優先度 低",
+  "buildMenuMergesOnItsOwnDetail": "チェックに通りしだい、リスクにかかわらず",
+  "buildMenuMerging": "マージ",
+  "buildMenuNone": "このボタンには今選べる設定がありません",
+  "buildMenuReading": "設定を読み込み中",
+  "buildMenuSet": "設定",
+  "buildMenuStart": "開始",
+  "buildMenuStartTime": "開始時刻",
+  "buildMenuStartsAt": "{time}に開始",
+  "buildMenuUnread": "設定を読み込めませんでした",
+  "buildMenuUsual": "通常の設定",
+  "buildMenuWaitUnknown": "待ち状況は不明",
+  "buildMenuWaitUnknownInLine": "待ち状況は不明"
+}

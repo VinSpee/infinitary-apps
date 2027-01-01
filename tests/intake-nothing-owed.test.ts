@@ -123,6 +123,17 @@ describe("the record's read of what rounds owed nothing", () => {
     expect(roundsFrom(rows()).quiet.map((item) => item.number)).toEqual([2231, 2402]);
   });
 
+  it("ends a line that names an item alone once a step that may keep its comment merged or was dropped", () => {
+    const line = "Nothing owed: #2231, #2402, #2848 waits for review";
+    task("Outside intake list", 'Run "The list" by its method.', [], "answered");
+    task("Outside intake round", ROUND_GOAL("INF-1"), [line], "answered");
+    expect(roundsFrom(rows()).quiet.map((item) => item.number)).toEqual([2231, 2402, 2848]);
+    task("Fix a stuck clone", "Outside request (#2231): fix it.", ["done"], "merged");
+    task("Plan a menu", "Outside request (#2402): plan it.", [], "cancelled", "dropped");
+    task("Plan a sound", "Outside request (#2848): plan it.", [], "cancelled", "dropped");
+    expect(roundsFrom(rows()).quiet.map((item) => item.number)).toEqual([2848]);
+  });
+
   it("knows which reviews are open and when the others ended", () => {
     const goal = 'Review it by docs/outside-intake.md, "The review".';
     task("Review outside pull request #2943", goal);
@@ -222,6 +233,75 @@ describe("what keeps an item a round owed nothing off the list", () => {
     expect(still({ quiet: roundsFrom(record).quiet, open: after })).toEqual([]);
   });
 
+  const comment = (number: number, hours: number, login: string) => ({
+    issue_url: `https://api.github.com/repos/example-org/infinitary/issues/${number}`,
+    created_at: iso(LISTED - hours * 60 * MIN),
+    user: { login, type: "User" },
+    author_association: login === "maintainer-1" ? "OWNER" : "NONE",
+  });
+  /** Whether the next list holds `item`, which someone wrote on after the crew's last reply, once a round's line named it bare. */
+  const relisted = (item: SavedItem, more: Partial<Parameters<typeof owedItems>[0]> = {}) => {
+    const lists = {
+      [item.closed_at ? "closed" : "open"]: [item],
+      pulls: [{ number: item.number, head: { sha: "a".repeat(40) } }],
+    };
+    const entry = { number: item.number, holder: null, review: false, since: LISTED };
+    return owedItems({
+      since: null,
+      open: [],
+      comments: [comment(item.number, 12, "maintainer-1"), comment(item.number, 10, "reporter-1")],
+      permissions: { "maintainer-1": "admin" },
+      local: { now: LISTED, sends: true, waiting: [] },
+      ...lists,
+      quiet: quietItems({ open: [], ...lists, quiet: [entry] }).map(({ number }) => number),
+      ...more,
+    }).batches.flat();
+  };
+
+  it.each([
+    ["a pull request closed before the list began", true, [], "2026-12-28T04:00:00Z"],
+    ["a welcomed issue", false, ["pr-welcome"], undefined],
+    ["a draft, or a pull request not accepted", true, ["needs triage"], undefined],
+    ["an issue whose new comment a follow-up keeps", false, ["accepted"], undefined],
+  ])("keeps %s off the list until something changes on it", (_kind, pull, labels, closed_at) => {
+    const at = (updated: number) => ({ ...saved(2738, updated, pull, labels), closed_at });
+    expect(relisted(at(LISTED - 60 * MIN))).toEqual([]);
+    expect(relisted(at(LISTED - 60 * MIN), { quiet: [] })).toEqual([2738]);
+    expect(relisted(at(LISTED + MIN))).toEqual([2738]);
+  });
+
+  it("keeps an issue off the list through its pull request's changes, until that one closes or stops saying it closes it", () => {
+    const held: Quiet[] = [{ number: 2997, holder: 3005, review: false, since: LISTED }];
+    const rests = (
+      issueAt: number,
+      pullAt: number | null,
+      closes?: number[],
+      index = closes && {
+        readAt: iso(LISTED),
+        items: [
+          { number: 3005, turn: "us" as const, why: "", since: "", head: "", actAt: null, closes },
+        ],
+      },
+    ) =>
+      quietItems({
+        open: [
+          saved(2997, issueAt, false, ["needs maintainer"]),
+          ...(pullAt === null ? [] : [saved(3005, pullAt, true, [])]),
+        ],
+        pulls: [{ number: 3005, head: { sha: "a".repeat(40) } }],
+        turns: index ?? null,
+        quiet: held,
+      }).length === 1;
+    const [before, after] = [LISTED - 60 * MIN, LISTED + 60 * MIN];
+    expect(rests(before, after, [2997])).toBe(true);
+    expect(rests(after, before, [2997])).toBe(false);
+    expect(rests(before, null, [2997])).toBe(false);
+    expect(rests(before, after, [2998])).toBe(false);
+    // Without the recheck's word, only an unmoved pull request still says so.
+    expect(rests(before, before)).toBe(true);
+    expect(rests(before, after)).toBe(false);
+  });
+
   it("outlasts a later round whose brief holds its number only as a task key's digits", () => {
     const record: RoundRow[] = [
       ...reading(LISTED, "2848", "Nothing owed: #2848"),
@@ -241,10 +321,11 @@ describe("what keeps an item a round owed nothing off the list", () => {
 
 describe("bounded check: an item a round owed nothing comes back when, and only when, something changed", () => {
   // Rule, from the task's words and docs/outside-intake.md, "Nothing owed": after a round named an
-  // item, the next list holds it exactly when the pull request that holds it is closed, or when,
-  // since that round's list began, the item or that pull request changed on GitHub, a step on the
-  // item finished, main came to conflict with it and still does, or a later round read it and did
-  // not name it.
+  // item, the next list holds it exactly when, since that round's list began, the item changed on
+  // GitHub, a step on it finished or a later round read it and did not name it; or, for an item
+  // named alone, when a step on it ended in any way; or, for an issue an open pull request holds,
+  // when that one closed or stopped saying that it closes the issue; or, for an open pull request,
+  // when main came to conflict with it and still does.
   // Every order of up to four of these events after the first round is run on the real code, with
   // the answer worked out below from the events alone.
   const EVENTS = [
@@ -255,75 +336,136 @@ describe("bounded check: an item a round owed nothing comes back when, and only 
     "item changed",
     "holder changed",
     "holder closed",
+    "holder stops saying so",
     "step finished",
+    "step merged or dropped",
     "main conflicts",
     "main conflicts no more",
   ] as const;
   type Event = (typeof EVENTS)[number];
   const MOST = 4;
+  /** Each kind of item a line names: its entry's words, its labels, and where the list finds it. */
+  const KINDS = {
+    "held issue": { says: " held by #2160", labels: ["needs maintainer"], pull: false, open: true },
+    "accepted pull request": {
+      says: " waits for review",
+      labels: ["accepted"],
+      pull: true,
+      open: true,
+    },
+    "pull request not accepted": { says: "", labels: ["needs triage"], pull: true, open: true },
+    "closed pull request": { says: "", labels: [], pull: true, open: false },
+    "welcomed issue": { says: "", labels: ["pr-welcome"], pull: false, open: true },
+  } as const;
+  type Kind = keyof typeof KINDS;
+  const item = 2146;
+  const holder = 2160;
+  /** The crew's reply and a later word of its author, which alone list an item of every kind. */
+  const comments = [
+    { login: "maintainer-1", association: "OWNER", hours: 12 },
+    { login: "reporter-2146", association: "NONE", hours: 10 },
+  ].map(({ login, association, hours }) => ({
+    issue_url: `https://api.github.com/repos/example-org/infinitary/issues/${item}`,
+    created_at: iso(LISTED - hours * 60 * MIN),
+    user: { login, type: "User" },
+    author_association: association,
+  }));
 
-  function run(order: Event[], issue: boolean) {
-    const item = issue ? 2146 : 2848;
-    const holder = issue ? 2160 : item;
-    const line = `Nothing owed: #${item}${issue ? ` held by #${holder}` : " waits for review"}`;
+  function run(order: Event[], kind: Kind) {
+    const { says, labels, pull, open: isOpen } = KINDS[kind];
+    const held = kind === "held issue";
     const touched = new Map([
       [item, LISTED - 60 * MIN],
       [holder, LISTED - 60 * MIN],
     ]);
     const record: RoundRow[] = [];
     let holderOpen = true;
+    let holderCloses = true;
     let conflictFrom: number | null = null;
     // What the rule says, kept apart from what the code reads.
     let named = false;
     let changed = false;
+    let holderChanged = false;
     let clashed = false;
 
     const listed = () => {
+      const one = saved(item, touched.get(item)!, pull, [...labels]);
       const open = [
-        saved(item, touched.get(item)!, !issue, [issue ? "needs maintainer" : "accepted"]),
-        ...(issue && holderOpen ? [saved(holder, touched.get(holder)!, true, [])] : []),
+        ...(isOpen ? [one] : []),
+        ...(holderOpen ? [saved(holder, touched.get(holder)!, true, [])] : []),
       ];
-      const pulls = holderOpen ? [{ number: holder, head: { sha: "b".repeat(40) } }] : [];
-      const resting = quietItems({ open, pulls, quiet: roundsFrom(record).quiet });
-      const still = resting.filter(({ since }) => conflictFrom === null || conflictFrom < since);
+      const closed = isOpen ? [] : [{ ...one, closed_at: iso(LISTED - 11 * 60 * MIN) }];
+      const pulls = open
+        .filter((each) => each.pull_request)
+        .map(({ number }) => ({ number, head: { sha: "b".repeat(40) } }));
+      const turn = { turn: "us" as const, why: "", since: "", head: "b".repeat(40), actAt: null };
+      const turns = {
+        readAt: iso(LISTED),
+        items: [{ ...turn, number: holder, closes: holderCloses ? [item] : [] }],
+      };
+      const resting = quietItems({ open, closed, pulls, turns, quiet: roundsFrom(record).quiet });
+      const still = resting.filter(
+        ({ head, since }) => !head || conflictFrom === null || conflictFrom < since,
+      );
       const result = owedItems({
-        since: iso(LISTED),
+        since: null,
         open,
+        closed,
+        comments,
+        permissions: { "maintainer-1": "admin" },
         pulls,
         quiet: still.map(({ number }) => number),
         local: { now: LISTED, sends: true, waiting: [] },
       });
       return result.batches.flat().includes(item);
     };
-    const owed = () => !named || changed || !holderOpen || (clashed && conflictFrom !== null);
+    const owed = () =>
+      !named ||
+      changed ||
+      (held && (!holderOpen || (holderChanged && !holderCloses))) ||
+      (pull && isOpen && clashed && conflictFrom !== null);
 
     let time = LISTED;
     const step = (event: Event) => {
       time += 60 * MIN;
       const goes = listed();
-      const change = (number: number, at: number) => {
-        touched.set(number, at);
+      const change = (at: number) => {
+        touched.set(item, at);
         changed = true;
+      };
+      const changeHolder = () => {
+        touched.set(holder, time);
+        holderChanged = true;
       };
       const read = (said: string | null) => {
         record.push(...reading(time, String(item), said));
         named = said !== null;
         changed = false;
+        holderChanged = false;
         clashed = false;
       };
+      const line = `Nothing owed: #${item}${says}`;
       if (event === "named again" && goes) read(line);
       else if (event === "read, still owed" && goes) read(null);
       else if (event === "named, changed meanwhile" && goes) {
         read(line);
-        change(holder, time + 3 * MIN);
+        change(time + 3 * MIN);
       } else if (event === "listed, never read" || !goes)
         record.push({ step: "list", at: time, key: "INF-1" });
-      if (event === "item changed") change(item, time);
-      if (event === "holder changed") change(holder, time);
-      if (event === "holder closed" && issue) holderOpen = false;
+      if (event === "item changed") change(time);
+      if (event === "holder changed") changeHolder();
+      if (event === "holder closed") holderOpen = false;
+      if (event === "holder stops saying so") {
+        holderCloses = false;
+        changeHolder();
+      }
       if (event === "step finished") {
         record.push({ step: "finished", at: time, key: "INF-2", number: item });
         changed = true;
+      }
+      if (event === "step merged or dropped") {
+        record.push({ step: "ended", at: time, key: "INF-2", number: item });
+        if (!says) changed = true;
       }
       if (event === "main conflicts" && conflictFrom === null) {
         conflictFrom = time;
@@ -336,28 +478,27 @@ describe("bounded check: an item a round owed nothing comes back when, and only 
     step("named again");
     for (const event of order) {
       step(event);
-      expect(
-        listed(),
-        `${issue ? "issue" : "pull request"}: ${order.join(" > ")}, at ${event}`,
-      ).toBe(owed());
+      expect(listed(), `${kind}: ${order.join(" > ")}, at ${event}`).toBe(owed());
     }
     return owed();
   }
 
-  it(`holds for every order of up to ${MOST} events, on an issue and on a pull request`, () => {
-    let orders = 0;
-    const ended = { back: 0, off: 0 };
-    for (const issue of [true, false])
+  it.each(Object.keys(KINDS) as Kind[])(
+    `holds for every order of up to ${MOST} events: %s`,
+    (kind) => {
+      let orders = 0;
+      const ended = { back: 0, off: 0 };
       for (let length = 1; length <= MOST; length++)
         for (let code = 0; code < EVENTS.length ** length; code++) {
           const order = Array.from(
             { length },
             (_, i) => EVENTS[Math.floor(code / EVENTS.length ** i) % EVENTS.length]!,
           );
-          ended[run(order, issue) ? "back" : "off"]++;
+          ended[run(order, kind) ? "back" : "off"]++;
           orders++;
         }
-    expect(orders).toBe(2 * (10 + 100 + 1_000 + 10_000));
-    expect(Math.min(ended.back, ended.off)).toBeGreaterThan(1_000);
-  });
+      expect(orders).toBe(12 + 144 + 1_728 + 20_736);
+      expect(Math.min(ended.back, ended.off)).toBeGreaterThan(1_000);
+    },
+  );
 });

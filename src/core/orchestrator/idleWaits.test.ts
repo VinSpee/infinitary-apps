@@ -44,3 +44,23 @@ async function minute(units: number) {
 it("reads each wait once and runs the same idle statements as the backlog grows", async () => {
   expect(await minute(48)).toEqual(await minute(4));
 });
+
+it("reads no wait alone when what waits stands on another page of the pass", async () => {
+  const h = wakesThroughInbox(clockedSetup(fakeCrewmate()));
+  const parts = 150;
+  const part = (n: number) => ({
+    id: `part-${n}`,
+    title: "Check the export",
+    status: "queued" as const,
+    startPolicy: "on-request" as const,
+  });
+  for (let n = 0; n < parts; n++) seedTask(h.tasks, part(n));
+  for (let n = 0; n < parts; n++)
+    seedTask(h.tasks, { ...part(parts + n), blockedBy: [`part-${n}`] });
+  h.supervisor.watch.reconcileIdle(clock.now);
+  await settle();
+  const { runs } = statementsDuring(h.db, () => h.supervisor.watch.reconcileIdle(clock.now));
+  const links = runs.filter(({ source }) => /\btask_links\b/i.test(source));
+  // Three pages, each with a read for its own tasks and one each way for what they reach.
+  expect(links.length).toBeLessThanOrEqual(3 * 3);
+});

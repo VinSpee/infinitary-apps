@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "saveable-plan-keeps-settings",
+      "kind": "fix",
+      "area": "cards",
+      "title": "A plan you can save for later keeps its settings menu",
+      "body": "When a plan's Save and defer puts it back in the backlog, its main button could lose the arrow that sets how its tasks start, and the plan its Critique button. Both now stay, and saving works as before.",
+      "noPicture": "The arrow, its menu and Critique look as they did; they now show on more plans.",
+      "noDocsSite": "The cards page already says a plan that lists its tasks has the arrow and that a plan ready to approve has Critique; this fix makes both hold when the plan can be saved to the backlog.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

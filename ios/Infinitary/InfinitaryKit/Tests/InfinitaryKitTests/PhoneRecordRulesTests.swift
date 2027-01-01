@@ -5,7 +5,7 @@ import Testing
 /// INF-2935 (INF-2928 piece 2, the captain's direction A): the phone's task record follows the Mac's. These replay the
 /// desktop record's own reading of one task in each state it draws (`recordBarOf`, `recordPillToneOf`, the record's
 /// status reason and why a start could not begin from `recordStartOf`, `taskTabsOf`, `recordAttentionOf`,
-/// `recordClosedLineOf`, the fold under the goal, Drop task's question and `crewStateOf`), which
+/// `recordClosedLineOf`, `recordBuildsOn`, the fold under the goal, Drop task's question and `crewStateOf`), which
 /// scripts/generate-phone-scene.ts records, so the phone's record says and offers what the Mac's does for the same task.
 struct PhoneRecordRulesTests {
     private struct Fixture: Decodable { let now: Double; let cases: [Case] }
@@ -22,6 +22,7 @@ struct PhoneRecordRulesTests {
         let crew: String
         let attention: Attention?
         let closed: String?
+        let buildsOn: BuildsOn?
         let fold: String?
         let asks: [String]
         let drop: Drop?
@@ -33,6 +34,7 @@ struct PhoneRecordRulesTests {
     /// card that names it.
     private struct Files: Decodable { let files: [Item]; let pictures: [Item]; let recordings: [Item]; let sounds: [Item]; let count: Int }
     private struct Item: Decodable, Equatable { var id: String? = nil; var src: String? = nil; let card: String }
+    private struct BuildsOn: Decodable, Equatable { let id: String; let key: String; let title: String; let cardId: String? }
     private struct Attention: Decodable { let title: String; let guidance: String; let urgent: Bool; let danger: Bool; let rows: [String] }
     private struct Drop: Decodable { let refusal: String?; let question: [Line]? }
     private struct Line: Decodable, Equatable { let text: String; let rows: [String] }
@@ -83,6 +85,9 @@ struct PhoneRecordRulesTests {
             #expect(attention?.urgent == reading.attention?.urgent && attention?.danger == reading.attention?.danger,
                     "\(name): where it sits and its tone")
             #expect(PhoneRecord.closedLine(task)?.words(now: recorded.now) == reading.closed, "\(name): how it closed")
+            // Outside request #471: the Builds on row names what the window's does.
+            let basis = PhoneRecord.buildsOn(task).map { BuildsOn(id: $0.id, key: $0.key, title: $0.title, cardId: $0.cardId) }
+            #expect(basis == reading.buildsOn, "\(name): what it builds on")
             #expect(PhoneRecord.wordsFoldName(task) == reading.fold, "\(name): the fold under the goal")
             #expect(PhoneRecord.asks(task).map(\.id) == reading.asks, "\(name): the captain's later messages")
             if let end = bar?.end, end != .dismissQuestion {

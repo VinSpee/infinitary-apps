@@ -4,11 +4,13 @@ import { FIRSTMATE_SESSION_ID } from "@shared/firstmateSession";
 import type { Slot } from "@shared/modelSlots";
 import { nowGroupOf } from "@shared/nowPanel";
 import type { TaskBoard, TaskView } from "@shared/tasks";
+import { waitsForTime } from "@shared/workPostureWords";
 import { requestFirstmateFlicker, tokenIntensity, usageTotal } from "../flicker";
 import { prefersReducedMotion } from "../reducedMotion";
 import { stageNow } from "../stageClock";
 import { ComputerOrbits } from "./computers";
 import { programsOf } from "./constellation";
+import { cloudGroupOf } from "./crewGroups";
 import type { CrewOrbit, CrewStatus, CrewWait, LeaveMode } from "./orbit";
 
 // Side channel from the store's event stream to the crew orbit, as a module
@@ -18,7 +20,7 @@ import type { CrewOrbit, CrewStatus, CrewWait, LeaveMode } from "./orbit";
 //
 // Everything the ring needs reaches the renderer on the task stream: a
 // crewmate is a `work` task while it is `active`, working while its host-derived posture
-// is active and idle otherwise (the split `crewCounts()` makes in
+// is active and not waiting for a time, and idle otherwise (the split `crewCounts()` makes in
 // the core); its close says whether it folds home (done) or drifts away
 // (dropped). Reports and what reaches it are packets on its line, a failed turn a
 // stutter, a completed request a flicker, and the slot it is served on
@@ -60,7 +62,7 @@ function centerNode(task: TaskView): CenterNode {
     id: task.id,
     key: task.key,
     blockedBy: task.blockedBy,
-    deviceId: task.executionDeviceId ?? null,
+    deviceId: task.executionDeviceId ?? cloudGroupOf(task.sandbox?.provider) ?? null,
     idleDependency: task.workPosture?.state === "idle" && task.workPosture.reason === "dependency",
     crewed: task.kind === "work" && task.status === "active",
   };
@@ -231,14 +233,21 @@ export function applyCrewEvent(model: CrewOrbit, event: FmEvent, now: number): v
       if (model instanceof ComputerOrbits && event.projectId !== undefined)
         model.setProject(event.taskId, event.projectId);
       if (model instanceof ComputerOrbits && event.executionDeviceId !== undefined)
-        model.setPlacement(event.taskId, event.executionDeviceId);
+        // A close names no sandbox any more, and its crewmate still leaves from the group it sat in.
+        model.setPlacement(
+          event.taskId,
+          event.executionDeviceId,
+          event.status === "active" && event.sandbox !== undefined
+            ? (event.sandbox?.provider ?? null)
+            : undefined,
+        );
       // A review is a host-shaped child of the builder. Its task's lifetime
       // owns the cue, regardless of whether its crewmate is running or idle.
       model.setReview(event.taskId, event.status === "active" ? (event.reviewOf ?? null) : null);
       if (event.status === "active") {
         seenActive(model).set(event.taskId, event.seq);
         const status = event.workPosture
-          ? event.workPosture.state === "active"
+          ? event.workPosture.state === "active" && !waitsForTime(event.workPosture)
             ? "working"
             : "idle"
           : crewStatusOf(event.activity);
@@ -293,12 +302,12 @@ export function seedCrew(model: CrewOrbit, tasks: readonly TaskView[], now: numb
   for (const task of tasks) {
     if (task.kind !== "work" || task.status !== "active") continue;
     if (model instanceof ComputerOrbits && task.executionDeviceId !== undefined)
-      model.setPlacement(task.id, task.executionDeviceId);
+      model.setPlacement(task.id, task.executionDeviceId, task.sandbox?.provider ?? null);
     place(
       model,
       task.id,
       task.workPosture
-        ? task.workPosture.state === "active"
+        ? task.workPosture.state === "active" && !waitsForTime(task.workPosture)
           ? "working"
           : "idle"
         : crewStatusOf(task.activity),

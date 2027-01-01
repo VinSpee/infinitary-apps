@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Infinitary no pudo acceder a la descarga. Comprueba tu conexión e inténtalo de nuevo.",
   "updateDownloading": "Descargando {version}",
   "updateDownloadingButton": "Descargando…",
+  "updateEndsTerminals": "Un terminal termina cuando su computadora se actualiza o se reinicia. Abiertos ahora: {names}.",
   "updateFromTerminal": "Esta instalación se actualiza desde la terminal.",
   "updateInstallAsksPassword": "«Instalar» pide tu contraseña y después Infinitary se inicia de nuevo.",
   "updateInstallReplaces": "«Instalar» reemplaza esta copia y después Infinitary se inicia de nuevo.",

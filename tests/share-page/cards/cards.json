@@ -45,5 +45,16 @@
         "label": "Revise the plan"
       }
     ]
+  },
+  {
+    "file": "tradeoff.html",
+    "title": "What a browser does until its extension updates",
+    "width": "wide",
+    "buttons": [
+      {
+        "id": "send",
+        "label": "Send answer"
+      }
+    ]
   }
 ]

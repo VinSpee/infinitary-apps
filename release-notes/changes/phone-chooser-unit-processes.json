@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "phone-chooser-unit-processes",
+      "reason": "Internal: two of the phone check chooser's tests, which start a program, move to the integration tests, and a lint rule refuses that start in a unit test; nothing a person sees changes."
+    }
+  ]
+}

@@ -27,7 +27,7 @@ import {
 import { seedDelivery } from "../../../tests/helpers/taskDelivery";
 import { PI_CONTROL_PROFILE } from "../pi/controlProfile";
 import { seedTask } from "../tasks/seedTask";
-import { JOB_BOUND_MS, STALL_WAKE_MS, STILL_DOWN_MS } from "./idleLadder";
+import { IdleLadder, JOB_BOUND_MS, STALL_WAKE_MS, STILL_DOWN_MS } from "./idleLadder";
 import { IDLE_NUDGE_TEXT } from "./idleWakes";
 import { Ticker } from "./ticker";
 
@@ -464,7 +464,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     const harness = await stopped();
     const { supervisor, crewmate, idleSince } = harness;
     const ticker = new Ticker({ now: hostClock, timers: { repeat: () => 0, cancel: () => {} } });
-    const reconcile = vi.spyOn(supervisor.watch, "reconcileIdle");
+    const reconcile = vi.spyOn(IdleLadder.prototype, "reconcileIdle");
     const gates = vi.spyOn(supervisor.watch, "sweepGates");
     const lanes = vi.spyOn(supervisor.watch, "sweepInbox");
     const riders: number[] = [];
@@ -482,7 +482,7 @@ describe("the idle ladder (idle crew recovery, docs/report-sort.md)", () => {
     expect(crewmate.promptCalls.at(-1)).toBe(IDLE_NUDGE_TEXT);
     // One reading of the clock, and the order phase 1 relies on: the
     // reconcile runs before the gate sweep, which runs before the lanes.
-    expect(reconcile.mock.calls).toEqual([[clock.now]]);
+    expect(reconcile.mock.calls.map(([now]) => now())).toEqual([clock.now]);
     expect(gates.mock.calls).toEqual([[clock.now]]);
     expect(lanes.mock.calls).toEqual([[clock.now]]);
     expect(riders).toEqual([clock.now]);

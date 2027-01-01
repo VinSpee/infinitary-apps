@@ -3,6 +3,7 @@ import * as m from "@shared/i18n/messages.generated";
 import { namedLine } from "@shared/namedList";
 import type { RepoView } from "@shared/repos";
 import { useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import { Button, NamedLines } from "../design";
 
 /**
@@ -49,7 +50,7 @@ export function AccountRemoval({
     setError(null);
     try {
       for (const repo of projects)
-        await window.infinitary.repos.configure(repo.id, { forgeAccount: to });
+        await sendForAnswer(() => window.infinitary.repos.configure(repo.id, { forgeAccount: to }));
       onDone();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught));

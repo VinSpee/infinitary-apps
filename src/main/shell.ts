@@ -28,7 +28,7 @@ import {
 import type { JoinAtAnswer, JoinAtOptions } from "@shared/joinByAddress";
 import { REMOTE_ACCESS_DISABLED, remoteRefusal } from "@shared/managedPolicy";
 import type { PanelFiles, PanelFilesRequest, PanelLibrary } from "@shared/personal/panelFiles";
-import { remoteAllowed } from "@shared/remoteAccess";
+import { allowedRemoteKinds, remoteAllowed } from "@shared/remoteAccess";
 import { VIEW_PUSHES } from "@shared/viewPushes";
 import type { WorkSetupReport } from "@shared/workSetup";
 import { Attendance } from "./attendance";
@@ -37,6 +37,7 @@ import type { PictureSource } from "./frames/frameProtocol";
 import { InstalledKeymap, type SizeCommandHandlers } from "./keyboard";
 import { OwnLookOver } from "./ownLookOver";
 import { PresenceWatch } from "./presenceWatch";
+import { RecordLeft } from "./recordLeft";
 import type { OwnedRun } from "./runCommand";
 import { closeHome, ShellHome } from "./shellHome";
 import { runsWorkHere, ShellJoins } from "./shellJoin";
@@ -139,6 +140,8 @@ export class Shell {
   private readonly joins: ShellJoins;
   /** This computer's own first mate's start, stop and move. */
   private readonly home: ShellHome;
+  /** What a first mate that moved off this computer left in place. */
+  private readonly recordLeft: RecordLeft;
 
   constructor(private readonly options: ShellOptions) {
     this.tailscale = new ShellTailscale(() => this.mode, options);
@@ -170,8 +173,14 @@ export class Shell {
       tailscale: this.tailscale,
       dispatch: (channel, rawArgs) => this.dispatch(channel, rawArgs),
       showsAnother: () => this.showsAnother(),
+      nameOfHome: (pin, own) => this.nameOfHome(pin, own),
       switchToView: (owned) => this.switchToView(owned),
       showNow: (id) => this.showNow(id),
+    });
+    this.recordLeft = new RecordLeft({
+      dataDir: options.dataDir,
+      workDir: options.work?.dataDir,
+      changed: () => options.broadcast("inf:devices:this-mac", this.thisMac()),
     });
     this.home = new ShellHome(options, {
       get mode() {
@@ -222,6 +231,7 @@ export class Shell {
         void this.tailscale.stopView(true).catch((error: unknown) => console.warn(String(error)));
         this.stopRemoteView();
       } else this.openLinks();
+      this.tellFirstMates();
     });
     if (!this.options.headless) {
       const attendance = new Attendance({
@@ -391,6 +401,9 @@ export class Shell {
       ...(this.homeLinkBack ? { linkBack: this.homeLinkBack } : {}),
       ...(command ? { command } : {}),
       ...(beside ? { byCommand: true as const } : {}),
+      ...(this.mode?.kind === "beside" && this.mode.beside.offersRestartHere()
+        ? { keptCopy: true as const }
+        : {}),
     };
   }
 
@@ -419,6 +432,16 @@ export class Shell {
    */
   stopCommand(): boolean {
     return this.mode?.kind === "beside" ? this.mode.beside.stop() : false;
+  }
+
+  /**
+   * Restart from this copy, beside a first mate that runs from the work's
+   * kept copy (`ThisMac.keptCopy`; docs/run.md, "A first mate on the work's
+   * kept copy"). False where nothing offers it.
+   */
+  restartHere(): boolean {
+    if (this.switching) return false;
+    return this.mode?.kind === "beside" ? this.mode.beside.restartHere() : false;
   }
 
   /**
@@ -630,6 +653,7 @@ export class Shell {
     if (!leaving || !this.firstMates.kept().some((entry) => entry.id === leaving)) return false;
     const link = shown?.id === leaving ? shown.view : this.links.get(leaving);
     const said = link?.thisMac() ?? null;
+    if (shown?.id === leaving) await this.options.windowsLeave?.();
     await link?.leave();
     await this.forget(leaving, "left", said);
     return true;
@@ -708,6 +732,7 @@ export class Shell {
     const mode = this.mode;
     if (mode?.kind === "home" || mode?.kind === "beside")
       return this.switchTo(async () => {
+        await this.options.windowsLeave?.();
         // Answer the window first; the switch starts it over.
         await new Promise<void>((resolve) => setImmediate(resolve));
         if (id !== OWN && this.remoteOff()) return;
@@ -719,6 +744,7 @@ export class Shell {
       });
     if (mode?.kind === "view")
       return this.switchTo(async () => {
+        await this.options.windowsLeave?.();
         await new Promise<void>((resolve) => setImmediate(resolve));
         const before = mode.view;
         await this.becomeView(id);
@@ -846,6 +872,7 @@ export class Shell {
         takeOver: id === shown ? undefined : this.rowTakeOver(id),
       });
     }
+    const effective = this.options.policy?.current().effective;
     return {
       shown,
       rows,
@@ -854,7 +881,17 @@ export class Shell {
       joinsByAddress:
         this.joins.joinable() || (this.mode?.kind === "view" && this.options.signIn !== undefined),
       keeps: this.keepsNow,
+      ...(effective && !remoteAllowed(effective, "computer-windows")
+        ? { organizationAllows: allowedRemoteKinds(effective) }
+        : {}),
     };
+  }
+
+  /** The kept first mate whose home has this public pin, or this computer's own, by its computer's name. */
+  private nameOfHome(pin: string, own: boolean): string | null {
+    if (own) return this.ownName ?? HERE.this;
+    const kept = this.firstMates.kept().find(({ record }) => record.grant.homeKey === pin);
+    return kept ? (this.keptName(kept.id) ?? kept.record.grant.at) : null;
   }
 
   /** The list as `firstMatesView` says it, with whether a join keeps the others read again now. */
@@ -877,13 +914,17 @@ export class Shell {
   }
 
   /**
-   * A kept first mate's state as the window reads it: one this computer only
-   * controls offers neither its work notice nor Take over, which stay with
+   * A kept first mate's state as the window reads it, asked or pushed: with
+   * the record a moved first mate left here (`RecordLeft`), and for one this
+   * computer only controls with neither its work notice nor Take over, which stay with
    * the first mate this computer runs work for (docs/view.md, "Several first mates").
    */
   private keptMac(id: string, mac: ThisMac): ThisMac {
-    if (id === PRIMARY || mac.role !== "view") return mac;
-    const { workSetup: _workSetup, takeOver: _takeOver, ...rest } = mac;
+    if (mac.role !== "view") return mac;
+    const held = this.recordLeft.held();
+    const said = held ? { ...mac, recordLeft: { path: held } } : mac;
+    if (id === PRIMARY) return said;
+    const { workSetup: _workSetup, takeOver: _takeOver, ...rest } = said;
     return { ...rest, runsWork: false };
   }
 
@@ -971,6 +1012,7 @@ export class Shell {
       const here = view.thisMac();
       if (inFront && here.role === "view" && here.workSetup?.state === "blocked")
         void this.checkWork();
+      if (inFront && this.recordLeft.held()) void this.recordLeft.tryAgain();
     }
   }
 
@@ -998,6 +1040,10 @@ export class Shell {
     this.unsent.say(windowId, holds);
     if (this.mode?.kind === "beside") this.mode.beside.unsent(this.unsent.left());
     if (!holds) this.shownView()?.view.noticed();
+  }
+
+  windowHoldsWords(windowId: number): boolean {
+    return this.unsent.holds(windowId);
   }
 
   /** The Mac woke. */
@@ -1064,6 +1110,7 @@ export class Shell {
     // A start still going on finishes first, so its first mate is stopped too.
     await this.home.homing;
     await this.switching;
+    if (this.mode) await this.options.windowsLeave?.();
     const mode = this.mode;
     this.mode = null;
     this.attendance?.stop();
@@ -1228,6 +1275,7 @@ export class Shell {
       name: this.options.deviceName,
       ...(this.options.appVersion ? { appVersion: this.options.appVersion } : {}),
       ...(this.options.findHome ? { find: this.options.findHome } : {}),
+      ...(this.options.waits ? { waits: this.options.waits } : {}),
       ...(this.options.view?.link ? { link: this.options.view.link } : {}),
       ...(this.options.privateNetwork ? { privateNetwork: this.options.privateNetwork } : {}),
       ...(carriedOn ? { carriedOn: carriedOn.at, from: carriedOn.from } : {}),
@@ -1303,7 +1351,13 @@ export class Shell {
     };
     // A link kept in the background may have had its home's answer already.
     void this.checkWork();
+    void this.recordLeft.tryAgain();
     this.preferences.use(view.look);
+  }
+
+  /** Try again on the notice of a record a first mate that moved away left here. */
+  setRecordAside(): Promise<void> {
+    return this.recordLeft.tryAgain();
   }
 
   /**
@@ -1429,6 +1483,7 @@ export class Shell {
    */
   private switchToView(owned?: OwnedRun | null): Promise<void> {
     return this.switchTo(async () => {
+      await this.options.windowsLeave?.();
       // Answer the window first; the switch starts it over.
       await new Promise<void>((resolve) => setImmediate(resolve));
       if (this.remoteOff()) return;

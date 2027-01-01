@@ -3,7 +3,7 @@
 The reader is a person in mainland China who uses a Mac or a desktop computer daily but has never opened a terminal.
 The register is calm, plain written Mandarin as in Apple's and GitHub's own Simplified Chinese interfaces, never cute, never salesy, with no exclamation marks.
 The person is addressed as 你, never 您, and is called 船长 where the English says captain.
-Sentences use full-width punctuation (，。：；？“”——……), and the "·" separator and "→" arrow stay as in English.
+Sentences use full-width punctuation (，。：；？“”——……), and the "→" arrow stays as in English.
 A space sits between Chinese and Latin words, digits or filled placeholders (在 GitHub 上, 剩余 {percent}%, 由 {label} 修改), and no space sits beside full-width punctuation.
 Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡片), and units keep their usual symbols (1.6 GB, 45%).
 
@@ -20,7 +20,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | address (a server's) | 地址 | |
 | address (of a computer) | 地址 | The address used with SSH; also a browser page's address. |
 | administrative template (Windows) | 管理模板 | Microsoft's own Simplified Chinese name, as Group Policy's “管理模板” node shows it. |
-| administrator password | 管理员密码 | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | 管理员密码 | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | 意见 | The Advise button: "征求意见". |
 | adviser (the model an Advise press asks) | 顾问 | On its finding card's Advice block. |
 | agent plugins | 智能体插件 | Only the plugins turned on in the person's coding agent; a panel stays 面板. |
@@ -31,6 +31,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | Always allow (secrets approval button) | 始终允许 | Sets the secrets its run names to Always allowed. |
 | Always allowed (a secret's or an integration action's setting) | “始终允许” | Quoted mid-sentence; the status line writes it bare. |
 | Always use | 始终使用 | The setting that sends all crew work to one model; quoted as “始终使用” in sentences. |
+| any device (who the web address's switch lets in to the page) | 任何设备 | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | 外观 | |
 | approval mode (`allowedApprovalModes`, what Crew actions picks) | 审批模式 | The administrator guide's word for Full access, Automatic review and Ask first together. |
 | Approves secret uses (switch) | 批准机密使用 | The computer's Settings → Devices should show the same words. |
@@ -53,7 +54,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | builder (the crewmate whose change a review reads) | 构建者 | The crewmate whose change a review reads; 服务商 as in 构建者的服务商. |
 | built in place | 就地构建 | |
 | cache mark (what Short adds to a prompt so Claude behind a gateway caches it) | 缓存标记 | |
-| Calendar, Drive, Docs, Sheets (Google's products) | 日历、云端硬盘、文档、表格 | Google's own Simplified Chinese names; Gmail stays Gmail. |
+| Calendar, Drive, Docs, Sheets (Google's products) | 日历、云端硬盘、文档、表格 | Google's own Simplified Chinese names; Gmail and Google Chat stay as they are. |
 | call (a voice call with the first mate) | 通话 | Kept apart from 调用, one request an integration sends. |
 | call (one request an integration action sends) | 调用 | “停止了这次调用”. |
 | camera (a computer's own, which a card may ask for) | 摄像头 | As macOS and Windows Chinese name a computer's own. |
@@ -69,6 +70,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | CI's queue (where a check run waits) | CI 队列 | As the app says it: “在 CI 队列中等待”. |
 | clipboard | 剪贴板 | Where Copy value puts a secret's value. |
 | clone | 克隆 | Never 复制. |
+| cloud sandbox (a provider's, where a task's commands run) | 云沙盒 | 沙盒 alone once it is clear; never 沙箱. |
 | code host (where a project's repositories live, such as GitHub) | 代码托管平台 | Matches 项目的托管平台. |
 | collector (an organization's OpenTelemetry collector) | 收集器 | OpenTelemetry Collector stays in English as the product's name. |
 | command (run in Terminal) | 命令 | The one-time command run in “终端”, macOS's own name for Terminal. |
@@ -135,6 +137,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | Graphics chip | 图形芯片 | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | 组策略 | Microsoft's own Simplified Chinese name. |
 | guest (an anonymous viewer of a shared card) | 访客 | “访客 3”. |
+| guidance (a direction you have not confirmed) | 参考 | Approves nothing. |
 | guidance (words held for a crewmate) | 引导 |  |
 | hand-over folder | 交接文件夹 |  |
 | harness (what the first mate and crew run in) | 运行环境 | Infinitary itself, as against the programs it runs models through. |
@@ -201,6 +204,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | Notifications (the phone's Settings row) | 通知 | Under This phone. |
 | Observe | 观测 | |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | 按需 / 困难 / 普通 / 简单, 难度 | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | 一次性代码 | |
 | Only this time (secrets approval button) | 仅此一次 | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | 排序 | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | 无法联系 | Used instead of offline or disconnected. |
@@ -284,6 +288,7 @@ Counts take a measure word after the number (3 个部分, 2 条消息, 1 张卡�
 | sign-in / sign in | 登录 | Used instead of token, OAuth or credential. |
 | Signed-in sites (Settings → Secrets) | 已登录的网站 | The sites the crew's browser stays signed in to. |
 | skills (an agent's) | 技能 | |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | 支出上限 | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | 压缩合并 | GitHub's Chinese docs. |
 | Stable, Alpha (the update channels) | 稳定版、Alpha 版 | Quoted in a sentence: “稳定版”渠道. |
 | standing direction | 长期指引 | 指引 with 长期 for standing. |

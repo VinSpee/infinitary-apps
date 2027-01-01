@@ -34,9 +34,14 @@ import Testing
         /// While set, each approvals read takes the answer as the home holds it when asked, and sends it only when
         /// `answerHeld` lets it go: the home answers each read on its own, in any order.
         var holdsReads = false
-        private var held: [CheckedContinuation<Void, Never>?] = []
+        private var held: [CheckedContinuation<Bool, Never>?] = []
         var heldReads: Int { held.count }
-        func answerHeld(_ read: Int) { held[read]?.resume(); held[read] = nil }
+        func answerHeld(_ read: Int, fails: Bool = false) { held[read]?.resume(returning: !fails); held[read] = nil }
+        /// While set, each approvals read is refused, as a home whose list fails answers it.
+        var failsReads = false
+        /// How many times the list was asked for.
+        private(set) var reads = 0
+        var useCards: [String] = []
 
         func request<T: Decodable & Sendable>(_ channel: PhoneRequest, args: [Any], as: T.Type) async throws -> T {
             let input = try #require(args.first as? [String: Any])
@@ -60,7 +65,9 @@ import Testing
                 "offered": !offered.isEmpty, "waiting": waiting,
             ].merging(asked.map { ["asked": $0] } ?? [:]) { $1 }.merging(brings.map { ["brings": $0] } ?? [:]) { $1 }
                 .merging(approvers.map { ["approvers": $0] } ?? [:]) { $1 }.merging(formats.map { ["formats": $0] } ?? [:]) { $1 }
-            if holdsReads, channel == .secretApprovals { await withCheckedContinuation { held.append($0) } }
+            if channel == .secretApprovals { reads += 1 }
+            if holdsReads, channel == .secretApprovals, await !withCheckedContinuation({ held.append($0) }) { throw PhoneError.refused("The list failed.") }
+            if failsReads, channel == .secretApprovals { throw PhoneError.refused("The list failed.") }
             // As ReadOnlySession.request: an answer that arrives after its caller was cancelled is not taken.
             try Task.checkCancellation()
             return try JSONDecoder().decode(T.self, from: JSONSerialization.data(withJSONObject: answer))
@@ -68,11 +75,45 @@ import Testing
     }
 
     /// The phone's approvals over a Keychain stand-in, as a simulator keeps them.
-    static func secrets(_ home: Home, _ keychain: ApprovalStorageTests.Keychain) -> PhoneSecrets {
+    static func secrets(_ home: Home, _ keychain: ApprovalStorageTests.Keychain, _ pauses: Pauses = Pauses()) -> PhoneSecrets {
         PhoneSecrets(home: home, loadKey: { try ApprovalKey.load(on: .simulator, from: keychain) },
                      createKey: { try ApprovalKey.create(on: .simulator, in: keychain) },
-                     replaceKey: { try ApprovalKey.replace($0, on: .simulator, in: keychain) })
+                     replaceKey: { try ApprovalKey.replace($0, on: .simulator, in: keychain) },
+                     pause: { try await pauses.wait($0) })
     }
+
+    /// The waits before the list is read again, which end when a test ends them.
+    @MainActor final class Pauses {
+        private(set) var asked: [Duration] = []
+        private var waiting: [Int: CheckedContinuation<Void, Error>] = [:]
+        var due: Bool { !waiting.isEmpty }
+        func wait(_ duration: Duration) async throws {
+            asked.append(duration)
+            let id = asked.count
+            try await withTaskCancellationHandler {
+                try await withCheckedThrowingContinuation { (one: CheckedContinuation<Void, Error>) in
+                    if Task.isCancelled { one.resume(throwing: CancellationError()) } else { waiting[id] = one }
+                }
+            } onCancel: { Task { @MainActor in self.waiting.removeValue(forKey: id)?.resume(throwing: CancellationError()) } }
+        }
+        func end() { for (id, one) in waiting { waiting[id] = nil; one.resume() } }
+    }
+
+    /// Lets the reads and waits under way go on until `reached` holds, then once more, so a step too many still shows.
+    /// A wait passes through the shared executor, so no fixed number of turns is enough on a busy computer; the limit
+    /// only ends a test whose state never comes, which its next expectation then names.
+    static func settle(until reached: () -> Bool) async {
+        var left = 100_000
+        while left > 0, !reached() { left -= 1; await Task.yield() }
+        for _ in 0..<4 { await Task.yield() }
+    }
+
+    /// One waiting use as SecretsSettings.approvals describes it.
+    static func waits(_ request: String, on card: String, nonce: String? = "n") -> [String: Any] { [
+        "request": request, "card": card, "digest": "digest-\(request)", "expires": 301000, "nonce": nonce ?? NSNull(),
+        "reason": "Upload the nightly build", "recipient": "/bin/sh", "task": "Upload the nightly build",
+        "secrets": [["ref": "signing", "label": "Release signing key", "version": 1, "environment": ""]], "facts": [],
+    ] }
 
     /// INF-3042: a later successful key read removes the earlier locked-store explanation without replacing the key.
     @Test func readingAfterUnlockClearsTheObsoleteProblem() async throws {
@@ -398,9 +439,11 @@ import Testing
         var unnamed = use
         unnamed["secrets"] = [["label": "GitHub token", "version": 3, "environment": "Production"]]
         home.waiting = [unnamed]
-        await secrets.read()
-        #expect(secrets.approvals == nil)
-        #expect(secrets.use(card: "card-secrets-use-7f3a") == nil)
+        // A phone that has read nothing yet: one with a list keeps it through an answer it cannot read (#2917).
+        let first = Self.secrets(home, ApprovalStorageTests.Keychain())
+        await first.read()
+        #expect(first.approvals == nil)
+        #expect(first.use(card: "card-secrets-use-7f3a") == nil)
     }
 
     /// INF-10968's plan, part 1: until approving devices answer several rows at once, a press on a card listing
@@ -589,7 +632,7 @@ import Testing
             "task": "Deploy the site",
             "secrets": [["ref": "website-staging", "label": "Website deployment", "version": 1, "environment": "Staging",
                          "name": "Website deployment"]],
-            "facts": [["name": "Program", "value": "/bin/sh · nothing you run can change it · fingerprint f338dc2ba973"]],
+            "facts": [["name": "Program", "value": "/bin/sh\u{2003}nothing you run can change it\u{2003}fingerprint f338dc2ba973"]],
         ]]
         home.approvers = ["Kun’s iPad", "Studio Mac"]
         let phone = Self.secrets(home, ApprovalStorageTests.Keychain())
@@ -622,7 +665,7 @@ import Testing
             "task": "Deploy the site",
             "secrets": [["ref": "website-staging", "label": "Website deployment", "version": 1, "environment": "Staging",
                          "name": "Website deployment"]],
-            "facts": [["name": "Program", "value": "/bin/sh · nothing you run can change it · fingerprint f338dc2ba973"]],
+            "facts": [["name": "Program", "value": "/bin/sh\u{2003}nothing you run can change it\u{2003}fingerprint f338dc2ba973"]],
         ] }
         let passes = ["allow-once:5d1f0c9e-2b7a-4c55-9a43-0e6f2d8b1a77", "deny:9b3e7f12-61d4-4f0a-8c2e-3a5b7d9e0f14"]
         let always = "allow-always:c2a8e4f6-0b1d-4e3f-9a7c-5d6e8f0a1b23"
@@ -703,5 +746,285 @@ import Testing
         enrolled.brings = nil
         await phone.read()
         #expect(phone.approvals != nil && phone.keyBring(card: card) == nil)
+    }
+
+    /// #2917: "Each time the list failed, the card stayed on Do this on <computer> until something else changed." A failed
+    /// read keeps the last list, and the phone reads again by itself, later each time, up to a minute.
+    @Test func aFailedReadKeepsTheLastListAndReadsAgain() async throws {
+        let home = Home(), pauses = Pauses(), card = "card-secrets-use-a"
+        let secrets = Self.secrets(home, ApprovalStorageTests.Keychain(), pauses)
+        home.waiting = [Self.waits("a", on: card)]
+        await secrets.read()
+        #expect(!pauses.due, "A list that landed is read again only for a change")
+        home.failsReads = true
+        await secrets.read()
+        #expect(secrets.named(card: card)?.request == "a")
+        for _ in 0..<6 { await Self.settle { pauses.due }; pauses.end() }
+        await Self.settle { pauses.due }
+        #expect(pauses.asked == [2, 4, 8, 16, 32, 60, 60].map { .seconds($0) })
+        home.failsReads = false
+        home.waiting = []
+        pauses.end()
+        await Self.settle { secrets.approvals?.waiting.isEmpty == true }
+        #expect(secrets.approvals?.waiting.isEmpty == true)
+        #expect(!pauses.due)
+    }
+
+    /// docs/secrets.md, "A list that comes late": a press on Bring into Secrets waits for the list it asked for, though
+    /// four reads for changes are out and answer first.
+    @Test func aPressThatReadsTheListWaitsForOneAskedAfterIt() async throws {
+        let home = Home(), card = "card-secrets-use-a"
+        home.holdsReads = true
+        let secrets = Self.secrets(home, ApprovalStorageTests.Keychain())
+        for change in 1...4 {
+            secrets.changed()
+            await Self.settle { home.heldReads == change }
+        }
+        home.waiting = [Self.waits("a", on: card)]
+        var named: String?, returned = false
+        let press = Task { await secrets.read(); named = secrets.named(card: card)?.request; returned = true }
+        await Self.settle { home.heldReads == 5 }
+        #expect(home.heldReads == 5)
+        for read in 0..<4 { home.answerHeld(read) }
+        await Self.settle { secrets.approvals != nil }
+        #expect(!returned)
+        if home.heldReads == 5 { home.answerHeld(4) }
+        await press.value
+        #expect(named == "a")
+    }
+
+    /// A first mate's computer that holds back the reads a test names; the sample home answers every other.
+    private final class Computer: PhoneSocket, @unchecked Sendable {
+        private let home = PhoneSampleHome(), socket: PhoneSampleSocket, holds: Set<String>
+        private let kept = NSLock()
+        private var asked: Set<String> = []
+        init(holds: [PhoneRequest]) { self.holds = Set(holds.map(\.rawValue)); socket = home.connect() }
+        func holds(_ read: PhoneRequest) -> Bool { kept.withLock { asked.contains(read.rawValue) } }
+        func send(_ message: URLSessionWebSocketTask.Message) async throws {
+            if case .string(let text) = message,
+               let frame = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+               let channel = frame["channel"] as? String, holds.contains(channel) {
+                _ = kept.withLock { asked.insert(channel) }
+            } else { try await socket.send(message) }
+        }
+        func receive() async throws -> URLSessionWebSocketTask.Message { try await socket.receive() }
+        func sendPing(pongReceiveHandler: @escaping @Sendable (Error?) -> Void) { socket.sendPing(pongReceiveHandler: pongReceiveHandler) }
+        func cancel(with closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) { socket.cancel(with: closeCode, reason: reason) }
+        var closeCode: URLSessionWebSocketTask.CloseCode { .invalid }
+    }
+
+    /// #2917: a list slower than 40 seconds never came, since the phone cut the connection it waited on. Over the real
+    /// session, a list still out never counts as a computer that stopped answering, as any other read out does.
+    @Test func aSlowListNeverCountsAsAComputerThatStoppedAnswering() async throws {
+        func until(_ why: Comment, _ met: () -> Bool) async throws {
+            let deadline = ContinuousClock.now + .seconds(20)
+            while !met() {
+                try #require(ContinuousClock.now < deadline, why)
+                try await Task.sleep(for: .milliseconds(1))
+            }
+        }
+        let computer = Computer(holds: [.secretApprovals, .asks])
+        let session = ReadOnlySession(mac: JoinedMac(addresses: [], pin: String(repeating: "a", count: 43), deviceID: "phone-1", name: "Studio"),
+                                      phone: nil, sampleHome: nil, dialer: { computer })
+        session.start()
+        defer { session.stop() }
+        try await until("The phone never read the cards") { session.readsCurrent && !session.cards.isEmpty }
+        let list = Task { await PhoneSecrets(home: session, loadKey: { nil }, createKey: { throw PhoneError.unavailable },
+                                             replaceKey: { _ in throw PhoneError.unavailable }).read() }
+        defer { list.cancel() }
+        try await until("The list was never asked for") { computer.holds(.secretApprovals) }
+        try await until("The list still out counts as a computer that stopped answering") { !session.awaitsAnswer }
+        let other = Task { try await session.request(.asks, as: PhoneJSON.self) }
+        defer { other.cancel() }
+        try await until("The other read was never asked for") { computer.holds(.asks) }
+        #expect(session.awaitsAnswer)
+    }
+
+    /// #2917: a card whose use the list does not name yet keeps the phone reading, so "still reading" stays true.
+    @Test func aListThatDoesNotNameAShownCardIsReadAgain() async throws {
+        let home = Home(), pauses = Pauses(), card = "card-secrets-use-a"
+        let secrets = Self.secrets(home, ApprovalStorageTests.Keychain(), pauses)
+        await secrets.read()
+        #expect(!pauses.due)
+        home.useCards = [card]
+        secrets.look()
+        await Self.settle { pauses.due }
+        #expect(home.reads == 2 && pauses.due)
+        let last = secrets.rereading
+        secrets.look()
+        #expect(secrets.rereading == last, "A read already due is not asked for twice")
+        home.waiting = [Self.waits("a", on: card)]
+        pauses.end()
+        await Self.settle { secrets.named(card: card) != nil }
+        #expect(secrets.named(card: card)?.request == "a")
+        #expect(home.reads == 3)
+        #expect(!pauses.due)
+    }
+
+    /// #2917: "frequent changes to Secrets cannot keep the list from landing", and an older answer never replaces a newer
+    /// one. A bounded check of every order of up to six events on the real PhoneSecrets: the home's Secrets change, the
+    /// oldest or the newest read out is answered, either fails, or the wait before the next read ends. After each, the
+    /// list shown is the newest-asked one answered so far, each change and each wait has asked for its one read, and a next
+    /// read is due only after a failure; once the home answers everything, the list is the home's last.
+    @Test func everyOrderOfChangesAnswersAndFailuresEndsAtTheLastList() async throws {
+        enum Event: CaseIterable { case change, oldest, newest, oldestFails, newestFails, waitEnds }
+        var orders: [[Event]] = [[]], checked = 0
+        for _ in 1...6 { orders = orders.flatMap { so in Event.allCases.map { so + [$0] } } }
+        let keychain = ApprovalStorageTests.Keychain()
+        for order in orders {
+            let home = Home(), pauses = Pauses()
+            home.holdsReads = true
+            let secrets = Self.secrets(home, keychain, pauses)
+            /// What the phone should hold: the version of the home's list each read answers with, the reads out, the
+            /// newest-asked read that landed and that failed, and whether a change waits for a read to end.
+            var version = 0, versions: [Int] = [], out: [Int] = [], newest = -1, missed = -1, behind = false
+            func asks() { out.append(versions.count); versions.append(version) }
+            func answer(_ read: Int?, fails: Bool) {
+                guard let read else { return }
+                out.removeAll { $0 == read }
+                if fails { missed = max(missed, read) } else { newest = max(newest, read) }
+                home.answerHeld(read, fails: fails)
+                if behind { behind = false; asks() }
+            }
+            func shown() -> Int? { secrets.approvals?.waiting.first.flatMap { Int($0.request) } }
+            func agrees() -> Bool {
+                shown() == (newest < 0 ? nil : versions[newest]) && home.heldReads == versions.count
+                    && pauses.due == (out.isEmpty && missed > newest)
+            }
+            func happens(_ event: Event) {
+                switch event {
+                case .change:
+                    version += 1
+                    home.waiting = [Self.waits("\(version)", on: "card-secrets-use-a")]
+                    if out.count < 4 { asks() } else { behind = true }
+                    secrets.changed()
+                case .oldest: answer(out.first, fails: false)
+                case .newest: answer(out.last, fails: false)
+                case .oldestFails: answer(out.first, fails: true)
+                case .newestFails: answer(out.last, fails: true)
+                case .waitEnds:
+                    if pauses.due { asks() }
+                    pauses.end()
+                }
+            }
+            for event in order {
+                happens(event)
+                await Self.settle(until: agrees)
+                try #require(agrees(), "\(order)")
+            }
+            while !out.isEmpty || pauses.due {
+                happens(out.isEmpty ? .waitEnds : .oldest)
+                await Self.settle(until: agrees)
+                try #require(agrees(), "\(order)")
+            }
+            try #require(shown() == (version == 0 ? nil : version), "\(order)")
+            checked += 1
+        }
+        #expect(checked == 46656)
+    }
+
+    /// #2917: "nothing is approved from a stale or missing list", "the card says the phone is still reading and never names
+    /// a computer that cannot confirm the person", and Not now works at once. A bounded check of every press on the real
+    /// PhoneSecrets: a card drawing one to three rows, each ticked or not, every list of those rows and of another card,
+    /// or none, on a phone set up to approve or not, on a home that confirms the person or not, with every choice.
+    @Test func everyPressAnswersOnlyAUseTheListNamesOnThisCard() async throws {
+        let keychain = ApprovalStorageTests.Keychain()
+        let key = try ApprovalKey.create(on: .simulator, in: keychain)
+        let card = "card-secrets-use-r1", other = "card-secrets-use-x", mac = "build-server"
+        let rows = ["r1", "r2", "r3"]
+        var checked = 0
+        for enrolled in [true, false] { for approvers in [nil, ["Kun’s iPad"]] as [[String]?] { for listed in 0..<9 {
+            let home = Home()
+            if enrolled { home.enrolled = (key.device, key.publicKey) }
+            home.approvers = approvers
+            home.formats = [PhoneDecision.rowsFormat, PhoneDecision.taskFormat]
+            let named = rows.enumerated().filter { listed & (1 << $0.offset) != 0 }.map(\.element)
+            home.waiting = [Self.waits("x", on: other)] + named.map { Self.waits($0, on: card, nonce: enrolled ? "n" : nil) }
+            let secrets = Self.secrets(home, keychain)
+            // The ninth list is none at all.
+            if listed < 8 { await secrets.read() }
+            let names = listed < 8 ? named : []
+            for drawn in 1...3 { for ticks in 0..<(1 << drawn) { for kind in ["deny", "allow-once", "allow-task", "allow-give", "allow-short", "allow-always"] {
+                let boxes: [PhoneJSON] = drawn == 1 && ticks == 1 ? [] : (0..<drawn).map { row in
+                    .object(["name": .string("inf-secret-allow-\(rows[row])"), "values": .array(ticks & (1 << row) != 0 ? [.string("allow")] : [])])
+                }
+                let covers = !names.isEmpty && (boxes.isEmpty || names == Array(rows[..<drawn]))
+                let press = secrets.press("\(kind):5b0e", card: card, answers: boxes, computer: mac)
+                let what: Comment = "\(kind) on \(drawn) rows ticked \(ticks), list \(names), enrolled \(enrolled)"
+                switch press {
+                case .asCard:
+                    #expect(kind == "deny", what)
+                case .says(let words):
+                    #expect(kind != "deny", what)
+                    if !covers { #expect(words == PhoneMessages.phoneCardsApprovalReading(computer: mac), what) }
+                    else { #expect(words != PhoneMessages.phoneCardsApprovalReading(computer: mac), what) }
+                case .decides(let choice, let use):
+                    #expect(covers && names.contains(use.request), what)
+                    if choice != .deny {
+                        #expect(enrolled && ["allow-once", "allow-task", "allow-give"].contains(kind), what)
+                        #expect(boxes.isEmpty || ticks & (1 << rows.firstIndex(of: use.request)!) != 0, what)
+                    }
+                }
+                checked += 1
+            } } }
+        } } }
+        #expect(checked == 2 * 2 * 9 * (2 + 4 + 8) * 6)
+    }
+
+    /// #2917: "a press made before the list came is never sent later by itself": the list lands after the press, and the
+    /// home still heard no decision.
+    @Test func aPressBeforeTheListSendsNothingLater() async throws {
+        let keychain = ApprovalStorageTests.Keychain()
+        let key = try ApprovalKey.create(on: .simulator, in: keychain)
+        let home = Home(), card = "card-secrets-use-a"
+        home.enrolled = (key.device, key.publicKey)
+        home.waiting = [Self.waits("a", on: card)]
+        home.useCards = [card]
+        home.holdsReads = true
+        let secrets = Self.secrets(home, keychain)
+        secrets.changed()
+        await Self.settle { home.heldReads == 1 }
+        #expect(secrets.press("allow-once:5b0e", card: card, answers: [], computer: "build-server")
+            == .says(PhoneMessages.phoneCardsApprovalReading(computer: "build-server")))
+        home.answerHeld(0)
+        await Self.settle { secrets.named(card: card) != nil }
+        #expect(secrets.named(card: card)?.request == "a")
+        #expect(home.decided.isEmpty)
+    }
+
+    /// #2917: an accepted press is answered at once, though the next list may take the home a minute and a half.
+    @Test func aDecisionNeverWaitsForTheNextList() async throws {
+        let keychain = ApprovalStorageTests.Keychain()
+        let key = try ApprovalKey.create(on: .simulator, in: keychain)
+        let home = Home(), card = "card-secrets-use-a"
+        home.enrolled = (key.device, key.publicKey)
+        home.waiting = [Self.waits("a", on: card)]
+        let secrets = Self.secrets(home, keychain)
+        await secrets.read()
+        home.holdsReads = true
+        let use = try #require(secrets.named(card: card))
+        var outcome: PhoneSecrets.Outcome?
+        let press = Task { outcome = try await secrets.decide(.allow, use) }
+        await Self.settle { outcome != nil && home.heldReads == 1 }
+        #expect(outcome == .accepted)
+        #expect(home.heldReads == 1)
+        home.answerHeld(0)
+        try await press.value
+    }
+
+    /// #2917 and INF-12285: a use card is known from the card alone, whatever the list says, and its Not now is the card's
+    /// own choice on the phone, on a card of one use or several; every Allow stays the list's to name.
+    @Test func aUseCardIsKnownBeforeItsListAndItsNotNowIsTheCardsOwn() throws {
+        func choice(_ pass: String) -> PhoneJSON {
+            .object(["id": .string(pass), "label": .string(pass), "effect": .object(["kind": .string("host"), "op": .string("secrets-decision"), "arg": .string(pass)])])
+        }
+        func made(_ id: String, author: String = "host") throws -> PhoneCard {
+            try PhoneCard(.object(["id": .string(id), "title": .string("Allow"), "author": .string(author), "body": .string("<p>Body</p>"),
+                                   "actions": .array([choice("deny:p"), choice("allow-once:p")])]))
+        }
+        let use = try made("card-secrets-use-a"), code = try made("card-secrets-enroll-a"), crew = try made("card-secrets-use-a", author: "crewmate")
+        #expect(PhoneSecrets.asksUse(use) && !PhoneSecrets.asksUse(code) && !PhoneSecrets.asksUse(crew))
+        #expect(!PhoneSwipeDecision.onMac(use.actions[0], on: use) && PhoneSwipeDecision.onMac(use.actions[1], on: use))
+        #expect(PhoneSwipeDecision.onMac(code.actions[0], on: code) && PhoneSwipeDecision.onMac(crew.actions[0], on: crew))
     }
 }

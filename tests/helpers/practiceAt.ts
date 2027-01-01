@@ -1,3 +1,4 @@
+import { withBatchVersions } from "../../src/core/batches/branchVersions";
 import { type CombineInput, combine, PRACTICE_REF_PREFIX } from "../../src/core/batches/combine";
 import { enqueue } from "../../src/core/batches/line";
 import { BatchPractice, type PracticeOwner } from "../../src/core/batches/practice";
@@ -91,9 +92,12 @@ export function practiceAt(
       }),
     taskNote: (taskId, text) => notes.push({ taskId, text }),
   };
+  let heard: ((saved: BatchRecord) => void) | undefined;
+  // As `Batches.save`, the record's one writer, does.
   const save = (_id: string, next: BatchRecord) => {
-    record = next;
-    return next;
+    record = withBatchVersions(record, next, now);
+    heard?.(record);
+    return record;
   };
   const rebuilds = new BatchRebuilds({
     options: { ...options, settle: () => {} } as RebuildOwner["options"],
@@ -140,6 +144,10 @@ export function practiceAt(
         now + 60_000,
         byItself,
       ),
+    /** Hears each record saved, as it is saved. */
+    onSave: (hears: (saved: BatchRecord) => void) => {
+      heard = hears;
+    },
     snapshot: () => practice.snapshot(repo.id, record),
     record: () => record,
     set: (next: Partial<BatchRecord>) => {

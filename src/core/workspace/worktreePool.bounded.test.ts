@@ -34,8 +34,8 @@ import { repoKey, WorktreePool, type WorktreePoolOptions } from "./worktreePool"
  *
  * A bounded check on the real pool: rules 1, 2 and 4 in every order two or
  * three of its operations' steps can take, rule 3 with each step standing
- * still in turn. Git, the look for mounts, the link walk and the deletion are
- * stand-ins that do their work on small real folders, at once when the test
+ * still in turn. Git, the look for mounts, the new registration, the link walk and the deletion
+ * are stand-ins that do their work on small real folders, at once when the test
  * lets a step go; `worktreePool.test.ts` runs the pool on real git, and
  * `mountedFolders.integration.test.ts` returns a copy something is mounted in.
  */
@@ -44,10 +44,18 @@ const boundary = vi.hoisted(() => ({
   git: undefined as unknown as (dir: string, args: string[]) => Promise<string>,
   linkOutOf: undefined as unknown as (dir: string) => Promise<string | null>,
   refuseMounts: undefined as unknown as (dir: string) => Promise<void>,
+  renewRegistration: undefined as unknown as (dir: string) => Promise<void>,
 }));
 vi.mock("./git", () => ({ git: (dir: string, args: string[]) => boundary.git(dir, args) }));
 vi.mock("./linkOut", () => ({ linkOutOf: (dir: string) => boundary.linkOutOf(dir) }));
 vi.mock("../folderMounts", () => ({ refuseMounts: (dir: string) => boundary.refuseMounts(dir) }));
+// Every copy here has a registration of its own already; `worktreeRegistration.test.ts` holds that rule on real git.
+vi.mock("./worktreeRegistration", () => ({
+  renewalFolder: (dir: string, slot: string) => `${dir}-${slot}`,
+  isRenewed: async () => true,
+  renewRegistration: (dir: string) => boundary.renewRegistration(dir),
+  hasNewCopySettings: async () => true,
+}));
 // Made at once, so that between two steps nothing waits on the disk and one
 // turn of the event loop shows every step the pool has reached.
 vi.mock("node:fs/promises", async (load) => ({
@@ -101,6 +109,7 @@ class World {
     boundary.git = (dir, args) => this.git(dir, args);
     boundary.linkOutOf = (dir) => this.linkOutOf(dir);
     boundary.refuseMounts = (dir) => this.step("look for mounts", dir);
+    boundary.renewRegistration = (dir) => this.step("renew registration", dir);
     this.pool = new WorktreePool(join(this.root, "pool"), (dir) => this.discard(dir), limits);
   }
 
@@ -577,8 +586,10 @@ it("answers a project's own starts and closes while a returned copy is made read
   expect([...stood]).toEqual([
     "look for mounts",
     "rev-parse",
-    "reset",
+    "renew registration",
     "clean",
+    "reset",
+    "update-ref",
     "reflog",
     "status",
     "link walk",

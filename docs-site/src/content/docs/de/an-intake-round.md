@@ -26,7 +26,7 @@ Siehe [Ein Crewmitglied, das Texte liest, die jeder schreiben kann](/de/integrat
 
 ## Einfache Antworten ohne deinen Klick gehen lassen {#let-plain-replies-go-without-your-click}
 
-Eine Antwort kann ohne Karte hinausgehen, wenn du in deinen eigenen Worten gesagt hast, dass sie das darf.
+Eine Antwort kann ohne Karte hinausgehen, sobald eine Vorgabe das erlaubt und du diese Vorgabe mit deinem Klick bestätigt hast.
 
 1. Sag deinem ersten Offizier eine Vorgabe für das Projekt, die sagt, welche Antworten ohne Rückfrage gehen dürfen.
    Zum Beispiel: „Sendeaufgaben der Eingangsrunde dürfen Antworten posten, die eindeutig unserer Eingangsmethode folgen, und sonst nichts; alles Seltsame oder Unklare wartet auf meinen Klick.“
@@ -34,7 +34,7 @@ Eine Antwort kann ohne Karte hinausgehen, wenn du in deinen eigenen Worten gesag
 3. Ist eine Antwort eindeutig eine, die deine Vorgabe abdeckt, postet das Crewmitglied dieser Aufgabe sie einmal, ohne Karte, und nennt dabei deine Vorgabe.
    Eine Antwort, die es seltsam findet oder die deine Vorgabe nicht abdeckt, wartet auf der Genehmigungskarte von Infinitary auf deinen Klick.
 
-Infinitary prüft nur, dass deine Vorgabe noch gilt: Ihr aktueller Wortlaut wurde von dir gehört, und sie ist nicht zurückgezogen.
+Infinitary prüft nur, dass deine Vorgabe noch gilt: Du hast ihren aktuellen Wortlaut mit einem Klick bestätigt, und sie ist weder pausiert noch zurückgezogen.
 Ob eine Antwort eine ist, die deine Worte erlauben, beurteilt dein Crewmitglied.
 Ein Ja, das du schon auf einer Karte für dieselbe Arbeit gegeben hast, lässt eine Antwort auf dieselbe Weise gehen.
 Wenn du dieselbe Art von Antwort schon einmal genehmigt hast, kann ihre Genehmigungskarte auch **Ja, und dauerhaft erlauben** anbieten.

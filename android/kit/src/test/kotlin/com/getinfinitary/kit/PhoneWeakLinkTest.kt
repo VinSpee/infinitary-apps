@@ -24,6 +24,7 @@ import java.net.URI
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import kotlin.math.abs
+import kotlin.random.Random
 
 /**
  * The iPhone's `PhoneWeakLinkTests` on this kit (docs/ios.md, "Reaching the computer"): INF-2666's checks of a weak link,
@@ -265,13 +266,15 @@ class PhoneWeakLinkTest {
         val archive = home("heavy-archive")["card"].text!!
         try {
             val pieces = 60
-            val spoken = FloatArray(PhoneContract.callAudioInRate / 10) { 0.2f }
+            // Sound with no pattern: a steady tone packs to almost nothing, and the relay counts what crossed.
+            val sound = Random(17322)
+            val spoken = FloatArray(PhoneContract.callAudioInRate / 10) { sound.nextFloat() * 2 - 1 }
             repeat(pieces) { microphone.hear?.invoke(spoken); watch.hold(0.1) }
             assertTrue("The card list had arrived, so nothing kept the answers waiting", session.cards.value.none { it.id == archive })
             assertEquals("Words said while the card list arrived never left the phone", pieces, line.sent)
             watch.hold(1.0)
-            // Each sample is two bytes, and base64 makes four characters of three.
-            assertTrue("Words sent never reached the computer", readings().up.last() - up > pieces * spoken.size * 2 * 4 / 3)
+            // Each sample is two bytes, and base64 of sound with no pattern packs to no less than those bytes.
+            assertTrue("Words sent never reached the computer", readings().up.last() - up > pieces * spoken.size * 2)
         } finally {
             call.hangUp()
             home("away-cleanup")

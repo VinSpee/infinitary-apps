@@ -148,12 +148,10 @@ export function alreadyAllowedOpening(reader: AllowedReader): string {
   return `${ALREADY_ALLOWED_HEADING}, as the app recorded it from the captain's own words and clicks${reader === "reviewer" ? " on this change" : " on this task"}:`;
 }
 
-/** One yes, with its card, which a check request names to take its approval from it (INF-4446). */
-function allowanceLine(entry: ServedAllowance): string {
-  // i18n-exempt: served to the model, never shown.
-  const where = entry.from
-    ? ` on ${entry.from.key} "${entry.from.title}", ${entry.from.plan ? "whose approved plan filed this task" : "whose work this is"}`
-    : "";
+/** What a kept yes covers, as its card said it, and what of it is already used. */
+export function allowanceCovers(
+  entry: Pick<CaptainAllowance, "covers" | "gate" | "gateUsed" | "checks">,
+): string {
   // i18n-exempt: served to the model, never shown.
   const gate = entry.gate
     ? ` It lets the stopped call ${entry.gate} run once${entry.gateUsed ? ", and that call already ran on it" : ""}.`
@@ -162,7 +160,17 @@ function allowanceLine(entry: ServedAllowance): string {
   const listed = entry.checks
     ? ` It lists ${entry.checks.map((check) => check.id).join(", ")} and covers no other check: ask for another on a new card.`
     : "";
-  return `- The captain's yes${where} (${entry.card}): "${entry.words}". What it covers, as its card said it: "${entry.covers}".${gate}${listed}`;
+  // i18n-exempt: served to the model, never shown.
+  return `What it covers, as its card said it: "${entry.covers}".${gate}${listed}`;
+}
+
+/** One yes, with its card, which a check request names to take its approval from it (INF-4446). */
+function allowanceLine(entry: ServedAllowance): string {
+  // i18n-exempt: served to the model, never shown.
+  const where = entry.from
+    ? ` on ${entry.from.key} "${entry.from.title}", ${entry.from.plan ? "whose approved plan filed this task" : "whose work this is"}`
+    : "";
+  return `- The captain's yes${where} (${entry.card}): "${entry.words}". ${allowanceCovers(entry)}`;
 }
 
 /**

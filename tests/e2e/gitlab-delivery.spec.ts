@@ -15,6 +15,7 @@ import { MERGE_WORDS } from "../../src/shared/vocabulary";
 import { scratchDir } from "../helpers/scratchDirs";
 import { seedDelivery } from "../helpers/taskDelivery";
 import { API_WRITE_GUARD_MARKER, mergeWriteCases, savedWriteAsks } from "./apiWriteCases";
+import { reportedTask } from "./crewReport";
 import { cardBody } from "./frames";
 import {
   GITLAB_STUB_OTHER_PROJECT,
@@ -146,16 +147,25 @@ for (const host of HOSTS) {
           { timeout: 45_000 },
         )
         .toBe("idle");
-      const detail = await launched.page.evaluate(
-        (taskId) => window.infinitary.tasks.detail(taskId),
-        id,
-      );
-      const outcome = detail?.outcome ?? "";
       const calls = mergeWriteCases(
         "gitlab",
         `/projects/${encodeURIComponent(GITLAB_STUB_PROJECT)}`,
       );
-      expect(outcome.split("(refused)").length - 1).toBe(calls.length);
+      // The board can read idle before the task's first turn starts, so the wait is for its report.
+      let outcome = "";
+      await expect
+        .poll(
+          async () => {
+            const detail = await launched.page.evaluate(
+              (taskId) => window.infinitary.tasks.detail(taskId),
+              id,
+            );
+            outcome = detail?.outcome ?? "";
+            return outcome.split("(refused)").length - 1;
+          },
+          { timeout: 45_000 },
+        )
+        .toBe(calls.length);
       // INF-2744: the refusal points at the merge card, in its owner's words.
       expect(outcome).toContain(MERGE_WRITE_REFUSAL.split(";")[0]);
       expect(
@@ -327,22 +337,7 @@ for (const host of HOSTS) {
       const { page } = launched;
       const title = `field-notes ${GITLAB_EVIDENCE_MARKER}`;
       await send(page, `${SPAWN_PROMPT_MARKER} ${title}`);
-      let id = "";
-      await expect
-        .poll(
-          async () => {
-            const task = (await page.evaluate(() => window.infinitary.tasks.board())).tasks.find(
-              (row) => row.title === title,
-            );
-            id = task?.id ?? "";
-            return task?.activity;
-          },
-          { timeout: 45_000 },
-        )
-        .toBe("idle");
-      const outcome =
-        (await page.evaluate((taskId) => window.infinitary.tasks.detail(taskId), id))?.outcome ??
-        "";
+      const { id, outcome } = await reportedTask(page, title, "Missing measurement input");
       // The version's pipeline, the failed job's own words, and the archive's contents.
       expect(outcome).toContain(main);
       expect(outcome).toContain("Missing measurement input");

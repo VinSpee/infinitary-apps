@@ -10,7 +10,7 @@ import {
   dropReviewKeys,
   sameDropReview,
 } from "@shared/recordDrop";
-import type { WorkShape } from "@shared/routingPolicy";
+import { startsAgainInFolder, type WorkShape } from "@shared/routingPolicy";
 import type { DropTaskReview } from "@shared/taskLifecycleOps";
 import {
   type BacklogStart,
@@ -26,10 +26,13 @@ import {
   queuePartsRefusal,
   queueStartedBacklogRefusal,
   queueStartedRefusal,
+  reopenedPlanSaid,
   startedOnActivity,
   UNQUEUED_ACTIVITY_SAID,
 } from "@shared/taskQueue";
 import { CAPTAIN_PART_REF, type CaptainPart, type CrewStop, crewStopSchema } from "@shared/tasks";
+import { NO_COMPUTER_YET } from "@shared/workStay";
+import { wordsCardFact } from "../storage/choiceLine";
 import { START_GO_REF, type TaskEventActor } from "../storage/taskEventStore";
 import type { TaskGate, TaskRecord } from "../storage/taskRecords";
 import {
@@ -41,6 +44,7 @@ import {
 } from "./roomRetry";
 import { START_AGAIN_KEY, TaskGraphRefusal } from "./taskGraph";
 import { runsInAsSaved } from "./taskRunsIn";
+import { placeOf, readsOf } from "./taskRunsOn";
 import { TaskService } from "./taskService";
 import { keyOrId, type TaskWriter } from "./taskWriter";
 
@@ -138,7 +142,13 @@ export class TaskStarts {
     const key = keyOrId(record);
     if (record.kind !== "work" || record.status !== "dropped")
       return `${key} is not dropped work. Only dropped work starts again.`;
-    const replacement = this.tasks.graph.replacementOf(id);
+    // The project's standing folder repair stands in for one that would work in
+    // the same folder beside it (#3276).
+    const standing =
+      record.repoId && startsAgainInFolder(record.shape?.in_place)
+        ? this.tasks.standingFolderRepair(record.repoId)
+        : undefined;
+    const replacement = this.tasks.graph.replacementOf(id) ?? (standing && keyOrId(standing));
     if (replacement) return `${replacement} already replaces ${key}. Open that task instead.`;
     if (this.tasks.graph.children(id).length)
       return `${key} has parts. Start a part again instead.`;
@@ -368,6 +378,8 @@ export class TaskStarts {
       crashHeld?: boolean;
       /** What the first mate's start rested on, which its line names. */
       basis?: BacklogStart;
+      /** It is a plan the captain saved: its card comes back and nothing builds. */
+      savedPlan?: boolean;
     },
   ): boolean {
     const run = this.writer.write((): boolean => {
@@ -379,17 +391,20 @@ export class TaskStarts {
       const basis = input.actor !== "captain" ? input.basis : undefined;
       // A crash-held turn stays held (docs/inbox.md), so its line says so,
       // beside the basis a first mate's start rested on.
-      const line = basis
-        ? startedOnActivity(basis, input.crashHeld)
-        : saidLine(
-            input.crashHeld
-              ? said(
-                  actor === "captain"
-                    ? "taskRecordLeftBacklogHeldYou"
-                    : "taskRecordLeftBacklogHeldFirstmate",
-                )
-              : leftBacklogActivitySaid(actor),
-          );
+      const line =
+        input.savedPlan && !input.crashHeld
+          ? saidLine(reopenedPlanSaid(actor))
+          : basis
+            ? startedOnActivity(basis, input.crashHeld)
+            : saidLine(
+                input.crashHeld
+                  ? said(
+                      actor === "captain"
+                        ? "taskRecordLeftBacklogHeldYou"
+                        : "taskRecordLeftBacklogHeldFirstmate",
+                    )
+                  : leftBacklogActivitySaid(actor),
+              );
       this.writer.addEvent({
         taskId: id,
         at,
@@ -401,6 +416,7 @@ export class TaskStarts {
           backlog: "left",
           waited: at - record.backlogSince,
           ...(basis ? { basis } : {}),
+          ...(basis && "words" in basis ? wordsCardFact(basis.card) : {}),
           ...(input.via ? { via: input.via } : {}),
           ...(input.panel ? { panel: input.panel } : {}),
           news: true,
@@ -996,7 +1012,11 @@ export class TaskStarts {
         activity: "starting",
         gate: null,
         // Settled in the write that begins the start: a started task's own answer is read, never its project's.
-        runsIn: runsInAsSaved(record, this.writer.repoOf(record)),
+        runsIn: runsInAsSaved(
+          record,
+          this.writer.repoOf(record),
+          placeOf(record, readsOf(this.writer)),
+        ),
         startedAt: record.startedAt ?? at,
         updatedAt: at,
       });
@@ -1022,7 +1042,8 @@ export class TaskStarts {
    * Begins the task's stay on `deviceId` (null for this computer) when it
    * is not already there: a task's first start on a computer begins its
    * stay there, and a start again on the same one, such as a reopen, is the
-   * same stay. A start calls it once its computer is fixed, before any
+   * same stay. The start after a move to another repository takes the stay
+   * that move began to its computer. A start calls it once its computer is fixed, before any
    * order of the start reaches that computer, so every order and the
    * home's place in its events carry the stay from the first
    * (docs/helper.md, "A task's stay"); `dispatch` calls it again, which
@@ -1036,7 +1057,8 @@ export class TaskStarts {
     const execution = this.writer.store.execution;
     if (!execution.exists()) return;
     const { stay, stayOn, stayState } = execution.get(id);
-    if (stay === 0 || stayOn !== on) execution.advanceStay(id, on);
+    if (stay > 0 && stayOn === NO_COMPUTER_YET) execution.placeStay(id, on);
+    else if (stay === 0 || stayOn !== on) execution.advanceStay(id, on);
     // A start of a task whose stay ended with its close opens that stay
     // again where its conversation and copy still are.
     else if (stayState === "ended") execution.setStayState(id, "open", null);

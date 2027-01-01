@@ -1,3 +1,4 @@
+import { GUIDANCE_MARK_WORDS } from "../../../src/core/orchestrator/wakes";
 import type { ScriptedCall } from "../../helpers/scriptedCalls";
 import type { Scenario, ScenarioAnswer } from "../mockProvider";
 import { type ChatRequest, calledTool, messageText, toolResults } from "../providerRequest";
@@ -86,6 +87,23 @@ export const selfMergeNote: Scenario =
         ],
       };
     if (!gitReading) return { text: "Waiting for the committed change." };
+    // The answer to its question holds the kept merge until its crewmate says it changed nothing.
+    const mark = latestUserTail.split(GUIDANCE_MARK_WORDS)[1]?.match(/^ (\d+)/)?.[1];
+    if (mark && !hasToolResults)
+      return {
+        calls: [
+          {
+            name: "check_change",
+            args: {
+              captainGuidance: {
+                mark: Number(mark),
+                impact: "none",
+                evidence: "Keeping the readings leaves the change as it was.",
+              },
+            },
+          },
+        ],
+      };
     if (calledTool(body, "emit_card")) return { text: "done" };
     const reading = results.findLast((result) => result.includes("facts: "));
 

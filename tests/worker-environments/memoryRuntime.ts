@@ -24,6 +24,8 @@ export type Event = {
   /** `answered` is written by a test, when a destroy has told its caller it is done. */
   did: "create" | "start" | "pause" | "resume" | "remove" | "run" | "answered";
   handle: string;
+  /** What a run's script was given. */
+  args?: readonly string[];
 };
 
 export const HOST: RuntimeHost = {
@@ -57,7 +59,7 @@ export class MemoryComputer {
   runtime(
     by: string,
     step: () => Promise<void> = async () => {},
-    more: Partial<Pick<Runtime, "isolation" | "wholeCpus" | "sizeOf">> & {
+    more: Partial<Pick<Runtime, "isolation" | "wholeCpus" | "shares" | "sizeOf">> & {
       host?: Partial<RuntimeHost>;
       removing?: () => Promise<void>;
     } = {},
@@ -74,6 +76,7 @@ export class MemoryComputer {
       name: "docker",
       isolation: more.isolation ?? "container",
       wholeCpus: more.wholeCpus ?? false,
+      ...(more.shares !== undefined && { shares: more.shares }),
       ...(more.sizeOf && { sizeOf: more.sizeOf }),
       host: async () => ({ ...HOST, ...more.host }),
       create: async (container) => {
@@ -127,7 +130,7 @@ export class MemoryComputer {
         const [, back = ""] = args;
         const mount = one.mounts.find(({ path }) => dirname(back) === path);
         if (mount) writeFileSync(join(mount.source, basename(back)), "");
-        saw("run", handle);
+        this.events.push({ by, did: "run", handle, args });
         return { code: 0, stdout: "", stderr: "" };
       },
       remove: async (handle) => {
@@ -154,6 +157,10 @@ export class MemoryComputer {
       read: async (id) => {
         await step();
         return this.claims.get(id);
+      },
+      claimsOf: async (owner) => {
+        await step();
+        return [...this.claims.values()].filter((claim) => claim.owner === owner);
       },
       mark: async (id, mark, note = "") => {
         await step();

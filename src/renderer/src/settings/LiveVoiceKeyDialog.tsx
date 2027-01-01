@@ -106,6 +106,7 @@ export function LiveVoiceKeyDialog({
           mono
           autoComplete="off"
           aria-label={words.label()}
+          wordHint
           placeholder={words.placeholder()}
           value={draft}
           disabled={saving}

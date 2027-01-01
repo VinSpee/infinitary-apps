@@ -79,6 +79,21 @@ export function shownRevision(
 }
 
 /**
+ * The story last confirmed on its pushed branch, to be published on its batch's pull request
+ * (docs/forge.md, "Batches of your own"): what the batch reads of a change at that story's
+ * version, though a newer story is saved and not confirmed yet. Undefined for a story with a
+ * publication of its own. The merge card and the merge take only the newest story
+ * (`readyPresentation`).
+ */
+export function confirmedStory(record: ChangePresentationRecord): ChangePresentation | undefined {
+  const { completion } = record;
+  if (!completion || record.published || record.publication) return undefined;
+  return record.revisions.find(
+    (story) => story.revision === completion.revision && story.head === completion.head,
+  );
+}
+
+/**
  * The revisions a story ledger keeps when it is saved (docs/forge.md, "Saved
  * change stories"): the newest, the last complete one and `clicked`, the one a
  * merge approval's card showed, whose after-merge steps its merge files. Where

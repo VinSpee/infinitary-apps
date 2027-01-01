@@ -226,6 +226,8 @@ class PhoneSession(
     var homeTakesWithdrawals = false; private set
     /** Called each time the computer comes in reach, once its first reads answered. */
     var onReached: (() -> Unit)? = null
+    /** Home's: sends the choice Undo still holds now, its job done once the computer answered; null with none held. */
+    var sendsHeld: (() -> Job?)? = null
     var cardNotes = false; private set
     private var homeKeepsDrafts = false
     /** The computer stamps each push that changes Activity (`feed-push-stamp`), so its own rule decides when Activity reads again. */
@@ -348,6 +350,13 @@ class PhoneSession(
     /** Whether the computer answers a shared item's own page, and a shared panel's picture; Community asks an older one for neither. */
     var homeShowsItems = false; private set
     var homeDrawsPictures = false; private set
+    /**
+     * Whether the computer says how the person's items stand beside their shared copies (`linked-copies`), brings what
+     * changed on GitHub into theirs (`bring-shared-changes`), and keeps it in a new version (`new-version-keeps-github`).
+     */
+    var homeLinksCopies = false; private set
+    var homeBringsShared = false; private set
+    var homeVersionKeepsGitHub = false; private set
 
     /**
      * A sign-in page the computer would open for its view, heard live, and a sign-in there that stopped waiting, heard
@@ -357,6 +366,8 @@ class PhoneSession(
     var onSignInEnded: ((String) -> Unit)? = null
     /** The computer takes a sign-in's return from this phone (`sign-in-return`), said in its welcome or folded into major 16. */
     var homeTakesSignInReturn = false; private set
+    /** The computer removes a client file kept before its account signs in. */
+    var homeForgetsClient = false; private set
 
     /**
      * A sign-in waits on the browser, which opens over the app and so sends it away: the connection stays while it
@@ -723,6 +734,8 @@ class PhoneSession(
             }
         }
         val parts = PhoneParts()
+        // The list this connection's card pushes add up to, in arrival order: a new connection's first is whole.
+        var cardBase: PhoneCardBase? = null
         var welcomed = false
         try {
             helloSent = now()
@@ -737,8 +750,8 @@ class PhoneSession(
                     if (welcomed) { hear(); framed = now() }
                     continue
                 }
-                val newest = moving.waiting.lastOrNull { it.frame["channel"].text == "inf:cards" }?.let { runCatching(it::cards).getOrNull() }
-                val arrived = PhoneFrame.decode(whole, pending.toMap(), decoding, _mac.value.name, newest ?: syncedCards)
+                val arrived = PhoneFrame.decode(whole, pending.toMap(), decoding, _mac.value.name, newestCards(), cardBase)
+                if (arrived.kind == "push" && arrived.frame["channel"].text == "inf:cards") cardBase = arrived.cardBase
                 if (current != generation) break
                 val waited = moving.due
                 val ready = moving.takes(arrived, holdKind(arrived), now())
@@ -965,6 +978,7 @@ class PhoneSession(
         homeReadsSkips = PhoneContract.cardAnswerSkipped in changes
         homeKeepsDrafts = PhoneContract.cardDrafts in changes
         drafts.readsReviewModels(PhoneContract.reviewModelMenu in changes)
+        drafts.readsBuildSettings(PhoneContract.buildMenu in changes)
         homeStampsFeed = PhoneContract.feedPushStamp in changes
         homeHearsShown = PhoneContract.catchUpShown in changes
         usage.welcomed(changes)
@@ -992,8 +1006,12 @@ class PhoneSession(
         homeKeepsOwn = PhoneContract.communityTabs in changes
         homeShowsItems = PhoneContract.communityItemPages in changes
         homeDrawsPictures = PhoneContract.listedPictures in changes
+        homeLinksCopies = PhoneContract.linkedCopies in changes
+        homeBringsShared = PhoneContract.bringShared in changes
+        homeVersionKeepsGitHub = PhoneContract.versionKeepsGitHub in changes
         panels.welcomed(changes, folded, reload = catchUp == "reload", full = _access.value == "full")
         homeTakesSignInReturn = folded || PhoneGoogleWords.signInReturn in changes
+        homeForgetsClient = PhoneGoogleWords.forgetClient in changes
         update.welcomed(frame["protocolVersion"].text, changes)
         _homeTakesPushes.value = PhoneContract.phonePushFcm in changes
         homeTakesWithdrawals = PhoneContract.phonePushWithdraw in changes
@@ -1366,7 +1384,8 @@ class PhoneSession(
     /**
      * A read or change of the computer's by its contract name. `waits` false is for an answer that comes only once
      * something outside the computer happened, such as a sign-in's once the browser is back, so its wait never counts
-     * toward the computer having stopped answering.
+     * toward the computer having stopped answering; nor does the list of approvals', which a busy computer may take
+     * minutes over (`secretsHome`).
      */
     suspend fun ask(channel: PhoneRequest, args: List<JsonElement> = emptyList(), waits: Boolean = true): JsonElement =
         invoke(channel.raw, changes = channel.changes, args, waits)
@@ -1481,10 +1500,10 @@ class PhoneSession(
     suspend fun replace(ask: String, send: PhoneIntent.Kind, args: List<JsonElement>, restore: (() -> Unit)? = null): JsonElement =
         tapChanges.replace(ask, send, args, restore)
 
-    /** Turns Home to a card, as a row of Tasks or a line of Activity asks. */
-    fun show(card: String) {
+    /** Turns Home to a card, as a row of Tasks or a line of Activity asks; `back` is the record hiding a past card returns to. */
+    fun show(card: String, back: String? = null) {
         shows += 1
-        _shownCard.value = PhoneShown(card, shows)
+        _shownCard.value = PhoneShown(card, shows, back)
     }
 
     /** True the first time a window answers `ask`; no later window of this app turns to it again. */
@@ -1666,17 +1685,31 @@ class PhoneSession(
 
     /** Settles the ledger against a snapshot the home sent, and says why each change it contradicts was taken back. */
     private fun saw(snapshot: PhoneSnapshot, show: Boolean = true) {
-        val before = ledger.intents.map { it.id }
+        val before = ledger.intents
         val contradicted = ledger.saw(snapshot, welcomes)
         contradicted.forEach { restorers.remove(it.id)?.invoke() }
         val after = ledger.intents.mapTo(HashSet()) { it.id }
-        before.filterNot(after::contains).forEach { restorers.remove(it) }
+        // A press the list retired before its answer came keeps its restorer: that answer can still refuse it.
+        before.filterNot { it.id in after || (it.state == PhoneIntent.State.Sent && it.kind.press != null) }.forEach { restorers.remove(it.id) }
         _intents.value = ledger.intents
         contradicted.lastOrNull()?.let { _changeNotice.value = PhoneChangeNotice(PhoneError.Unconfirmed.message.orEmpty(), it.place) }
         if (!show) return
         refold()
         // A card's press, a line under a card or a message each change the rounds; cards and threads push for the first two.
         if (snapshot is PhoneSnapshot.Cards || snapshot is PhoneSnapshot.Thread || snapshot is PhoneSnapshot.Turn) strip.readStrip()
+    }
+
+    /** The newest card list this phone heard, one that waits for a moving card included. */
+    private fun newestCards(): List<PhoneCard> =
+        moving.waiting.lastOrNull { it.frame["channel"].text == "inf:cards" }?.let { runCatching(it::cards).getOrNull() } ?: syncedCards
+
+    /**
+     * Whether the question a press answered is still up, revised or not: its card's field left with it otherwise, or is
+     * now another question's. An answer never waits for a moving card, so the lists that do are read too.
+     */
+    fun stands(kind: PhoneIntent.Kind): Boolean {
+        val (card, lifecycle) = kind.press ?: return true
+        return newestCards().any { it.id == card && (lifecycle == null || it.lifecycleId == lifecycle) }
     }
 
     /**
@@ -1740,4 +1773,4 @@ class PhoneSession(
 }
 
 /** A card a screen or the computer showed; `id` tells two shows of the same card apart. */
-data class PhoneShown(val card: String, val id: Long)
+data class PhoneShown(val card: String, val id: Long, val back: String? = null)

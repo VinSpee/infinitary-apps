@@ -3,7 +3,7 @@ title: 설치
 description: Mac, Linux 또는 Windows용 Infinitary 안정 버전을 내려받거나, iPhone과 iPad용을 App Store에서 받으세요.
 ---
 
-[Mac](https://getinfinitary.com/downloads/#macos), [Linux](https://getinfinitary.com/downloads/#linux) 또는 [Windows](https://getinfinitary.com/downloads/#windows)용 Infinitary 안정 릴리스를 내려받으세요.
+[Mac](https://getinfinitary.com/ko/downloads/#macos), [Linux](https://getinfinitary.com/ko/downloads/#linux) 또는 [Windows](https://getinfinitary.com/ko/downloads/#windows)용 Infinitary 안정 릴리스를 내려받으세요.
 내려받은 파일을 확인하고 싶다면, 그 SHA-256 체크섬을 다운로드 페이지에서 그 파일 옆에 표시된 값과 비교하세요.
 
 ## Mac에서 {#on-a-mac}

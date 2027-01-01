@@ -142,6 +142,7 @@ describe("merging a change that goes into its task's own branch", () => {
       repos,
       batches: () => ({
         standing: () => undefined,
+        placeOf: () => undefined,
         enqueue: (_repoId: string, change: { base?: string }) => {
           enqueued.push(change);
         },

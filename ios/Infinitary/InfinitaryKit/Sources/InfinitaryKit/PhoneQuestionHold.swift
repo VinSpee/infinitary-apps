@@ -20,7 +20,7 @@ public struct PhoneQuestionHold: Sendable {
     private var last: Reading?
     private var held = false
     /// Room was lost under a held question and its buttons do not show yet.
-    private var owed = false
+    public private(set) var owed = false
     public init() {}
 
     /// Takes each reading in turn; true when the question should be brought to the card's end: the card lost room under
@@ -40,5 +40,12 @@ public struct PhoneQuestionHold: Sendable {
         }
         if now.room < last.room { owed = true }
         return owed && !settles
+    }
+
+    /// Whether UIKit's scroller, `scroller` points tall, already stands at the `height` SwiftUI gave for it. The scroller
+    /// also runs under a bar and past the card's edge, 8 points while the bars are aside, which `height` leaves out. Its
+    /// `insets` hold as much, beside the blank of `margin` the card keeps past its words.
+    public static func fits(_ height: Double, scroller: Double, insets: Double, margin: Double) -> Bool {
+        abs(scroller - (insets - margin) - height) <= 0.5
     }
 }

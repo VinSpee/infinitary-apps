@@ -16,7 +16,7 @@
   "batchesPanelBatchName": "Lô #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "other": "Lô #{number} · {count} thay đổi"
+    "other": "Lô #{number}\u2003{count} thay đổi"
   },
   "batchesPanelChangeClashesKey": "Xung đột với {key}",
   "batchesPanelChangeClashesTrial": "Xung đột trên lượt chạy sớm của #{number}",
@@ -57,7 +57,7 @@
   "batchesPanelCountQueued": "{count} đang chờ trong hàng đợi CI",
   "batchesPanelCountQueuedFor": "đang chờ trong hàng đợi CI {duration}",
   "batchesPanelEmpty": "Chưa có lô nào trong dự án này",
-  "batchesPanelEndedTook": "{time} · mất {took}",
+  "batchesPanelEndedTook": "{time}\u2003mất {took}",
   "batchesPanelFix": "bản sửa {keys}",
   "batchesPanelFixRunFailed": "kiểm tra với bản sửa {key} đã thất bại trước khi duyệt",
   "batchesPanelFixRunPassed": "kiểm tra với bản sửa {key} đã đạt trước khi duyệt",
@@ -65,6 +65,7 @@
   "batchesPanelHeld": "đang tạm giữ {duration}",
   "batchesPanelHoldChecks": "Tạm giữ từ {time}: các kiểm tra thất bại",
   "batchesPanelHoldMergeWay": "Tạm giữ từ {time}: cài đặt gộp của dự án từ chối cách gộp này",
+  "batchesPanelHoldMergedUnknown": "Tạm giữ từ {time}: lô đã được gộp tại nơi lưu trữ dự án, ở một phiên bản mà Infinitary không biết",
   "batchesPanelHoldRefused": "Tạm giữ từ {time}: lệnh gộp bị từ chối ({detail})",
   "batchesPanelHoldRules": "Tạm giữ từ {time}: quy tắc nhánh của dự án từ chối lệnh gộp",
   "batchesPanelHoldUnconfirmed": "Tạm giữ từ {time}: lệnh gộp chưa được xác nhận tại nơi lưu trữ dự án, và pull request vẫn đang mở",
@@ -99,7 +100,7 @@
   "batchesPanelNewBatch": "Lô mới",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "other": "Lô mới · {count} thay đổi"
+    "other": "Lô mới\u2003{count} thay đổi"
   },
   "batchesPanelNext": "tiếp theo {time}",
   "batchesPanelNextAfter": "sau {key}",
@@ -229,7 +230,7 @@
     "plural": "count",
     "other": "{count} đang chờ"
   },
-  "batchesPanelWaitingHeading": "đang chờ",
+  "batchesPanelWaitingHeading": "Đang chờ",
   "batchesPanelWaitsForWords": "chờ {key} {duration}",
   "batchesPanelWhoApprove": "{key} đã tạo bản sửa. Hãy duyệt để gộp lô này.",
   "batchesPanelWhoCard": "{key} cần câu trả lời của bạn để tiếp tục.",
@@ -238,6 +239,7 @@
   "batchesPanelWhoFixRunning": "Các bước kiểm tra đang chạy lại với bản sửa của {key}.",
   "batchesPanelWhoFixRunningFailed": "Các bước kiểm tra đang chạy lại với bản sửa của {key}, và một số đã thất bại.",
   "batchesPanelWhoFixing": "{key} đã tạo bản sửa. Bản sửa sẽ vào lô này và các kiểm tra sẽ chạy lại.",
+  "batchesPanelWhoMergedUnknown": "Infinitary không rõ thay đổi nào đã vào. Nhấn Thử lại để đưa chúng quay lại hàng chờ cho một pull request mới, trừ những thay đổi đã được gộp.",
   "batchesPanelWhoNoWay": "Cài đặt gộp của dự án từ chối cách gộp này.",
   "batchesPanelWhoNone": "Chưa có ai đang sửa lô này. Thuyền phó của bạn đã được báo khi lô bị tạm giữ.",
   "batchesPanelWhoOwn": "{key} đang sửa thay đổi của chính nó. Bạn không cần làm gì.",

@@ -10,6 +10,7 @@ import {
 } from "@playwright/test";
 import { CONNECTION_PORT } from "@shared/connection";
 import type { PresetId } from "@shared/keyPresets";
+import { requireInstalledBrowsers } from "../../scripts/installed-browser";
 import { withoutAwsEnvironment } from "../../src/shared/awsEnvironment";
 import { markActiveToday } from "../helpers/activeMark";
 import { budgetTimer } from "../helpers/budgets";
@@ -554,6 +555,13 @@ async function connectionPort(userDataDir: string): Promise<number> {
   return port;
 }
 
+/** The task browsers' engine: the built-in one, unless this run asked for Google Chrome and may start it here. */
+function taskBrowserEngine(): "chrome" | "built-in" {
+  if (process.env.INFINITARY_TASK_BROWSER_ENGINE !== "chrome") return "built-in";
+  requireInstalledBrowsers("A journey with INFINITARY_TASK_BROWSER_ENGINE=chrome");
+  return "chrome";
+}
+
 /**
  * The environment every hermetic start of the app runs in, whatever starts
  * it: a throwaway data folder and HOME, Pi offline, and every reach to this
@@ -599,9 +607,7 @@ export function hermeticEnv(input: {
     // next turn (docs/inbox.md, "Routine reports ride along"). A spec that
     // reads the shipped wait names an empty setting.
     INFINITARY_REPORT_HOLD_MS: "3000",
-    // Only an explicit Chrome trial may use an installed browser.
-    INFINITARY_TASK_BROWSER_ENGINE:
-      process.env.INFINITARY_TASK_BROWSER_ENGINE === "chrome" ? "chrome" : "built-in",
+    INFINITARY_TASK_BROWSER_ENGINE: taskBrowserEngine(),
     // The computer's size is the common 16 GB, eight-processor one's, never
     // the runner's own (src/core/browser/browserLimit.ts): it runs four task
     // browsers, where a small runner would run one or two. A spec names

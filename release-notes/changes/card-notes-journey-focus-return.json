@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "card-notes-journey-focus-return",
+      "reason": "Test only: the card notes and task browser journeys wait for the app to give focus back to Point at after a note closes before their next step. Nothing in the app changes."
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "kept-copy-restart-here",
+      "kind": "fix",
+      "area": "devices",
+      "title": "A first mate stuck on an old copy restarts from Applications in one click",
+      "body": "A first mate moved to another Mac by an earlier version could keep running from an old copy of Infinitary that never updates. Once you install Infinitary into that Mac's Applications folder and open it, the window offers Restart from this copy. Running work pauses while your first mate restarts, and from then on it updates itself.",
+      "noPicture": "The note appears only on a Mac whose first mate still runs from an old copy, and its words say all it shows.",
+      "noDocsSite": "The docs site describes moving a first mate and updating from Applications; this fix brings a first mate moved by an earlier version back to that behaviour.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

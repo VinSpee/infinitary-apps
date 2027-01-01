@@ -63,6 +63,7 @@ It stops within a few seconds and undoes nothing it already did, and what you we
 Your message then reads **Interrupted**, with **Try again** beside it, which gives it to your first mate once more.
 When your first mate has said nothing for 3 minutes, a line under the message box says so, with an **Interrupt** button.
 The iPhone, iPad and Android apps have the same button, line and **Try again**.
+While a card shows on your phone, tap the message box to see the button.
 
 ### Add pictures and files
 

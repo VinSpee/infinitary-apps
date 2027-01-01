@@ -32,7 +32,7 @@ describe("a local merge card's pull request kept from before the move", () => {
   };
 
   it("says the local merge closes the pull request", () => {
-    expect(change("local-only", 42)).toBe("#42 · the merge closes it");
+    expect(change("local-only", 42)).toBe("#42\u2003the merge closes it");
   });
 
   it("says nothing more for a pull request the merge puts in, or a local task with none", () => {

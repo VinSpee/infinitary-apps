@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-crew-shell-first-start",
+      "reason": "Test-only: the Windows check of a crewmate's shell commands starts Git Bash once before its cases, so a hosted machine's slow first read of Git's programs no longer runs out a case's limit; no app behavior changes."
+    }
+  ]
+}

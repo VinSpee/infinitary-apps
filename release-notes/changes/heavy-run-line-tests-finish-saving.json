@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "heavy-run-line-tests-finish-saving",
+      "reason": "Tests that open a heavy-run line now wait until it has finished saving before their folder is removed, so a late save no longer leaves a folder behind that fails a passing test run. No shipped behavior changed."
+    }
+  ]
+}

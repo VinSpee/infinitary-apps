@@ -209,6 +209,7 @@ No validator's raw output reaches an agent: one translator words every schema re
 
 The iOS app and the Android app may adapt how things work and where they appear, but anything new needs a deliberate design decision the captain approves first (`docs/ios.md`, `docs/android.md`).
 The captain's approval of INF-10335's Android plan extended the rule from the iOS app to both phone apps.
+
 An approved exception is recorded here with its decision, and each holds on both phone apps.
 
 - **Home Screen widget (INF-7404's approved plan, piece 1).**
@@ -222,7 +223,18 @@ An approved exception is recorded here with its decision, and each holds on both
   The Android app shows the same sample ([Approved exceptions](android.md#approved-exceptions)).
 - **Swipe to decide (INF-9611's approved plan).**
   An opt-in switch under Settings → Appearance turns Home's cards into a deck answered by throwing on iPhone and iPad, with a popover menu for multiple other choices and a 4-second Undo hold ([Cards on the phone](ios.md#cards-on-the-phone)).
-  The Android app has the same switch and deck ([Approved exceptions](android.md#approved-exceptions)).
+  A tapped choice waits those 4 seconds too, with the switch on or off, as a press on a card does on the desktop ([The wait before a send](../primitives/predicted-changes.md#the-wait-before-a-send)).
+  The Android app has the same switch, deck and hold ([Approved exceptions](android.md#approved-exceptions)).
+
+A setting or prompt that reaches a computer’s window must not leave people who use only a phone behind unnoticed.
+For every view request the phone contract does not give the phones,
+[the phone gap ledger](phone-request-gaps.json) names why:
+the request is deliberately refused,
+the first mate can do it when asked,
+a command does it,
+a named task takes it on,
+or it is not needed with only a phone.
+`pnpm check` and `pnpm check:quick` reject missing reasons and reasons for requests that the phones now have or that leave the view contract.
 
 ## Accessibility on the phone apps waits for the captain (captain)
 
@@ -247,3 +259,41 @@ Every app update design lets the home computer update first, and that update sta
 Once the home runs the new version, the home makes every other computer, and the app open on it, catch up to that version.
 No computer or app decides or starts its own update.
 Each machine choosing its own update on its own would leave copies on different versions, and those splits break things.
+
+## A Mac about to run out of memory stops a runaway crew program (captain, 2026-12-30)
+
+The captain's words,
+after two programs of one crew command took 76 GB and the Mac went down:
+"Add a hard limit:
+when memory pressure is critical,
+or free disk is low and swap is growing,
+immediately stop the process group using the most memory if it is outside the line or far over its declared size,
+then tell its crewmate.
+Do this from a process that still works when the main server is stalled.
+Never stop Infinitary itself or the claude sessions".
+Asked which one to stop, the captain chose "The largest one it may stop, even if something else is larger", and whether it may stop a simulator or virtual machine, "No, leave them alone".
+This is one of two exceptions to INF-1621's rule that the app only informs about a run's memory, and it holds only while a Mac is about to run out.
+The other is the Linux one below; in every other case the app still informs and the crewmate decides.
+How it works is in [run.md](run.md#the-hard-memory-limit).
+
+## On Linux the app limits the largest task once slowing the crew has failed (captain, 2026-12-30)
+
+One task that filled the crew's memory held every other task on a Linux computer still for over an hour, and nothing ended it (#3128).
+The captain approved #3131 on a card that said merging it lets the app step in by itself on Linux: it may limit the one task that fills the memory, and Linux may then stop a program of that task.
+This is the other exception to INF-1621's rule.
+It holds only once slowing the crew has failed for 30 seconds, and the app takes its limit off once there is room.
+The app itself stops no program there.
+How it works is in [helper/when-slowing-fails.md](helper/when-slowing-fails.md).
+
+## What the terminal is for (captain, 2026-12-31)
+
+The captain approved adding two sentences to the Scope of [STRATEGY.md](../STRATEGY.md), choosing "Add the two sentences shown" on the plan for a terminal on any computer they own:
+"It holds a terminal for one purpose: the captain's own commands on their own computers.
+It opens one step deeper than the work, the crew never works or reads in it, and work is never arranged there."
+Infinitary is still not a terminal or session manager.
+
+## A crewmate's download gives way while someone uses the computer (captain, 2026-12-31)
+
+The captain approved INF-24956's plan, in which the app slows a run that asks for it with `--download`, and no other.
+INF-1621's rule that the app never slows running work still holds for every other run, and for what a download does apart from the network.
+How it works is in [paced-downloads.md](paced-downloads.md).

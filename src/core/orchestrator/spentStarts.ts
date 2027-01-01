@@ -15,7 +15,7 @@ import {
   type SpentStartView,
 } from "@shared/spentStartAnswer";
 import { seatTool } from "../axi/appToolWords";
-import type { PreparedRouteOptions, RouteResult, Router } from "../routing/router";
+import type { PreparedRouteOptions, RoutePreview, RouteResult, Router } from "../routing/router";
 import type { SpentAllowance } from "../routing/spentAllowance";
 import { LOCAL_MACHINE_ID } from "../session/session";
 import { closedIn } from "../tasks/taskCloses";
@@ -176,6 +176,8 @@ export function spentStartOf(caught: unknown): SpentStartFacts | undefined {
  * and never starts at a lower level the captain chose for other work. So
  * does work that names a model: it waits for that model, and a pin to the
  * captain's model would read as the named one served (`RouteResult.named`).
+ * `mayWait` is a queued start's, which may still wait and look again: its
+ * decision is only proposed until it claims the task (`Router.propose`).
  */
 export function decideHeld(
   router: Router,
@@ -184,6 +186,7 @@ export function decideHeld(
   shape: WorkShape,
   options: PreparedRouteOptions,
   held: (bucket: Slot) => string | undefined,
+  { mayWait = false }: { mayWait?: boolean } = {},
 ): RouteResult {
   const waits =
     shape.premium_ask === true ||
@@ -191,7 +194,9 @@ export function decideHeld(
     shape.override_model_id !== undefined;
   // With no answer held there, the start routes exactly as it would without one.
   if (waits || !SLOTS.some((slot) => held(slot)))
-    return router.decide(taskId, prompt, shape, options);
+    return router.decide(taskId, prompt, shape, options, { mayWait });
+  const settle = (evaluation: RoutePreview) =>
+    mayWait ? router.propose(taskId, evaluation) : router.commit(taskId, evaluation);
   const usual = router.preview(prompt, shape, { ...options, taskId });
   const model = usual.result.choice || !usual.result.spent ? undefined : held(usual.result.bucket);
   if (model) {
@@ -200,9 +205,9 @@ export function decideHeld(
       { ...shape, override_model_id: model },
       { ...options, taskId },
     );
-    if (pinned.result.choice) return router.commit(taskId, pinned);
+    if (pinned.result.choice) return settle(pinned);
   }
-  return router.commit(taskId, usual);
+  return settle(usual);
 }
 
 export function spentStartCardId(deviceId: string, bucket: Slot): string {

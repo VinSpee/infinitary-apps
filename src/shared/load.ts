@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { HERE } from "./deviceNames.ts";
+import { FACT_GAP } from "./factGap.ts";
 import { formatNumber } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { staySchema } from "./workStay.ts";
@@ -38,6 +39,8 @@ export const loadOverAskSchema = z.object({
       heldBytes: wholeSchema,
       /** The reading counts graphics and compressed memory, as a Mac's does. */
       footprint: z.literal(true).optional(),
+      /** The reading is of committed memory, as a Windows computer's is (`committed-memory.md`). */
+      committed: z.literal(true).optional(),
       overMs: wholeSchema,
     })
     .optional(),
@@ -159,6 +162,12 @@ export const crewMemoryEventSchema = z.object({
   program: z.string().max(200).optional(),
   /** The stopped program's last measured memory, or the held task's programs' memory together. */
   memoryBytes: crewBytesSchema,
+  /**
+   * On a refused event, the most memory the refused run had committed: of the
+   * heavy run the program was in, else of the command the app started. Absent when
+   * Windows gave no count, and from an older computer (`committed-memory.md`).
+   */
+  committedPeakBytes: crewBytesSchema.optional(),
   ceilingBytes: crewBytesSchema,
   /** Milliseconds since that computer saw it, on its own clock. */
   agoMs: crewBytesSchema,
@@ -240,6 +249,19 @@ export const loadSnapshotSchema = z.object({
    */
   scheduler: z.literal("off").optional(),
   /**
+   * What the line would give one more run now, beside its running runs and by the
+   * arithmetic it admits with (`load-room.md`). Absent while its scheduler is
+   * off, when it starts every run and measures none against a room, and while it
+   * would start none whatever its size: it has no fresh reading, or memory
+   * pressure or a low disk holds new runs. Absent too from an older computer.
+   */
+  room: z
+    .object({
+      cpu: z.number().finite().nonnegative(),
+      memoryBytes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+    })
+    .optional(),
+  /**
    * The line refuses every claim because its saved holds could not be kept,
    * and since when on that computer's wall clock (`load-line-stopped.md`). Absent
    * while it keeps them, and from an older computer, whose stopped line answers nothing.
@@ -292,11 +314,19 @@ export type LoadEnding = (typeof LOAD_ENDINGS)[number];
 
 /**
  * The peak counts graphics and compressed memory, by the kernel's physical
- * footprint, as a Mac reads it. Absent where the peak is summed resident memory,
- * as on Linux and Windows and in every record from before (`held-memory.md`),
- * so peaks of the two readings are never compared as one.
+ * footprint, as a Mac reads it. Absent where the peak is another count, as on
+ * Linux and Windows and in every record from before (`held-memory.md`),
+ * so peaks of two counts are never compared as one.
  */
 export const peakFootprintSchema = z.literal(true).optional();
+
+/**
+ * The peak is the most private memory the run's programs had committed
+ * together, touched or not, which is what Windows counts against the crew's
+ * memory ceiling (`committed-memory.md`). Absent on a Mac and Linux and from an
+ * older Windows computer, whose peak is summed resident memory.
+ */
+export const peakCommittedSchema = z.literal(true).optional();
 
 /**
  * A run that left its line, as the computer that owns the line answers it to
@@ -310,14 +340,16 @@ export const loadEndedRunSchema = z.object({
   taskId: z.string().min(1),
   how: z.enum(LOAD_ENDINGS),
   demand: loadDemandSchema,
-  /** The most memory its programs held together in any reading while it ran; absent when none measured it. */
+  /** The most memory its programs held together in any reading while it ran, or by Windows' own count for its job; absent when neither measured it. */
   peakBytes: wholeSchema.optional(),
   peakFootprint: peakFootprintSchema,
+  peakCommitted: peakCommittedSchema,
   /** How many readings measured it running; 0 when none did. */
   readings: z.number().int().nonnegative(),
   /**
-   * The app on that computer restarted while it ran, so its peak and readings
-   * count only the readings since the restart (`load-ended-restart.md`).
+   * The app on that computer restarted while it ran, so its readings, and a
+   * peak taken from them, count only since the restart (`load-ended-restart.md`);
+   * a peak Windows counted for the run's job covers the whole run.
    * Absent for a run read from its start, and from an older computer.
    */
   countedSinceRestart: z.literal(true).optional(),
@@ -438,7 +470,7 @@ export function loadRunWords(run: LoadRun, label: string): string {
     processors: run.demand.cpu,
     memory: gigabytes(run.demand.memoryBytes),
   });
-  if (run.state === "running") return `${loadRunPlace(run, label)} · ${demand}`;
+  if (run.state === "running") return `${loadRunPlace(run, label)}${FACT_GAP}${demand}`;
   const reason =
     run.diskFreeBytes !== undefined
       ? m.uiTaskResourceRunDisk({ space: gigabytes(run.diskFreeBytes) })
@@ -455,7 +487,9 @@ export function loadRunWords(run: LoadRun, label: string): string {
   const waited = run.ageMs === undefined ? undefined : loadWaitedWords(run.ageMs);
   // The rebuild, not the task's own priority, is what ranks such a run.
   const priority = run.rebuild ? m.uiTaskResourceRunRebuild() : loadPriorityWords(run.priority);
-  return [loadRunPlace(run, label), priority, waited, reason, demand].filter(Boolean).join(" · ");
+  return [loadRunPlace(run, label), priority, waited, reason, demand]
+    .filter(Boolean)
+    .join(FACT_GAP);
 }
 
 /** Where a run is, which leads its line, as `loadRunWords` takes the computer. */

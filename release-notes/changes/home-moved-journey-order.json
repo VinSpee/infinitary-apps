@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "home-moved-journey-order",
+      "reason": "The home-moved journey lets another computer announce itself only once the window says the home is away, so the window's one redial never hears it and the journey no longer misses its wait on a fast Mac; it changes only how the project is checked, not the app."
+    }
+  ]
+}

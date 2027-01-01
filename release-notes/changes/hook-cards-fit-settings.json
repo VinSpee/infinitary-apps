@@ -1,0 +1,18 @@
+{
+  "entries": [
+    {
+      "id": "hook-cards-fit-settings",
+      "kind": "fix",
+      "area": "settings",
+      "title": "Long hook matchers stay inside Settings",
+      "body": "A hook whose matcher or settings file path has no place to wrap no longer stretches its card, and every other hook card, past the right edge of Settings. The text wraps inside the card instead.",
+      "picture": {
+        "dark": "hook-cards-fit-settings-dark.webp",
+        "light": "hook-cards-fit-settings-light.webp",
+        "alt": "The Hooks list in Settings with a long matcher wrapped inside its card and the card clear of the row's right edge"
+      },
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -16,7 +16,7 @@ The Batches panel and Settings name this task as the batch's repair and show you
 1. Read the batch's failed checks and their logs: `{{tool:read_workflow}}` for a run, its jobs and a job's log, and `{{tool:github_read}}` for the pull request, its commits and its files.
 2. List every failed test, not only the first one a log shows.
 3. List every change in the batch from the pull request's commits: one commit for each change, in order.
-   An outside pull request in the batch is one merge commit whose trailer names it, with its author's own commits under it: its change is that merge commit's difference from its first parent, and its task is the review that approved it.
+   A reviewed pull request in the batch, an outside contributor's or one on a branch of the project, is one merge commit whose trailer names it, with its author's own commits under it: its change is that merge commit's difference from its first parent, and its task is the review that approved it.
 4. Check every failed test against every change: which changes touch the test, the code it exercises, or what that code depends on.
    One clear cause does not clear the other changes: finish the accounting before you answer.
 5. Check each failure against the default branch the batch was combined onto: a test that already fails there is not the batch's.

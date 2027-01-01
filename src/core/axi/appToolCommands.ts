@@ -1132,8 +1132,9 @@ function usageForVerb(verb: string, fields: readonly FieldDescriptor[], files: b
  * A verb's call template for the prompt: the command, the verb and each
  * required flag with a placeholder, then each optional field the verb's entry
  * `shows`, the form a first call is written in without a help read, and after
- * them, in brackets, each it `showsWhenNeeded`. A text placeholder sits in double quotes,
- * as the shell needs for words with spaces (`templatePlaceholder`);
+ * them, in brackets, each it `showsWhenNeeded`. A text placeholder sits in `quote`: single
+ * quotes for a shell, which changes nothing inside them, and double for a command tool, which
+ * refuses what it would change and where a sentence's apostrophe needs no care;
  * a field with allowed values names them. A shown JSON field gives its JSON
  * flag and its shape as help writes it, up to `TEMPLATE_SHAPE_MAX`; a shown
  * small object its flag per field; a shown switch its bare flag; and a shown
@@ -1151,6 +1152,7 @@ export function verbCallTemplate(
   showsWhenNeeded: readonly string[] = [],
   files = true,
   dropped?: TemplateDrop[],
+  quote: TemplateQuote = '"',
 ): string {
   const parts = [commandName, verb];
   const collect =
@@ -1177,7 +1179,7 @@ export function verbCallTemplate(
     if (shown && field.flat) {
       // A small object shows its flag per field, which needs no JSON quoting in the shell.
       for (const entry of field.flat)
-        flags.push(`${entry.flag} ${templatePlaceholder(entry, true, collect)}`);
+        flags.push(`${entry.flag} ${templatePlaceholder(entry, quote, true, collect)}`);
     } else if (shown && field.kind === "json") {
       const shape = shapeText(field.schema);
       // A shape past the cap, such as a story's or a card action's, is help's to give whole.
@@ -1190,12 +1192,12 @@ export function verbCallTemplate(
           ? `${field.jsonFlag ?? field.flag} <${shape}>`
           : some
             ? `${field.jsonFlag ?? field.flag} <${some}>`
-            : `${field.flag} ${templatePlaceholder(field, files, collect)}`,
+            : `${field.flag} ${templatePlaceholder(field, quote, files, collect)}`,
       );
     } else if (shown && field.kind === "boolean") {
       flags.push(field.flag);
     } else {
-      const placeholder = templatePlaceholder(field, files, collect);
+      const placeholder = templatePlaceholder(field, quote, files, collect);
       flags.push(`${field.flag} ${placeholder}`);
       // A shown list gives its flag twice, as help's flag forms say to repeat it once per item, so a
       // session copying the template sends two items as two flags, not as one joined value.
@@ -1253,6 +1255,9 @@ export function ruleFlag(parameters: JsonSchema, name: string, files = true): st
  */
 export const TEMPLATE_PLACEHOLDER_MAX = 64;
 
+/** What a template's text placeholders sit in. */
+export type TemplateQuote = "'" | '"';
+
 /** A shown field whose description a template left out for its bare name, and that description's length. */
 export type TemplateDrop = { command: string; verb: string; field: string; length: number };
 
@@ -1266,7 +1271,7 @@ export const TEMPLATE_SHAPE_MAX = 200;
  * A flag's placeholder in a call template. A field with allowed values names them when they fit in
  * `TEMPLATE_PLACEHOLDER_MAX` characters. A text or number placeholder is the field's own
  * description, word for word, when it fits in `TEMPLATE_PLACEHOLDER_MAX` characters and has no
- * character the double-quoted shell word or the angle brackets around it would change; otherwise
+ * character the quoted word or the angle brackets around it would change; otherwise
  * the field's schema title when that fits, or else the field's name. A tools session reads that
  * description in the schema, and a commands session shown only `<text>` wrote progress's first note
  * at three times the tools length (INF-13677); shown `<origin>`, a Pi first mate named a card the
@@ -1274,6 +1279,7 @@ export const TEMPLATE_SHAPE_MAX = 200;
  */
 function templatePlaceholder(
   field: Pick<FieldDescriptor, "kind" | "name" | "description" | "title" | "values">,
+  quote: TemplateQuote,
   files = true,
   dropped?: (drop: Omit<TemplateDrop, "command" | "verb">) => void,
 ): string {
@@ -1282,13 +1288,18 @@ function templatePlaceholder(
   if (values && values.length <= TEMPLATE_PLACEHOLDER_MAX) return `<${values}>`;
   if (field.kind === "json") return files ? "<json|@file>" : "<json>";
   const fits = (text: string | undefined): text is string =>
-    !!text && text.length <= TEMPLATE_PLACEHOLDER_MAX && !/["<>$`\\\n\r]/.test(text);
+    !!text &&
+    text.length <= TEMPLATE_PLACEHOLDER_MAX &&
+    !/["<>$`\\\n\r]/.test(text) &&
+    !text.includes(quote);
   const description = field.description?.trim();
   const title = field.title?.trim();
   const words = fits(description) ? description : fits(title) ? title : field.name;
   if (description && words === field.name)
     dropped?.({ field: field.name, length: description.length });
-  return field.kind === "string" || field.kind === "scalar-array" ? `"<${words}>"` : `<${words}>`;
+  return field.kind === "string" || field.kind === "scalar-array"
+    ? `${quote}<${words}>${quote}`
+    : `<${words}>`;
 }
 
 /** How each kind of flag is written, said once in a verb's help answer. */

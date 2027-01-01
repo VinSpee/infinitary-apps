@@ -456,6 +456,7 @@ function crewOn(b: ReturnType<typeof box>, limit?: number, onUsage?: () => void)
         bucket: "high",
         rule: "R8",
       }),
+      claimed: () => {},
       servedProvider: () => CLAUDE_MODEL_PROVIDER,
       servedChoice: () => undefined,
       modelLabel: (ref: { id: string }) => ref.id,

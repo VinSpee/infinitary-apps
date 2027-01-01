@@ -67,6 +67,7 @@ import type { CardFind } from "../../design/cards/CardFind";
 import { CardMenu } from "../../design/cards/CardMenu";
 import { type CardSize, CardSizeContext } from "../../design/cards/CardSize";
 import { type CardViewSwitch, drawsLane } from "../../design/cards/CardStack";
+import { leadHeight } from "../../design/cards/cardLead";
 import { cardFace } from "../../design/cards/drawingFaces";
 import { LogReader, type ViewerLog } from "../../design/cards/LogReader";
 import type { ViewerDemo } from "../../design/cards/PictureViewer";
@@ -79,12 +80,11 @@ import {
   FRAME_WATCHDOG_INTERVAL_MS,
   FRAME_WATCHDOG_MISSES,
 } from "../../plugins/frames/frameController";
-import { giveFocusBack, takeFocusFromFrame } from "../../plugins/frames/frameFocus";
+import { giveFocusBack } from "../../plugins/frames/frameFocus";
 import { ConversationCard } from "../ConversationCard";
 import { type CardStage, lendCardStage, notifyCardStage } from "../cardStage";
 import { dictationKeyTakenByPointer } from "../dictationKey";
 import { useCommandKeys } from "../keyHints";
-import { oncePressesHeard, pressesSoFar } from "../presses";
 import { pressedAway } from "../pressLedger";
 import { firstTabbable, lastTabbable } from "../regions";
 import { foldRails, readShellLayout, type ShellLayout, useShellLayout } from "../shellLayout";
@@ -127,6 +127,8 @@ import {
 } from "./entryView";
 import { entryCrewmateWorking, entryWorking } from "./entryWorking";
 import type { StackedCardProps } from "./StackedCard";
+import { LoneUndoPress, UndoPress } from "./UndoPress";
+import { useCardFocusRequest } from "./useCardFocusRequest";
 import { useColumnBand, useColumnFocusRequest } from "./useColumnFocus";
 import {
   CARD_COLUMN,
@@ -367,8 +369,6 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // put-aside card brought back) keeps it, and another column taking focus
   // restores it through useColumnFocusRequest.
   const focusRequest = useShellStore((s) => s.focusRequest);
-  const cardFocusRequest = useShellStore((s) => s.cardFocusRequest);
-  const cardFocusTarget = useShellStore((s) => s.cardFocusTarget);
   const openingSize = {
     cardId,
     defaultCardSize,
@@ -772,6 +772,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     `${layout.windowWidth}:${layout.left}:${layout.right}:${dragging}:${theme}:${maximized}`,
     shownReady,
     (id) => noteMotionRef.current("height", id),
+    stage.revealed,
   );
   useLayoutEffect(() => {
     lastShown.current = card && view ? { entry: card, view } : null;
@@ -1001,33 +1002,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
     };
   }, [cardId]);
 
-  // The card pointed at takes focus once it appears (`focusCard`), unless
-  // the captain began a press since he pointed, which decides where focus
-  // goes (app/presses.ts): heard once every frame the pointing came from has
-  // answered, while the card stays the one shown for that request, and again
-  // from the frame the card takes focus from (`takeFocusFromFrame`). A
-  // request for a card that is no longer the one coming forward is let go,
-  // so it never fires on a later visit.
-  const focusedVisit = useRef(0);
-  useLayoutEffect(() => {
-    if (cardFocusTarget === null) return;
-    if (cardFocusTarget !== cardId) {
-      useShellStore.setState({ cardFocusTarget: null });
-      return;
-    }
-    if (!cardFocusRequest || focusedVisit.current === cardFocusRequest || !stage.revealed) return;
-    const entry = shellRef.current?.querySelector<HTMLElement>('[data-stage-entry="shown"]');
-    if (!entry || entry.inert) return;
-    focusedVisit.current = cardFocusRequest;
-    const since = useShellStore.getState().cardFocusPresses;
-    oncePressesHeard(() => {
-      if (useShellStore.getState().cardFocusRequest !== cardFocusRequest) return;
-      if (!entry.isConnected || entry.inert || entry.dataset.stageEntry !== "shown") return;
-      if (pressesSoFar() === since)
-        takeFocusFromFrame(entry, (card) => focusWithRing(card, { preventScroll: true }));
-    });
-    useShellStore.setState({ cardFocusTarget: null });
-  }, [cardFocusTarget, cardFocusRequest, stage.revealed, cardId]);
+  useCardFocusRequest(cardId, stage.revealed, phone, shellRef);
 
   const viewing = viewer !== null && viewer.cardId === cardId ? viewer : null;
   useEffect(() => {
@@ -1085,6 +1060,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
             top: body.scrollTop,
             height: body.clientHeight,
             scrollHeight: body.scrollHeight,
+            lead: leadHeight(body),
           }),
         }
       : null;
@@ -1210,10 +1186,13 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   // first of the cards that wait unseen on their press, if any.
   const exit = card ? undefined : (stage.outgoing ?? stage.waiting[0])?.view;
   const unseen = !card && !stage.outgoing;
+  const undoes = useShellStore((s) => s.waitingPress !== null);
+  // After the last card Undo stands alone; the phone layout's stands beside the message box.
+  const undoAlone = !card && !phone && !isCardOverlayPage() && <LoneUndoPress shift={cardShift} />;
   const layerCard = card ?? exit?.entry;
   const layerView = view ?? exit?.view;
   lentStage.current = null;
-  if (!layerCard || !layerView) return null;
+  if (!layerCard || !layerView) return undoAlone || null;
 
   const onCardAction: StackedCardProps["onAction"] = (
     actionId,
@@ -1470,6 +1449,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
   };
   return (
     <>
+      {undoAlone}
       {foldsRails && !maximized && view && cardId && (view.threadOpen || canRestoreLonePanels) && (
         <FoldedRailTabs
           left={layout.left > 0}
@@ -1561,7 +1541,11 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
                 // belongs only to the measured shell's height.
                 transition: maximized || sizeChanged ? "none" : STAGE_LIFT_EASE,
                 ...(maximized
-                  ? { "--card-max-height": maximizedHeight(drawsLane(shown.length, viewSwitch)) }
+                  ? {
+                      "--card-max-height": maximizedHeight(
+                        drawsLane(shown.length, viewSwitch, undoes),
+                      ),
+                    }
                   : {}),
               } as CSSProperties)),
           ...(unseen ? { visibility: "hidden", pointerEvents: "none" } : {}),
@@ -1589,6 +1573,7 @@ export function CardLayer({ onEmptied }: { onEmptied: () => void }) {
           nextKeys={nextKeys}
           newKeys={newKeys}
           viewSwitch={viewSwitch}
+          undo={card && undoes ? <UndoPress /> : undefined}
           pagerView={conversationOn ? "conversation" : listing ? "list" : "stack"}
         >
           {lines && card && !sideColumns && (

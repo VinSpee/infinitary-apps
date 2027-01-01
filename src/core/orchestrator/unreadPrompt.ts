@@ -12,6 +12,8 @@ import { returnServedFacts } from "./crewServedFacts";
 export type ToldPrompt = {
   /** It named the report a stopped turn kept (`CrewTurns.keptReportToTell`). */
   kept: boolean;
+  /** What the working copy's install left undone (`TaskRuntime.installLeft`). */
+  installLeft?: string;
   /** Its words, once handed over with their facts. */
   served?: string;
   /** The fold it told, as handed over. */
@@ -24,6 +26,7 @@ export type ToldPrompt = {
  */
 export function tellAgain(core: CrewCore, task: TaskRuntime, told: ToldPrompt): void {
   if (told.kept) task.keptReportTold = undefined;
+  if (told.installLeft !== undefined) task.installLeft ??= told.installLeft;
   if (told.served !== undefined) returnServedFacts(task, told.served);
   if (told.fold) core.sessions.returnFold(task, told.fold);
 }

@@ -935,7 +935,7 @@ describe("a review bound to the version it read (INF-3141)", () => {
         ),
       );
       expect(body).toContain(
-        `Passed ${OLD.slice(0, 7)} · risk low. It does not cover ${NEW.slice(0, 7)}, the version on offer.`,
+        `Passed ${OLD.slice(0, 7)}\u2003risk low. It does not cover ${NEW.slice(0, 7)}, the version on offer.`,
       );
     } finally {
       h.repo.dispose();

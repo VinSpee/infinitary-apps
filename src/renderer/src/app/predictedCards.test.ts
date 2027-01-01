@@ -2,11 +2,20 @@ import type { Card, CardMessage } from "@shared/cards";
 import * as m from "@shared/i18n/messages.generated";
 import { LOST_ANSWER } from "@shared/lostAnswer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sendChange } from "./predictedCards";
 import { noteNativeFocusPress } from "./presses";
 import { PRESS_WAIT_MS } from "./pressLedger";
 import { stackOf } from "./stack";
 import { useShellStore } from "./store";
-import { card, DECIDE, resetShell, settle, throughDoor } from "./storeTestKit";
+import {
+  card,
+  DECIDE,
+  pressesGoAtOnce,
+  resetShell,
+  settle,
+  throughDoor,
+  viewOfOlderHome,
+} from "./storeTestKit";
 
 /**
  * The approved plan for "almost every action i take has a delay": where a
@@ -29,6 +38,18 @@ const merge = (id: string): Card =>
     actions: DECIDE,
   });
 const lostAnswer = () => Object.assign(new Error("The connection went."), { name: LOST_ANSWER });
+/** This window on a computer that controls a first mate elsewhere. */
+const VIEW = {
+  role: "view",
+  name: "MacBook Pro",
+  address: "192.168.1.20",
+  joinedAt: 0,
+  contact: "in-reach",
+  readOnly: null,
+  heardAt: 0,
+  caughtUp: 0,
+} as const;
+
 const REFUSAL = "This card changed while you pressed.";
 
 /** A window over three cards whose requests wait to be answered by name. */
@@ -54,10 +75,14 @@ function shown(home: { list?: Card[]; thread?: CardMessage[] } = {}) {
     }),
   });
   state().applyCards(cards);
+  useShellStore.setState({ cardsSnapshotLoaded: true });
   return { answers, cards, sent: held };
 }
 
-beforeEach(resetShell);
+beforeEach(() => {
+  resetShell();
+  pressesGoAtOnce();
+});
 afterEach(() => {
   state().forgetCards();
   vi.useRealTimers();
@@ -200,6 +225,23 @@ describe("a press whose answer the connection lost", () => {
     expect(state().cardActionErrors.second).toBe(m.phoneJoinUnconfirmed());
   });
 
+  // The home pushed its list before the press reached it, and the push came while the window read again.
+  it("stays drawn once a reading shows it made, whatever older list came meanwhile", async () => {
+    const { answers, cards } = shown();
+    const reads: ((cards: Card[]) => void)[] = [];
+    window.infinitary.cards.list = () => new Promise((resolve) => reads.push(resolve));
+    void state().pressNote("first");
+    answers[0]?.reject(lostAnswer());
+    await settle();
+    state().applyCards([...cards]);
+    reads[0]?.(cards.slice(1));
+    await settle();
+    expect(stackIds()).toEqual(["second", "third"]);
+    state().applyCards(cards.slice(1));
+    expect(state().presses).toEqual([]);
+    expect(state().cardActionErrors.first).toBeUndefined();
+  });
+
   it("puts a lost reply's words back ahead of what was typed since, and takes its line away", async () => {
     const { answers } = shown({ thread: [] });
     state().applyThread("first", []);
@@ -254,6 +296,61 @@ describe("a press the home took and no list shows", () => {
     expect(state().cardActionErrors.first).toBeUndefined();
   });
 
+  // INF-23991: on a slow link the answer passes the very list that shows the press, which takes over a minute to come.
+  it("stays drawn past the wait while that list is still on its way, until it comes", async () => {
+    vi.useFakeTimers();
+    const { answers, cards } = shown();
+    const mac = { ...VIEW, behind: true as const };
+    state().applyThisMac(VIEW);
+    void state().actOnCard("first", "go");
+    state().applyThisMac(mac);
+    answers[0]?.resolve({});
+    await vi.advanceTimersByTimeAsync(81_350);
+    expect(stackIds()).toEqual(["second", "third"]);
+    state().applyCards(cards.slice(1));
+    state().applyThisMac(VIEW);
+    expect(state().presses).toEqual([]);
+    expect(stackIds()).toEqual(["second", "third"]);
+  });
+
+  // INF-23991's review: a drop that ends with no replay takes the link's word that a list is coming with it.
+  it.each([
+    { end: "lands without it", fails: false, stack: ["second", "third"] },
+    { end: "fails", fails: true, stack: ["first", "second", "third"] },
+  ])("stays drawn while the window reads its cards again, until that read $end", async (read) => {
+    vi.useFakeTimers();
+    const { answers, cards } = shown();
+    void state().actOnCard("first", "go");
+    state().applyThisMac({ ...VIEW, behind: true });
+    answers[0]?.resolve({});
+    await vi.advanceTimersByTimeAsync(0);
+    // As `resync` leaves it while the read is out (store.reconnect.test.ts).
+    state().applyThisMac(VIEW);
+    useShellStore.setState({ cardsSnapshotLoaded: false });
+    await vi.advanceTimersByTimeAsync(PRESS_WAIT_MS * 3);
+    expect(stackIds()).toEqual(["second", "third"]);
+    if (read.fails) useShellStore.setState({ cardsReadFailed: true });
+    else {
+      state().applyCards(cards.slice(1));
+      useShellStore.setState({ cardsSnapshotLoaded: true });
+    }
+    await vi.advanceTimersByTimeAsync(PRESS_WAIT_MS);
+    expect(stackIds()).toEqual(read.stack);
+  });
+
+  it("goes after one more wait at most once every update has come and none shows it", async () => {
+    vi.useFakeTimers();
+    const { answers } = shown();
+    void state().actOnCard("first", "go");
+    state().applyThisMac({ ...VIEW, behind: true });
+    answers[0]?.resolve({});
+    await vi.advanceTimersByTimeAsync(PRESS_WAIT_MS * 3);
+    expect(stackIds()).toEqual(["second", "third"]);
+    state().applyThisMac(VIEW);
+    await vi.advanceTimersByTimeAsync(PRESS_WAIT_MS);
+    expect(stackIds()).toEqual(["first", "second", "third"]);
+  });
+
   it("no longer counts toward the next reply, which settles on its own line", async () => {
     vi.useFakeTimers();
     const { answers } = shown();
@@ -292,4 +389,59 @@ it("keeps a card up while the home alone can say what its open-browser choice do
   void state().actOnCard("sign-in", "go");
   expect(stackIds()).toEqual(["sign-in"]);
   expect(state().pendingCardActions["sign-in"]).toEqual({ actionId: "go" });
+});
+
+// The approved plan: while reconnecting a press is refused as it is made, and nothing lands late.
+it("refuses a press made out of the home's reach, naming that computer, and sends nothing", async () => {
+  const pin = vi.fn(async () => ({ ok: true as const }));
+  useShellStore.setState({
+    thisMac: { ...viewOfOlderHome.thisMac, contact: "lost" },
+  });
+  await expect(sendChange(pin)).rejects.toThrow(
+    m.shellCardSearchWaitForComputer({ mac: viewOfOlderHome.thisMac.name }),
+  );
+  expect(pin).not.toHaveBeenCalled();
+  expect(state().presses).toEqual([]);
+});
+
+// primitives/predicted-changes.md, "Failure and recovery": the words go as the control is pressed again.
+it("takes down what an unconfirmed message said as the next one, or a take back, is pressed", async () => {
+  const { answers } = shown();
+  const turn = {
+    you: "Has the survey boat left?",
+    askId: "ask-1",
+    sentAt: Date.now(),
+    reply: null,
+    previous: null,
+  };
+  const held = () => new Promise((resolve, reject) => answers.push({ resolve, reject }));
+  vi.stubGlobal("window", {
+    infinitary: throughDoor({
+      conversation: { send: held, takeBack: held, lastTurn: async () => turn },
+      app: { firstRun: async () => null },
+    }),
+  });
+  const unconfirmed = async () => {
+    state().setInputText("Call the survey boat back");
+    state().submit();
+    await settle();
+    // The words of the one before are gone while this one is on its way.
+    expect(state().pressNotice).toBeNull();
+    answers.at(-1)?.reject(lostAnswer());
+    await settle();
+    expect(state().pressNotice).toEqual({ message: true, words: m.phoneJoinUnconfirmed() });
+  };
+  state().applyTurn(turn);
+  await unconfirmed();
+  await unconfirmed();
+  void state().takeBackLast();
+  await settle();
+  expect(state().pressNotice).toBeNull();
+  // One about a change in a part of Settings since left is not a message's to take down.
+  const setting = { card: null, words: m.phoneJoinUnconfirmed() };
+  state().showPressNotice(setting);
+  state().setInputText("Call the survey boat back");
+  state().submit();
+  await settle();
+  expect(state().pressNotice).toEqual(setting);
 });

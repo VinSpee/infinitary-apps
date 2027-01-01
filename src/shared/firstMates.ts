@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { type TakeOverOffer, takeOverOfferSchema } from "./devices";
+import { REMOTE_KINDS, type RemoteKind, remoteKindSchema } from "./remoteAccess";
 
 /**
  * The first mates a desktop keeps, as its window's switcher and Settings →
@@ -47,6 +48,7 @@ export interface FirstMatesView {
   rows: FirstMateRow[];
   joinsByAddress: boolean;
   keeps: boolean;
+  organizationAllows?: RemoteKind[] | undefined;
 }
 
 export const firstMateRowSchema: z.ZodType<FirstMateRow> = z.strictObject({
@@ -86,11 +88,32 @@ export const firstMatesViewSchema: z.ZodType<FirstMatesView> = z.strictObject({
    * command, as joining always has (docs/view.md, "Several first mates").
    */
   keeps: z.boolean(),
+  /**
+   * This computer's own organization lets it show no other first mate: the
+   * kinds of remote access its policy leaves open, absent while it leaves
+   * other computers' windows open (docs/view.md, "Several first mates").
+   */
+  organizationAllows: z.array(remoteKindSchema).max(REMOTE_KINDS.length).optional(),
 });
 
-/** The switcher and its key show only while more than one first mate is kept. */
+/** Whether this computer keeps more than one first mate, so the window can switch between them. */
 export function switches(view: FirstMatesView | null): boolean {
   return (view?.rows.length ?? 0) > 1;
+}
+
+/**
+ * Whether the top line is the button that opens Your first mates, which its
+ * key follows: with more than one kept, while the window controls another
+ * computer's, and on this computer's own only first mate once a join keeps
+ * it. An untouched one, one beside a command and one whose organization
+ * lets no other be shown keep an empty top left (docs/view.md, "The switcher").
+ */
+export function opensFirstMates(view: FirstMatesView | null): view is FirstMatesView {
+  if (!view) return false;
+  if (switches(view)) return true;
+  const shown = view.rows.find((row) => row.id === view.shown);
+  if (!shown) return false;
+  return !shown.own || (view.keeps && !view.organizationAllows);
 }
 
 /**

@@ -196,7 +196,7 @@ describe("a crewmate stuck at its provider", () => {
     ).toEqual([tooLarge.serverReason, bound.serverReason, bound.serverReason, bound.serverReason]);
     // The outage counts every failed try; the stuck count only the alike ones.
     expect(feedOf(harness).at(-1)).toMatch(
-      /^Stuck at its provider: the provider refused the crewmate's request, 4 tries in a row since .+ - the app stopped retrying, and your first mate is choosing what to do · The server said: The block is bound to a different conversation\.$/,
+      /^Stuck at its provider: the provider refused the crewmate's request, 4 tries in a row since .+ - the app stopped retrying, and your first mate is choosing what to do\sThe server said: The block is bound to a different conversation\.$/,
     );
     expect(stuckWakes(ops)).toHaveLength(1);
     expect(stuckWakes(ops)[0]).toContain(

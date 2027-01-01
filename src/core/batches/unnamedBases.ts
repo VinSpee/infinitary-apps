@@ -34,7 +34,7 @@ export class UnnamedBases {
 
   /**
    * The changes in line to read: each that names no base and is not a declared
-   * fix, an outside pull request or one stacked on a branch; for a pass, those
+   * fix, a reviewed pull request or one stacked on a branch; for a pass, those
    * not found to sit on nothing.
    */
   private toRead(repo: RepoView, record: BatchRecord, by: "pass" | "combine"): BatchChange[] {

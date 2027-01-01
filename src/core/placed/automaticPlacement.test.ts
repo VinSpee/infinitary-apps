@@ -1323,8 +1323,8 @@ describe("Automatic asks the decision model which computer starts a new task", (
       pick: async () => {
         asks += 1;
         return {
-          computerId: macMini.id,
-          mode: "wait",
+          pick: { computerId: macMini.id, mode: "wait" },
+          depends: { notNow: false, someone: false },
           reread: (computers) => {
             reread.push([...computers]);
             return freed
@@ -1521,6 +1521,7 @@ describe("Automatic asks the decision model which computer starts a new task", (
         preview: (_prompt: string, _shape: WorkShape, prepared: { pool?: unknown }) =>
           prepared.pool ? there : here,
         commit: (_taskId: string, preview: RoutePreview) => preview.result,
+        propose: (_taskId: string, preview: RoutePreview) => preview.result,
       }) as unknown as Router;
 
     it("starts where it is served, never on the Mac mini the decision model would pick", async () => {

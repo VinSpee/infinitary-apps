@@ -227,6 +227,11 @@
       "why": "mounts preview frames and runs app actions"
     },
     {
+      "from": "cards",
+      "to": "settings",
+      "why": "saves a share's choices as a setting is saved, drawn at the press"
+    },
+    {
       "from": "character",
       "to": "app",
       "why": "reads key hints and model names"
@@ -410,6 +415,11 @@
       "from": "attachments",
       "to": "shared",
       "why": "reads attachment shapes"
+    },
+    {
+      "from": "cards",
+      "to": "settings",
+      "why": "words a refused share as Community does"
     },
     {
       "from": "cards",
@@ -826,9 +836,21 @@
     {
       "name": "a pressed change",
       "in": "app",
-      "about": "One press the window draws as done, until the first mate's computer shows it",
-      "states": ["sent", "accepted", "lost", "over"],
+      "about": "One press the window draws as done, until the first mate's computer shows it; only a choice that closes a card starts by waiting",
+      "states": ["waiting", "sent", "accepted", "lost", "over"],
       "moves": [
+        {
+          "from": "waiting",
+          "to": "sent",
+          "why": "4 seconds pass, another card's choice is pressed, or the window closes",
+          "by": "app"
+        },
+        {
+          "from": "waiting",
+          "to": "over",
+          "why": "Undo takes it back, or its card changed or the connection went, and nothing is sent",
+          "by": "app"
+        },
         {
           "from": "sent",
           "to": "accepted",
@@ -844,7 +866,7 @@
         {
           "from": "sent",
           "to": "over",
-          "why": "it is refused and the card or the control goes back, or a list already shows it",
+          "why": "it is refused and what it changed comes back, or a list already shows it",
           "by": "app"
         },
         {
@@ -856,7 +878,7 @@
         {
           "from": "lost",
           "to": "over",
-          "why": "a list or a saved view read since shows it, or puts it back",
+          "why": "a list or a saved view read since shows it or brings back what it changed, or a later press on the same place overtook it",
           "by": "app"
         }
       ]

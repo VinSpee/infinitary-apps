@@ -28,7 +28,7 @@
     "other": "{count} mantidas"
   },
   "automationPanelKeptHeading": "Continua rodando",
-  "automationPanelKeptRow": "{label} · {computer} · Abrir nos Ajustes",
+  "automationPanelKeptRow": "{label}, {computer}, Abrir nos Ajustes",
   "automationPanelListLabel": "Automações",
   "automationPanelPausedCount": {
     "plural": "count",

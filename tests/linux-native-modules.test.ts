@@ -2,6 +2,7 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { readyNodePty } from "../scripts/ready-node-pty";
 import { loadYamlFile } from "./helpers/releaseWorkflows";
 
 /**
@@ -72,6 +73,8 @@ describe("the Linux packages' native modules", () => {
       expect(native.map((dir) => manifest(dir).name)).toContain("better-sqlite3");
       for (const dir of native) {
         const { name } = manifest(dir);
+        // Built by the app's own build, for the chip it runs on ("node-pty", below).
+        if (name === "node-pty") continue;
         const build = join(dir, "prebuilds", `linux-${chip}.node`);
         expect(existsSync(build), `${name} has no Linux ${chip} build of its own`).toBe(true);
         expect(isNodeApi(build), `${name}'s Linux ${chip} build is not a Node-API addon`).toBe(
@@ -80,6 +83,17 @@ describe("the Linux packages' native modules", () => {
       }
     },
   );
+
+  // node-pty's package carries no Linux build: scripts/ready-node-pty.ts compiles one on Linux.
+  it("give node-pty a Node-API build of the app's own on Linux", () => {
+    const dir = installed("node-pty", root) as string;
+    if (process.platform !== "linux") {
+      expect(existsSync(join(dir, "src/unix/pty.cc"))).toBe(true);
+      return;
+    }
+    readyNodePty();
+    expect(isNodeApi(join(dir, `prebuilds/linux-${process.arch}/pty.node`))).toBe(true);
+  });
 
   // INF-9050 (arm64-build-check): one chip-aware electron-builder.linux.yml
   // keeps only the target chip's Linux glibc native files for both x64 and arm64.
@@ -135,6 +149,9 @@ describe("the Linux packages' native modules", () => {
           `node_modules/@earendil-works/pi-tui/native/linux/prebuilds/linux-${other}/addon.node`,
         ),
       ).toBe(false);
+      expect(kept(`node_modules/node-pty/prebuilds/linux-${chip}/pty.node`)).toBe(true);
+      expect(kept(`node_modules/node-pty/prebuilds/linux-${other}/pty.node`)).toBe(false);
+      expect(kept("node_modules/node-pty/prebuilds/darwin-arm64/pty.node")).toBe(false);
     },
   );
 });

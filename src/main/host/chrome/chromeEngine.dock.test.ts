@@ -4,6 +4,7 @@ import type { HostBrowserOpen, HostBrowserPage, HostPageEvents } from "@core/hos
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../../tests/helpers/scratchDirs";
 import { createChromeEngine } from "./chromeEngine";
+import { createFrontWatch } from "./chromeFront";
 
 const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }));
 vi.mock("node:child_process", () => ({ spawn }));
@@ -15,12 +16,35 @@ vi.mock("node:child_process", () => ({ spawn }));
  * on, a window made minimized stays in the Dock, one that came out answers
  * ok to a minimize and stays out, and it goes back only while its app is
  * hidden. A Dock click brings out one minimized window and shows the app.
+ * Which app is in front is what the same two did there too: Chrome takes the
+ * front about 50 ms after a page opens a window of its own and about 550 ms
+ * after it opens one in its opener's window, once Chrome was in front before
+ * or while nobody types, and keeps it until someone else takes it.
  */
 
 type Message = { id: number; method: string; params?: Record<string, unknown> };
-type Step = "click" | "second page" | "refused page" | "passkey" | "stage";
+type Step =
+  | "click"
+  | "second page"
+  | "own window"
+  | "refused page"
+  | "passkey"
+  | "leave question"
+  | "stage";
 
-const STEPS: readonly Step[] = ["click", "second page", "refused page", "passkey", "stage"];
+const STEPS: readonly Step[] = [
+  "click",
+  "second page",
+  "own window",
+  "refused page",
+  "passkey",
+  "leave question",
+  "stage",
+];
+/** The apps on the stand-in's screen, by their processes. */
+const PERSONS = 501;
+const TASKS = 4093;
+const OWN = 777;
 /** Longer than a Dock click's own 3 s, and than a window's way back to the Dock. */
 const STEP_MS = 6_000;
 
@@ -29,6 +53,9 @@ const running = new Map<string, Mac>();
 class Mac {
   handed = 0;
   hides = 0;
+  /** The app in front, by its process. */
+  front = PERSONS;
+  private readonly fronts = new EventEmitter();
   private appHidden = false;
   private readonly windows: ("minimized" | "normal" | "closed")[] = [];
   private readonly out = new EventEmitter();
@@ -58,13 +85,29 @@ class Mac {
       log: () => undefined,
       ownBrowser: () => {
         this.handed += 1;
+        this.toFront(OWN);
       },
       hideApp: async () => {
         this.hides += 1;
         if (!this.canHide) throw new Error("no such process");
         this.appHidden = true;
       },
+      watchFront: createFrontWatch({
+        pid: () => this.front,
+        bring: (pid) => this.toFront(pid),
+        onChange: (heard) => {
+          this.fronts.on("change", heard);
+          return () => this.fronts.off("change", heard);
+        },
+      }),
     });
+  }
+
+  /** An app comes to the front: by a click, or by itself. */
+  toFront(pid: number): void {
+    if (this.front === pid) return;
+    this.front = pid;
+    this.fronts.emit("change");
   }
 
   process(): unknown {
@@ -76,7 +119,7 @@ class Mac {
       },
     });
     return Object.assign(new EventEmitter(), {
-      pid: 4093,
+      pid: TASKS,
       exitCode: 0,
       signalCode: null,
       stdio: [null, null, null, input, this.out],
@@ -103,7 +146,10 @@ class Mac {
     }
     if (method === "Browser.getWindowBounds")
       result = { bounds: { windowState: this.windows[at] } };
-    if (method === "Browser.setWindowBounds" && asked === "normal") this.bringOut(at);
+    if (method === "Browser.setWindowBounds" && asked === "normal") {
+      this.bringOut(at);
+      this.toFront(TASKS);
+    }
     if (method === "Browser.setWindowBounds" && asked === "minimized") {
       if (!this.stage || this.appHidden) this.windows[at] = "minimized";
     }
@@ -115,7 +161,10 @@ class Mac {
     this.send({ id, result });
   }
 
-  private attach(targetId: string, opened: { openerId?: string; url?: string } = {}): void {
+  private attach(
+    targetId: string,
+    opened: { type?: string; openerId?: string; url?: string } = {},
+  ): void {
     const targetInfo = {
       targetId,
       type: "page",
@@ -142,12 +191,53 @@ class Mac {
     const at = this.windows.indexOf("minimized");
     if (at >= 0) this.bringOut(at);
     this.appHidden = false;
+    this.toFront(TASKS);
+  }
+
+  /** A site's service or shared worker starts, which has no window. */
+  worker(type: string): void {
+    this.attach("0-worker", { type, url: "https://site.example/worker.js" });
   }
 
   /** A page opens another, which Chrome shows in the window its opener is in. */
   secondPage(url = "about:blank"): void {
     this.bringOut(0);
     this.attach(`0-second-${Date.now()}`, { openerId: "0-first", url });
+    setTimeout(() => this.toFront(TASKS), 550);
+  }
+
+  /**
+   * A page opens another in a window of its own, as one opened with a size
+   * gets; `heardAfter`, a busy app reads of the page only that long after it
+   * reads that Chrome is in front.
+   */
+  ownWindow(heardAfter?: number): void {
+    const at = this.windows.push("normal") - 1;
+    this.appHidden = false;
+    const attach = () => this.attach(`${at}-own`, { openerId: "0-first" });
+    if (heardAfter === undefined) attach();
+    else setTimeout(attach, 50 + heardAfter);
+    setTimeout(() => this.toFront(TASKS), 50);
+  }
+
+  /**
+   * Chrome draws a page's own leave question: it tells of the dialog, then
+   * brings the page's window out (outside issue #1925).
+   */
+  leaveQuestion(): void {
+    this.dialog("beforeunload");
+    setTimeout(() => {
+      this.bringOut(0);
+      this.toFront(TASKS);
+    }, 100);
+  }
+
+  dialog(type: string): void {
+    this.send({
+      method: "Page.javascriptDialogOpening",
+      sessionId: "session-0-first",
+      params: { type, message: "", url: "https://asks.example/" },
+    });
   }
 
   passkey(at: number, shown: boolean): void {
@@ -162,11 +252,13 @@ class Mac {
   do(step: Step): void {
     if (step === "click") this.click();
     if (step === "second page") this.secondPage();
+    if (step === "own window") this.ownWindow();
     if (step === "refused page") this.secondPage("https://refused.example/");
     if (step === "passkey") {
       this.passkey(0, true);
       setTimeout(() => this.passkey(0, false), 1_000);
     }
+    if (step === "leave question") this.leaveQuestion();
     if (step === "stage") this.stage = !this.stage;
   }
 
@@ -297,43 +389,138 @@ it.each([
     await pass(STEP_MS);
     expect(mac.handed).toBe(1);
     expect(mac.inDock()).toBe(true);
+    expect(mac.front).toBe(OWN);
   },
 );
 
-// The rule (docs/task-browser.md, "The person's own browser on a Mac"): each
-// Dock click opens the person's own browser once, and nothing else opens it.
-describe("in every order of three steps", () => {
-  const orders = STEPS.flatMap((a) => STEPS.flatMap((b) => STEPS.map((c) => [a, b, c])));
+it("gives the front back when it reads that Chrome took it before it hears of the page", async () => {
+  const [mac] = await macs([{ stage: false, canHide: true }]);
+  mac?.ownWindow(100);
+  await pass(STEP_MS);
+  expect(mac?.front).toBe(PERSONS);
+});
 
-  it.each([
+// A window a page opens never holds the front, but one the captain asked for
+// does, even while another page opens.
+it.each([0, 100, 700, 1_400])(
+  "leaves a passkey's window in front %i ms after a page opened a window of its own",
+  async (after) => {
+    const [mac] = await macs([{ stage: false, canHide: true }]);
+    mac?.do("own window");
+    await pass(after);
+    mac?.passkey(0, true);
+    await pass(STEP_MS);
+    expect(mac?.front).toBe(TASKS);
+  },
+);
+
+// A worker has no window, so its start takes nothing.
+it.each(["service_worker", "shared_worker"])(
+  "leaves the person at a passkey's window they come back to just after a %s started",
+  async (type) => {
+    const [mac] = await macs([{ stage: false, canHide: true }]);
+    mac?.passkey(0, true);
+    await pass(STEP_MS);
+    mac?.toFront(PERSONS);
+    mac?.worker(type);
+    await pass(100);
+    mac?.toFront(TASKS);
+    await pass(STEP_MS);
+    expect(mac?.front).toBe(TASKS);
+  },
+);
+
+// Outside issue #1925: a page's leave question opened the person's own Chrome,
+// which took what they typed. One just after a page opened is no click either,
+// and its window goes back as soon, not once the page's opening is over.
+it.each([100, 1_000, 1_400])(
+  "puts the window back within a second and hands nothing over for a leave question %i ms after a page opened",
+  async (after) => {
+    const mac = new Mac(join(scratchDir("chrome-dock-"), "0"), false, true);
+    await mac.open();
+    await pass(after);
+    mac.do("leave question");
+    await pass(1_000);
+    expect(mac.inDock()).toBe(true);
+    await pass(STEP_MS);
+    expect(mac.handed).toBe(0);
+    expect(mac.inDock()).toBe(true);
+  },
+);
+
+// Chrome brings no window out for these, so the click is the person's (outside
+// issue #1925 leaves a Dock click as it was).
+it.each(["alert", "confirm", "prompt"])(
+  "hands over once for a Dock click just after a page's %s",
+  async (type) => {
+    const mac = new Mac(join(scratchDir("chrome-dock-"), "0"), false, true);
+    await mac.open();
+    await pass(STEP_MS);
+    mac.dialog(type);
+    await pass(100);
+    mac.do("click");
+    await pass(STEP_MS);
+    expect(mac.handed).toBe(1);
+    expect(mac.inDock()).toBe(true);
+  },
+);
+
+// The rules (docs/task-browser.md, "The person's own browser on a Mac"): each
+// Dock click opens the person's own browser once, and nothing else opens it;
+// and only a Dock click or a passkey's window takes the front from the app the
+// person has there.
+describe("in every order of three steps", () => {
+  const settings = [
     { stage: true, canHide: true },
     { stage: true, canHide: false },
     { stage: false, canHide: true },
     { stage: false, canHide: false },
-  ])(
-    "hands over once for each Dock click and never otherwise, starting with Stage Manager on: $stage, Chrome hides: $canHide",
-    async ({ stage, canHide }) => {
-      expect(orders).toHaveLength(125);
+  ];
+
+  it.each(settings.flatMap((setting) => STEPS.map((first) => ({ ...setting, first }))))(
+    "hands over and leaves the front for each Dock click and never for a page, starting with Stage Manager on: $stage, Chrome hides: $canHide, then $first",
+    async ({ stage, canHide, first }) => {
+      const orders = STEPS.flatMap((b) => STEPS.map((c) => [first, b, c]));
+      expect(orders).toHaveLength(49);
       const made = await macs(orders.map(() => ({ stage, canHide })));
-      const expected = orders.map(() => ({ stage, inDock: true, handed: 0 }));
+      // `docked`: each window, and whether it is in the Dock.
+      const expected = orders.map(() => ({ stage, docked: [true], handed: 0 }));
       const wrong: string[] = [];
       for (let at = 0; at < 3; at += 1) {
-        for (const [index, order] of orders.entries()) {
+        const fronts = orders.map((order, index) => {
           const step = order[at] as Step;
-          const due = expected[index];
-          if (!due) continue;
-          // A window that is out already has nothing a click could bring out.
-          if (step === "click" && due.inDock) due.handed += 1;
+          const mac = made[index] as Mac;
+          const due = expected[index] as (typeof expected)[number];
           if (step === "stage") due.stage = !due.stage;
-          due.inDock = !due.stage || canHide || (due.inDock && step === "stage");
-          made[index]?.do(step);
-        }
+          // The window the step brings out. One that is out already has nothing a click could bring out.
+          const out =
+            step === "stage"
+              ? -1
+              : step === "own window"
+                ? due.docked.push(true) - 1
+                : step === "click"
+                  ? due.docked.indexOf(true)
+                  : 0;
+          due.docked = due.docked.map(
+            (docked, each) => !due.stage || canHide || (docked && each !== out),
+          );
+          const opens = step === "click" && out >= 0;
+          if (opens) due.handed += 1;
+          // The person is at their own app each time.
+          mac.toFront(PERSONS);
+          mac.do(step);
+          if (opens) return OWN;
+          return step === "click" || step === "passkey" ? TASKS : PERSONS;
+        });
         await pass(STEP_MS);
         for (const [index, mac] of made.entries()) {
           const due = expected[index];
-          if (mac.handed === due?.handed && mac.inDock() === due.inDock) continue;
+          const inDock = due?.docked.every(Boolean);
+          const front = fronts[index];
+          if (mac.handed === due?.handed && mac.inDock() === inDock && mac.front === front)
+            continue;
           wrong.push(
-            `${orders[index]?.slice(0, at + 1)}: ${mac.handed} for ${due?.handed}, in the Dock ${mac.inDock()}`,
+            `${orders[index]?.slice(0, at + 1)}: ${mac.handed} for ${due?.handed}, in the Dock ${mac.inDock()}, in front ${mac.front} for ${front}`,
           );
         }
       }

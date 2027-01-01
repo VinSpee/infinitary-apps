@@ -1,7 +1,7 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { distantLink } from "../helpers/slowLink";
 import { joinAsView } from "./joinView";
-import { launchApp } from "./launch";
+import { type LaunchedApp, launchApp } from "./launch";
 
 /**
  * Two apps on this Mac, each with its own data, as two of the captain's Macs:
@@ -11,7 +11,7 @@ import { launchApp } from "./launch";
 
 /** The name of the computer the first mate lives on, as the other window says it. */
 export const HOME_NAME = "Mac mini";
-const HOME = { INFINITARY_DEVICE_NAME: HOME_NAME };
+export const HOME = { INFINITARY_DEVICE_NAME: HOME_NAME };
 const VIEW = { INFINITARY_DEVICE_NAME: "MacBook Pro" };
 
 export type LinkSpeed = { roundTripMs: number; loss?: number };
@@ -20,6 +20,9 @@ export const inReach = (page: Page) =>
   expect(page.locator("[data-remote-control]")).toHaveAttribute("data-freshness", "live", {
     timeout: 30_000,
   });
+
+export const outOfReach = (page: Page) =>
+  expect(page.locator("[data-remote-control]")).toHaveAttribute("data-freshness", "out-of-reach");
 
 /**
  * How often the window's link came back after a drop. A short drop leaves the
@@ -33,12 +36,25 @@ export const timesBack = (page: Page) =>
   });
 
 /** The first mate's app over `userDataDir`, already seeded, and a second that controls it. */
-export async function twoComputers(
+export function twoComputers(
   userDataDir: string,
   link: LinkSpeed = { roundTripMs: 0 },
   env: Record<string, string> = {},
 ) {
-  const start = () => launchApp({ userDataDir, withMockProvider: true, env: { ...env, ...HOME } });
+  return distantHome(
+    () => launchApp({ userDataDir, withMockProvider: true, env: { ...env, ...HOME } }),
+    link,
+  );
+}
+
+/**
+ * The same for a home launched its own way, with `HOME` in its environment:
+ * `start` launches it, and launches it again on its saved data after `without`.
+ */
+export async function distantHome(
+  start: () => Promise<LaunchedApp>,
+  link: LinkSpeed = { roundTripMs: 0 },
+) {
   const home = await start();
   let between: Awaited<ReturnType<typeof distantLink>> | undefined;
   try {
@@ -71,4 +87,72 @@ export async function twoComputers(
     await home.close();
     throw error;
   }
+}
+
+/** Past any press's budget by far: a press not drawn by then is not coming. */
+const NEVER_DRAWN_MS = 5_000;
+
+/**
+ * Ms from `root`'s page hearing the press to the frame it draws the press in:
+ * `selector` found there, or with `gone` no longer found. `root` is the
+ * `:root` of the window or of the panel frame the person presses and watches.
+ * `hears` is the event that is the press; a drag's is its release. A press in
+ * one page that another draws, as a panel's row that shows a card, names the
+ * pressed page's `:root` as `pressed`.
+ */
+export async function drawnAfter(
+  root: Locator,
+  drawn: { selector: string; gone?: true },
+  press: () => Promise<void>,
+  hears: "press" | "release" = "press",
+  pressed: Locator = root,
+): Promise<number> {
+  const kinds = hears === "press" ? ["click", "keydown"] : ["pointerup"];
+  // Each page's clock starts at its own load, so the press and the frame meet on the time of day both start from.
+  const heardAt = await pressed.evaluateHandle((html, kinds) => {
+    const view = html.ownerDocument.defaultView as Window;
+    return {
+      at: new Promise<number>((resolve) => {
+        const heard = (event: Event) => {
+          for (const kind of kinds) view.removeEventListener(kind, heard, true);
+          resolve(view.performance.timeOrigin + event.timeStamp);
+        };
+        for (const kind of kinds) view.addEventListener(kind, heard, true);
+      }),
+    };
+  }, kinds);
+  const waited = await root.evaluateHandle(
+    (html, { selector, gone }) => {
+      const view = html.ownerDocument.defaultView as Window;
+      const found = () => html.querySelector(selector) !== null;
+      if (found() !== gone)
+        throw new Error(`${selector} is ${gone ? "not drawn" : "already drawn"} before the press`);
+      return {
+        at: new Promise<number>((resolve) => {
+          const look = () =>
+            found() === gone
+              ? view.requestAnimationFrame(look)
+              : resolve(view.performance.timeOrigin + view.performance.now());
+          view.requestAnimationFrame(look);
+        }),
+      };
+    },
+    {
+      selector: drawn.selector,
+      gone: drawn.gone === true,
+    },
+  );
+  await press();
+  const drawnAt = await waited.evaluate(
+    ({ at }, { selector, gone, limit }) =>
+      Promise.race([
+        at,
+        new Promise<never>((_, reject) => {
+          const what = `${selector} ${gone ? "still drawn" : "not drawn"}`;
+          setTimeout(() => reject(new Error(`${what} ${limit} ms after the press`)), limit);
+        }),
+      ]),
+    { selector: drawn.selector, gone: drawn.gone === true, limit: NEVER_DRAWN_MS },
+  );
+  return drawnAt - (await heardAt.evaluate(({ at }) => at));
 }

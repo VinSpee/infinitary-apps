@@ -68,6 +68,7 @@ const HOME: RefusalState = {
   callsShown: true,
   pendingCardActions: {},
   lastTurn: { you: "Is it done?", reply: { text: "Not yet." } },
+  waitingPress: null,
 };
 const CLEAR: WindowFacts = { dialogOpen: false };
 
@@ -108,7 +109,7 @@ describe("why a window command cannot run now", () => {
       ended: { by: "crewmate", at: 2, line: "Its crewmate ended this card." },
       noteDone: {
         label: "Close",
-        restWords: "Close · nothing on it waits on you",
+        restWords: "Close\u2003nothing on it waits on you",
         closesTask: false,
       },
     });
@@ -130,6 +131,7 @@ describe("why a window command cannot run now", () => {
       "cards.choice-3",
       "cards.choice-4",
       "cards.done",
+      "cards.share-version",
       "cards.decline",
       "cards.minimize",
       "cards.maximize",

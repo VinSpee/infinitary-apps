@@ -4,7 +4,7 @@ import { CONTRIBUTION_MERGE_REFUSAL } from "@shared/contributions";
 import { changeNumberLabel, forgeOf, GITHUB_COM } from "@shared/forge";
 import { pullIsTheirs } from "@shared/forgeAccounts";
 import { changePageUrl } from "@shared/forgeKinds";
-import { fixedHoldWords, overridePasses } from "@shared/holds";
+import { fixedHoldWords, overridePasses, softHoldWords } from "@shared/holds";
 import type {
   AbsentChecksDeclaration,
   AuthorCarefulRecord,
@@ -13,6 +13,7 @@ import type {
 import { resolvedWorkBranch } from "@shared/workingBranch";
 import { NEVER_SENT_AGAIN } from "@shared/writeAsk";
 import { appTool } from "../axi/appToolWords";
+import { isBatchBranch } from "../batches/leftovers";
 import {
   type Forge,
   ForgeBaseMoved,
@@ -28,6 +29,7 @@ import { wayToSend } from "../forge/mergeWays";
 import { readPipelineAttestation } from "../forge/pipelineAttestation";
 import { type MergeSend, sendMerge } from "../forge/sendMerge";
 import { mergeResult } from "../storage/mergeReceipt";
+import type { TaskRecord } from "../storage/taskRecords";
 import type { ChangeChecks } from "./changeChecks";
 import {
   type ChangeContext,
@@ -61,6 +63,7 @@ import { MERGE_CHECKS_HOLD_REASON, standingAuthorization } from "./mergeAuthoriz
 import { guardedSend, mergedReceipt } from "./mergeHostState";
 import { approvalOwner } from "./mergeIssuerWords";
 import { reasonOf, withdrawnOutcome } from "./mergeOutcome";
+import { goesElsewhere, isOwnRequest } from "./otherBranch";
 import { mergedPastRulesLine } from "./settleWords";
 import { samePull } from "./theirChange";
 import { mergesInOwnBatch, taskContributesUpstream } from "./workShape";
@@ -77,6 +80,18 @@ function selectedChangeWords(): string {
 type Reread =
   | { ok: true; forge: Forge; pull: ForgePull }
   | { ok: false; text: string; stop?: MergeStop };
+
+/** What a crewmate reads about a reviewed pull request on a branch of the project that the click puts in line. */
+function projectBranchWords(branch: string, theirs: boolean): string[] {
+  return [
+    // i18n-exempt: served to the reviewing crewmate, never shown to a person
+    `The captain's click puts this pull request in line for the project's next batch instead of merging it alone${theirs ? ", and approves it on the host at once under the captain's sign-in; a merge without their click sends no approval" : ""}. The batch carries its commits unchanged under a merge commit, so the pull request reads merged when that batch merges. Say on its merge card that it waits for its batch, and that its owner can still merge it on the host themselves.`,
+    // i18n-exempt: served to the reviewing crewmate, never shown to a person
+    `Its branch, ${branch}, is the captain's or a teammate's in this project: never rebase or force-push it, and leave its title and description as they are. A newer push needs a new review with ${appTool("check_change")} pull and a new merge card.`,
+    // i18n-exempt: served to the reviewing crewmate, never shown to a person
+    "A task holds one place in line: another pull request it reviews, or its own change, waits until this one's batch has merged. Pull requests that should go in one batch are each reviewed by a task of their own.",
+  ];
+}
 
 /**
  * Merge reviews (`docs/forge.md`, "A requested merge"): a pull request the
@@ -210,7 +225,9 @@ export class MergeReviews {
                 ]
               : []),
           ]
-        : []),
+        : batch
+          ? projectBranchWords(branch, pullIsTheirs(review.author, origin.host, held))
+          : []),
       "This request grants no approval and does not itself merge anything. With autonomy off, only the captain's merge button authorizes execution.",
       absentChecks
         ? "Absence evidence stored for this version. A merge offer expresses the crew's judgment; this evidence grants no merge permission."
@@ -223,15 +240,26 @@ export class MergeReviews {
   /**
    * Whether the captain's click puts this pull request in line for the
    * project's next batch (docs/forge.md, "An outside pull request in a
-   * batch"): one from another repository onto the default branch of the
-   * task's own batched project on GitHub, whose rules allow the merge commit
-   * that carries its author's commits unchanged. Every other merges alone.
+   * batch"): one onto the branch work goes into of the task's own batched
+   * project on GitHub, whose rules allow the merge commit that carries its
+   * author's commits unchanged. On a branch of the project itself, it is
+   * never a batch's, nor a change a task merges with its own card: this
+   * task's or another open one's. Every other merges alone.
    */
   private async joinsBatch(located: Located, pull: ForgePull, project: string): Promise<boolean> {
     const { forge, record, repo } = located;
     if (located.elsewhere || forge.kind !== "github" || !forge.mergeWays || !this.context.batches)
       return false;
-    if (!pull.headRepo || pull.headRepo.toLowerCase() === project.toLowerCase()) return false;
+    if (!pull.headRepo) return false;
+    if (
+      pull.headRepo.toLowerCase() === project.toLowerCase() &&
+      (!pull.branch ||
+        isBatchBranch(pull.branch, repo?.batch) ||
+        this.options.tasks
+          .listLive()
+          .some((other) => other.repoId === repo?.id && other.branch === pull.branch))
+    )
+      return false;
     if (!mergesInOwnBatch(record, repo, "own")) return false;
     try {
       if (
@@ -514,7 +542,7 @@ export class MergeReviews {
       return { ok: false, text: "this host cannot merge past its branch rules." };
     }
     const read = forge.pull.bind(forge);
-    const reread = await this.reread(review, async () => ({
+    const reread = await this.reread(located.record, review, async () => ({
       pull: await read(review.number),
       waited: 0,
     }));
@@ -547,10 +575,12 @@ export class MergeReviews {
 
   /**
    * A review's pull request read again by its number (`read`): still the
-   * one reviewed, open, and at the reviewed version. Otherwise why not, with
-   * `already-merged` for one merged since.
+   * one reviewed, open, at the reviewed version, and going where the task's
+   * own work goes. Otherwise why not, with `already-merged` for one merged
+   * since.
    */
   private async reread(
+    record: TaskRecord,
     review: MergeReview,
     read: () => Promise<{ pull: ForgePull; waited: number }>,
   ): Promise<
@@ -598,6 +628,16 @@ export class MergeReviews {
         stop: "moved",
       };
     }
+    const elsewhere =
+      !review.repoId && isOwnRequest(record, review)
+        ? goesElsewhere(record, { ...review, head: pull.headSha })
+        : undefined;
+    if (elsewhere)
+      return {
+        ok: false,
+        // i18n-exempt: served to the agents in the merge answer
+        text: `it goes into ${elsewhere.base}, but this task's work goes into ${elsewhere.into}, the branch set for it. Nothing merged. ${softHoldWords("other-branch", "firstmate")}`,
+      };
     return { ok: true, pull, waited };
   }
 
@@ -765,8 +805,11 @@ export class MergeReviews {
     if (!forge.pull) {
       return { ok: false, text: "this host cannot read a pull request by its number." };
     }
-    const read = forge.pull.bind(forge);
-    const reread = await this.reread(review, () =>
+    const own = !review.repoId || review.repoId === this.options.tasks.get(taskId)?.repoId;
+    const read = own
+      ? (number: number) => this.context.readPull(taskId, forge, number)
+      : forge.pull.bind(forge);
+    const reread = await this.reread(located.record, review, () =>
       readDecided(() => read(review.number), review.headSha, click ? UNDECIDED_REREAD_MS : []),
     );
     if (!reread.ok) return reread;
@@ -869,22 +912,25 @@ export class MergeReviews {
     guard?: MergeGuard,
     settle = false,
   ): Promise<MergeAttempt> {
-    // A contributor's own later push needs a new review and click. The one
-    // later version a fork's approval reaches is the crew's update on the
-    // contributor's branch, once a repair declaration the host checked
+    // Its author's own later push needs a new review and click. The one
+    // later version the approval of a pull request that goes in line, or of a
+    // fork's, reaches is the crew's update on its author's branch, once a repair declaration the host checked
     // carried this review's approval to it (docs/forge.md, "A requested merge").
     if (
-      isForkReview(review) &&
+      (review.batch || isForkReview(review)) &&
       guard &&
       guard.head !== this.context.carriedReview(taskId, review).headSha
     )
       return {
         ok: false,
         stop: "moved",
-        text: "Cannot merge: a contributor's later version needs a new review and a new click.",
+        text: isForkReview(review)
+          ? "Cannot merge: a contributor's later version needs a new review and a new click."
+          : // i18n-exempt: served to the crewmate as check_change's answer
+            "Cannot merge: a later version of this pull request needs a new review and a new click.",
       };
     const candidate = guard ? { ...review, headSha: guard.head } : review;
-    // An outside pull request already in line reads its place in the batch, and nothing is sent.
+    // A reviewed pull request already in line reads its place in the batch, and nothing is sent.
     if (review.batch && !guard)
       return {
         ok: false,
@@ -971,7 +1017,10 @@ export class MergeReviews {
             ? isForkReview(review)
               ? // i18n-exempt: served to the crewmate as check_change's answer
                 `Cannot merge: the pull request moved past the approved version. If the crew brought it up to date on the contributor's branch, declare that update with ${appTool("check_change")} conflictRepair; ${approvalOwner(guard.issuer)} approval is kept. A contributor's own later version needs a new review and a new click.`
-              : `Cannot merge: the pull request moved past the approved version. Declare its repair with ${appTool("check_change")} conflictRepair; ${approvalOwner(guard.issuer)} approval is kept.`
+              : review.batch
+                ? // i18n-exempt: served to the crewmate as check_change's answer
+                  `Cannot merge: the pull request moved past the approved version. If the crew only merged the branch work goes into into it, declare that update with ${appTool("check_change")} conflictRepair, impact none; ${approvalOwner(guard.issuer)} approval is kept. Any other newer version needs a new review with ${appTool("check_change")} pull and a new merge card.`
+                : `Cannot merge: the pull request moved past the approved version. Declare its repair with ${appTool("check_change")} conflictRepair; ${approvalOwner(guard.issuer)} approval is kept.`
             : `Cannot merge: ${fresh.text}`,
         ...(fresh.stop ? { stop: fresh.stop } : {}),
         ...(fresh.stop === "checks" ? { notGreen: true } : {}),
@@ -1036,8 +1085,14 @@ export class MergeReviews {
       change = storied.change;
       const held = guard?.held?.();
       if (held) return { ok: false, stop: "guidance", text: held };
-      if (isForkReview(review)) {
-        const last = await this.reread(candidate, async () => ({
+      if (review.batch || isForkReview(review)) {
+        if ("said" in located)
+          return {
+            ok: false,
+            // i18n-exempt: served to the agents in the merge answer
+            text: `Cannot merge: ${located.said}`,
+          };
+        const last = await this.reread(located.record, candidate, async () => ({
           pull: await this.context.pullOf(forge, review.number),
           waited: 0,
         }));

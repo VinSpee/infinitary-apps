@@ -1,7 +1,7 @@
 import { decode } from "@toon-format/toon";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
-import { CREWMATE_LOAD_LINE, CREWMATE_STOPS_LINE } from "../pi/piResources";
+import { ANTIGRAVITY_LOAD_LINE, CREWMATE_LOAD_LINE, CREWMATE_STOPS_LINE } from "../pi/piResources";
 import { CREWMATE_SECRETS_LINE } from "../secrets/commandWords";
 import { taskStopsCommand } from "../tasks/taskStops";
 import { parseAxiArguments, runTaskAxiCli, type TaskAxiCli } from "./cli";
@@ -140,7 +140,7 @@ describe("the isolated task AXI runtime", () => {
     const movedSentences = [
       "A job the captain's words ask to keep running after the task, such as a scheduled backup, is theirs, not scaffolding: register no stop for it.",
       "Set it up with the system's own scheduler as the account your shell runs as - a systemd user unit or timer on Linux, a launchd agent on a Mac, where cron cannot read protected folders such as Documents - never as a plain background program.",
-      `Before you set it up, record a keep with \`infinitary-stops-axi keep --label "<the job>" --check '<command that checks it runs>' '<command that removes it>'\`; it answers a kept folder outside your working copy and temporary folder, which no close removes, so keep the job's script and files there and point the job at them.`,
+      `Before you set it up, record a keep with \`infinitary-stops-axi keep --label '<the job>' --check '<command that checks it runs>' '<command that removes it>'\`; it answers a kept folder outside your working copy and temporary folder, which no close removes, so keep the job's script and files there and point the job at them.`,
       "A merge or an answer leaves the job running; a discard, cancel or failure runs its remove once.",
       "Keep a job only when the captain's words asked for it to keep running; otherwise ask on a card first.",
       "Your outcome card names the job, the computer it runs on, when it runs, how to check it and how to remove it.",
@@ -305,17 +305,31 @@ describe("the isolated task AXI runtime", () => {
       commands?: { command: string; description: string }[];
     };
     expect(parsed.description).toContain(
-      "The line never kills, pauses or slows running work; only cancel stops a run, and only one of this task's own.",
+      "The line never kills, pauses or slows running work; cancel stops only a run of this task's own.",
     );
     const run = parsed.commands?.find((entry) => entry.command === "run")?.description;
     expect(run).toContain("Wait in this computer's line, which this task shows,");
     expect(run).toContain(
       "Processors stay reserved until a complete reading covers verified launch, then measured load counts instead; memory growth stays reserved until the group exits.",
     );
+    // A simulator the run boots runs outside the run's process group, so the peak leaves
+    // it out and the help says the declaration covers it.
+    expect(run).toContain(
+      "That figure leaves out programs outside the group, such as a simulator the run boots or a virtual machine or container the system starts for it, and on Linux, memory the system compressed or swapped out, so a later declaration of the same work may start from it but must cover those too.",
+    );
     expect(CREWMATE_LOAD_LINE).toContain(
       "`infinitary-load-axi --help` says how a run waits and what stays reserved.",
     );
     expect(CREWMATE_LOAD_LINE).not.toContain("measured processor load");
+    // A large download gives way while someone uses the computer; Antigravity's words stay as they were
+    // (docs/paced-downloads.md).
+    expect(run).toContain(
+      "With --download alone the program starts at once, takes no place in the line",
+    );
+    expect(CREWMATE_LOAD_LINE).toContain(
+      "`infinitary-load-axi run --download -- <program> [arguments]`",
+    );
+    expect(ANTIGRAVITY_LOAD_LINE).not.toContain("--download");
     // #2120's approved plan: a restart ends a waiting run's wrapper, and its place waits for it.
     expect(CREWMATE_LOAD_LINE).toContain(
       "An app restart ends a waiting run but keeps its place: run the same command with the same processors and memory again, and it rejoins where it was.",

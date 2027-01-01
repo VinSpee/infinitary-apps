@@ -563,6 +563,25 @@ describe("a recheck of every open item", () => {
     });
   });
 
+  // "Nothing owed": the list keeps an issue off while the pull request holding it still says so.
+  it("asks GitHub which issues each pull request says it closes, and saves them in the index", async () => {
+    const world = new TurnWorld("pull");
+    world.closes = [2997, 3012];
+    const client = world.client();
+    const queries: string[] = [];
+    const graphql = (query: string) => {
+      queries.push(query);
+      return client.graphql(query);
+    };
+    const dir = mkdtempSync(join(tmpdir(), "whose-turn-"));
+    dirs.push(dir);
+    const indexPath = join(dir, "turns.json");
+    await recheck(world, { ...client, graphql }, { core: summary().core, indexPath });
+    const index = JSON.parse(readFileSync(indexPath, "utf8")) as TurnIndex;
+    expect(index.items[0]?.closes).toEqual([2997, 3012]);
+    expect(queries.join()).toContain("closingIssuesReferences(first: 25) { nodes { number } }");
+  });
+
   it("goes on past an item GitHub refuses, and fails the run at its end", async () => {
     const { github, wrote } = many(unlabeled(), 3, [2]);
     const { page, core } = summary();

@@ -2,6 +2,9 @@
  * INF-2394: fixture ownership follows the product reader.
  * @journey-area src/core/claude/
  * @journey-area src/core/pi/accountVault.ts
+ * @journey-area src/core/pi/accountVaultCutOffs.ts
+ * @journey-area src/core/pi/accountVaultModelPool.ts
+ * @journey-area src/core/pi/accountVaultSettings.ts
  */
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";

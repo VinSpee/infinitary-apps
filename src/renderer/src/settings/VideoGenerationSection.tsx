@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import {
   VIDEO_MODELS,
@@ -77,7 +78,7 @@ export function VideoGenerationSection({ accountsKey }: { accountsKey: string })
         id="video-generation-grok"
         error={save.error}
         title={GROK}
-        description={`${m.settingsImageGenerationGrokUses()} · ${m.settingsImageGenerationGrokWhere()}`}
+        description={`${m.settingsImageGenerationGrokUses()}${FACT_GAP}${m.settingsImageGenerationGrokWhere()}`}
         control={
           <Switch
             aria-label={m.settingsVideoGenerationAllow({ source: GROK })}

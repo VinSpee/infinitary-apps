@@ -8,6 +8,7 @@ import type { ResourceObservation } from "@shared/resources";
 import { encode } from "@toon-format/toon";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { bundleAxiProcess } from "../../../tests/helpers/axiProcessBundle";
+import { runInLimit } from "../../../tests/helpers/runInLimit";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { AxiChannel, type TaskShell } from "../axi/channel";
 import { withCrewShell } from "../claude/claudeCrewShell";
@@ -223,7 +224,7 @@ describe.skipIf(process.platform === "win32")("stopping a task's own background 
       expect(refused.stdout).toContain(NOT_THE_TASKS);
       expect(line.snapshot().runs).toEqual([]);
 
-      const ran = await jobs.run({
+      const ran = await runInLimit(jobs, {
         ownerId: "owner",
         command: `(while kill -0 $$ 2>/dev/null; do sleep 0.05; done; exec "${launcher}" run --processors 1 --memory-mib 64 -- "${process.execPath}" -e "setInterval(() => {}, 1000)") >/dev/null 2>&1 &`,
         cwd: dir,

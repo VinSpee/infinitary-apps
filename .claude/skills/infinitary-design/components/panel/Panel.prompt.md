@@ -13,7 +13,7 @@ The dot carries the only color: `--fg-3` by default, `--ok` / `--warn` / `--dang
 A line about a task leads with its key in dim mono.
 Stack oldest to newest, newest at the bottom; no container or background.
 
-**MicroLabel** - the uppercase tracked label that names a region (`--text-xs`, weight 500, `--tracking-label`, `--fg-3`), with an optional count beside it in dim mono.
+**MicroLabel** - the small heading that names a region, in sentence case (`--text-sm`, weight 500, `--fg-3`), with an optional count beside it in dim mono.
 It is how a panel labels a group without giving it a heading.
 
 **Empty** - one quiet line where a list would be (`--text-sm`, `--fg-3`), in sentence case: "No open pull requests".
@@ -71,14 +71,14 @@ A button that names one of the panel's cards puts it up at the front of the stac
 
 **The collapsed summary.**
 A collapsed panel keeps running and says what it holds, from its own code; the host draws it as its own chrome in the header, after the title, its status mark and the maker's name and before the buttons, exactly where the Tasks panel's counts sit.
-Mono `--text-xs` `--fg-3`, right-aligned, one line of at most three short parts joined by a `·` with 4 px each side, and the part that needs the captain in `--fg-1` - "2 waiting · 1 working", with the waiting count lit only while it is not zero.
+Mono `--text-xs` `--fg-3`, right-aligned, one line of at most three short parts set apart by `--space-3`, and the part that needs the captain in `--fg-1` - "2 waiting 1 working", with the waiting count lit only while it is not zero.
 The header draws whole parts only, in the panel's order: a part that does not fit is left out whole with every part after it, and only a lone first part too long for the room ends in an ellipsis (`SaidParts.tsx`).
 A part the panel marks `onRest` is never drawn, such as a zero that would push the news off a narrow rail.
 While any part is left out, resting on the summary, or Tab to it, shows every part whole in the app's own label, and Esc lets it go; with every part in view no label shows and the summary is no Tab stop; assistive technology always reads every part.
 A count or two, never a sentence; nothing at all rather than "0 items".
 A panel whose news is a stream (Activity) may instead say its newest line, which takes the title's place: a `FeedLine` row - a 5 px dot in its tone, the task key in mono `--fg-3`, the words in `--text-sm` `--fg-2` cut with an ellipsis - and the short parts after it at the right.
 The header stays one row tall; the line is a chromeless button that opens the panel, and resting the pointer reads it whole.
-On iPhone, iPad and Android the parts stand in the folded header the same way, at `PhoneFont.micro`; where the first of them does not fit beside the title, as at a large text size, they take a line of their own under it, and a line of words may wrap to two (`docs/ios.md`, "Panels").
+On iPhone, iPad and Android the parts stand in the folded header the same way, at `PhoneFont.micro` and `PhoneTheme.space3` apart; where the first of them does not fit beside the title, as at a large text size, they take a line of their own under it, and a line of words may wrap to two (`docs/ios.md`, "Panels").
 The title, the line's words, its age and the short parts each centre their letters on the dot and the chevron (readme, Type: one line beside a dot or an icon).
 A new line rises in over `--dur-med` by `--move-stack` as the one it replaces lifts out over `--dur-fast`; with no line, the title is back.
 
@@ -95,6 +95,9 @@ A panel drawn in its own frame (one added from elsewhere) that stops answering a
 A panel added from elsewhere is attributed by its maker's name in the header; the captain's own and the app's own name no maker.
 One added from the captain's own folder whose files name no maker has a header like their own: nothing follows the title, never a "yours" label or another stand-in word.
 
+**The working dot.**
+From a press inside a panel that asks its own work until the answer, the header draws a `busy` `StatusDot`, the one it draws while the panel's work runs; an ask on the panel's own timer draws none, so the header never blinks at a tick.
+
 **The status mark.**
 What the host knows about one of the captain's panels that its code cannot say - background work stopped or paused, reads that keep failing, an integration call waiting on the captain or turned down - is one 6 px `StatusDot` right after the title, on the title's line and vertically centered on it, open or folded; nothing is drawn above the panel's body.
 Its press area is 20 px, with the header's own gap between the name and the dot.
@@ -102,6 +105,7 @@ Its tone is `warn` for stopped or failing, `captain` for a call waiting on them,
 Rest or Tab focus shows the most urgent line in the app's rest label ("Background reads failing since 9:05 AM").
 A press, Enter or Space opens its details as a popover under it, the `UpdatePanel` look: `--bg-2`, a 1 px `--line-1` border, `--radius-m`, `--shadow-2`, 340 px wide, one section per thing to say, most urgent first, each its host sentence at `--text-sm` / `--fg-2` and one `secondary` `sm` Button (Retry, Ask the first mate, Ask again, Update panel).
 A failing read's newest answer sits under its sentence in mono `--text-xs`, after a 2 px `--line-2` rule; Ask the first mate becomes an off Asked with "The first mate is looking into it." beside it.
+Why a press was not made stands under its button at `--text-sm` / `--danger`, as an alert, until the button is pressed again.
 Focus lands on the first button; Esc or a press outside closes it, focus back on the mark.
 
 **The create-your-own-panel slot.**
@@ -149,7 +153,7 @@ Expanded bodies keep four list rows (`--rail-body-min-height`, 124 px, owned by 
 When their shares would fall below that minimum, panels farthest from their anchored end fold to headers first: the lowest top panel or highest bottom panel, with top winning equal distances.
 An explicit expand pins that panel after unpinned panels, using the existing false collapse record, not a new setting.
 Folds are window state only and disappear when room returns.
-A folded chevron reads “Expand [title] · folded for room”.
+A folded chevron reads “Expand [title] folded for room”.
 If headers alone cannot fit, the same middle-first order removes panels into one header-height More row at the rail’s foot, reserving room for that row too.
 The row reads “[count] more”, followed by the hidden titles in dim mono, with a trailing chevron; it has no card background.
 Its existing RowMenu lists titles and their last summaries, takes arrows and Escape, and stays inside the window with a scrolling menu when necessary.

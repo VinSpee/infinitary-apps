@@ -32,8 +32,8 @@ class PhoneCardLinksTest {
         PhoneCardLinks.Note("n-1", voter, text, excerpt, picture, emptyList())
 
     @Test fun theBarCountNamesVotesAndNotesInTheirOwnPlural() {
-        assertEquals("1 vote · 1 note", PhoneCardLinks.countWords(1, 1))
-        assertEquals("2 votes · 0 notes", PhoneCardLinks.countWords(2, 0))
+        assertEquals("1 vote\u20031 note", PhoneCardLinks.countWords(1, 1))
+        assertEquals("2 votes\u20030 notes", PhoneCardLinks.countWords(2, 0))
     }
 
     @Test fun aTypedNameIsMarkedUncheckedAndCannotBreakALineOrTurnTheMarkAround() {

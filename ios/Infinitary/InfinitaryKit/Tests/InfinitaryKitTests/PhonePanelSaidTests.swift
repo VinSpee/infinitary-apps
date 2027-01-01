@@ -169,13 +169,13 @@ struct PhonePanelSaidTests {
     /// Every one to four parts of three widths, said on rest or not, in every room up to a phone's width.
     @Test func onlyWholePartsShowInOrderAndTheFirstAlwaysDoes() {
         let choices: [Double?] = [nil, 40, 90, 200]
-        let dot = 14.0
+        let gap = 12.0
         var cases = 0
         func check(_ widths: [Double?]) {
             for beside in stride(from: 0.0, through: 360, by: 30) {
                 for below in [120.0, 361] where below >= beside {
                     cases += 1
-                    let fit = PhonePanelPartsFit(widths: widths, dot: dot, beside: beside, below: below)
+                    let fit = PhonePanelPartsFit(widths: widths, gap: gap, beside: beside, below: below)
                     let drawable = widths.indices.filter { widths[$0] != nil }
                     let shown = widths.indices.filter { fit.shown[$0] }
                     let why = "\(widths) beside \(beside), below \(below): \(fit.shown)"
@@ -186,7 +186,7 @@ struct PhonePanelSaidTests {
                     #expect(fit.below == (widths[first]! > beside), "\(why)")
                     #expect(shown == Array(drawable.prefix(shown.count)) && !shown.isEmpty, "\(why)")
                     let room = fit.below ? below : beside
-                    func taken(_ count: Int) -> Double { drawable.prefix(count).reduce(0) { $0 + widths[$1]! } + dot * Double(count - 1) }
+                    func taken(_ count: Int) -> Double { drawable.prefix(count).reduce(0) { $0 + widths[$1]! } + gap * Double(count - 1) }
                     #expect(shown.count == 1 || taken(shown.count) <= room, "\(why)")
                     #expect(shown.count == drawable.count || taken(shown.count + 1) > room, "\(why)")
                 }

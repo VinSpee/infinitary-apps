@@ -37,6 +37,10 @@ const CODE = ((draw) => `${draw(5, HEX_DIGITS)}-${draw(5, HEX_DIGITS)}`)(madeUpK
 const SPACED_CODE = ((draw) => `${draw(4, "0123456789")} ${draw(4, "0123456789")}`)(
   madeUpKeys(17_633),
 );
+/** An invented UUID, as a hosted ping address ends in. */
+const PING = ((draw) => [8, 4, 4, 4, 12].map((length) => draw(length, HEX_DIGITS)).join("-"))(
+  madeUpKeys(3_882),
+);
 const LABEL = "API key secret";
 const TASK = "t1";
 const PAGE = "https://console.example/apps/7/keys?tab=api#new";
@@ -292,6 +296,36 @@ const PLACES: {
     moves: true,
     key: CODE,
     spot: (key) => alone(`Recovery code: ${key}`),
+  },
+  {
+    where: "as a hosted ping address's UUID in its own text after the host",
+    moves: true,
+    key: PING,
+    label: "Nightly backup",
+    spot: (key) => [
+      node("p", "generic", "", { childIds: ["w", "k"] }),
+      node("w", "StaticText", "hc-ping.com/"),
+      node("k", "StaticText", key, { target: 41 }),
+    ],
+  },
+  {
+    where: "as a hosted ping address's UUID with more of the address after it",
+    moves: false,
+    key: PING,
+    label: "Nightly backup",
+    spot: (key) => [
+      node("p", "generic", "", { childIds: ["w", "k", "e"] }),
+      node("w", "StaticText", "hc-ping.com/"),
+      node("k", "StaticText", key, { target: 41 }),
+      node("e", "StaticText", "/fail"),
+    ],
+  },
+  {
+    where: "as a hosted ping address in one text",
+    moves: false,
+    key: PING,
+    label: "Nightly backup",
+    spot: (key) => alone(`https://hc-ping.com/${key}`),
   },
   {
     where: "as two recovery codes in one line",
@@ -566,7 +600,7 @@ describe("bringing a key a website shows", () => {
     const card = f.cards.at(-1);
     expect(card?.title).toBe("Bring 1 secret from console.example?");
     expect(card?.body).toContain("Keys · Production app");
-    expect(card?.body).toContain("Production app · API key secret · ••••••••");
+    expect(card?.body).toContain("Production app\u2003API key secret\u2003••••••••");
     expect(card?.body).toContain("The deploy reads this key");
     expect(card?.body).not.toContain("in the crewmate");
     expect(await f.press()).toEqual({ brought: true });
@@ -629,10 +663,10 @@ describe("bringing a key a website shows", () => {
             expect(carried.length, name).toBe(elsewhere && may && change.same ? 1 : 0);
             f.browsers.stopByCaptain(TASK);
           }
-      // 9 places that move under 16 changes, 20 that never do, and all 29 with no sign-in.
-      expect(cases).toBe(9 * 16 + 20 + 29);
-      expect(moved).toBe(9 * 2);
-      for (const key of [KEY, OTHER, CODE, SPACED_CODE])
+      // 10 places that move under 16 changes, 22 that never do, and all 32 with no sign-in.
+      expect(cases).toBe(10 * 16 + 22 + 32);
+      expect(moved).toBe(10 * 2);
+      for (const key of [KEY, OTHER, CODE, SPACED_CODE, PING])
         expect(leaks(kept.saved(), key)).toBe(false);
     }, 60_000);
 
@@ -683,7 +717,7 @@ describe("bringing a key a website shows", () => {
     const refs = [...(await f.look()).matchAll(/\[key hidden\]"? \[(g\d+:e\d+)\]/g)];
     expect(refs).toHaveLength(4);
     expect((await f.ask(refs[3]?.[1] as string)).state).toBe("waiting");
-    expect(f.cards.at(-1)?.body).toContain("Your recovery codes · ");
+    expect(f.cards.at(-1)?.body).toContain("Your recovery codes\u2003");
     await f.press();
     expect(kept.sealed).toEqual([codes[3]]);
     for (const code of codes) expect(f.said()).not.toContain(code);

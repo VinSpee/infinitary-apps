@@ -6,9 +6,10 @@ extension PhoneJourney {
     /// INF-17153's approved plan: Settings' Community lists the runbooks and panels people share, whose Add raises the
     /// computer's consent card here, and the project's own pages, which need no computer. The approved plan for its tabs
     /// adds Added and Mine on both apps: what was added, with Remove, and what the person made, with Share.
-    /// Data: this part's computer reads a public list of 41 runbooks and panels from its own loopback address, one of
+    /// Data: this part's computer reads a public list of runbooks and panels from its own loopback address, one of
     /// them added at an older version, and the person made five runbooks, one in each standing the list gives a made
-    /// item (tests/helpers/phoneSettings.ts).
+    /// item (tests/helpers/phoneSettings.ts), and shared a panel and three runbooks whose two copies stand each way they
+    /// can, over a stand-in GitHub on this Mac (tests/helpers/phoneCopies.ts).
     /// Completion: each side shows what the computer holds, and each change asked here is the computer's own afterwards
     /// (`settings-state`).
     /// Resources: this part's own simulator and test home; no account, sign-in or signing material.
@@ -33,7 +34,7 @@ extension PhoneJourney {
         let recap = settingsPart("community-item-evening-recap"), clock = settingsPart("community-item-tokyo-clock")
         let addRecap = app.buttons["community-add-evening-recap"], addLost = app.buttons["community-add-lost-clock"]
         XCTAssertTrue(recap.waitForPresence(timeout: 20), app.debugDescription)
-        for words in ["Evening recap", "by ana-r · v1.0.0", "Gathers what each task did today into one evening note."] { settingsShows(recap, words) }
+        for words in ["Evening recap", "by ana-r\u{2003}v1.0.0", "Gathers what each task did today into one evening note."] { settingsShows(recap, words) }
         XCTAssertEqual(addRecap.label, "Add Evening recap", "VoiceOver names what Add adds")
         XCTAssertLessThan(recap.frame.minY, clock.frame.minY, "Runbooks come before panels")
         try await appearances("settings-community", showing: recap)
@@ -156,13 +157,98 @@ extension PhoneJourney {
             ("inbox-sweeper", "Withdrawn from Community as harmful."),
         ] { settingsShows(settingsPart("community-item-mine-runbook-\(id)"), words) }
         try await appearances("settings-community-mine", showing: settingsPart("community-item-mine-runbook-garden-log"))
+        try await settingsCommunityMatch()
         let share = app.buttons["community-share-mine-runbook-weekly-budget"]
-        settingsScroll(to: share)
-        waitForSteadyTarget(share)
-        tapOnPhone(share, repeatDiscarded: false)
+        pressInMine("community-share-mine-runbook-weekly-budget")
         settingsShows(settingsPart("community-item-mine-runbook-weekly-budget"), "Being shared. A card asks you before anything is public.")
         XCTAssertTrue(share.waitForAbsence(timeout: 10), app.debugDescription)
         try await settingsKeeps("shared.sharing.weekly-budget", "share")
         picture("settings-community-mine-sharing")
+        try await settingsCommunityCopies()
+    }
+
+    /// Presses a control of Mine, above or below what shows.
+    private func pressInMine(_ id: String) { pressInMine(app.buttons[id]) }
+
+    private func pressInMine(_ control: XCUIElement) {
+        settingsScroll(to: control)
+        if !control.isHittable { settingsUp(to: control) }
+        waitForSteadyTarget(control)
+        tapOnPhone(control, repeatDiscarded: false)
+    }
+
+    /// INF-21958's approved plan: a listing no item matches asks which one it is, and that choice can be made again, taken
+    /// back with Unlink, and its item's own change kept from the shared copy, each the computer's own afterwards.
+    private func settingsCommunityMatch() async throws {
+        let pick = "community-pick-unmatched-runbook-budget-tracker"
+        let asked = settingsPart("community-item-unmatched-runbook-budget-tracker"), budget = settingsPart("community-item-mine-runbook-weekly-budget")
+        func choose(_ words: String) {
+            pressInMine(pick)
+            let choice = app.buttons[words].firstMatch
+            XCTAssertTrue(choice.waitForPresence(timeout: 10), app.debugDescription)
+            waitForSteadyTarget(choice)
+            if words == "None of these" { picture("settings-community-copies-pick") }
+            tapOnPhone(choice, repeatDiscarded: false)
+        }
+        settingsShows(asked, "Which of your runbooks is it?")
+        try await settingsKeeps("shared.links.budget-tracker", "asks")
+        choose("None of these")
+        settingsShows(asked, "None of your runbooks")
+        try await settingsKeeps("shared.links.budget-tracker", "none")
+
+        choose("Weekly budget")
+        settingsShows(budget, "Shared as version 1.2.0. Yours has changed since.")
+        XCTAssertTrue(asked.waitForAbsence(timeout: 10), app.debugDescription)
+        try await settingsKeeps("shared.links.budget-tracker", "weekly-budget")
+        try await settingsKeeps("shared.copies.weekly-budget", "yours")
+        pressInMine("community-keep-mine-runbook-weekly-budget")
+        XCTAssertTrue(app.buttons["community-keep-mine-runbook-weekly-budget"].waitForAbsence(timeout: 20), app.debugDescription)
+        settingsShows(budget, "Shared as version 1.2.0, added")
+        try await settingsKeeps("shared.copies.weekly-budget", "in-step")
+        picture("settings-community-copies-kept")
+        pressInMine("community-unlink-mine-runbook-weekly-budget")
+        settingsShows(budget, "Not shared.")
+        settingsShows(asked, "None of your runbooks")
+        try await settingsKeeps("shared.links.budget-tracker", "none")
+    }
+
+    /// INF-21958's approved plan: Mine says which copy is ahead with the computer's lines and buttons, and each line opens
+    /// what changed in the words of the tasks and commits, never what is in a file.
+    private func settingsCommunityCopies() async throws {
+        let inside = "Only the file says this"
+        func item(_ id: String) -> XCUIElement { settingsPart("community-item-mine-\(id)") }
+        let both = "runbook-reading-log", theirs = "runbook-packing-list", yours = "panel-tide-table"
+        settingsShows(item(both), "Both copies have changed since.")
+        pressInMine("community-changed-mine-\(both)")
+        let told = settingsPart("community-told-mine-\(both)")
+        for words in ["Your copy", "The reading log keeps the page each book was left at.", "The shared copy", "Sort the finished books by month"] {
+            settingsShows(told, words)
+        }
+        XCTAssertTrue(settingsPart("community-commit-theirs-0-mine-\(both)").exists, "The commit opens on GitHub\n\(app.debugDescription)")
+        try await appearances("settings-community-copies", showing: told)
+        pressInMine("community-changed-mine-\(both)")
+        XCTAssertTrue(told.waitForAbsence(timeout: 10), app.debugDescription)
+
+        settingsShows(item(theirs), "The shared copy has a change yours does not.")
+        XCTAssertFalse(app.buttons["community-share-mine-\(theirs)"].exists, "A new version would undo what GitHub holds")
+        pressInMine("community-changed-mine-\(theirs)")
+        settingsShows(settingsPart("community-told-mine-\(theirs)"), "Add a line for travel adapters")
+        XCTAssertFalse(app.debugDescription.contains(inside), "A file's own words show")
+        let bring = app.buttons["community-bring-mine-\(theirs)"]
+        pressInMine("community-bring-mine-\(theirs)")
+        XCTAssertTrue(bring.waitForAbsence(timeout: 20), app.debugDescription)
+        try await settingsKeeps("shared.bringing.packing-list", "true")
+        picture("settings-community-copies-bringing")
+
+        settingsShows(item(yours), "Yours has changed since.")
+        pressInMine("community-changed-mine-\(yours)")
+        settingsShows(settingsPart("community-told-mine-\(yours)"), "The tide table shows the next low water first.")
+        try await appearances("settings-community-copies-panel", showing: settingsPart("community-told-mine-\(yours)"))
+        XCTAssertFalse(app.debugDescription.contains(inside), "A file's own words show")
+        // The task that made the change opens in place of Settings.
+        pressInMine(app.links["community-task-yours-0-mine-\(yours)"])
+        XCTAssertTrue(app.buttons["close-phone-settings"].waitForAbsence(timeout: 20), app.debugDescription)
+        XCTAssertTrue(settingsPart("task-record-title").waitForPresence(timeout: 20), app.debugDescription)
+        picture("settings-community-copies-task")
     }
 }

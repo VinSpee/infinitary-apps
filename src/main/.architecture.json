@@ -111,7 +111,7 @@
     {
       "from": "host",
       "to": "the system",
-      "why": "uses native password stores, seals Linux Secrets through systemd and the TPM, and controls notifications, login, the clipboard and idle sleep"
+      "why": "uses native password stores, seals Linux Secrets through systemd and the TPM, and controls notifications, login, the clipboard, idle sleep and which app is in front on a Mac"
     },
     {
       "from": "view",

@@ -63,6 +63,7 @@ Se detiene en unos segundos y no deshace nada de lo que ya hizo, y lo que estaba
 Tu mensaje muestra entonces **Interrumpido**, con **Reintentar** al lado, que se lo da otra vez a tu primer oficial.
 Cuando tu primer oficial lleva 3 minutos sin decir nada, una línea debajo del cuadro de mensaje lo indica, con un botón **Interrumpir**.
 Las apps de iPhone, iPad y Android tienen el mismo botón, la misma línea y **Reintentar**.
+Mientras tu teléfono muestra una tarjeta, toca el cuadro de mensaje para ver el botón.
 
 ### Agregar imágenes y archivos {#add-pictures-and-files}
 

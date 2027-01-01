@@ -3,6 +3,7 @@ import {
   type AutomationNotes as NotesPage,
   RULE_NOTES_MAX_CHARS,
 } from "@shared/automation";
+import { FACT_GAP } from "@shared/factGap";
 import { formatDateTime, formatNumber } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -80,7 +81,10 @@ export function AutomationNotes({ rule }: { rule: AutomationRule }) {
           <span style={NOTE_STYLE}>
             {notesVersionWords(standing)}
             {standing.revision < rule.revision && (
-              <span data-automation-notes-older> · {m.settingsAutomationNotesOlder()}</span>
+              <span data-automation-notes-older>
+                {FACT_GAP}
+                {m.settingsAutomationNotesOlder()}
+              </span>
             )}
           </span>
         )}
@@ -185,7 +189,7 @@ function EarlierNotes({ id }: { id: string }) {
                 {notesVersionWords(version)}
                 {version.task && (
                   <>
-                    {" · "}
+                    {FACT_GAP}
                     <KeyedText text={`${version.task.key} ${version.task.title}`} />
                   </>
                 )}

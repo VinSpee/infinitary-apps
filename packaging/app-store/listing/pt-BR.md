@@ -38,13 +38,8 @@ Ainda sem computador? Toque em Conhecer um exemplo para experimentar o app com t
 
 ## What's New
 
-- Corrigimos um travamento que podia acontecer cerca de uma vez por minuto enquanto o app estava ocioso.
-- Encontre e adicione guias de trabalho e painéis compartilhados na seção Comunidade dos Ajustes.
-- Encontre tarefas anteriores buscando palavras nas mensagens, nos cartões e nos relatórios.
-- Ao deslizar para responder a um cartão de mesclagem, sua escolha é mantida se apenas o status das verificações mudar.
-- Cancelar uma nota agora limpa a seleção de texto no cartão.
-
-Algumas dessas mudanças precisam da versão mais recente do Infinitary no seu computador.
+- A rolagem rápida agora chega até o fim do cartão.
+- Ao responder deslizando um cartão, o próximo abre no topo.
 
 ## URLs
 

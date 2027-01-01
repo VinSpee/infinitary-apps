@@ -1,13 +1,15 @@
 import { writeFile } from "node:fs/promises";
+import { availableParallelism } from "node:os";
 import { parseArgs } from "node:util";
 import { PROTOCOL_VERSION, requireShape } from "../lib/protocol.ts";
 import { Bench, expect } from "./bench.ts";
 import { ALL, APART, type Check, FIRST, LAST, type Level, SHARED } from "./checks.ts";
 
-const USAGE = `node kit/run.ts [--image REFERENCE | --vm-image REFERENCE]
-  [--os linux|macos] [--beside-vm-image REFERENCE]
+const USAGE = `node kit/run.ts [--image REFERENCE | --template NAME | --vm-image REFERENCE]
+  [--os linux|macos] [--one-by-one] [--beside-vm-image REFERENCE]
   [--open-network] [--report PATH] -- DRIVER COMMAND...
 
+--one-by-one is for an account that may have only a few environments at a time.
 --beside-vm-image is for a computer that runs one guest of the first kind at a
 time: the checks then run one by one, and the one check that needs two at once
 makes its second, a Linux guest, from it.
@@ -16,7 +18,8 @@ the check of no network then goes without one.`;
 /** Has git, a shell and BusyBox's nc, which the checks run inside. Pinned, so a run tests the driver alone. */
 const IMAGE =
   "docker.io/alpine/git@sha256:9715cfe170c5ace9f686bf65e325bca30296b8ad7ba20a910e4db2df17a224d5";
-const CHECK_SECONDS = 180;
+/** Only ends a check that hangs: a driver's own limits judge its starts, and a check can hold two, of four minutes each on Hyper-V. */
+const CHECK_SECONDS = 600;
 
 type Outcome = {
   id: string;
@@ -37,8 +40,10 @@ const { values } = parseArgs({
   args: process.argv.slice(2, split),
   options: {
     image: { type: "string", default: IMAGE },
+    template: { type: "string" },
     "vm-image": { type: "string" },
     os: { type: "string", default: "linux" },
+    "one-by-one": { type: "boolean", default: false },
     "beside-vm-image": { type: "string" },
     "open-network": { type: "boolean", default: false },
     report: { type: "string" },
@@ -50,10 +55,11 @@ if (os !== "linux" && os !== "macos") {
   process.exit(64);
 }
 
+const { image, template } = values;
 const bench = new Bench(
   { command, args, env: process.env },
   {
-    base: vmImage === undefined ? { image: values.image } : { vmImage },
+    base: template ? { template } : vmImage ? { vmImage } : { image },
     os,
     open: values["open-network"],
     ...(beside !== undefined && { beside: { vmImage: beside } }),
@@ -71,22 +77,28 @@ async function perform(check: Check): Promise<void> {
   };
   if (check.claimed && !check.claimed(bench.facts)) return tell({ outcome: "not-claimed" });
   const from = performance.now();
-  let timer: NodeJS.Timeout | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`no end after ${CHECK_SECONDS} s`)),
-      CHECK_SECONDS * 1000,
-    );
-  });
+  async function within<T>(phase: string | undefined, run: () => Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const why = `no end after ${CHECK_SECONDS} s`;
+        reject(new Error(phase === undefined ? why : `${phase}: ${why}`));
+      }, CHECK_SECONDS * 1000);
+    });
+    try {
+      return await Promise.race([run(), late]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   try {
-    const detail = await Promise.race([check.run(bench), late]);
+    const { run, runPhases } = check;
+    const detail = run ? await within(undefined, () => run(bench)) : await runPhases(bench, within);
     const milliseconds = Math.round(performance.now() - from);
     tell({ outcome: "passed", milliseconds, ...(detail && { detail }) });
   } catch (error) {
     const milliseconds = Math.round(performance.now() - from);
     tell({ outcome: "failed", milliseconds, detail: (error as Error).message });
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -100,15 +112,18 @@ try {
   await perform(FIRST);
   if (outcomes.get(FIRST.id)?.outcome === "passed") {
     for (const check of SHARED) await perform(check);
-    if (beside === undefined) {
-      await Promise.all(APART.map(perform));
-      await perform(LAST);
-    } else {
-      await perform(LAST);
+    await perform(LAST);
+    if (values["one-by-one"] || beside !== undefined) {
       for (const check of APART) {
         await perform(check);
         await bench.cleanUp();
       }
+    } else {
+      const left = [...APART];
+      const next = async () => {
+        for (let check = left.shift(); check; check = left.shift()) await perform(check);
+      };
+      await Promise.all(Array.from({ length: availableParallelism() }, next));
     }
   }
 } finally {

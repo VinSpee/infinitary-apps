@@ -13,7 +13,7 @@ import { seedHostedOrigins, seedProject } from "./projectSeed";
 import { promptInput } from "./prompt";
 import { nowFrame, pressRow, recordCard } from "./rails";
 import { externalRelease, RELEASE_PROMPT_MARKER } from "./scenarios/externalRelease";
-import { noteDone, shownCard } from "./stack";
+import { expectNoCard, noteDone, shownCard } from "./stack";
 import { runFromSearch } from "./windowKeys";
 
 const RELEASE_NOTE_TITLE = "The release was published";
@@ -79,6 +79,7 @@ test("a verified external release closes reported work, not a dismissed note, an
     await expect(shownCard(page, RELEASE_NOTE_TITLE)).toBeVisible();
     // A note disappearing and a missing task-owned change are not a close.
     await noteDone(page).first().click();
+    await expectNoCard(page, RELEASE_NOTE_TITLE);
     await expect
       .poll(() => page.evaluate(() => window.infinitary.tasks.detail("released")))
       .toMatchObject({ status: "active" });

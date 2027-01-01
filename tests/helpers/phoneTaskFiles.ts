@@ -15,6 +15,10 @@ import { MOVING_BOX, movingBoxBytes } from "./mp4Fixture";
 const TASK_ID = "phone-task-files";
 export const TASK_FILES_OLDER_TITLE = "The first draft of the letter";
 export const TASK_FILES_NEWER_TITLE = "The letter and the repair form are ready";
+const PLAN_TASK_TITLE = "Plan what to send the landlord";
+const PLAN_CARD_TITLE = "What to send the landlord";
+const PLAN_WORDS =
+  "Send a short letter and the repair form together, with two pictures of the boiler.";
 
 /** A tenant's papers for a broken boiler, as a crewmate hands them to send to the landlord. */
 const LETTER = [
@@ -64,14 +68,39 @@ const figure = (picture: { path: string; alt: string }) =>
  * letter, the repair form, the gauge picture again, a picture of its own, a demo recording and a sound clip. Answers
  * the titles, the task's key and what the list holds in its order. `clear` puts every card away
  * (`clearPhoneCards`), first so these are the only cards, then to make the older one a past card.
+ *
+ * The task builds on a plan answered with Approve and build, so its record has a Builds on row (outside request #471).
  */
 export async function raiseTaskFiles(core: Core, clear: (core: Core) => Promise<void>) {
   await clear(core);
+  const cards = core.services.supervisor.cards;
+  const plan = seedTask(core.services.tasks, {
+    id: "phone-task-files-plan",
+    title: PLAN_TASK_TITLE,
+    status: "idle",
+    shape: { kind: "plan", deliverable: "answer" },
+  });
+  const planCard = cards.emitCrewmateCard(
+    plan.id,
+    {
+      id: "landlord-plan",
+      title: PLAN_CARD_TITLE,
+      body: `<p>${PLAN_WORDS}</p>`,
+      actions: [
+        { id: "abandon", label: "Abandon" },
+        { id: "save-and-defer", label: "Save and defer" },
+        { id: "approve", label: "Approve and build", default: true },
+      ],
+    },
+    "crew",
+  );
+  cards.closeOut({ kind: "crewmate", taskId: plan.id }, "idle");
+  await core.dispatch("inf:cards:act", [planCard, "approve", "chrome"]);
   const task = seedTask(core.services.tasks, {
     id: TASK_ID,
     title: "Gather the boiler papers for the landlord",
     status: "idle",
-    shape: { kind: "research", deliverable: "answer" },
+    shape: { kind: "research", deliverable: "answer", basis: plan.id },
   });
   const worktree = join(core.paths.userData, "task-files-worktree");
   mkdirSync(join(worktree, "shots"), { recursive: true });
@@ -102,7 +131,6 @@ export async function raiseTaskFiles(core: Core, clear: (core: Core) => Promise<
     readFileSync(join(import.meta.dirname, "../fixtures/sound/tone.m4a")),
   );
   const root = { worktree, dir, taskId: task.id, probe };
-  const cards = core.services.supervisor.cards;
 
   const older = await verifyCardImages(
     `<p>A first draft of the letter, the gauge note, and the two pictures I took.</p>${figure(PICTURES.gauge)}${figure(PICTURES.valve)}`,
@@ -145,10 +173,11 @@ export async function raiseTaskFiles(core: Core, clear: (core: Core) => Promise<
     "crew",
   );
   cards.closeOut({ kind: "crewmate", taskId: task.id }, "idle");
-  const line = (file: CardFile) => `${file.name} · ${fileSizeWords(file.bytes)}`;
+  const line = (file: CardFile) => `${file.name}\u2003${fileSizeWords(file.bytes)}`;
   return {
     taskId: task.id,
     key: core.services.tasks.get(task.id)?.key,
+    plan: { task: PLAN_TASK_TITLE, card: PLAN_CARD_TITLE, words: PLAN_WORDS },
     older: { id: olderId, title: TASK_FILES_OLDER_TITLE, files: [line(olderFiles[1] as CardFile)] },
     newer: { id: newerId, title: TASK_FILES_NEWER_TITLE, files: newerFiles.map(line) },
     // The viewer's pictures in the list's order: the newer card's, then the older card's own.

@@ -9,6 +9,7 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { cardBody } from "./frames";
 import type { LaunchedApp } from "./launch";
 import { measured, PERF_TAG } from "./perf";
+import { pastePictures, promptInput } from "./prompt";
 import {
   cardLeave,
   cardReply,
@@ -20,7 +21,15 @@ import {
   showCard,
   shownCard,
 } from "./stack";
-import { HOME_NAME, inReach, type LinkSpeed, timesBack, twoComputers } from "./twoComputers";
+import {
+  drawnAfter,
+  HOME_NAME,
+  inReach,
+  type LinkSpeed,
+  outOfReach,
+  timesBack,
+  twoComputers,
+} from "./twoComputers";
 import { pressKey, pressWindowKey } from "./windowKeys";
 
 /**
@@ -37,7 +46,8 @@ import { pressKey, pressWindowKey } from "./windowKeys";
  * Promised result: a pressed card is gone, a reply is in its thread, with
  * nothing yet at the first mate's computer; once the link moves both windows
  * agree and each press was made once; a press refused or never made brings its
- * card back with the words. Data: first mate cards and a closed task's card.
+ * card back with the words, or leaves them in the message box when its card is
+ * gone. Data: first mate cards and a closed task's card.
  * Completion signal: the stage's shown card and the first mate's own card
  * list. Platform prerequisites: none beyond a desktop. Shared resources: none.
  */
@@ -279,6 +289,8 @@ test("a press that was not made brings its card back with the words, and none is
       link.hold("to the home");
       await button(page, MERGE, PRESSED).click();
       await expect(shownCard(page, MERGE)).toHaveCount(0);
+      // On its way once Undo is gone; a drop before that is card-undo's.
+      await expect(page.locator("[data-card-undo]")).toHaveCount(0);
       link.cut();
       link.release();
       await expect(shownCard(page, MERGE)).toBeVisible({ timeout: 30_000 });
@@ -286,13 +298,34 @@ test("a press that was not made brings its card back with the words, and none is
       expect((await atHome(home)).merge).toBe("open");
     });
 
+    // Outside issue #2901: it was saved as an answer nobody sees, and what it carried was gone.
+    await test.step("a choice on a card already answered at the other computer is refused, and what it carried waits in the message box", async () => {
+      await showCard(page, MERGE);
+      link.hold("from the home");
+      await showCard(home.page, MERGE);
+      await button(home.page, MERGE, PRESSED).click();
+      await expect.poll(async () => (await atHome(home)).merge).toBeUndefined();
+      const reply = cardReply(page);
+      await reply.field.fill(WORDS);
+      await pastePictures(reply.field, [{ name: "basin.png" }]);
+      await expect(reply.pictures).toHaveCount(1);
+      await button(page, MERGE, PRESSED).click();
+      await expect(shownCard(page, MERGE)).toHaveCount(0);
+      // Sent once Undo is gone; the list alone would drop it before that.
+      await expect(page.locator("[data-card-undo]")).toHaveCount(0);
+      link.release();
+      await expect(page.locator('[data-composer-notice="press"]')).toContainText(
+        new CardChoiceUnavailableError("closed").message,
+      );
+      await expect(promptInput(page)).toHaveValue(WORDS);
+      await expect(page.locator("[data-voice-input-attachment]")).toHaveCount(1);
+      await expect(shownCard(page, MERGE)).toHaveCount(0);
+    });
+
     await test.step("out of reach, a press is refused where it is made and nothing lands afterwards", async () => {
       await showCard(page, NOTE);
       await two.without(async () => {
-        await expect(page.locator("[data-remote-control]")).toHaveAttribute(
-          "data-freshness",
-          "out-of-reach",
-        );
+        await outOfReach(page);
         await cardLeave(page).click();
         await expect(shownCard(page, NOTE)).toBeVisible();
         await expect(shownCard(page, NOTE)).toContainText(HOME_NAME);
@@ -315,30 +348,12 @@ const ROUNDS = 3;
 const PRESSES = 9;
 const legTitle = (index: number) => `Leg ${index + 1} of the survey`;
 
-/** Ms from the page hearing the press to the frame that no longer shows the card. */
-async function leavesAfter(page: Page, title: string, press: () => Promise<void>): Promise<number> {
-  const left = await page.evaluateHandle(
-    ({ shown, title }) => {
-      const drawn = () =>
-        document.querySelector(`${shown} section[aria-label=${JSON.stringify(title)}]`) !== null;
-      if (!drawn()) throw new Error(`${title} is not the shown card`);
-      return {
-        after: new Promise<number>((resolve) => {
-          const heard = (event: Event) => {
-            for (const kind of ["click", "keydown"]) removeEventListener(kind, heard, true);
-            const look = () =>
-              drawn() ? requestAnimationFrame(look) : resolve(performance.now() - event.timeStamp);
-            requestAnimationFrame(look);
-          };
-          for (const kind of ["click", "keydown"]) addEventListener(kind, heard, true);
-        }),
-      };
-    },
-    { shown: SHOWN_ENTRY, title },
+const leavesAfter = (page: Page, title: string, press: () => Promise<void>) =>
+  drawnAfter(
+    page.locator(":root"),
+    { selector: `${SHOWN_ENTRY} section[aria-label=${JSON.stringify(title)}]`, gone: true },
+    press,
   );
-  await press();
-  return left.evaluate(({ after }) => after);
-}
 
 test("a pressed card leaves within a tenth of a second on a distant link", {
   tag: PERF_TAG,

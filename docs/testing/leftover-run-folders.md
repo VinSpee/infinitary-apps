@@ -26,7 +26,15 @@ After an uncatchable stop, the test runner's ordinary recovery clears those new 
 - A run that cannot list the programs holding its folder keeps it too and fails no run, as on a very busy Mac.
   It prints which listing failed and why, such as `lsof timed out at its 20000 ms limit`, beside the folder it kept.
   The next run's sweep ends a program still there and fails naming it.
-  So a case of `tests/run-temp-root.test.ts` that expects a leftover program reads it from the run that listed them: the fixture run, or up to three plain runs after it.
+- A run that lists a program but cannot read `ps` at its stop fails, and keeps its folder too.
+  It prints `survived` with the cause,
+  such as `survived (could not check: ps timed out at its 5000 ms limit)`,
+  since the program may have ended;
+  `survived` alone means the program was seen still running.
+  The next run's sweep ends the program if it still runs, and names nothing if it had ended.
+- So a case of `tests/run-temp-root.test.ts` that expects a leftover program follows the fixture run with up to three plain runs,
+  until one has read everything,
+  and never accepts a program still running (`expectEnded`).
 
 On Linux one `rmSync` can also return with most of a folder still there and throw nothing:
 it stops at a file another program took away first, such as git's lock as its background upkeep ends.

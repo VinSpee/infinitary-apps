@@ -27,7 +27,7 @@ import {
   BACKLOG_CARD_TITLE,
   conversationRounds,
 } from "./scenarios/conversationRounds";
-import { cardReply, cardThread, noteDone, shownCard, shownEntry } from "./stack";
+import { cardReply, cardThread, expectNoCard, noteDone, shownCard, shownEntry } from "./stack";
 import { runFromSearch } from "./windowKeys";
 
 /**
@@ -272,7 +272,7 @@ test("a picture and a paste sent with Got it on a note show on its past card and
   await pasteText(reply.field, LOG);
   await expect(reply.pictures).toHaveCount(1);
   await noteDone(page).click();
-  await expect(shownCard(page, BACKLOG_CARD_TITLE)).toHaveCount(0);
+  await expectNoCard(page, BACKLOG_CARD_TITLE);
 
   await page.evaluate((id) => window.infinitary.cards.showPast(id), card?.id as string);
   const past = shownEntry(page).locator(`[data-past-card="${card?.id}"]`);

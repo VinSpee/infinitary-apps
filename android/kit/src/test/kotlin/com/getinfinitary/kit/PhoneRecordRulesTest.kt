@@ -15,7 +15,7 @@ import org.junit.Test
  * INF-2935 (INF-2928 piece 2, the captain's direction A): the phone's task record follows the Mac's. These replay the
  * desktop record's own reading of one task in each state it draws (`recordBarOf`, `recordPillToneOf`, the record's status
  * reason and why a start could not begin from `recordStartOf`, `taskTabsOf`, `recordAttentionOf`, `recordClosedLineOf`,
- * the fold under the goal, Drop task's question and `crewStateOf`), which scripts/generate-phone-scene.ts records, so the
+ * `recordBuildsOn`, the fold under the goal, Drop task's question and `crewStateOf`), which scripts/generate-phone-scene.ts records, so the
  * phone's record says and offers what the Mac's does for the same task. The iPhone's `PhoneRecordRulesTests`, on the
  * same recording.
  */
@@ -75,6 +75,11 @@ class PhoneRecordRulesTest {
             assertEquals("$name: where it sits and its tone",
                 wantAttention["urgent"].bool to wantAttention["danger"].bool, attention?.urgent to attention?.danger)
             assertEquals("$name: how it closed", reading["closed"].text, PhoneRecord.closedLine(task)?.words(now))
+            // Outside request #471: the Builds on row names what the window's does.
+            val wantBasis = reading["buildsOn"]?.takeUnless { it.isNull }
+            assertEquals("$name: what it builds on",
+                wantBasis?.let { listOf(it["id"].text, it["key"].text, it["title"].text, it["cardId"].text) },
+                PhoneRecord.buildsOn(task)?.let { listOf(it.id, it.key, it.title, it.cardId) })
             assertEquals("$name: the fold under the goal", reading["fold"].text, PhoneRecord.wordsFoldName(task))
             assertEquals("$name: the captain's later messages", reading["asks"].list.map { it.text }, PhoneRecord.asks(task).map { it.id })
             val end = bar?.end

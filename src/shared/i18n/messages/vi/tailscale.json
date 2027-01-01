@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "Nếu mạng Tailscale của bạn yêu cầu quản trị viên duyệt thiết bị mới, hãy duyệt máy tính này ở đó.",
+  "tailscaleCodeNotAway": "Điện thoại ở mạng khác chưa thể kết nối tới máy tính này. Để cho phép, hãy chạy lệnh này trước, rồi tạo mã mới:",
+  "tailscaleCodeNowhere": "Chưa điện thoại nào kết nối được tới máy tính này, vì máy không có địa chỉ trên mạng riêng. Hãy chạy lệnh này trước, rồi tạo mã mới:",
+  "tailscaleCommandHelp": "Cho phép điện thoại kết nối tới máy tính này từ mọi nơi, qua mạng Tailscale của bạn.",
+  "tailscaleControls": "Thay vào đó, hãy chạy lệnh này trên máy tính kia.",
+  "tailscaleGetApp": "Thay vào đó, hãy cài ứng dụng Tailscale trên máy tính này và đăng nhập trong ứng dụng:",
+  "tailscaleIsOff": "Tailscale tích hợp đang tắt trên máy tính này.",
+  "tailscaleIsOn": "Máy tính này đang ở trong mạng Tailscale của bạn với tên {name}.",
+  "tailscaleNoAccount": "Cần có tài khoản Tailscale miễn phí.",
+  "tailscalePhoneNext": "Trên điện thoại, hãy bật Tailscale trong Infinitary, hoặc dùng ứng dụng Tailscale, với cùng tài khoản. Để lấy mã cho điện thoại quét, hãy chạy:",
+  "tailscaleSignInLeft": "Tailscale tích hợp đang bật, nhưng máy tính này chưa đăng nhập. Để hoàn tất, hãy chạy:",
+  "tailscaleSignInPage": "Để đưa máy tính này vào mạng Tailscale của bạn, hãy mở trang này trên bất kỳ thiết bị nào, hoặc quét mã của trang, rồi đăng nhập:",
+  "tailscaleStillWaits": "Máy tính này chưa vào mạng. Để tiếp tục, hãy chạy lại lệnh này.",
+  "tailscaleToTurnOn": "Để điện thoại kết nối được từ mạng khác, hãy chạy:",
+  "tailscaleUsageHelp": "on đưa máy tính này vào mạng Tailscale của bạn để điện thoại kết nối được từ mọi nơi. off đưa máy ra khỏi mạng, còn status cho biết trạng thái hiện tại.",
+  "tailscaleWaits": "Đang chờ bạn đăng nhập. Lệnh này tự kết thúc khi máy tính này đã vào mạng."
+}

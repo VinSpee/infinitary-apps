@@ -863,20 +863,23 @@ export function coveredCommits(
  */
 export const OUTSIDE_PULL_REQUEST_TRAILER = "Infinitary-Outside-Pull-Request";
 
-const OUTSIDE_PULL_REQUEST_LINE = new RegExp(
-  `^${OUTSIDE_PULL_REQUEST_TRAILER}: [^\\s/]+/[^\\s#]+#[1-9][0-9]*$`,
+/** The same trailer for a pull request on a branch of the project itself, which is not outside it. */
+export const PROJECT_PULL_REQUEST_TRAILER = "Infinitary-Pull-Request";
+
+const CARRIED_PULL_REQUEST_LINE = new RegExp(
+  `^(?:${OUTSIDE_PULL_REQUEST_TRAILER}|${PROJECT_PULL_REQUEST_TRAILER}): [^\\s/]+/[^\\s#]+#[1-9][0-9]*$`,
 );
 
-/** Whether a commit's words carry the outside pull request trailer on a line of its own. */
-export function isOutsidePullRequestMerge(message: string): boolean {
-  return message.split("\n").some((line) => OUTSIDE_PULL_REQUEST_LINE.test(line.trim()));
+/** Whether a commit's words carry either carried pull request trailer on a line of its own. */
+export function isCarriedPullRequestMerge(message: string): boolean {
+  return message.split("\n").some((line) => CARRIED_PULL_REQUEST_LINE.test(line.trim()));
 }
 
 /**
  * The changes in a range that no note or exclusion covers. A change that
- * carries an outside pull request lists the contributor's commits as
- * `brought`: it is one change, covered when its merge commit or any one of
- * them is, so a contributor never writes a note per commit.
+ * carries a whole pull request lists its author's commits as `brought`: it
+ * is one change, covered when its merge commit or any one of them is, so a
+ * contributor never writes a note per commit.
  */
 export function uncoveredCommits<T extends { sha: string; brought?: readonly string[] }>(
   range: T[],

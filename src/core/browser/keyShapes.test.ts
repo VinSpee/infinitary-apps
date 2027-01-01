@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { consoleKeys, HEX_DIGITS, madeUpKeys } from "../../../tests/helpers/madeUpKeys";
 import { KEY_HIDDEN } from "../keyFormats";
-import { hidePageKeys, keyShaped, labelledNodes, soleKeyIn } from "./keyShapes";
+import { hidePageKeys, keyShaped, labelledNodes, pageKeyRule, soleKeyIn } from "./keyShapes";
 import type { BrowserNode } from "./outline";
 
 /**
@@ -76,6 +76,58 @@ describe("words shaped like a key", () => {
     expect(hidePageKeys(`Go to https://app.example.com/start?code=${piece}&lang=en`)).toBe(
       `Go to https://app.example.com/start?code=${KEY_HIDDEN}&lang=en`,
     );
+  });
+});
+
+/** An invented UUID. */
+const PING = ((draw) => [8, 4, 4, 4, 12].map((length) => draw(length, HEX_DIGITS)).join("-"))(
+  madeUpKeys(3_882),
+);
+
+describe("a hosted ping address", () => {
+  const read = (...texts: string[]) => {
+    const nodes = texts.map((words, at) => text(`t${at}`, words));
+    const rule = pageKeyRule(nodes);
+    return nodes.map((node) => rule(node, node.name));
+  };
+
+  it("hides its UUID and keeps the host, in one piece of text or in two that touch", () => {
+    for (const host of ["hc-ping.com/", "https://hc-ping.com/"]) {
+      expect(read(`${host}${PING}`)).toEqual([`${host}${KEY_HIDDEN}`]);
+      expect(read(host, PING)).toEqual([host, KEY_HIDDEN]);
+      expect(read(host, PING.toUpperCase())).toEqual([host, KEY_HIDDEN]);
+    }
+    expect(read(`curl https://hc-ping.com/${PING}/fail`)).toEqual([
+      `curl https://hc-ping.com/${KEY_HIDDEN}/fail`,
+    ]);
+  });
+
+  it("reads any other id as it is", () => {
+    for (const texts of [
+      [`https://pings.example.com/${PING}`],
+      ["pings.example.com/", PING],
+      ["Read about hc-ping.com", PING],
+      [`Document ${PING}`],
+    ])
+      expect(read(...texts)).toEqual(texts);
+  });
+});
+
+describe("a value one place on a page hides", () => {
+  it("is hidden in every other place on it, before or after", () => {
+    const nodes = [
+      text("a", `Document ${PING}`),
+      text("b", "API key"),
+      text("c", PING),
+      text("d", `Open ${PING}.`),
+    ];
+    const rule = pageKeyRule(nodes);
+    expect(nodes.map((node) => rule(node, node.name))).toEqual([
+      `Document ${KEY_HIDDEN}`,
+      "API key",
+      KEY_HIDDEN,
+      `Open ${KEY_HIDDEN}.`,
+    ]);
   });
 });
 
@@ -155,6 +207,19 @@ describe("the one key a line hides", () => {
       value: KEYS.webhookSecret,
       line: KEY_HIDDEN,
     });
+  });
+
+  it("is a hosted ping address's UUID, in its own text after the host", () => {
+    const ping = (before: string, rest = "", uuid = PING) =>
+      soleKeyIn(uuid, KEY_HIDDEN, { before, after: rest });
+    for (const host of ["hc-ping.com/", "https://hc-ping.com/"]) {
+      expect(ping(host)).toEqual({ value: PING, line: KEY_HIDDEN });
+      expect(ping(host, "x")).not.toMatchObject({ value: PING });
+      expect(ping(host, "/fail")).not.toMatchObject({ value: PING });
+      expect(ping(host, "", PING.slice(0, -1))).not.toMatchObject({ value: PING.slice(0, -1) });
+    }
+    expect(ping("https://pings.example.com/")).toBe("address");
+    expect(ping("https://other.example/?to=hc-ping.com/")).not.toMatchObject({ value: PING });
   });
 
   it("is refused where the page may show more or less than one whole key", () => {

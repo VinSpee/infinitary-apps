@@ -2,7 +2,10 @@ import { EventEmitter } from "node:events";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { GRADES_BUDGETS } from "../../../tests/helpers/budgets";
+import { handWatches } from "../../../tests/helpers/handWatches";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import type { Repeat } from "../restClock";
 import type { Launchctl } from "./serviceLifecycle";
 import {
   markLegacyWorkTask,
@@ -218,17 +221,40 @@ describe("the task", () => {
   });
 });
 
+/**
+ * A run's backup clock turned by hand, so a test of what a request means
+ * never waits on the system's word of it, which a busy Mac holds back or drops.
+ */
+function handClock() {
+  let run = () => {};
+  const repeat: Repeat = (_everyMs, look) => {
+    run = look;
+    return () => {};
+  };
+  return { repeat, read: () => run() };
+}
+
 describe("a stop asked of the run on Windows", () => {
-  it("stops a run that started before the request, and only once", async () => {
+  it("stops a run that started before the request, and only once", () => {
     const dataDir = scratchDir("windows-stop-");
+    const clock = handClock();
     let stops = 0;
-    const end = watchRunStop(dataDir, new Date(Date.now() - 1_000), () => (stops += 1), 10);
+    const end = watchRunStop(
+      dataDir,
+      new Date(Date.now() - 1_000),
+      () => (stops += 1),
+      10,
+      undefined,
+      true,
+      clock.repeat,
+    );
     try {
       expect(requestRunStop(dataDir)).toBe(true);
-      await expect.poll(() => stops).toBe(1);
+      clock.read();
+      expect(stops).toBe(1);
       expect(existsSync(join(dataDir, RUN_STOP_FILE))).toBe(false);
       requestRunStop(dataDir);
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      clock.read();
       expect(stops).toBe(1);
     } finally {
       end();
@@ -238,11 +264,20 @@ describe("a stop asked of the run on Windows", () => {
   // The review of INF-5409: a window that joined or followed along asks its own run to stop by its
   // process and start, and a run started by hand in its place, a reused process number included,
   // reads that request as another's.
-  it("leaves a run alone for a request naming another run, and takes that request away", async () => {
+  it("leaves a run alone for a request naming another run, and takes that request away", () => {
     const dataDir = scratchDir("windows-stop-");
     const own = { pid: 5151, startedAt: "2026-10-25T17:05:00.000Z" };
+    const clock = handClock();
     let stops = 0;
-    const end = watchRunStop(dataDir, new Date(Date.now() - 1_000), () => (stops += 1), 10, own);
+    const end = watchRunStop(
+      dataDir,
+      new Date(Date.now() - 1_000),
+      () => (stops += 1),
+      10,
+      own,
+      true,
+      clock.repeat,
+    );
     try {
       for (const other of [
         { pid: 4242, startedAt: own.startedAt },
@@ -251,11 +286,13 @@ describe("a stop asked of the run on Windows", () => {
         expect(requestRunStop(dataDir, new Date(), other)).toBe(true);
         // It goes in a file of its own, which a run from an earlier version never reads.
         expect(existsSync(join(dataDir, RUN_STOP_FILE))).toBe(false);
-        await expect.poll(() => existsSync(join(dataDir, RUN_STOP_FOR_FILE))).toBe(false);
+        clock.read();
+        expect(existsSync(join(dataDir, RUN_STOP_FOR_FILE))).toBe(false);
         expect(stops).toBe(0);
       }
       requestRunStop(dataDir, new Date(), own);
-      await expect.poll(() => stops).toBe(1);
+      clock.read();
+      expect(stops).toBe(1);
     } finally {
       end();
     }
@@ -263,13 +300,23 @@ describe("a stop asked of the run on Windows", () => {
 
   // The review of INF-5409: a request naming a run is never for a reader that knows no run of its
   // own, such as a work run.
-  it("leaves a run that knows no identity alone for a request naming a run", async () => {
+  it("leaves a run that knows no identity alone for a request naming a run", () => {
     const dataDir = scratchDir("windows-stop-");
+    const clock = handClock();
     let stops = 0;
-    const end = watchRunStop(dataDir, new Date(Date.now() - 1_000), () => (stops += 1), 10);
+    const end = watchRunStop(
+      dataDir,
+      new Date(Date.now() - 1_000),
+      () => (stops += 1),
+      10,
+      undefined,
+      true,
+      clock.repeat,
+    );
     try {
       requestRunStop(dataDir, new Date(), { pid: 5151, startedAt: "2026-10-25T17:05:00.000Z" });
-      await expect.poll(() => existsSync(join(dataDir, RUN_STOP_FOR_FILE))).toBe(false);
+      clock.read();
+      expect(existsSync(join(dataDir, RUN_STOP_FOR_FILE))).toBe(false);
       expect(stops).toBe(0);
     } finally {
       end();
@@ -277,14 +324,24 @@ describe("a stop asked of the run on Windows", () => {
   });
 
   // The review of INF-5409: Stop and older callers name no run, and whichever runs here stops.
-  it("stops for a request naming no run", async () => {
+  it("stops for a request naming no run", () => {
     const dataDir = scratchDir("windows-stop-");
+    const clock = handClock();
     let stops = 0;
     const own = { pid: 5151, startedAt: "2026-10-25T17:05:00.000Z" };
-    const end = watchRunStop(dataDir, new Date(Date.now() - 1_000), () => (stops += 1), 10, own);
+    const end = watchRunStop(
+      dataDir,
+      new Date(Date.now() - 1_000),
+      () => (stops += 1),
+      10,
+      own,
+      true,
+      clock.repeat,
+    );
     try {
       requestRunStop(dataDir);
-      await expect.poll(() => stops).toBe(1);
+      clock.read();
+      expect(stops).toBe(1);
     } finally {
       end();
     }
@@ -292,8 +349,9 @@ describe("a stop asked of the run on Windows", () => {
 
   // The review of INF-5409: on a Mac or Linux a signal asks a stop of whichever run is there, so a
   // run there reads only the stop naming it, and leaves the file for any run unread.
-  it("reads only the stop naming it where the file for any run is not its platform's", async () => {
+  it("reads only the stop naming it where the file for any run is not its platform's", () => {
     const dataDir = scratchDir("windows-stop-");
+    const clock = handClock();
     let stops = 0;
     const own = { pid: 5151, startedAt: "2026-10-25T17:05:00.000Z" };
     const end = watchRunStop(
@@ -303,14 +361,16 @@ describe("a stop asked of the run on Windows", () => {
       10,
       own,
       false,
+      clock.repeat,
     );
     try {
       requestRunStop(dataDir);
-      await new Promise((resolve) => setTimeout(resolve, 60));
+      clock.read();
       expect(stops).toBe(0);
       expect(existsSync(join(dataDir, RUN_STOP_FILE))).toBe(true);
       requestRunStop(dataDir, new Date(), own);
-      await expect.poll(() => stops).toBe(1);
+      clock.read();
+      expect(stops).toBe(1);
     } finally {
       end();
     }
@@ -318,12 +378,13 @@ describe("a stop asked of the run on Windows", () => {
 
   // The review of INF-5409: a stop file that holds no request, such as JSON null, is no stop, and
   // reading it as a run starts throws nothing.
-  it("reads a stop file that holds no request as no stop", async () => {
+  it("reads a stop file that holds no request as no stop", () => {
     const dataDir = scratchDir("windows-stop-");
     const own = { pid: 5151, startedAt: "2026-10-25T17:05:00.000Z" };
     for (const name of [RUN_STOP_FILE, RUN_STOP_FOR_FILE])
       for (const content of ["null", "42", '"stop"']) {
         writeFileSync(join(dataDir, name), content);
+        const clock = handClock();
         let stops = 0;
         const end = watchRunStop(
           dataDir,
@@ -331,9 +392,11 @@ describe("a stop asked of the run on Windows", () => {
           () => (stops += 1),
           10,
           own,
+          true,
+          clock.repeat,
         );
         try {
-          await new Promise((resolve) => setTimeout(resolve, 30));
+          clock.read();
           expect(stops).toBe(0);
           expect(existsSync(join(dataDir, name))).toBe(false);
         } finally {
@@ -366,11 +429,18 @@ describe("a stop asked of the run on Windows", () => {
   );
 
   // INF-10094: a run at rest reads the folder when the system tells it of a change there, and a
-  // stop still takes effect within a second, long before any clock of its own reads it.
-  it("stops within a second of the request, before any clock of its own", async () => {
+  // stop still takes effect within a second. No clock reads the folder here, so only the system's
+  // word can stop the run. A Mac tells a new watch nothing of its first moment, and a busy one
+  // drops its word or says it seconds late, so the request is written until it is read, and only a
+  // run that grades durations holds it to the second.
+  it("stops at the system's word of the request, with no clock of its own", async () => {
     const dataDir = scratchDir("windows-stop-");
     const own = { pid: 5151, startedAt: "2026-10-25T17:05:00.000Z" };
-    for (const request of [undefined, own]) {
+    for (const { request, anyRun } of [
+      { request: undefined, anyRun: true },
+      { request: own, anyRun: true },
+      { request: own, anyRun: false },
+    ]) {
       let stoppedAt = 0;
       const end = watchRunStop(
         dataDir,
@@ -378,25 +448,50 @@ describe("a stop asked of the run on Windows", () => {
         () => (stoppedAt = Date.now()),
         60 * 60_000,
         own,
+        anyRun,
+        handClock().repeat,
       );
       try {
-        // Another run's request is taken away only by a reading the system's word started, so
-        // once one is gone that word reaches the run; one written before the system tells the
-        // run anything stays, and is written again.
-        const other = { pid: 4242, startedAt: own.startedAt };
-        requestRunStop(dataDir, new Date(), other);
+        const askedAt = Date.now();
         await expect
           .poll(
-            () =>
-              existsSync(join(dataDir, RUN_STOP_FOR_FILE)) &&
-              requestRunStop(dataDir, new Date(), other),
-            { timeout: 5_000, interval: 100 },
+            () => {
+              if (!stoppedAt) requestRunStop(dataDir, new Date(), request);
+              return stoppedAt;
+            },
+            { interval: 100 },
           )
-          .toBe(false);
-        const askedAt = Date.now();
-        expect(requestRunStop(dataDir, new Date(), request)).toBe(true);
-        await expect.poll(() => stoppedAt, { timeout: 1_000, interval: 10 }).toBeGreaterThan(0);
-        expect(stoppedAt - askedAt).toBeLessThan(1_000);
+          .toBeGreaterThan(0);
+        if (GRADES_BUDGETS) expect(stoppedAt - askedAt).toBeLessThan(1_000);
+      } finally {
+        end();
+      }
+    }
+  }, 30_000);
+
+  // INF-10094: the second a stop may take is all the system's, since the run adds no wait to its word.
+  it("stops at once when the system tells it of the request", async () => {
+    const dataDir = scratchDir("windows-stop-");
+    const own = { pid: 5151, startedAt: "2026-10-25T17:05:00.000Z" };
+    const watches = handWatches();
+    for (const { request, anyRun, file } of [
+      { request: undefined, anyRun: true, file: RUN_STOP_FILE },
+      { request: own, anyRun: false, file: RUN_STOP_FOR_FILE },
+    ]) {
+      let stops = 0;
+      const end = watchRunStop(
+        dataDir,
+        new Date(Date.now() - 1_000),
+        () => (stops += 1),
+        60 * 60_000,
+        own,
+        anyRun,
+      );
+      try {
+        requestRunStop(dataDir, new Date(), request);
+        expect(stops).toBe(0);
+        await watches.tell(dataDir, file);
+        expect(stops).toBe(1);
       } finally {
         end();
       }
@@ -405,18 +500,22 @@ describe("a stop asked of the run on Windows", () => {
 
   // INF-10094: where the system cannot tell the run of the folder's changes, the run reads it on
   // its clock, as a folder it could not watch as it started.
-  it("reads the folder on its clock where it cannot be watched", async () => {
+  it("reads the folder on its clock where it cannot be watched", () => {
     const dataDir = join(scratchDir("windows-stop-"), "made-later");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
     let stops = 0;
     const end = watchRunStop(dataDir, new Date(Date.now() - 1_000), () => (stops += 1), 10);
     try {
       // Past the reading a moment after the start, which any run makes.
-      await new Promise((resolve) => setTimeout(resolve, 100));
+      vi.advanceTimersByTime(10);
       mkdirSync(dataDir);
       requestRunStop(dataDir);
-      await expect.poll(() => stops).toBe(1);
+      expect(stops).toBe(0);
+      vi.advanceTimersByTime(10);
+      expect(stops).toBe(1);
     } finally {
       end();
+      vi.useRealTimers();
     }
   });
 
@@ -446,13 +545,22 @@ describe("a stop asked of the run on Windows", () => {
     }
   });
 
-  it("leaves a run alone for a request older than its own start, and takes that request away", async () => {
+  it("leaves a run alone for a request older than its own start, and takes that request away", () => {
     const dataDir = scratchDir("windows-stop-");
     requestRunStop(dataDir, new Date(Date.now() - 60_000));
+    const clock = handClock();
     let stops = 0;
-    const end = watchRunStop(dataDir, new Date(), () => (stops += 1), 10);
+    const end = watchRunStop(
+      dataDir,
+      new Date(),
+      () => (stops += 1),
+      10,
+      undefined,
+      true,
+      clock.repeat,
+    );
     try {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      clock.read();
       expect(stops).toBe(0);
       expect(existsSync(join(dataDir, RUN_STOP_FILE))).toBe(false);
     } finally {

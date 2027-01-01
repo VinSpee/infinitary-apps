@@ -1,4 +1,5 @@
 import { awayWord } from "@shared/devices";
+import { FACT_GAP } from "@shared/factGap";
 import { kindByName } from "@shared/forge";
 import { keyFormStartHost } from "@shared/forgeKinds";
 import {
@@ -119,7 +120,7 @@ export function computerForgeRowView(row: DeviceForgeRow): {
   const away =
     row.inReach && !row.updating
       ? ""
-      : ` · ${awayWord(row.connecting, row.updating, row.restarting)}`;
+      : `${FACT_GAP}${awayWord(row.connecting, row.updating, row.restarting)}`;
   if (!row.signIn)
     return {
       tone: "idle",
@@ -128,8 +129,8 @@ export function computerForgeRowView(row: DeviceForgeRow): {
       line: `${m.settingsForgeNotSignedIn({ host: row.hostName })}${away}`,
       reauth: false,
     };
-  const title = row.signIn.login ? `${row.hostName} · ${row.signIn.login}` : row.hostName;
-  const through = row.signIn.way === "cli" ? ` · ${FORGE_CLI_WORDS.through}` : "";
+  const title = row.signIn.login ? `${row.hostName}${FACT_GAP}${row.signIn.login}` : row.hostName;
+  const through = row.signIn.way === "cli" ? `${FACT_GAP}${FORGE_CLI_WORDS.through}` : "";
   const line = `${DEVICE_FORGE_WORDS.deviceRole}${through}${away}`;
   return { ...forgeRowView({ state: row.signIn.state, name: row.hostName }), title, line };
 }

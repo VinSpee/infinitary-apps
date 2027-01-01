@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "ubuntu-upgrade-keeps-profile",
+      "kind": "fix",
+      "area": "updates",
+      "title": "Updating on Ubuntu keeps running tasks working",
+      "body": "Updating the Ubuntu package while Infinitary is open no longer takes away the system permission its tasks and browser need. Before, a task's commands could fail with “Operation not permitted”, and its browser with “No usable sandbox”, until Infinitary started again.",
+      "noPicture": "No screen changes: running tasks keep working through an update.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

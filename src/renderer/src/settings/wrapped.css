@@ -117,8 +117,8 @@
 
 .fm-wrapped-menu-head {
   padding: var(--space-1) var(--space-2);
-  font-size: var(--text-xs);
-  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-family: var(--font-ui);
   color: var(--fg-3);
 }
 

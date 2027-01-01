@@ -57,6 +57,15 @@ export function verifyReadings(readings: Manifest["readings"], pools: Pools) {
   }
 }
 
+export type LearningSets = Record<"varied" | "cautious" | "development", Row[]>;
+
+export function addLearningGroup(sets: LearningSets, split: "training" | "development", rows: Row[]) {
+  if (split === "training") {
+    sets.varied.push(...rows.slice(0, 2));
+    sets.cautious.push(...rows);
+  } else sets.development.push(...rows);
+}
+
 export function datasets(sources: Source[], pools: Pools, original: Original) {
   const known = new Map(
     original.splits.flatMap((s) =>
@@ -96,11 +105,8 @@ export function datasets(sources: Source[], pools: Pools, original: Original) {
           missing.delete(permission.text);
         } else if (row.expected.startsWith("merge:")) throw Error(`Extra merge in ${commit}`);
       }
-      if (split === "training") {
-        sets.varied.push(...rows.slice(0, 2));
-        sets.cautious.push(...rows);
-      } else if (split === "development") sets.development.push(...rows);
-      else sets.fresh.push(...rows);
+      if (split === "held-out") sets.fresh.push(...rows);
+      else addLearningGroup(sets, split, rows);
     }
     if (missing.size) throw Error(`No positive examples for ${[...missing].join(" / ")}`);
   }
@@ -108,7 +114,7 @@ export function datasets(sources: Source[], pools: Pools, original: Original) {
   return sets;
 }
 
-export function serialize(sets: ReturnType<typeof datasets>) {
+export function serialize(sets: LearningSets & { fresh?: Row[] }) {
   const files = new Map<string, string>();
   const hashes: Record<string, string> = {};
   for (const [name, rows] of Object.entries(sets)) {

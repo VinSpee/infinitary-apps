@@ -40,12 +40,11 @@ import SwiftUI
     /// WebKit's permission ask is granted only while this stands: from the page's `capture-begin` to its end.
     @ObservationIgnored private var allowed: (id: Int, kinds: Kinds)?
     @ObservationIgnored private var begun = 0
-    @ObservationIgnored private var pressedAt: ContinuousClock.Instant?
-    @ObservationIgnored private var tappedAt: ContinuousClock.Instant?
+    @ObservationIgnored private let press: CardPress
     @ObservationIgnored private var looking: Task<Void, Never>?
     @ObservationIgnored private var watching: [NSKeyValueObservation] = []
 
-    init(card: String) { self.card = card }
+    init(card: String, press: CardPress) { self.card = card; self.press = press }
 
     // MARK: the page
 
@@ -93,7 +92,7 @@ import SwiftUI
         closeDevices()
         looking?.cancel(); looking = nil
         watching = []
-        asking = nil; on = nil; shut = nil; level = 0; pressedAt = nil; allowed = nil
+        asking = nil; on = nil; shut = nil; level = 0; press.clear(); allowed = nil
         PhoneCaptures.shared.left(self)
         view = nil
     }
@@ -104,7 +103,7 @@ import SwiftUI
 
     // MARK: the person's presses on the row, the chip and the menu
 
-    func allow() { pressedAt = nil; tell(["do": "allow"]) }
+    func allow() { press.clear(); tell(["do": "allow"]) }
     func notNow() { tell(["do": "not-now"]) }
     func turnOnMicrophone() { tell(["do": "microphone"]) }
     func pick(_ kind: String, _ id: String) { tell(["do": "pick", "kind": kind, "id": id]) }
@@ -197,7 +196,6 @@ import SwiftUI
             return true
         case "capture-view": drawn(payload["view"]); return true
         case "capture-level": level = max(0, min(1, payload["level"].numeric ?? 0)); return true
-        case "press": return press(take: payload["take"] == .bool(true))
         default: return nil
         }
     }
@@ -255,14 +253,19 @@ import SwiftUI
         keepLooking()
         PhoneCaptures.shared.changed(self)
     }
+}
 
-    // MARK: a press in the body
-
+/// The person's own presses in one card body or panel page, as native code hears them, so no page can make one.
+@MainActor final class CardPress {
     /// How long a press answers for what the body sends after it, as a browser's own user activation does.
-    private static let pressStands = Duration.seconds(5)
-    /// A finger's lift on the body that never moved far enough to scroll: the person's own, which no page can make.
+    private static let stands = Duration.seconds(5)
+    private var pressedAt: ContinuousClock.Instant?
+    private var tappedAt: ContinuousClock.Instant?
+
+    /// A finger's lift on the body that never moved far enough to scroll.
     func tapped() { tappedAt = .now; pressedAt = tappedAt }
     func keyed() { pressedAt = .now }
+    func clear() { pressedAt = nil }
     fileprivate func framePressed(_ kind: String) {
         switch kind {
         case "key": pressedAt = .now
@@ -271,8 +274,9 @@ import SwiftUI
         default: break
         }
     }
-    private func press(take: Bool) -> Bool {
-        let pressed = pressedAt.map { .now - $0 < Self.pressStands } ?? false
+    /// Whether a press stands; `take` spends it.
+    func holds(take: Bool) -> Bool {
+        let pressed = pressedAt.map { .now - $0 < Self.stands } ?? false
         if take { pressedAt = nil }
         return pressed
     }
@@ -342,9 +346,9 @@ import SwiftUI
     @ObservationIgnored var onCall = false { didSet { stayAwake() } }
 }
 
-/// Tells the app of a press in a card's body that no finger's lift on the view shows: a key, words that come with no key
-/// as dictation's and a menu's Paste do, an option picked from the system's list, or VoiceOver's or a keyboard's click. It
-/// runs in a world of its own, which the body's code can neither see nor call.
+/// Tells the app of a press in a card's body or a panel's page that no finger's lift on the view shows: a key, words that
+/// come with no key as dictation's and a menu's Paste do, an option picked from the system's list, or VoiceOver's or a
+/// keyboard's click. It runs in a world of its own, which the page's code can neither see nor call.
 @MainActor enum CardPresses {
     static let world = WKContentWorld.world(name: "card-presses")
     static let handler = "cardPresses"
@@ -369,11 +373,11 @@ import SwiftUI
 }
 
 @MainActor final class CardPressesReader: NSObject, WKScriptMessageHandler {
-    private weak var capture: CardCapture?
-    init(_ capture: CardCapture) { self.capture = capture }
+    private let press: CardPress
+    init(_ press: CardPress) { self.press = press }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
         guard !message.frameInfo.isMainFrame, let kind = message.body as? String else { return }
-        capture?.framePressed(kind)
+        press.framePressed(kind)
     }
 }
 

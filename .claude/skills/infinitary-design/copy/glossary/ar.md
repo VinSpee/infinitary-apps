@@ -18,7 +18,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | account | حساب | |
 | action (an integration action) | إجراء | Plural "إجراءات". |
 | administrative template (Windows) | قالب إداري | Windows' own Arabic word; the Group Policy editor's folder is «القوالب الإدارية». |
-| administrator password | كلمة مرور المسؤول | The account password for sudo, not a password to sign in over SSH. |
+| administrator password | كلمة مرور المسؤول | The account password for that computer’s SSH sign-in and sudo. |
 | advice (on a review's findings) | مشورة | The Advise button: "مشورة". |
 | adviser (the model an Advise press asks) | مستشار | On its finding card's Advice block. |
 | agent plugins | إضافات الوكلاء | Only the plugins turned on in the person's coding agent; a panel stays "لوحة". |
@@ -31,6 +31,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | Always allowed (a secret's or an integration action's setting) | «مسموح دائمًا» | Quoted mid-sentence; the status line writes it bare. |
 | Always use | الاستخدام دائمًا | Quoted «الاستخدام دائمًا» mid-sentence. |
 | an automation | أتمتة | One is "أتمتة" ("هذه الأتمتة"), several are "عمليات الأتمتة". |
+| any device (who the web address's switch lets in to the page) | أي جهاز | Devices outside the person's own Tailscale network too; never Funnel. |
 | Appearance | المظهر | |
 | approval mode (`allowedApprovalModes`) | وضع الموافقة | Plural "أوضاع الموافقة"; one of the Crew actions modes an organization's policy allows. |
 | approval screen (a provider's, before its model is turned on) | شاشة الموافقة | "شاشة الموافقة الخاصة بذلك المزوّد". |
@@ -57,7 +58,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | browser (a web browser paired with the first mate) | متصفح | The button that pairs one is التحكم من متصفح ويب, the feature's one name. |
 | builder (the crewmate whose change a review reads) | من بنى التغيير | The crewmate whose change a review reads; "مزوّد من بنى التغيير". |
 | cache mark (what Short adds to a prompt so Claude behind a gateway caches it) | علامة الذاكرة المؤقتة | |
-| Calendar, Drive, Docs, Sheets (Google's products) | التقويم، Drive، المستندات، جداول البيانات | Google's own Arabic names, short in a list; Gmail stays Gmail. |
+| Calendar, Drive, Docs, Sheets (Google's products) | التقويم، Drive، المستندات، جداول البيانات | Google's own Arabic names, short in a list; Gmail and Google Chat stay as they are. |
 | call (a voice call with the first mate) | مكالمة | Feminine, plural "مكالمات"; kept apart from "استدعاء", one request an integration sends. |
 | call (one request an integration action sends) | استدعاء | Plural "استدعاءات"; "أوقف {place} الاستدعاء". |
 | camera (a computer's own, which a card may ask for) | كاميرا | Feminine. |
@@ -73,6 +74,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | claim (recorded claim) | ادعاء | "ادعاء مسجّل". |
 | clipboard | الحافظة | Where Copy value puts a secret's value. |
 | clone | استنساخ | "استُنسخ" for "cloned", never "نُسخ" (copied). |
+| cloud sandbox (a provider's, where a task's commands run) | بيئة سحابية معزولة | Feminine, plural "البيئات السحابية المعزولة"; "البيئة" alone once it is clear. |
 | code host (where a project's repositories live, such as GitHub) | مستضيف الشيفرة | Masculine; like "مستضيف المشروع", with الشيفرة as the catalog already says code. |
 | collection | مجموعة | |
 | collector (an organization's OpenTelemetry collector) | مُجمِّع | "مُجمِّع OpenTelemetry"; the product's own name "OpenTelemetry Collector" stays as written. |
@@ -99,7 +101,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | decision records | سجلات القرارات | What Contribution sends; "redacted" is "منقّحة". |
 | decisions / decision model | القرارات / نموذج القرارات | |
 | Default | افتراضي | |
-| default (a card question's option a skip sends) | افتراضي | The pill on the option a skipped card question sends, and the footer count "· 2 افتراضيان". |
+| default (a card question's option a skip sends) | افتراضي | The pill on the option a skipped card question sends, and the footer count "2 افتراضيان". |
 | demo / its recording | عرض توضيحي / التسجيل | Never "فيديو". |
 | developer console (X's, where a person makes an X app) | وحدة تحكم المطورين | «وحدة تحكم المطورين في X»; X's own labels on it stay English, since its console is English-only. |
 | device | جهاز | Only for the Devices list ("الأجهزة"). |
@@ -140,6 +142,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | Graphics chip | شريحة الرسومات | The part of a computer that draws and runs local models, apart from its processors; the word a task's Use line shows its share by. |
 | Group Policy (Windows) | نهج المجموعة | Windows' own Arabic word; an organization's own policy stays سياسة. |
 | guest (an anonymous viewer of a shared card) | زائر | "الزائر 3"; masculine where grammar forces it. |
+| guidance (a direction you have not confirmed) | استرشاد | "للاسترشاد"; approves nothing. |
 | guidance (words held for a crewmate) | إرشادات |  |
 | hand-over folder | مجلد التسليم |  |
 | harness (the program the crew runs in, which enforces its rules) | بيئة التشغيل | "Infinitary بيئة تشغيل قائمة بذاتها". |
@@ -210,6 +213,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | Observe | المراقبة | |
 | offline, disconnected (never said) | خارج المتناول | |
 | On demand / Hard / Normal / Simple (a task's level), Difficulty | عند الطلب / صعبة / عادية / بسيطة, الصعوبة | How hard the task is, never a reasoning word; On demand is the level the person asks for. |
+| one-use code (what connects a browser) | رمز يُستخدم مرة واحدة | |
 | Only this time (secrets approval button) | هذه المرة فقط | Gives the secret to one run. |
 | Order (the menu that sorts Community's Find) | الترتيب | Its choices read as orders or as what comes first, whichever the language's own shops use. |
 | out of reach | خارج المتناول | Chosen over "غير متصل", which is the "offline" the vocabulary avoids. |
@@ -294,6 +298,7 @@ Numbers reach the messages as digits from the runtime, a unit follows the number
 | sign-in / sign in | تسجيل الدخول / سجّل الدخول | The usual Arabic interface words. |
 | skill (a runbook's, for crewmates) | مهارة | Plural "المهارات", as the Runbooks examples already say. |
 | spending budget (a pay-per-use account's own amount per day, week or month) | ميزانية الإنفاق | "الميزانية" alone on the button, the row and the task's facts; the crew "يوزّع عمله" (paces) on it. |
+| spending limit (one the person set at the provider itself, such as OpenRouter) | حد الإنفاق | Never the word for a spending budget, which Infinitary keeps. |
 | squash (the host's merge method) | squash | Kept in Latin letters as GitHub's method name. |
 | Stable, Alpha (the update channels) | المستقرة، ألفا | Feminine, agreeing with القناة, and quoted in a sentence: القناة «المستقرة». |
 | standing direction | توجيه دائم | Plural "توجيهات دائمة". |

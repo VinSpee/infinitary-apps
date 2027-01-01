@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-types-at-the-cursor",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates can use @ lists in web pages",
+      "body": "A crewmate can now type in its task's browser key by key, at the cursor, so a page that lists people or suggestions as you type, such as after @ in a chat message box, opens its list and the crewmate can pick from it. Text already in the field stays. Before, a crewmate could only replace the whole field in one step, which such pages do not notice. It types no password this way, and the last step of a purchase is still yours.",
+      "noPicture": "The task browser looks the same; the fix changes how a crewmate types in it.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

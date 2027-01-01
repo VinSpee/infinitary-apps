@@ -40,12 +40,6 @@ export function createCorrectionTool(handle: (request: CorrectionCaseRequest) =>
             "The actual latestWrittenSource.messageId from inspect that your reply answers.",
         }),
       ),
-      explicitSourceId: Type.Optional(
-        Type.String({
-          description:
-            "On recover, latestWrittenSource.sourceId from inspect, when the captain's words explicitly keep the offered instruction.",
-        }),
-      ),
     }),
     run: async (value) => ({
       text: JSON.stringify(await handle(correctionCaseRequestSchema.parse(value))),

@@ -81,4 +81,25 @@ final class PhoneQuestionHoldTests: XCTestCase {
         XCTAssertEqual(answers([Reading(offset: 340, room: 560, content: 900), Reading(offset: 340, room: 512, content: 900)], moves: true),
                        [false, false])
     }
+
+    /// The scroll waits for UIKit's scroller and looks again with the same reading: lost room stays owed through the looks
+    /// until a finger comes down, resting or not, and a finger that lifts again leaves the card where it is.
+    func testAFingerDuringTheWaitLetsTheQuestionGo() {
+        var hold = PhoneQuestionHold()
+        let lost = Reading(offset: 340, room: 512, content: 900)
+        _ = hold.follows(Reading(offset: 340, room: 560, content: 900), slack: 12, moves: false)
+        XCTAssertTrue(hold.follows(lost, slack: 12, moves: false))
+        XCTAssertTrue(hold.follows(lost, slack: 12, moves: false))
+        XCTAssertTrue(hold.owed)
+        XCTAssertFalse(hold.follows(lost, slack: 12, moves: true))
+        XCTAssertFalse(hold.follows(lost, slack: 12, moves: false))
+        XCTAssertFalse(hold.owed)
+    }
+
+    /// An iPhone's two heights as the bars stood aside, as a new card took its row, and once UIKit had laid it out.
+    func testTheScrollerIsReadyOnceItHasTheHeightSwiftUIGave() {
+        XCTAssertTrue(PhoneQuestionHold.fits(741, scroller: 749, insets: 112.33, margin: 104.33), "Bars aside, it runs 8 points past the edge")
+        XCTAssertFalse(PhoneQuestionHold.fits(459.33, scroller: 582.67, insets: 0, margin: 0))
+        XCTAssertTrue(PhoneQuestionHold.fits(459.33, scroller: 459.33, insets: 0, margin: 0))
+    }
 }

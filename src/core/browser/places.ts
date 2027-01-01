@@ -3,6 +3,7 @@ import {
   type TaskBrowserPlace,
   type TaskBrowserSize,
 } from "@shared/taskBrowser";
+import type { HiddenValues } from "./hiddenValues";
 import { type BrowserNode, keysHidden, typedHidden } from "./outline";
 
 /**
@@ -58,6 +59,8 @@ export type PlacesOptions = {
   typedOnly?: boolean;
   /** A key, in a format a service issues or shaped like one, reads as hidden, as in the outline: the page may show one the captain made. */
   hideKeys?: boolean;
+  /** What the page's browser has hidden before, as in the outline. */
+  hiddenValues?: HiddenValues;
 };
 
 export function pagePlaces(
@@ -67,7 +70,7 @@ export function pagePlaces(
 ): TaskBrowserPlace[] {
   // Read as the outline reads them, so a key's label hides the key after it here too.
   const named = options.typedOnly ? typedHidden(nodes).nodes : nodes;
-  const read = options.hideKeys ? keysHidden(named).nodes : named;
+  const read = options.hideKeys ? keysHidden(named, [], options.hiddenValues).nodes : named;
   const byId = new Map(read.map((node) => [node.id, node]));
   const children = new Set(read.flatMap((node) => node.childIds));
   const places: TaskBrowserPlace[] = [];

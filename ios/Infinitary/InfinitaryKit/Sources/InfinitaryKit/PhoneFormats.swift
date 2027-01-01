@@ -69,6 +69,29 @@ public enum PhoneFormats {
         date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
     }
 
+    /// A 24-hour clock reading (`03:00`) in the person's own form, `3:00 AM`, whatever zone it was picked in; nil for
+    /// anything else in its place.
+    public static func clockReading(_ reading: String, locale: Locale = locale) -> String? {
+        guard let date = clockDate(reading) else { return nil }
+        return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale, timeZone: .gmt))
+    }
+
+    /// A clock reading as a moment whose GMT clock shows it. GMT skips no hour, so every reading has one, as a day the
+    /// phone's own zone moves its clocks on does not.
+    public static func clockDate(_ reading: String) -> Date? {
+        let parts = reading.split(separator: ":", omittingEmptySubsequences: false)
+        guard parts.count == 2, parts.allSatisfy({ $0.utf8.count == 2 && $0.utf8.allSatisfy { (48...57).contains($0) } }),
+              let hour = Int(parts[0]), let minute = Int(parts[1]), hour < 24, minute < 60 else { return nil }
+        return Date(timeIntervalSince1970: Double((hour * 60 + minute) * 60))
+    }
+
+    /// The clock reading a moment shows in GMT, `clockDate`'s way back.
+    public static func clockReading(of date: Date) -> String {
+        let minutes = Int((date.timeIntervalSince1970 / 60).rounded(.down)) % (24 * 60)
+        let day = minutes < 0 ? minutes + 24 * 60 : minutes
+        return [day / 60, day % 60].map { $0 < 10 ? "0\($0)" : "\($0)" }.joined(separator: ":")
+    }
+
     /// The date and the time of day: `Oct 5, 2026 at 3:12 PM`.
     public static func dateTime(_ date: Date, locale: Locale = locale) -> String {
         date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: locale))

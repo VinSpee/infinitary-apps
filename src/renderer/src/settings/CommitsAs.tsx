@@ -1,6 +1,7 @@
 import { type CommitIdentity, commitIdentitySchema, type ForgeSignInView } from "@shared/forges";
 import * as m from "@shared/i18n/messages.generated";
 import { useEffect, useId, useRef, useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import { Button, Input } from "../design";
 import { focusWithRing } from "../design/focus";
 import { pendingWhile } from "./PressedButton";
@@ -92,10 +93,12 @@ export function CommitsAs({
           onSave={async (identity) => {
             if (onSave) await onSave(identity, revision);
             else
-              await window.infinitary.forges.setCommitIdentity(
-                connection.key ?? connection.host,
-                identity,
-                revision,
+              await sendForAnswer(() =>
+                window.infinitary.forges.setCommitIdentity(
+                  connection.key ?? connection.host,
+                  identity,
+                  revision,
+                ),
               );
           }}
           where={where}

@@ -1,0 +1,11 @@
+reviewed ar/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed de/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed es/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed fr/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed ja/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed ko/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed pt-br/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed ru/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed vi/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed zh-hans/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e
+reviewed zh-hant/the-first-mate.md #interrupt-your-first-mate read=59e2b4b8b1266d6b lines=cbbef63e

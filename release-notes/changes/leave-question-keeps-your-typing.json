@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "leave-question-keeps-your-typing",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A page in a task's browser no longer takes what you type when it is reloaded or left",
+      "body": "On a Mac, when a crewmate reloaded or left a page that asks before you leave it, such as a form it had filled in, the task's Google Chrome or Microsoft Edge window came out, a blank window opened in your own browser, and what you were typing went there. Now no window comes out and your typing stays where you are. The page still saves what it saves on leaving, and the crewmate still hears that it asked.",
+      "noPicture": "Nothing in Infinitary's window changes; what changes is that no browser window comes out by itself, which a still picture cannot show.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

@@ -304,7 +304,7 @@ describe("FirstmateAgent flagship binding (broker phase 6)", () => {
 
     const applies = await spentCard({ ...live, applicable: live.available });
     expect(applies.body).toContain(
-      m.cardSavedResetsNow({ account: "Codex · Work", count: live.available }),
+      m.cardSavedResetsNow({ account: "Codex\u2003Work", count: live.available }),
     );
     expect(applies.body).toContain(`<a href="${SAVED_RESETS_PAGE.codex}"`);
     expect(applies.actions.map((action) => action.id)).toEqual([

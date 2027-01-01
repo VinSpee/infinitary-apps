@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { type ProcessRow, topApps } from "./windowsProcesses";
+import { type ProcessRow, stillThere, topApps } from "./windowsProcesses";
 
 /**
  * What the Windows installer check reads of the PC it installed on, through
@@ -92,6 +92,10 @@ export function startMenuEntry(): { readonly link: string; readonly appId: strin
     }`);
 }
 
+/** A `Win32_Process`'s `ProcessRow.started`. */
+const STARTED =
+  "if ($_.CreationDate) { [long](($_.CreationDate.ToUniversalTime().Ticks - 621355968000000000) / 10) } else { 0 }";
+
 /**
  * Every running Infinitary.exe and each process its parent id names, as
  * Windows lists them, with when each started (`./windowsProcesses.ts`).
@@ -106,7 +110,7 @@ function appRows(): ProcessRow[] {
         parentPid = [int]$_.ParentProcessId
         name = [string]$_.Name
         commandLine = [string]$_.CommandLine
-        started = if ($_.CreationDate) { [long](($_.CreationDate.ToUniversalTime().Ticks - 621355968000000000) / 10) } else { 0 }
+        started = ${STARTED}
       }
     }`);
 }
@@ -133,7 +137,20 @@ export function workRunProcesses(): { readonly pid: number; readonly parent: str
     .map(({ pid, parent }) => ({ pid, parent }));
 }
 
-/** The run's task in this person's Task Scheduler, as Task Scheduler reads it; null for none. */
+/**
+ * `$tasks`, Task Scheduler's top folder, where the app's tasks and the
+ * checks' own are. It reads or deletes one task by its name alone:
+ * Get-ScheduledTask and Unregister-ScheduledTask read every task to find
+ * one, and answer not found for a task that is there when a program deletes
+ * another meanwhile.
+ */
+export const TASK_FOLDER = `
+    $ErrorActionPreference = 'Stop'
+    $service = New-Object -ComObject Schedule.Service
+    $service.Connect()
+    $tasks = $service.GetFolder('\\')`;
+
+/** The run's task in this person's Task Scheduler, as Task Scheduler reads it. */
 export type RunTask = {
   readonly state: string;
   /** What the task's last run ended with, as Task Scheduler records it. */
@@ -144,32 +161,50 @@ export type RunTask = {
   readonly logonType: string;
   /** Each sign-in trigger, on or off, one word each: Windows PowerShell 5.1 mangles a list in JSON. */
   readonly signInTriggers: string;
+  /** How often a trigger starts it again, one word for each that does. */
+  readonly repeats: string;
 };
 
+/** The task of that name; null only when Task Scheduler answers that it has none, so a read that fails throws. */
 export function runTask(name: string): RunTask | null {
   return ps<RunTask | null>(
-    `
-    $task = Get-ScheduledTask -TaskPath '\\' -TaskName $env:RUN_TASK -ErrorAction SilentlyContinue
-    if (-not $task) { $null } else {
+    `${TASK_FOLDER}
+    try {
+      $task = $tasks.GetTask($env:RUN_TASK)
+      $set = $task.Definition
+      $action = $set.Actions.Item(1)
       [pscustomobject]@{
-        state = [string]$task.State
-        lastResult = [string]($task | Get-ScheduledTaskInfo).LastTaskResult
-        execute = [string]$task.Actions[0].Execute
-        arguments = [string]$task.Actions[0].Arguments
-        userId = [string]$task.Principal.UserId
-        logonType = [string]$task.Principal.LogonType
-        signInTriggers = @($task.Triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' } | ForEach-Object { if ($_.Enabled) { 'on' } else { 'off' } }) -join ' '
+        state = ('Unknown', 'Disabled', 'Queued', 'Ready', 'Running')[[int]$task.State]
+        lastResult = [string]([long]$task.LastTaskResult -band 4294967295)
+        execute = [string]$action.Path
+        arguments = [string]$action.Arguments
+        userId = [string]$set.Principal.UserId
+        logonType = ('None', 'Password', 'S4U', 'Interactive', 'Group', 'ServiceAccount', 'InteractiveOrPassword')[[int]$set.Principal.LogonType]
+        # TASK_TRIGGER_LOGON
+        signInTriggers = @($set.Triggers | Where-Object { $_.Type -eq 9 } | ForEach-Object { if ($_.Enabled) { 'on' } else { 'off' } }) -join ' '
+        repeats = @($set.Triggers | ForEach-Object { $_.Repetition.Interval } | Where-Object { $_ }) -join ' '
       }
+    } catch {
+      $e = $_.Exception
+      while ($e -and $e.HResult -ne -2147024894) { $e = $e.InnerException }
+      if (-not $e) { throw }
+      $null
     }`,
     { RUN_TASK: name },
   );
 }
 
-export function stillRunning(pids: readonly number[]): number[] {
-  return psList<number>(
-    `$env:CHECK_PIDS -split ' ' | Where-Object { Get-Process -Id ([int]$_) -ErrorAction SilentlyContinue } | ForEach-Object { [int]$_ }`,
+/** Which of `pids`, each read as running by `seen` (`Date.now()` after that read), still run (`stillThere`). */
+export function stillRunning(pids: readonly number[], seen: number): number[] {
+  const rows = psList<Pick<ProcessRow, "pid" | "started">>(
+    `
+    $asked = $env:CHECK_PIDS -split ' '
+    Get-CimInstance Win32_Process | Where-Object { $asked -contains [string]$_.ProcessId } | ForEach-Object {
+      [pscustomobject]@{ pid = [int]$_.ProcessId; started = ${STARTED} }
+    }`,
     { CHECK_PIDS: pids.join(" ") },
   );
+  return stillThere(pids, seen, rows);
 }
 
 /** A dump takes seconds, but a program held in the system can hold the one reading it too. */
@@ -401,14 +436,15 @@ const CONSOLE_PARTS = `
     }
     [StructLayout(LayoutKind.Sequential)]
     public struct Info { public short Width; public short Height; public short CursorX; public short CursorY; public ushort Attributes; public short Left; public short Top; public short Right; public short Bottom; public short MaxX; public short MaxY; }
-    [DllImport("kernel32.dll")] public static extern bool FreeConsole();
-    [DllImport("kernel32.dll", SetLastError = true)] public static extern bool AttachConsole(uint pid);
+    [DllImport("kernel32.dll")] static extern bool FreeConsole();
+    [DllImport("kernel32.dll", SetLastError = true)] static extern bool AttachConsole(uint pid);
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr security, uint disposition, uint flags, IntPtr template);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool WriteConsoleInputW(IntPtr input, Key[] keys, uint count, out uint written);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool GetConsoleScreenBufferInfo(IntPtr output, out Info info);
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)] static extern bool ReadConsoleOutputCharacterW(IntPtr output, StringBuilder into, uint length, uint at, out uint read);
     static IntPtr Open(string name) { return CreateFileW(name, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero); }
     static Key Press(char c, ushort vk, bool down) { Key k = new Key(); k.EventType = 1; k.KeyDown = down ? 1 : 0; k.Repeat = 1; k.VirtualKey = vk; k.Char = c; return k; }
+    public static int Enter(uint pid) { FreeConsole(); return AttachConsole(pid) ? 0 : Marshal.GetLastWin32Error(); }
     public static bool Type(string words) {
       var keys = new System.Collections.Generic.List<Key>();
       foreach (char c in words) { ushort vk = (ushort)Char.ToUpperInvariant(c); keys.Add(Press(c, vk, true)); keys.Add(Press(c, vk, false)); }
@@ -430,20 +466,38 @@ const CONSOLE_PARTS = `
     }
   }
 '@
-  [void][ConsoleParts]::FreeConsole()
-  if (-not [ConsoleParts]::AttachConsole([uint32]$env:CONSOLE_PID)) { throw "could not enter the console of $env:CONSOLE_PID" }`;
+  $refused = [ConsoleParts]::Enter([uint32]$env:CONSOLE_PID)`;
+
+const NOT_ENTERED =
+  'throw "could not enter the console of $env:CONSOLE_PID (Windows error $refused)"';
 
 /** Types words and then Enter into the console the process owns, as a person's keys do. */
 export function typeInConsole(pid: number, words: string): boolean {
-  return ps<boolean>(`${CONSOLE_PARTS}\n[ConsoleParts]::Type($env:CONSOLE_WORDS)`, {
-    CONSOLE_PID: String(pid),
-    CONSOLE_WORDS: words,
-  });
+  return ps<boolean>(
+    `${CONSOLE_PARTS}
+  if ($refused) { ${NOT_ENTERED} }
+  [ConsoleParts]::Type($env:CONSOLE_WORDS)`,
+    { CONSOLE_PID: String(pid), CONSOLE_WORDS: words },
+  );
 }
 
-/** The words the console the process owns shows, line by line. */
+/** Windows' answer for a process that runs and has no console (`ERROR_INVALID_HANDLE`). */
+const NO_CONSOLE = 6;
+
+/**
+ * The words the console the process owns shows, line by line. Windows gives a
+ * process its console a moment after it starts it, 0.15 s on an idle hosted
+ * machine and 1.7 s on a busy one: until then it shows no words. One that
+ * ended throws.
+ */
 export function consoleText(pid: number): string {
-  return ps<string>(`${CONSOLE_PARTS}\n[ConsoleParts]::Screen()`, { CONSOLE_PID: String(pid) });
+  return ps<string>(
+    `${CONSOLE_PARTS}
+  if (-not $refused) { [ConsoleParts]::Screen() }
+  elseif ($refused -eq ${NO_CONSOLE}) { '' }
+  else { ${NOT_ENTERED} }`,
+    { CONSOLE_PID: String(pid) },
+  );
 }
 
 /** A message-only window a process owns: Windows' class name and its title. */
@@ -654,7 +708,7 @@ export function childApps(
 }
 
 /** The native input reading distinguishes a disappearing window from a focus failure. */
-export type QuitKeyReading = {
+export type DesktopKeyReading = {
   readonly status:
     | "window-missing"
     | "window-lost"
@@ -667,16 +721,23 @@ export type QuitKeyReading = {
   readonly clicked: boolean;
 };
 
-/** Clicks the window's inert drag strip if needed, then sends one real desktop Ctrl+Q. */
-export function pressQuitKey(pid: number): QuitKeyReading {
-  return ps<QuitKeyReading>(
+/** The window commands a check presses, as Windows' SendKeys writes them. */
+const DESKTOP_KEYS = { "Ctrl+Q": "^q", F6: "{F6}" } as const;
+
+/**
+ * Clicks the window's inert drag strip if needed, then sends one real desktop
+ * key. Playwright's own keyboard skips the main process, which hears a window
+ * command first (docs/keyboard.md).
+ */
+export function pressDesktopKey(pid: number, key: keyof typeof DESKTOP_KEYS): DesktopKeyReading {
+  return ps<DesktopKeyReading>(
     `
     $ErrorActionPreference = 'Stop'
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -TypeDefinition @'
     using System;
     using System.Runtime.InteropServices;
-    public static class QuitInput {
+    public static class DesktopInput {
       [StructLayout(LayoutKind.Sequential)] public struct Point { public int x, y; }
       [StructLayout(LayoutKind.Sequential)] struct Rect { public int left, top, right, bottom; }
       [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
@@ -720,40 +781,40 @@ export function pressQuitKey(pid: number): QuitKeyReading {
     }
 '@
     function foreground {
-      $handle = [QuitInput]::GetForegroundWindow()
+      $handle = [DesktopInput]::GetForegroundWindow()
       $owner = [uint32]0
-      [void][QuitInput]::GetWindowThreadProcessId($handle, [ref]$owner)
+      [void][DesktopInput]::GetWindowThreadProcessId($handle, [ref]$owner)
       @{ hwnd = $handle.ToInt64(); pid = $owner }
     }
-    $targetPid = [uint32]$env:QUIT_PID
+    $targetPid = [uint32]$env:PRESS_PID
     $p = Get-Process -Id $targetPid -ErrorAction SilentlyContinue
     $window = if ($p) { $p.MainWindowHandle } else { [IntPtr]::Zero }
     $before = foreground
     $reading = @{ target = $window.ToInt64(); before = $before; after = $before; clicked = $false }
     if ($window -eq [IntPtr]::Zero) { $reading.status = 'window-missing' }
-    elseif (-not [QuitInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
+    elseif (-not [DesktopInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
     else {
       if ($before.hwnd -ne $window.ToInt64()) {
-        $reading.clicked = [QuitInput]::ClickCaption($window)
+        $reading.clicked = [DesktopInput]::ClickCaption($window)
         if ($reading.clicked) {
           # Wait for Windows to process the one click; never send another.
           $clock = [Diagnostics.Stopwatch]::StartNew()
-          while ([QuitInput]::GetForegroundWindow() -ne $window -and
-                 [QuitInput]::IsTarget($window, $targetPid) -and $clock.ElapsedMilliseconds -lt 3000) {
+          while ([DesktopInput]::GetForegroundWindow() -ne $window -and
+                 [DesktopInput]::IsTarget($window, $targetPid) -and $clock.ElapsedMilliseconds -lt 3000) {
             Start-Sleep -Milliseconds 25
           }
         }
       }
       $reading.after = foreground
-      if (-not [QuitInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
+      if (-not [DesktopInput]::IsTarget($window, $targetPid)) { $reading.status = 'window-lost' }
       elseif ($reading.after.hwnd -ne $window.ToInt64()) {
         $reading.status = if ($reading.clicked) { 'not-foreground' } else { 'caption-unreachable' }
       } else {
-        [System.Windows.Forms.SendKeys]::SendWait('^q')
+        [System.Windows.Forms.SendKeys]::SendWait($env:PRESS_KEYS)
         $reading.status = 'sent'
       }
     }
     $reading`,
-    { QUIT_PID: String(pid) },
+    { PRESS_PID: String(pid), PRESS_KEYS: DESKTOP_KEYS[key] },
   );
 }

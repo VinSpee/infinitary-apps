@@ -70,7 +70,7 @@ struct PhoneTheirsChip: View {
     let theirs: PhoneTheirs
 
     var body: some View {
-        Text(theirs.label).font(PhoneFont.micro).foregroundStyle(PhoneTheme.secondary).lineLimit(1).truncationMode(.middle)
+        Text(theirs.label).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary).lineLimit(1).truncationMode(.middle)
             .padding(.horizontal, 6).padding(.vertical, 2).overlay { Capsule().strokeBorder(PhoneTheme.line) }
             .accessibilityElement(children: .ignore).accessibilityLabel(theirs.label).accessibilityHint(theirs.rest)
             .accessibilityIdentifier("card-theirs")
@@ -119,7 +119,7 @@ struct PhoneRiskDots: View {
     }
 }
 
-/// Each dimension as the Mac's note reads it: "Label · level words", then the line the crewmate gave.
+/// Each dimension as the Mac's note reads it: "Label", a gap, "level words", then the line the crewmate gave.
 private struct PhoneRiskSheet: View {
     let declared: PhoneJSON
 
@@ -131,7 +131,7 @@ private struct PhoneRiskSheet: View {
                     HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space3) {
                         Circle().fill(PhoneRiskDots.color(level)).frame(width: 8, height: 8).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("\(dimension.label) · \(level.flatMap { dimension.levels[$0] } ?? "")")
+                            Text("\(dimension.label)\(PhoneWords.factGap)\(level.flatMap { dimension.levels[$0] } ?? "")")
                                 .font(PhoneFont.callout).foregroundStyle(PhoneTheme.text)
                             Text(declared[dimension.id]["why"].text ?? "").font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                         }
@@ -161,7 +161,7 @@ struct PhoneAfterMerge: View {
                 if !actions.isEmpty {
                     group(merges ? PhoneCardWords.requiredActionsLead : PhoneCardWords.captainStepsLead, color: PhoneTheme.warning, id: "card-required-actions") {
                         ForEach(Array(actions.enumerated()), id: \.offset) { _, action in
-                            entry("\(action["title"].text ?? "") · \(action["target"].text ?? "")", [
+                            entry("\(action["title"].text ?? "")\(PhoneWords.factGap)\(action["target"].text ?? "")", [
                                 action["consequence"].text,
                                 action["whyOnlyYou"].text.map { PhoneMessages.cardWhyOnlyYou(reason: $0) },
                             ].compactMap { $0 } + Self.stepMomentLines(action))
@@ -290,7 +290,7 @@ struct PhoneBrowserRow: View {
     }
 
     private var label: some View {
-        Text(PhoneMessages.phoneCardBrowser()).textCase(.uppercase).font(PhoneFont.micro).tracking(PhoneFont.labelTracking).fixedSize()
+        Text(PhoneMessages.phoneCardBrowser()).font(PhoneFont.caption).fixedSize()
     }
 
     private var said: Text {
@@ -337,7 +337,7 @@ struct PhoneCardThread: View {
             }
             if working {
                 HStack(spacing: PhoneTheme.space2) {
-                    Text(PhoneCardWords.threadWorking).font(PhoneFont.mono).foregroundStyle(PhoneTheme.secondary)
+                    Text(PhoneCardWords.threadWorking).font(PhoneFont.caption).foregroundStyle(PhoneTheme.secondary)
                     ProgressView().controlSize(.mini)
                 }.accessibilityIdentifier("thread-working")
             }
@@ -492,7 +492,7 @@ struct PhoneThreadScroller: View {
             }
             if reduceMotion { move() } else { withAnimation(PhoneTheme.surfaceMove) { move() } }
         } label: {
-            Text(PhoneCardWords.threadJump(unreadCount).uppercased()).font(PhoneFont.micro)
+            Text(PhoneCardWords.threadJump(unreadCount)).font(PhoneFont.caption)
                 .foregroundStyle(unread ? PhoneTheme.accent : PhoneTheme.secondary)
                 .padding(.horizontal, PhoneTheme.space3).padding(.vertical, 6)
                 .background {
@@ -534,10 +534,10 @@ private struct PhoneThreadMessage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
-                Text(PhoneCardWords.threadWho[who] ?? who).font(PhoneFont.mono).foregroundStyle(color)
+                Text(PhoneCardWords.threadWho[who] ?? who).font(PhoneFont.caption).foregroundStyle(color)
                 // INF-2553: a reply the computer has not carried yet is marked sending where its time will be.
                 if message["sending"].flag {
-                    Text(PhoneMessages.phoneCommonSendingEllipsis()).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("thread-sending")
+                    Text(PhoneMessages.phoneCommonSendingEllipsis()).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).accessibilityIdentifier("thread-sending")
                 } else {
                     Text(time).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
                 }
@@ -557,7 +557,7 @@ private struct PhoneThreadMessage: View {
                 clarification: message["clarification"].flag
             )
             if !contributor.isEmpty {
-                Text(contributor).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted)
+                Text(contributor).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                     .accessibilityIdentifier("thread-contributor")
             }
             let rows = Self.settingsRows(message["answers"].list)
@@ -566,10 +566,10 @@ private struct PhoneThreadMessage: View {
                     VStack(alignment: .leading, spacing: 2) {
                         ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
                             let said = PhoneWords.row([row.key, row.value], between: "  ")
-                            (Text(said[0]).foregroundStyle(PhoneTheme.secondary) + Text(said[1])).font(PhoneFont.mono)
+                            (Text(said[0]).foregroundStyle(PhoneTheme.secondary) + Text(said[1])).font(PhoneFont.caption)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
-                }.font(PhoneFont.mono).tint(PhoneTheme.secondary).accessibilityIdentifier("thread-settings")
+                }.font(PhoneFont.caption).tint(PhoneTheme.secondary).accessibilityIdentifier("thread-settings")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -742,6 +742,16 @@ struct PhonePaneClip: Shape {
     }
 }
 
+extension View {
+    /// Tells how far the scroller's own top `moved` on screen as it is laid out, and how much more of it a bar `covered`: a
+    /// scroller beside a bar runs on under it, as on a phone on its side, and stands still as the bar leaves or comes back.
+    func onScrollerTopChange(_ action: @escaping (_ moved: CGFloat, _ covered: CGFloat) -> Void) -> some View {
+        onGeometryChange(for: [CGFloat].self) { [$0.frame(in: .global).minY - $0.safeAreaInsets.top, $0.safeAreaInsets.top] } action: {
+            action($1[0] - $0[0], $1[1] - $0[1])
+        }
+    }
+}
+
 /// Keeps a card's words still on screen while its scroller's top moves, as the top bar's leaving or return moves the
 /// stage's top (`PhoneTopShift`): each frame it scrolls by as far as the scroller's top moved on screen, read from the
 /// presentation layers, so it follows whatever curve moves the edge, under a finger, in a coast or at rest. UIKit's
@@ -749,6 +759,12 @@ struct PhonePaneClip: Shape {
 /// animated `scrollTo` set the offset from its own start each frame instead, which fought the pan and flickered.
 @MainActor final class PhoneWordsHold {
     fileprivate weak var scroller: UIScrollView?
+    /// Whether UIKit's scroller already has the height SwiftUI gave for it (`PhoneQuestionHold.fits`).
+    func shows(_ height: Double, margin: CGFloat) -> Bool {
+        guard let scroller else { return true }
+        let insets = scroller.adjustedContentInset
+        return PhoneQuestionHold.fits(height, scroller: scroller.bounds.height, insets: insets.top + insets.bottom, margin: margin)
+    }
     private var link: CADisplayLink?
     private var lastTop: CGFloat?
     private var until: CFTimeInterval = 0
@@ -766,6 +782,7 @@ struct PhonePaneClip: Shape {
         guard let scroller, let top = top(of: scroller) else { done(); return }
         self.follows = follows
         move = by; owed = by; lastTop = top
+        keepPlace(scroller)
         until = CACurrentMediaTime() + seconds
         let tick = Tick(self, done: done)
         self.tick = tick
@@ -780,50 +797,86 @@ struct PhonePaneClip: Shape {
     private var follows = true
     /// The scroller's top was laid out `by` points lower: the words move with it before the frame is drawn, where the
     /// display link's own reading comes a frame late and drew the whole card out of place for that frame.
-    func edgeMoved(by: CGFloat) {
-        guard let scroller, by != 0 else { return }
-        let lowest = -scroller.adjustedContentInset.top
-        // With a line under the bar the top moves in two steps, and between them UIKit pulls words at their end back to an end
-        // that is about to move: at rest the second step goes on from where the first left them.
-        let still = !scroller.isTracking && !scroller.isDecelerating
-        let from = still ? kept.flatMap { CACurrentMediaTime() - $0.at < 0.3 ? $0.offset : nil } ?? scroller.contentOffset.y : scroller.contentOffset.y
-        scroller.contentOffset.y = max(from + by, lowest)
-        kept = (scroller.contentOffset.y, CACurrentMediaTime())
+    /// A bar that `covered` more of the scroller moved no words, but SwiftUI then moves words at rest down by as much, to keep
+    /// them below the bar: this takes that back beforehand, outside the place kept. It leaves words under a finger or in a
+    /// coast alone, and moved for it those left their place by the bar's height.
+    func edgeMoved(by: CGFloat, covered: CGFloat = 0) {
+        guard let scroller, by != 0 || covered != 0 else { return }
+        // No upper limit: the scroller's own height, and so the words' end, follows only after this move.
+        if by != 0 || rests(scroller) { shift(scroller, by: by, upTo: .infinity) }
+        if covered != 0 && rests(scroller) { scroller.contentOffset.y += covered }
     }
-    private var kept: (offset: CGFloat, at: CFTimeInterval)?
+
+    /// Where words at rest belong, as the offset every move below goes on from: the edges', the carry's. UIKit pulls words at
+    /// their end back to an end that is itself moving, so a move added to wherever they stood left them short by that pull.
+    /// It holds until the reader's next touch (`letGo`) or, with no hold or carry running, 0.3 seconds after the last of them,
+    /// once scrolls of the card's own, such as one that brings a field into view, count again. A busy main thread can keep a
+    /// hold's first moving frame waiting longer than that.
+    private var place: (offset: CGFloat, at: CFTimeInterval)?
+    private func belongs(_ scroller: UIScrollView) -> CGFloat {
+        guard rests(scroller), let place,
+              link != nil || glide?.link != nil || CACurrentMediaTime() - place.at < 0.3 else { return scroller.contentOffset.y }
+        return place.offset
+    }
+    /// Moves the words by `moved` points, never past their top or `highest`.
+    private func shift(_ scroller: UIScrollView, by moved: CGFloat, upTo highest: CGFloat) {
+        let to = max(belongs(scroller) + moved, -scroller.adjustedContentInset.top)
+        scroller.contentOffset.y = min(to, highest)
+        // Under a finger or in a coast the words go on from here by themselves, and only a hold's frames follow them.
+        // Remembered past those, this offset was where a bar that came back as they rested put them, as many points back as
+        // they had gone since.
+        place = rests(scroller) || link != nil ? (to, CACurrentMediaTime()) : nil
+    }
+    /// Words still moving belong where they are, or at the end their bounce goes back to. A layout that moves the end puts them
+    /// there and ends their coast, and the edge's move then goes on from this, not from where UIKit left them.
+    private func keepPlace(_ scroller: UIScrollView) {
+        place = (rests(scroller) ? belongs(scroller) : min(scroller.contentOffset.y, end(of: scroller)), CACurrentMediaTime())
+    }
+    private func end(of scroller: UIScrollView) -> CGFloat {
+        max(-scroller.adjustedContentInset.top,
+            scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height)
+    }
+    private func rests(_ scroller: UIScrollView) -> Bool { !scroller.isTracking && !scroller.isDecelerating }
+    /// The reader's touch: the words are theirs to place again.
+    func letGo() { endCarry(); place = nil }
 
     private var glide: Glide?
-    /// Carries the words `by` points on over `seconds`, beside any hold, until the reader's next touch (`endCarry`).
+    /// Carries the words `by` points on from where the reader left them over `seconds`, beside any hold, until the next touch
+    /// (`letGo`).
     func carry(by: CGFloat, for seconds: Double) {
-        endCarry()
-        glide = scroller.map { Glide($0, by: by, for: seconds) { [weak self] in self?.kept = nil } }
+        letGo()
+        glide = scroller.map { scroller in
+            Glide(by: by, for: seconds) { [weak self, weak scroller] step in
+                guard let self, let scroller else { return false }
+                shift(scroller, by: step, upTo: .infinity)
+                return true
+            }
+        }
     }
-    func endCarry() { glide?.link?.invalidate(); glide = nil }
+    private func endCarry() { glide?.end(); glide = nil }
     @MainActor private final class Glide: NSObject {
-        weak var scroller: UIScrollView?
         private(set) var link: CADisplayLink?
-        private let by: CGFloat, seconds: Double, moved: () -> Void
+        private let by: CGFloat, seconds: Double, step: (CGFloat) -> Bool
         private var gone: CGFloat = 0, spent: Double = 0, last: CFTimeInterval?
-        init(_ scroller: UIScrollView, by: CGFloat, for seconds: Double, moved: @escaping () -> Void) {
-            self.scroller = scroller; self.by = by; self.seconds = seconds; self.moved = moved
+        /// `step` moves the words by its points, and answers false once their scroller is gone.
+        init(by: CGFloat, for seconds: Double, step: @escaping (CGFloat) -> Bool) {
+            self.by = by; self.seconds = seconds; self.step = step
             super.init()
             let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
             link.add(to: .main, forMode: .common)
             self.link = link
         }
         @objc func tick(_ link: CADisplayLink) {
-            guard let scroller else { return link.invalidate() }
             // Laying out the returning bar and row holds the first frames for 60 ms or more. Timed by the clock, the words then
             // jumped up to 48 of their 72 points in one frame, so no frame counts for more than a sixtieth of a second.
             spent += min(max(link.targetTimestamp - (last ?? link.timestamp), 0), 1.0 / 60); last = link.targetTimestamp
             let part = min(spent / seconds, 1)
             let to = by * (1 - pow(1 - part, 3))
-            // UIKit rounds every offset to a whole pixel. Counted as asked, the rounding added up to a point over a carry and left
-            // the words past their end, where the next touch sprang them back and its tap pressed nothing.
-            let was = scroller.contentOffset.y
-            scroller.contentOffset.y += to - gone; gone += scroller.contentOffset.y - was; moved()
-            if part >= 1 { link.invalidate() }
+            let there = step(to - gone)
+            gone = to
+            if part >= 1 || !there { end() }
         }
+        func end() { link?.invalidate(); link = nil }
     }
 
     private func top(of scroller: UIScrollView) -> CGFloat? {
@@ -835,12 +888,11 @@ struct PhonePaneClip: Shape {
     /// Scrolls by `moved` points, never past the words' top or end.
     private func scroll(_ scroller: UIScrollView, by moved: CGFloat) {
         guard moved != 0 else { return }
-        let lowest = -scroller.adjustedContentInset.top
-        let highest = max(lowest, scroller.contentSize.height + scroller.adjustedContentInset.bottom - scroller.bounds.height)
-        scroller.contentOffset.y = min(max(scroller.contentOffset.y + moved, lowest), highest)
+        shift(scroller, by: moved, upTo: end(of: scroller))
     }
 
     fileprivate func advance(at time: CFTimeInterval) {
+        if let scroller, !rests(scroller) { keepPlace(scroller) }
         guard follows else { if time >= until { finish() }; return }
         guard let scroller, let now = top(of: scroller), let last = lastTop else { return finish() }
         let moved = now - last
@@ -853,6 +905,11 @@ struct PhonePaneClip: Shape {
     }
 
     private func finish() {
+        if let scroller {
+            if !rests(scroller) { place = nil }
+            // A hold that takes this one's place goes on from the same place, however long this one waited.
+            else if link != nil, place != nil { keepPlace(scroller) }
+        }
         link?.invalidate(); link = nil
         lastTop = nil; move = 0; owed = 0
         let done = tick?.done

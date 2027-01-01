@@ -6,10 +6,12 @@ export type SharedFacts = {
   toMain: boolean;
   accepted: boolean;
   draft: boolean;
-  /** Whether a batch or release of the project's own is on its way or running. */
-  busy: boolean;
   /** Other outside versions whose runs have not ended. */
   othersRunning: number;
+  /** Whether this version was made before the check was split in two, so its one run takes up to 22 Macs. */
+  whole: boolean;
+  /** Whether one of the others was, or a version made then waits for a place ahead of this one. */
+  wholeRunning: boolean;
   /** Whether one of those is the same author's. */
   authorRunning: boolean;
 };
@@ -21,10 +23,16 @@ export type StartFacts = SharedFacts & {
   sharedHead: boolean;
   /** Runs waiting to be allowed on the newest version. */
   waiting: number;
+  /** How its runs that take no Mac stand: some still wait for their start, run, did not all pass, or passed. */
+  linux: "waiting" | "running" | "failed" | "passed";
+  /** Whether it merges into main without a conflict, or null while GitHub has not said. */
+  merges: boolean | null;
   /** Other outside versions whose checks started in the last 24 hours. */
   startedToday: number;
 };
 export type RerunFacts = SharedFacts & {
+  /** Whether a batch or release of the project's own is on its way or running. */
+  busy: boolean;
   askedForChanges: boolean;
   unfinished: boolean;
   conclusion: string | null;
@@ -32,8 +40,11 @@ export type RerunFacts = SharedFacts & {
   onlyMainFails: boolean;
 };
 export const AT_ONCE: number;
+export const AT_ONCE_WHOLE: number;
 export const A_DAY: number;
 export const RERUNS: number;
+/** How many versions may stand before a conflicting one that is near its turn, and so handed over, less one. */
+export const NEAR: number;
 /** Why a version's waiting runs may not start, or null when they may. */
 export function startVerdict(facts: StartFacts): string | null;
 /** Why one ended run may not run its failed and cancelled jobs again, or null when it may. */

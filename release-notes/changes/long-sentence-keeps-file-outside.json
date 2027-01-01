@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "long-sentence-keeps-file-outside",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Files the app writes reach a task's container or cloud sandbox whatever the command says",
+      "body": "When a crewmate worked in a container or cloud sandbox, a long sentence in one of the app's commands or in its answer could keep a file that command wrote in the project from reaching the crewmate, with a warning that not every file crossed. The file now arrives however long the sentences are, and they no longer set off that warning.",
+      "noPicture": "No view changes: the file arrives inside the container or cloud sandbox, and the crewmate no longer gets the warning.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

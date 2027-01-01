@@ -407,7 +407,7 @@ describe("the task graph (task-system P2)", () => {
       expect(tasks.graph.awaitsStart(record)).toBe(true);
       // The careful review's finding f2: its queue line says only the first mate starts it.
       expect(queryTasks(tasks, { key: tell.key }).rows[0]?.waiting).toMatch(
-        /^Waiting for the first mate’s go · /,
+        /^Waiting for the first mate’s go\u2003/,
       );
 
       // One wait that merged is work to tell: the task starts.

@@ -68,3 +68,32 @@ function frozen<T>(value: T): T {
   for (const child of Object.values(value)) frozen(child);
   return Object.freeze(value);
 }
+
+/** Whether a project's batch record names nothing any more, so the project keeps none. */
+export function holdsNothing(record: BatchRecord): boolean {
+  return (
+    record.line.length === 0 &&
+    !record.open &&
+    record.receipts.length === 0 &&
+    record.leftOut.length === 0 &&
+    !record.sentBack?.length &&
+    !record.ways &&
+    // A repair set with an outstanding declared fix outlives every batch until it merges.
+    !record.repairSet &&
+    // Who was told to rebuild on an open batch stays until that task closes.
+    !record.rebuilds?.length &&
+    // The batches that ended in the last day stay for the Batches panel (docs/forge.md, "The Batches panel").
+    !record.finished?.length &&
+    // An ended batch's versions stay for a repair declared after it (docs/delivery-rigor.md, "Repairs").
+    !record.endedVersions?.length &&
+    // A change may be approved on a waiting batch's version after everything in line left.
+    !record.shownVersions?.length &&
+    // A push under way is read back though its changes left the line meanwhile.
+    !record.pushing &&
+    // A batch branch under the project's own name stays named until it is gone where the project
+    // lives: nothing else tells it from a teammate's.
+    !record.ownBranches?.length &&
+    // The captain's pause holds with nothing in line, so the next approval waits too.
+    !record.paused
+  );
+}

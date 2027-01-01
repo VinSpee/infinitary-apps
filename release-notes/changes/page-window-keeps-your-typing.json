@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "page-window-keeps-your-typing",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A window a page opens in a task's browser no longer takes over your typing",
+      "body": "On a Mac, when a page in a task's browser opened a window of its own, as many sites do to sign in, the task's Google Chrome or Microsoft Edge became the active app and got everything you typed until you switched back. A page's new tab could do the same when you paused typing. Now the app you are in comes straight back to the front, and a card you opened over other apps stays there and takes your keys again, so at most a key or two you press in that instant is lost. Over an app in full screen, macOS still slides to the desktop and back, in well under a second.",
+      "noPicture": "Nothing in Infinitary's window changes; what changes is which app gets your keys, which a still picture cannot show.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

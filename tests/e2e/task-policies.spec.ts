@@ -120,7 +120,13 @@ test("keyboard requests change queued policies, show their sources and Activity,
     const changed = await edit(
       app,
       `Use pull requests, merge on your own, and use Careful for ${task.key}.`,
-      { task: task.key, delivery: "direct-pr", autonomy: "on", rigor: "reviewed" },
+      {
+        task: task.key,
+        delivery: "direct-pr",
+        autonomy: "on",
+        rigor: "reviewed",
+        quote: `Use pull requests, merge on your own, and use Careful for ${task.key}.`,
+      },
     );
     expect(changed.results[0]).not.toContain("Refused");
     await expect.poll(detail).toMatchObject({
@@ -253,7 +259,7 @@ for (const checks of ["success", "failure"] as const)
       const result = await edit(
         app,
         `Let ${key} merge on its own now.`,
-        { task: key, autonomy: "on" },
+        { task: key, autonomy: "on", quote: `Let ${key} merge on its own now.` },
         [
           {
             name: "settle_task",

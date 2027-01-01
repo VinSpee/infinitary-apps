@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
-import { link, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { link, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 
 export type Claim = { id: string; owner: string; digest: string };
 
@@ -20,6 +21,8 @@ export interface Ledger {
   /** Takes the id, or gives the claim that already holds it. */
   claim(claim: Claim): Promise<Claim>;
   read(id: string): Promise<Claim | undefined>;
+  /** Every claim of this owner's, whatever became of its environment. */
+  claimsOf(owner: string): Promise<Claim[]>;
   /** True only for the caller that set it. */
   mark(id: string, mark: Mark, note?: string): Promise<boolean>;
   marked(id: string, mark: Mark): Promise<string | undefined>;
@@ -27,8 +30,10 @@ export interface Ledger {
   leaseEnd(id: string): Promise<string | undefined>;
 }
 
+const NAMED = "workenv-";
+
 export const nameOf = (id: string) =>
-  `workenv-${createHash("sha256").update(id).digest("hex").slice(0, 32)}`;
+  `${NAMED}${createHash("sha256").update(id).digest("hex").slice(0, 32)}`;
 
 /** One folder for each id. Several driver processes share it: a serve face and each exec face. */
 export class FileLedger implements Ledger {
@@ -42,13 +47,8 @@ export class FileLedger implements Ledger {
     return join(this.#folder, nameOf(id), file);
   }
 
-  async #read(id: string, file: string): Promise<string | undefined> {
-    try {
-      return await readFile(this.#path(id, file), "utf8");
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
-      throw error;
-    }
+  #read(id: string, file: string): Promise<string | undefined> {
+    return fileText(this.#path(id, file));
   }
 
   async #written(id: string, text: string): Promise<string> {
@@ -82,6 +82,22 @@ export class FileLedger implements Ledger {
     return text === undefined ? undefined : (JSON.parse(text) as Claim);
   }
 
+  async claimsOf(owner: string): Promise<Claim[]> {
+    const names = await readdir(this.#folder).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT") return [];
+      throw error;
+    });
+    const claims = await Promise.all(
+      names
+        .filter((name) => name.startsWith(NAMED))
+        .map((name) => fileText(join(this.#folder, name, "claim"))),
+    );
+    return claims
+      .filter((text) => text !== undefined)
+      .map((text) => JSON.parse(text) as Claim)
+      .filter((claim) => claim.owner === owner);
+  }
+
   mark(id: string, mark: Mark, note = ""): Promise<boolean> {
     return this.#once(id, mark, note);
   }
@@ -91,7 +107,16 @@ export class FileLedger implements Ledger {
   }
 
   async setLeaseEnd(id: string, at: string): Promise<void> {
-    await rename(await this.#written(id, at), this.#path(id, "lease"));
+    const draft = await this.#written(id, at);
+    for (let turn = 1; ; turn++) {
+      try {
+        return await rename(draft, this.#path(id, "lease"));
+      } catch (error) {
+        // Windows replaces no file while another process reads it, which takes a moment.
+        if ((error as NodeJS.ErrnoException).code !== "EPERM" || turn === 20) throw error;
+        await setTimeout(10);
+      }
+    }
   }
 
   leaseEnd(id: string): Promise<string | undefined> {
@@ -99,7 +124,17 @@ export class FileLedger implements Ledger {
   }
 }
 
+async function fileText(path: string): Promise<string | undefined> {
+  try {
+    return await readFile(path, "utf8");
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return undefined;
+    throw error;
+  }
+}
+
 export function ledgerFolder(runtime: string, env: NodeJS.ProcessEnv = process.env): string {
-  const state = env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+  const own = process.platform === "win32" ? env.LOCALAPPDATA : undefined;
+  const state = env.XDG_STATE_HOME || own || join(homedir(), ".local", "state");
   return join(env.WORKENV_DRIVER_STATE || join(state, "worker-environments"), runtime);
 }

@@ -56,7 +56,7 @@ describe("a sent-back change's checks that never ran", () => {
     expect(fold.replace(/<[^>]+>/g, " ").trim()).toMatch(/^61 checks never ran there /);
     // Each kind is a stop the keyboard opens to its checks' whole names, all 61 of them.
     expect(fold.match(/<li><details [^>]*><summary>/g)).toHaveLength(15);
-    expect(fold).toContain("<summary>Desktop journeys · 13</summary>");
+    expect(fold).toContain("<summary>Desktop journeys\u200313</summary>");
     for (const name of batch3211.cancelled) expect(fold).toContain(`<li>${name}</li>`);
     expect(html).not.toContain("Release notes");
   });

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "build-menu-test-frees-memory",
+      "reason": "Changes only one of the project's own tests: the check of a plan's build settings frees what each case leaves behind before the next, so it stays within the memory one unit test file may hold. Every case is still checked, and nothing in the app changes."
+    }
+  ]
+}

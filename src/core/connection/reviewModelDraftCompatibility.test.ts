@@ -1,4 +1,5 @@
 import { ALLOW_MENU } from "@shared/allowMenu";
+import { BUILD_MENU } from "@shared/buildMenu";
 import {
   BROUGHT_OVER_PICKS,
   CARD_DRAFTS,
@@ -142,5 +143,33 @@ it("sends a window that reads the review pick but not the Allow menu's each draf
   expect(await current.invoke("inf:cards:draft", ["card-1", change])).toEqual({
     draft: both,
     passed: { allow: true },
+  });
+});
+
+// The settings picked on a plan's approval (`build-menu.md`), a part added later still.
+it("sends a window that reads the Allow menu's yes but not a plan's settings each draft without those settings", async () => {
+  const both: CardDraft = {
+    ...draft,
+    buildSettings: { actionId: "build", settings: { priority: "urgent", merging: "asks" } },
+  };
+  const at = await home({
+    dispatch: (async (channel) => {
+      if (channel === "inf:cards:drafts") return [both];
+      if (channel === "inf:cards:draft") return { draft: both, passed: { buildSettings: true } };
+      throw new Error("Unexpected request");
+    }) as CoreDispatch,
+  });
+  const changes = [CARD_DRAFTS, REVIEW_MODEL_MENU, ALLOW_MENU];
+  const older = await connectClient(await at.join(), { changes });
+  const current = await connectClient(await at.join(), { changes: [...changes, BUILD_MENU] });
+
+  expect(await older.invoke("inf:cards:drafts", [])).toEqual([draft]);
+  expect(await current.invoke("inf:cards:drafts", [])).toEqual([both]);
+
+  const change = { since: 1, buildSettings: both.buildSettings ?? null };
+  expect(await older.invoke("inf:cards:draft", ["card-1", change])).toEqual({ draft, passed: {} });
+  expect(await current.invoke("inf:cards:draft", ["card-1", change])).toEqual({
+    draft: both,
+    passed: { buildSettings: true },
   });
 });

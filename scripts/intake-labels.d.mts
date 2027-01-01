@@ -39,10 +39,12 @@ export function requiredStates(target: {
   repo: string;
   sha: string;
 }): Promise<(string | undefined)[]>;
-/** The hidden last line of a review's comment that passes one exact version. */
-export function passMark(sha: string): string;
+/** The hidden last line of a review's comment that passes one exact version, and names the earlier version whose place in line it keeps, if any. */
+export function passMark(sha: string, place?: string): string;
 /** The version a comment passes, or null. */
 export function readPass(body: string | null | undefined): string | null;
+/** The earlier version whose place in line a comment's pass keeps, or null. */
+export function readPlace(body: string | null | undefined): string | null;
 /** The update a comment's crew-update mark names, as a list of one or none. */
 export function readUpdates(body: string | null | undefined): { from: string; to: string }[];
 /** The versions the maintainer's crew brought up to date to `head`, nearest first, read only from comments by accounts that can write. */
@@ -55,6 +57,23 @@ export function crewUpdatedFrom(read: {
   /** Judges a comment's `user` in place of GitHub's collaborator permission alone. */
   canWrite?: (user: { login?: string }) => Promise<boolean>;
 }): Promise<string[]>;
+/** GitHub's reads of what a pull request changes: one page of its comparison `BASE...HEAD`, and its file list for the pull request. */
+export type FileReads<File> = {
+  compare(basehead: string, page: number): Promise<{ status: string; merge_base_commit: { sha: string }; files?: File[] }>;
+  list(): Promise<File[]>;
+};
+/** The files a pull request's newest version itself changes, whether those are certainly all of them, and the commit they count from. */
+export function ownFiles<File extends { filename: string; previous_filename?: string }>(
+  pull: { base: { ref: string; sha: string }; head: { sha: string }; changed_files: number },
+  reads: FileReads<File>,
+): Promise<{ files: File[]; complete: boolean; from: string }>;
+/** Those reads through actions/github-script's `github` client. */
+export function fileReads(target: {
+  github: unknown;
+  owner: string;
+  repo: string;
+  number: number;
+}): FileReads<{ filename: string; previous_filename?: string }>;
 /** Sets "waiting on author" on an outside pull request from its required statuses and says what it decided. */
 export function syncWaiting(script: {
   github: unknown;

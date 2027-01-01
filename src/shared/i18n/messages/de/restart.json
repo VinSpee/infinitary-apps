@@ -5,6 +5,7 @@
   "restartWaiting": "Hat nach dem erneuten Öffnen der App nicht weitergemacht: {reason}.",
   "restartWhyComputerReopened": "ihr Computer wurde neu geöffnet und hat noch keine neue Anfrage bestätigt",
   "restartWhyComputerUpdate": "ihr Computer muss zuerst aktualisiert werden",
+  "restartWhyFolderGone": "ihr Ordner fehlt auf dem Computer, auf dem dein erster Offizier lebt",
   "restartWhyMustUpdateOn": "Infinitary auf {computer} muss zuerst aktualisiert werden",
   "restartWhyNewGuidance": "neue Anweisungen kamen, bevor die automatische Wiederaufnahme bestätigt war",
   "restartWhyNoConversation": "ihr gespeichertes Gespräch ist nicht verfügbar",

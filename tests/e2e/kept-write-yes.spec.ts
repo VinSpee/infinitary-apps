@@ -17,6 +17,7 @@ import * as m from "../../src/shared/i18n/messages.generated";
 import { cardReaderWritesTitle } from "../../src/shared/i18n/messages.generated";
 import { INTEGRATION_APPROVAL_WORDS, INTEGRATION_ASK_WORDS } from "../../src/shared/integrations";
 import type { WriteAsk } from "../../src/shared/writeAsk";
+import { CONFIRMED } from "../helpers/confirmedDirections";
 import { scratchDir } from "../helpers/scratchDirs";
 import { askTitle, expectYeses, pressAllow } from "./allowMenu";
 import { cardBody } from "./frames";
@@ -64,14 +65,14 @@ import { pressKey, runFromSearch } from "./windowKeys";
  *
  * - Promised result: a side-effect task's reply on its own project, which
  *   the app keeps for the captain's click, goes to GitHub once with no card
- *   when its crewmate names a project direction heard from the captain, and
+ *   when its crewmate names a project direction the captain confirmed, and
  *   the task's Activity quotes the words it rested on; a reply that names no
  *   yes asks on the app's approval card for the GitHub sign-in (the one
  *   consent model's part 3) and sends nothing until the captain's click,
  *   which sends it once; one
- *   that names a direction never heard from the captain is refused with
+ *   that names a direction the captain never confirmed is refused with
  *   nothing kept or sent; and an unsafe data reader's reply that names the
- *   heard direction waits on the reader's approval card, sending nothing.
+ *   confirmed direction waits on the reader's approval card, sending nothing.
  *   After the captain's one-time click sends a reply and makes nothing
  *   standing, the next reply's approval card offers Yes, and make it
  *   standing (INF-7712's approved plan, part 3), from the words the
@@ -113,7 +114,7 @@ test.afterEach(async () => {
  * asked: heard in the captain's own words, or saved on the first mate's own
  * judgment with no heard mark.
  */
-function arrange(prefix: string, direction?: "heard" | "unheard"): string {
+function arrange(prefix: string, direction?: "confirmed" | "guidance"): string {
   const userDataDir = scratchDir(prefix);
   const origin = "https://github.com/octo/meterlab.git";
   const bare = join(userDataDir, "github-meterlab.git");
@@ -146,15 +147,16 @@ function arrange(prefix: string, direction?: "heard" | "unheard"): string {
       projects: { list: () => [project], get: (id) => (id === project.id ? project : undefined) },
     });
     try {
-      knowledge.directions.change({
-        op: "add",
-        id: INTAKE_DIRECTION.id,
-        scope: METERLAB.id,
-        text: INTAKE_DIRECTION.text,
-        ...(direction === "heard"
-          ? { reason: "The captain said it in their own words.", heard: { from: "turn" } }
-          : { reason: "The first mate saved it on its own judgment." }),
-      });
+      knowledge.directions.change(
+        {
+          op: "add",
+          id: INTAKE_DIRECTION.id,
+          scope: METERLAB.id,
+          text: INTAKE_DIRECTION.text,
+          reason: "The captain asked for it.",
+        },
+        direction === "confirmed" ? CONFIRMED : {},
+      );
     } finally {
       knowledge.close();
     }
@@ -234,9 +236,9 @@ async function approvalCard(page: Page, title: string) {
 }
 
 /** The captain's ask in their own words: a project direction lets plain replies go (INF-6987, A1). */
-test("a side-effect task's reply that names a heard direction goes to GitHub once, with no card, and its Activity quotes the direction", async () => {
+test("a side-effect task's reply that names a confirmed direction goes to GitHub once, with no card, and its Activity quotes the direction", async () => {
   test.setTimeout(3 * 60_000);
-  const userDataDir = arrange("infinitary-kept-write-yes-", "heard");
+  const userDataDir = arrange("infinitary-kept-write-yes-", "confirmed");
   const { page } = await launch(userDataDir);
 
   await send(page, SEND_ON_DIRECTION.ask);
@@ -331,12 +333,12 @@ test("a side-effect task's reply that names no yes waits on the app's approval c
  * The crew's mode inside the one consent check (INF-8232's plan, part 6; the
  * captain's pick: "the mode works inside the one check; one card per
  * write"): under Ask first no yes in words lets a write go, so the reply that
- * names the heard direction asks once on the app's approval card; under
+ * names the confirmed direction asks once on the app's approval card; under
  * Automatic review the reviewer reads it before the direction lets it go,
  * once, and its block asks the captain.
  */
 async function sendUnderMode(mode: ApprovalMode, env: Record<string, string> = {}) {
-  const userDataDir = arrange(`infinitary-kept-write-${mode}-`, "heard");
+  const userDataDir = arrange(`infinitary-kept-write-${mode}-`, "confirmed");
   const { page } = await launch(userDataDir, env);
   if (env.INFINITARY_JEV_URL) await answerDecisionsWithJev(page);
   await page.evaluate((picked) => window.infinitary.settings.setCrewActions(picked), mode);
@@ -346,7 +348,7 @@ async function sendUnderMode(mode: ApprovalMode, env: Record<string, string> = {
   return { page, detail };
 }
 
-test("under Ask first a side-effect task's reply that names a heard direction asks once on the app's approval card, and Only this time sends it once", async () => {
+test("under Ask first a side-effect task's reply that names a confirmed direction asks once on the app's approval card, and Only this time sends it once", async () => {
   test.setTimeout(4 * 60_000);
   const { page, detail } = await sendUnderMode("ask");
   const title = titleOf(SEND_ON_DIRECTION);
@@ -369,7 +371,7 @@ test("under Ask first a side-effect task's reply that names a heard direction as
   expect(github?.requests().filter((entry) => entry === REPLY_CALL)).toEqual([REPLY_CALL]);
 });
 
-test("under Automatic review the reviewer reads a side-effect task's reply that names a heard direction once, and its block asks on the app's approval card", async () => {
+test("under Automatic review the reviewer reads a side-effect task's reply that names a confirmed direction once, and its block asks on the app's approval card", async () => {
   test.setTimeout(4 * 60_000);
   jev = await startJevStandIn((id) => (id === "review" ? "block-data" : undefined));
   const { page, detail } = await sendUnderMode("auto", { INFINITARY_JEV_URL: jev.url });
@@ -395,10 +397,10 @@ test("under Automatic review the reviewer reads a side-effect task's reply that 
   await expect(cardBody(page, title).locator("[data-inf-ask-first]")).toHaveCount(0);
 });
 
-/** An unheard direction is no yes (INF-6987, A1 tests; piece P: a direction saved on the first mate's own judgment). */
-test("a side-effect task's reply that names a direction never heard from the captain is refused, with nothing kept or sent", async () => {
+/** An unconfirmed direction is no yes (INF-6987, A1 tests; piece P: a direction saved on the first mate's own judgment). */
+test("a side-effect task's reply that names a direction the captain never confirmed is refused, with nothing kept or sent", async () => {
   test.setTimeout(3 * 60_000);
-  const userDataDir = arrange("infinitary-kept-write-unheard-", "unheard");
+  const userDataDir = arrange("infinitary-kept-write-unheard-", "guidance");
   const { page } = await launch(userDataDir);
 
   await send(page, SEND_ON_UNHEARD.ask);
@@ -415,9 +417,9 @@ test("a side-effect task's reply that names a direction never heard from the cap
 });
 
 /** The captain's pick on INF-6987's reader question: route A, a reader's writes keep the click. */
-test("an unsafe data reader's reply that names a heard direction waits on the reader's approval card and sends nothing", async () => {
+test("an unsafe data reader's reply that names a confirmed direction waits on the reader's approval card and sends nothing", async () => {
   test.setTimeout(3 * 60_000);
-  const userDataDir = arrange("infinitary-kept-write-reader-", "heard");
+  const userDataDir = arrange("infinitary-kept-write-reader-", "confirmed");
   const { page } = await launch(userDataDir);
 
   await send(page, SEND_AS_READER.ask);
@@ -452,7 +454,7 @@ test("an unsafe data reader's reply that names a heard direction waits on the re
 });
 
 /** INF-7712's approved plan, part 3: the yes on a reply's card could have been made standing. */
-test("after the captain's click sends one reply, the next reply's approval card's Yes, and make it standing sends it once, keeps the card's words as meterlab's heard direction, and the reply after goes with no card", async () => {
+test("after the captain's click sends one reply, the next reply's approval card's Yes, and make it standing sends it once, keeps the card's words as meterlab's confirmed direction, and the reply after goes with no card", async () => {
   test.setTimeout(5 * 60_000);
   const userDataDir = arrange("infinitary-kept-write-standing-");
   const { page } = await launch(userDataDir);
@@ -543,6 +545,7 @@ test("after the captain's click sends one reply, the next reply's approval card'
     text: STANDING_DIRECTION.text,
     scope: METERLAB.id,
     heard: { from: "card", card: cardId },
+    confirmed: { from: "card", card: cardId },
   });
 
   await send(page, SEND_ON_STANDING.ask);
@@ -575,11 +578,11 @@ test("after the captain's click sends one reply, the next reply's approval card'
  * captain's Allow for this task lets the task's next writes there go with no
  * card through github_write and through the integrations command alike, and
  * Settings -> Integrations lists that yes under its task beside the line for
- * meterlab's heard direction.
+ * meterlab's confirmed direction.
  */
 test("a write to another repository asks on the app's approval card, and after Allow for this task the next writes there go with no card through either tool, listed in Settings", async () => {
   test.setTimeout(4 * 60_000);
-  const userDataDir = arrange("infinitary-kept-write-one-card-", "heard");
+  const userDataDir = arrange("infinitary-kept-write-one-card-", "confirmed");
   const { app, page } = await launch(userDataDir);
   const issues = () =>
     github?.requests().filter((entry) => entry === "POST /repos/octo/website/issues") ?? [];

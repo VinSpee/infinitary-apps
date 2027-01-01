@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "large-order-test-pauses-computer",
+      "reason": "The connection test for an order larger than the limit now really stops the computer's socket from reading while the order waits, and fails if nothing was held; tests only, nothing in the app changes."
+    }
+  ]
+}

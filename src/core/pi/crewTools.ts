@@ -233,6 +233,8 @@ export type CrewDelegate = NamedWords & {
     direction?: string;
     /** With `direction`: the numbered item of it that names this work's kind. */
     directionItem?: string;
+    /** With `autonomy_ask` true and no direction: the captain's exact words that ask it. */
+    quote?: string;
     /** The spawn left its merging to the project on purpose (`leave_merging_to_project`). */
     leaveMergingToProject?: true;
     repoId?: string;
@@ -362,6 +364,8 @@ export type CrewDelegate = NamedWords & {
       deliveredIn?: string;
       evidence?: string;
       captainWordsFrom?: string;
+      /** The captain's exact words there, kept with the close. */
+      quote?: string;
       closingSentence?: string;
       dropWaiting?: number[];
     },
@@ -603,6 +607,8 @@ export type IntoChecker = (input: {
   task?: string;
   /** The branch name written on the same call. */
   branch?: string;
+  /** The delivery written on the same call; null returns an edited task to its project's. */
+  delivery?: RepoDelivery | null;
 }) => Promise<IntoAnswer>;
 
 /**
@@ -672,6 +678,12 @@ export function heldSteerText(taskId: string, hold?: LaneHold): string {
       if (hold.model)
         // i18n-exempt: served to the first mate, never shown to a person
         return `Task ${taskId}'s model ${hold.model} needs usage credits that are used up, ${kept} once a reading shows credits again or it resets; you will hear when it does. ${tail}`;
+      if (hold.paused)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `The captain paused the account task ${taskId} runs on, ${kept} once they end the pause in Settings; you will hear when it does. ${tail}`;
+      if (hold.budget)
+        // i18n-exempt: served to the first mate, never shown to a person
+        return `The captain's spending budget on the account task ${taskId} runs on is spent, ${kept} once they raise or remove it or it resets; you will hear when it does. ${tail}`;
       return `Task ${taskId}'s account is not answering right now, ${kept} when it answers again; you will hear when it does. ${tail}`;
     case "update":
       return `The computer task ${taskId} runs on is being updated, ${kept} once the update is over and it is back. ${tail}`;
@@ -713,6 +725,9 @@ export function createCrewTools(delegate: CrewDelegate) {
       ),
       direction_item: Type.Optional(
         Type.String({ maxLength: 20, description: "As update_task's direction_item." }),
+      ),
+      quote: Type.Optional(
+        Type.String({ description: "With autonomy_ask true: the user's exact words asking it." }),
       ),
       leave_merging_to_project: Type.Optional(
         Type.Boolean({
@@ -848,6 +863,7 @@ export function createCrewTools(delegate: CrewDelegate) {
         ...(params.repo_id ? { repoId: params.repo_id } : {}),
         ...(params.parent ? { parent: params.parent } : {}),
         ...(params.branch ? { branch: params.branch } : {}),
+        ...(shapeParams.delivery_ask ? { delivery: shapeParams.delivery_ask } : {}),
       });
       if (into && "refused" in into) return { text: `${NOTHING_SPAWNED} ${into.refused}` };
       const startAfter = startAfterFrom(params.start_after ?? {});
@@ -882,6 +898,7 @@ export function createCrewTools(delegate: CrewDelegate) {
         intent,
         ...(params.direction?.trim() ? { direction: params.direction.trim() } : {}),
         ...(params.direction_item?.trim() ? { directionItem: params.direction_item.trim() } : {}),
+        ...(params.quote ? { quote: params.quote } : {}),
         ...(params.leave_merging_to_project ? { leaveMergingToProject: true as const } : {}),
         ...(params.repo_id ? { repoId: params.repo_id } : {}),
         ...(shape ? { shape } : {}),
@@ -1078,6 +1095,11 @@ export function createCrewTools(delegate: CrewDelegate) {
             "For done on the captain's own words asking the close or saying the work is over, never thanks or an acknowledgement alone: turn, or the card id or crewmate-tab they came in",
         }),
       ),
+      quote: Type.Optional(
+        Type.String({
+          description: "With captain_words: their exact words there; never a question",
+        }),
+      ),
       drop_waiting: Type.Optional(
         Type.Array(Type.Integer(), {
           description:
@@ -1108,6 +1130,7 @@ export function createCrewTools(delegate: CrewDelegate) {
           ...(params.delivered_in?.trim() ? { deliveredIn: params.delivered_in.trim() } : {}),
           ...(params.evidence ? { evidence: params.evidence } : {}),
           ...(params.captain_words ? { captainWordsFrom: params.captain_words } : {}),
+          ...(params.quote ? { quote: params.quote } : {}),
           ...(sentence ? { closingSentence: sentence } : {}),
           ...(params.drop_waiting?.length ? { dropWaiting: params.drop_waiting } : {}),
         });

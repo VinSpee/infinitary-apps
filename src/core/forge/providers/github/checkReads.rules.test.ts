@@ -248,7 +248,7 @@ describe("checks GitHub holds a pull request for without a check run or status (
     };
     expect(checkSnapshotSummary(snapshot)).toMatchObject({
       overall: "pending",
-      words: "1 passed · 1 required, not reported",
+      words: "1 passed\u20031 required, not reported",
     });
     // Nothing is running for it, so the check watch does not wait two hours on it.
     expect(checksStillRunning(snapshot)).toBe(false);

@@ -197,11 +197,17 @@ describe("details hidden on screen", () => {
     slack: "xoxp-1234567890-abcdefghij",
     googleClientSecret: "GOCSPX-Ab3dEf6hIj9kLm2nOp5qRs8t",
     googleApiKey: "AIzaSyD4f8Gh2Jk6Lm0Np4Qr8St2Vw6Xy0Za3Bc",
+    healthchecksPing: "5c1f7a90-3b2e-4d68-9a17-c04e6f8b2d35",
   };
+  /** What stands before a key whose format is told by it, and stays drawn. */
+  const KEY_LEADS: Partial<Record<string, string>> = { healthchecksPing: "hc-ping.com/" };
+  const KEY_TEXTS = Object.entries(KEY_SAMPLES).map(
+    ([name, key]) => [name, key, `${KEY_LEADS[name] ?? ""}${key}`] as const,
+  );
 
-  it.each(Object.entries(KEY_SAMPLES))("hides a %s key", (_name, key) => {
-    expect(ON_SCREEN_HINT.test(key)).toBe(true);
-    expect(onScreen(`It printed ${key} in the log.`)).toEqual([["key", key]]);
+  it.each(KEY_TEXTS)("hides a %s key", (_name, key, written) => {
+    expect(ON_SCREEN_HINT.test(written)).toBe(true);
+    expect(onScreen(`It printed ${written} in the log.`)).toEqual([["key", key]]);
   });
 
   /**
@@ -229,14 +235,14 @@ describe("details hidden on screen", () => {
       ["\\t", "\\t"],
       ["\\\\n", "\\\\n"],
     ])
-      for (const [kind, detail] of [
-        ...Object.values(KEY_SAMPLES).map((key) => ["key", key]),
+      for (const [kind, detail, written = detail] of [
+        ...KEY_TEXTS.map(([, key, text]) => ["key", key, text]),
         ["address", "192.168.1.20"],
         ["address", "fd7a:115c:a1e0::1"],
         ["address", "2001:db8:85a3:0:0:8a2e:370:7334"],
         ["computer", "Studio Mac"],
       ]) {
-        const text = `Signed in${before}${detail}${after}Done.`;
+        const text = `Signed in${before}${written}${after}Done.`;
         expect(found(text), text).toEqual([[kind, detail]]);
         expect(onScreen(text), text).toEqual(kind === "computer" ? [] : [[kind, detail]]);
         expect(inPage(text), text).toEqual(onScreenDetails(text));

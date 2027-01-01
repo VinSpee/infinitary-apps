@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "scripted-crewmate-joined-exits",
+      "reason": "Tests only: a scripted crewmate in the journeys counts every background job's exit when several arrive in one message; nothing in the app changes."
+    }
+  ]
+}

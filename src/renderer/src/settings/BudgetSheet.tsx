@@ -2,6 +2,7 @@ import type { AccountView } from "@shared/accounts";
 import { type AccountBudget, type BudgetPeriod, SPEND_PERIODS } from "@shared/budget";
 import { takesBudget } from "@shared/budgetProviders";
 import { budgetSpentWords, budgetWords } from "@shared/budgetWords";
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type { NamedLine } from "@shared/namedList";
 import type { QuotaProviderView } from "@shared/quota";
@@ -91,7 +92,7 @@ export function BudgetLine({
         ? [
             m.settingsBudgetLine({ spent: budgetSpentWords(reading) }),
             ...(reading.partial ? [m.settingsBudgetPartial()] : []),
-          ].join(" · ")
+          ].join(FACT_GAP)
         : m.settingsBudgetNoReading({ budget: budgetWords(budget) })}
     </span>
   );

@@ -199,9 +199,9 @@ test("a device says what it is when it connects, and Devices names a phone a pho
     await expect(await row(studio.deviceId)).not.toContainText(aDevice({ system: "ios" }));
     // INF-1456: a computer's row names its chip, as it said it at pairing.
     await expect(await row(studio.deviceId)).toContainText(
-      `${aDevice({ system: "linux" })} · ${chipWords("x64", "linux")} · `,
+      `${aDevice({ system: "linux" })}\u2003${chipWords("x64", "linux")}\u2003`,
     );
-    await expect(await row(quiet.deviceId)).toContainText(`${aDevice({})} · joined `);
+    await expect(await row(quiet.deviceId)).toContainText(`${aDevice({})}\u2003joined `);
   } finally {
     for (const connection of connections) await connection.close();
     await app.close();

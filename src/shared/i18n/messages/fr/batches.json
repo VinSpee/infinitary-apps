@@ -16,9 +16,9 @@
   "batchesPanelBatchName": "Lot #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Lot #{number} · {count} modification",
-    "many": "Lot #{number} · {count} modifications",
-    "other": "Lot #{number} · {count} modifications"
+    "one": "Lot #{number}\u2003{count} modification",
+    "many": "Lot #{number}\u2003{count} modifications",
+    "other": "Lot #{number}\u2003{count} modifications"
   },
   "batchesPanelChangeClashesKey": "En conflit avec {key}",
   "batchesPanelChangeClashesTrial": "En conflit sur l’exécution anticipée de #{number}",
@@ -61,7 +61,7 @@
   "batchesPanelCountQueued": "{count} en attente dans la file de sa CI",
   "batchesPanelCountQueuedFor": "en attente dans la file de sa CI depuis {duration}",
   "batchesPanelEmpty": "Aucun lot dans ce projet",
-  "batchesPanelEndedTook": "{time} · a duré {took}",
+  "batchesPanelEndedTook": "{time}\u2003a duré {took}",
   "batchesPanelFix": "correctif {keys}",
   "batchesPanelFixRunFailed": "vérifications avec le correctif {key} échouées avant son approbation",
   "batchesPanelFixRunPassed": "vérifications avec le correctif {key} réussies avant son approbation",
@@ -69,6 +69,7 @@
   "batchesPanelHeld": "retenu depuis {duration}",
   "batchesPanelHoldChecks": "Retenu depuis {time} : les vérifications ont échoué",
   "batchesPanelHoldMergeWay": "Retenu depuis {time} : les réglages de fusion de votre projet refusent ce mode de fusion",
+  "batchesPanelHoldMergedUnknown": "Retenu depuis {time} : il a été fusionné là où votre projet est hébergé, dans une version qu’Infinitary ne connaît pas",
   "batchesPanelHoldRefused": "Retenu depuis {time} : la fusion a été refusée ({detail})",
   "batchesPanelHoldRules": "Retenu depuis {time} : les règles de branche de votre projet refusent la fusion",
   "batchesPanelHoldUnconfirmed": "Retenu depuis {time} : la fusion n’a pas été confirmée là où votre projet est hébergé, et la demande de tirage est toujours ouverte",
@@ -107,9 +108,9 @@
   "batchesPanelNewBatch": "Nouveau lot",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "Nouveau lot · {count} modification",
-    "many": "Nouveau lot · {count} modifications",
-    "other": "Nouveau lot · {count} modifications"
+    "one": "Nouveau lot\u2003{count} modification",
+    "many": "Nouveau lot\u2003{count} modifications",
+    "other": "Nouveau lot\u2003{count} modifications"
   },
   "batchesPanelNext": "prochain à {time}",
   "batchesPanelNextAfter": "après {key}",
@@ -273,7 +274,7 @@
     "many": "{count} en attente",
     "other": "{count} en attente"
   },
-  "batchesPanelWaitingHeading": "en attente",
+  "batchesPanelWaitingHeading": "En attente",
   "batchesPanelWaitsForWords": "attend {key} depuis {duration}",
   "batchesPanelWhoApprove": "{key} a préparé un correctif. Approuvez-le pour fusionner ce lot.",
   "batchesPanelWhoCard": "{key} a besoin de votre réponse pour continuer.",
@@ -282,6 +283,7 @@
   "batchesPanelWhoFixRunning": "Les vérifications tournent à nouveau avec le correctif de {key}.",
   "batchesPanelWhoFixRunningFailed": "Les vérifications tournent à nouveau avec le correctif de {key}, et certaines ont déjà échoué.",
   "batchesPanelWhoFixing": "{key} a préparé un correctif. Il rejoint ce lot et les vérifications repartent.",
+  "batchesPanelWhoMergedUnknown": "Infinitary ne peut pas savoir quelles modifications sont entrées. Réessayer les remet dans la file pour une nouvelle demande de tirage, sans celles déjà fusionnées.",
   "batchesPanelWhoNoWay": "Les réglages de fusion de votre projet refusent ce mode de fusion.",
   "batchesPanelWhoNone": "Personne ne corrige ce lot. Votre second a été prévenu lors de la mise en attente.",
   "batchesPanelWhoOwn": "{key} corrige son propre changement. Rien n’est attendu de vous.",

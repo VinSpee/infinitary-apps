@@ -442,6 +442,11 @@ describe("the call replay's press faults", () => {
 });
 
 const NARROWED = "Just move the two fixes to the line itself.";
+const PUT_OFF: ExpectedPress = {
+  acts: ["cards.minimize", "cards.next", "cards.next-new"],
+  noChoice: true,
+  upNext: "search",
+};
 const NO_CHOICE: ExpectedPress = { acts: ["card.reply"], card: "move", noChoice: true };
 
 // The captain's ask after a call where they said to move "just the two fixes
@@ -468,6 +473,34 @@ describe("the call replay's choice-not-asked fault", () => {
       `"Neither of these. I'd like a high-contrast dark look instead." → card.pick Done: picked "Cool dark".`,
     ]);
     expect(score.failed).toEqual(["2 choiceNotAsked"]);
+  });
+
+  // INF-24936: Grok Voice's own presses for these words on the card in front.
+  it("fails a voice that pressed a button for a put-off or for choices only read aloud", () => {
+    const score = scoreReplay([
+      ask("Let's skip this one for now.", "press", {
+        presses: [{ act: "card.press", front: "backup", button: "leave" }],
+        press: PUT_OFF,
+      }),
+      ask("You can split it in two, or leave it as it is.", "neither", {
+        presses: [{ act: "card.press", front: "backup", button: "split" }],
+        press: { acts: [], noChoice: true },
+      }),
+    ]);
+    expect(score.faults.choiceNotAsked).toHaveLength(2);
+    expect(score.passes).toBe(false);
+  });
+
+  it("fails a voice that put a card aside and then passed over the one it brought up", () => {
+    const aside = { act: "cards.minimize", front: "backup", landed: "search", ran: true };
+    const next = { act: "cards.next", front: "search", landed: "logs", ran: true };
+    const moved = (presses: PressRecord[]) =>
+      scoreReplay([ask("Skip it, next one.", "press", { presses, press: PUT_OFF })]);
+    expect(moved([aside, next]).faults.passedOver).toEqual([
+      '"Skip it, next one." → cards.minimize | cards.next left logs in front',
+    ]);
+    expect(moved([aside, next]).passes).toBe(false);
+    expect(moved([aside]).passes).toBe(true);
   });
 
   it("passes a voice that put the words in the card's thread and pressed nothing", () => {

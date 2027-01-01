@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import { type ReportSecretPlace, reportSecretPlaceSchema } from "@shared/hiddenSecrets";
 import * as m from "@shared/i18n/messages.generated";
 import { isSafeCardHref } from "@shared/linkify";
@@ -17,12 +18,14 @@ import { RIGOR_LABELS } from "@shared/vocabulary";
 import { type ComponentProps, type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { bringForwardHeld } from "../app/bringForwardHeld";
 import { usePrivateVersion } from "../app/PrivateText";
+import { sendChange } from "../app/predictedCards";
 import { drawsSecretBars, secretDrawn, secretState, showSecret } from "../app/privateOnScreen";
 import { PRIVATE_WORDS } from "../app/privateWords";
 import { focusPanelCard } from "../app/shellCommands";
 import type { RecordView } from "../app/stack";
 import { useShellStore } from "../app/store";
 import { useModelNames } from "../app/useModelNames";
+import { useTaskChange } from "../app/useTaskChange";
 import { useProjectFact } from "../character/crew/useCrewBoard";
 import { ResponseCard } from "../design/cards/ResponseCard";
 import { RecordCell, TaskFactRows, TaskFactStrip, useMinute } from "../design/core/TaskFacts";
@@ -131,7 +134,7 @@ function deliveryWordsOf(detail: TaskDetail): string {
   return [
     ...(mode ? [DELIVERY_WORDS[mode] ?? mode] : []),
     ...(care ? [m.cardRecordCare({ care: RIGOR_LABELS[care] ?? care })] : []),
-  ].join(" · ");
+  ].join(FACT_GAP);
 }
 
 /**
@@ -245,6 +248,7 @@ export function RecordCard({
   onPicture: ComponentProps<typeof HtmlCardBody>["onPicture"];
 }) {
   const active = useStageRole() === "shown";
+  const change = useTaskChange();
   const [detail, setDetail] = useState<TaskDetail | null>(null);
   /** How many times the record's read failed since it last answered. */
   const [failures, setFailures] = useState(0);
@@ -377,40 +381,35 @@ export function RecordCard({
     else if (listed.state === "open") useShellStore.getState().focusCard(cardId);
     else await window.infinitary.cards.showPast(cardId).catch(() => {});
   };
-  const [optimisticStart, setOptimisticStart] = useState(false);
   const runOp = async (op: TaskLifecycleOp, review?: DropTaskReview) => {
-    const starts = op === "start-task" || op === "start-anyway";
-    if (starts) setOptimisticStart(true);
-    const result = await window.infinitary.task.run(taskId, op, review);
-    if (!result.ok) {
-      if (starts) setOptimisticStart(false);
-      throw new Error(result.text);
-    }
+    const result = await change(taskId, () => window.infinitary.task.run(taskId, op, review));
+    if (!result.ok) throw new Error(result.text);
     // Start, Start again and Drop task leave the record on acknowledgement:
     // the host accepts a Start only once the task reads Starting, and a start
     // that fails after that says why in the feed and on this record when it
     // is opened again. A dropped task stays on its record, which the Tasks
     // panel opens again. A refusal stays here as the bar's inline line.
     // Closing a record the captain has paged away keeps the card they are on.
+    const starts = op === "start-task" || op === "start-anyway";
     if (starts || op === "start-again" || op === "drop-task" || op === "stop-task")
       useShellStore.getState().closeTaskRecord(taskId);
   };
-  const shown = useMemo(() => {
-    if (!detail || !optimisticStart || detail.startAttempt || detail.status === "active") {
-      return detail;
+  // The header has no line of its own for a refusal, so the window's notice says it.
+  const pin = async (pinned: boolean) => {
+    const refused = (words: string) =>
+      useShellStore.getState().showPressNotice({ task: taskId, words });
+    try {
+      const result = await sendChange(() => window.infinitary.task.pin(taskId, pinned));
+      if (!result.ok) refused(result.text);
+    } catch (caught) {
+      refused(caught instanceof Error ? caught.message : String(caught));
     }
-    return { ...detail, startAttempt: { phase: "preparing" as const, since: Date.now() } };
-  }, [detail, optimisticStart]);
+  };
   // Its project, with the repository beside it in a project of several (INF-4220).
-  const projectFactWords = useProjectFact(shown?.projectId, shown?.repo?.name);
-  const projectWords = shown?.repo ? projectFactWords : "";
-  // The record's own reading of the start replaces the pressed copy.
-  useEffect(() => {
-    if (detail?.startAttempt || detail?.status === "active") setOptimisticStart(false);
-  }, [detail]);
-
+  const projectFactWords = useProjectFact(detail?.projectId, detail?.repo?.name);
+  const projectWords = detail?.repo ? projectFactWords : "";
   // The core decides whether Done closes the task, on the answer note's own button.
-  const answerNoteId = shown?.answerNoteId;
+  const answerNoteId = detail?.answerNoteId;
   const doneCloses = useShellStore(
     (s) => s.cards.find((card) => card.id === answerNoteId)?.noteDone?.closesTask === true,
   );
@@ -418,25 +417,25 @@ export function RecordCard({
   const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
     const preparing =
-      shown?.startAttempt?.phase === "preparing" ||
-      shown?.startAttempt?.phase === "checking" ||
-      shown?.activity === "starting";
-    if (!preparing && !shown?.answerNoteId) return;
+      detail?.startAttempt?.phase === "preparing" ||
+      detail?.startAttempt?.phase === "checking" ||
+      detail?.activity === "starting";
+    if (!preparing && !detail?.answerNoteId) return;
     const timer = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(timer);
-  }, [shown?.startAttempt?.phase, shown?.activity, shown?.answerNoteId]);
-  const start = useMemo(() => (shown ? recordStartOf(shown, clock) : null), [shown, clock]);
+  }, [detail?.startAttempt?.phase, detail?.activity, detail?.answerNoteId]);
+  const start = useMemo(() => (detail ? recordStartOf(detail, clock) : null), [detail, clock]);
   // The crew summary's projection of the same read, so both say the same.
   const facts = useMemo(() => {
-    if (!shown) return null;
-    const read = taskFactsOf(shown, modelName);
+    if (!detail) return null;
+    const read = taskFactsOf(detail, modelName);
     const base = {
       ...read,
-      status: taskWaitStatus(shown, read.status, Math.max(clock, minute)),
+      status: taskWaitStatus(detail, read.status, Math.max(clock, minute)),
     };
-    const reason = start?.reason ?? (partsSentenceSpeaks(shown) ? "" : base.status.reason);
+    const reason = start?.reason ?? (partsSentenceSpeaks(detail) ? "" : base.status.reason);
     return reason === base.status.reason ? base : { ...base, status: { ...base.status, reason } };
-  }, [shown, start, modelName, clock, minute]);
+  }, [detail, start, modelName, clock, minute]);
   const [refusedState, setRefusedState] = useState<{ taskId: string; href: string } | null>(null);
   const refusedLink = refusedState?.taskId === taskId ? refusedState.href : null;
   const openLink = (href: string) => {
@@ -482,7 +481,7 @@ export function RecordCard({
   };
   // A parent that never runs leaves out the facts of a run: Now, Delivery,
   // Runs on and Use; Spend stays (INF-6805's plan, run_facts: hidden).
-  const quiet = shown ? partsDoTheWork(shown) : false;
+  const quiet = detail ? partsDoTheWork(detail) : false;
   const bodyUnseen = ownView || unread;
   return (
     <ResponseCard
@@ -498,77 +497,80 @@ export function RecordCard({
         <RecordPaneChrome
           reading={facts?.status ?? null}
           startInFlight={start?.inFlight ?? false}
-          pillTone={shown ? recordPillToneOf(shown) : "neutral"}
+          pillTone={detail ? recordPillToneOf(detail) : "neutral"}
           failures={failures}
-          taskKey={shown?.key ?? null}
-          keyLink={shown?.key ? <RecordTaskKey task={shown} /> : undefined}
+          taskKey={detail?.key ?? null}
+          keyLink={detail?.key ? <RecordTaskKey task={detail} /> : undefined}
           title={facts?.title ?? ""}
           pin={
-            shown?.key
+            detail?.key
               ? {
-                  pinned: shown.pinnedAt !== undefined,
-                  onToggle: () =>
-                    void window.infinitary.task
-                      .pin(taskId, shown.pinnedAt === undefined)
-                      .catch(() => {}),
+                  pinned: detail.pinnedAt !== undefined,
+                  onToggle: () => void pin(detail.pinnedAt === undefined),
                 }
               : undefined
           }
           tabs={
-            shown && (
+            detail && (
               <TaskTabStrip
                 taskId={taskId}
                 shown={view}
-                browser={shown.browser}
-                facts={taskTabFactsOf(shown)}
-                captain={browserDriverOf(shown, shown.browser) === "captain"}
+                browser={detail.browser}
+                facts={taskTabFactsOf(detail)}
+                captain={browserDriverOf(detail, detail.browser) === "captain"}
               />
             )
           }
         />
       }
       footer={
-        shown && (
+        detail && (
           <RecordPaneFooter
-            bar={recordBarOf(shown)}
-            effects={shown.dropEffects ?? null}
-            questions={shown.openQuestions}
+            bar={recordBarOf(detail)}
+            effects={detail.dropEffects ?? null}
+            questions={detail.openQuestions}
             taskId={taskId}
-            taskKey={shown.key}
+            taskKey={detail.key}
             doneCloses={doneCloses}
-            revision={shown}
+            revision={detail}
             notice={start?.notice ?? undefined}
-            {...(shown.queueWait?.startNow ? { startNow: shown.queueWait.startNow } : {})}
+            {...(detail.queueWait?.startNow ? { startNow: detail.queueWait.startNow } : {})}
             onRun={runOp}
             onShowCard={() => void showCard().catch(() => {})}
             move={{
-              ...(shown.movable ? { movable: shown.movable } : {}),
-              ...(shown.computerMove ? { computerMove: shown.computerMove } : {}),
+              ...(detail.movable ? { movable: detail.movable } : {}),
+              ...(detail.computerMove ? { computerMove: detail.computerMove } : {}),
               options: () => window.infinitary.task.moveOptions(taskId),
               move: (to, leaveBehind) =>
-                leaveBehind
-                  ? window.infinitary.task.move(taskId, to, { leaveBehind: true })
-                  : window.infinitary.task.move(taskId, to),
+                change(taskId, () =>
+                  leaveBehind
+                    ? window.infinitary.task.move(taskId, to, { leaveBehind: true })
+                    : window.infinitary.task.move(taskId, to),
+                ),
             }}
             closeDone={{
-              offered: recordOffersCloseDone(shown),
-              close: () => window.infinitary.task.closeDone(taskId),
+              offered: recordOffersCloseDone(detail),
+              close: () => change(taskId, () => window.infinitary.task.closeDone(taskId)),
             }}
-            {...(shown.modelSwitch
+            {...(detail.modelSwitch
               ? {
                   modelSwitch: {
-                    view: shown.modelSwitch,
-                    keep: () => window.infinitary.task.switchModel(taskId, null),
-                    switchNow: () => window.infinitary.task.switchModel(taskId, "now"),
+                    view: detail.modelSwitch,
+                    keep: () =>
+                      change(taskId, () => window.infinitary.task.switchModel(taskId, null)),
+                    switchNow: () =>
+                      change(taskId, () => window.infinitary.task.switchModel(taskId, "now")),
                   },
                 }
               : {})}
-            {...(shown.effortSwitch
+            {...(detail.effortSwitch
               ? {
                   effortSwitch: {
-                    view: shown.effortSwitch,
-                    keep: () => window.infinitary.task.switchEffort(taskId, null),
-                    changeNow: () => window.infinitary.task.switchEffort(taskId, "now"),
+                    view: detail.effortSwitch,
+                    keep: () =>
+                      change(taskId, () => window.infinitary.task.switchEffort(taskId, null)),
+                    changeNow: () =>
+                      change(taskId, () => window.infinitary.task.switchEffort(taskId, "now")),
                   },
                 }
               : {})}
@@ -582,26 +584,26 @@ export function RecordCard({
             folded under it, the project, Now, Progress and the browser, then
             the row of facts under a hairline, Why this model, and the frame's
             one More row. Cards and Activity are the frame's alone. */}
-        {view === "info" && facts && shown && (
+        {view === "info" && facts && detail && (
           <div className="fm-record-facts" style={{ marginBottom: "var(--space-3)" }}>
-            <MacPrompt key={taskId} task={shown} />
-            <RecordAttention detail={shown} onOpenChange={openLink} />
+            <MacPrompt key={taskId} task={detail} />
+            <RecordAttention detail={detail} onOpenChange={openLink} />
             <TaskFactRows
               facts={quiet ? { ...facts, now: null } : facts}
               lead={
                 <>
-                  <RecordDelivered detail={shown} />
+                  <RecordDelivered detail={detail} />
                   <RecordRelations
-                    detail={shown}
+                    detail={detail}
                     parentKey={parentKey}
                     partsOpen={partsOpen}
                     onPartsToggle={toggleParts}
                   />
-                  <RecordGoal detail={shown} open={wordsOpen} onToggle={toggleWords} />
+                  <RecordGoal detail={detail} open={wordsOpen} onToggle={toggleWords} />
                 </>
               }
               {...(projectWords ? { project: projectWords } : {})}
-              afterProject={<RecordTags detail={shown} />}
+              afterProject={<RecordTags detail={detail} />}
               planView="list"
               omitStrip
               pullRequests
@@ -623,8 +625,8 @@ export function RecordCard({
                           taskId={taskId}
                           model={facts.model}
                           tier={facts.tier}
-                          modelSwitch={shown.modelSwitch}
-                          switchable={shown.modelSwitchable === true}
+                          modelSwitch={detail.modelSwitch}
+                          switchable={detail.modelSwitchable === true}
                         />
                       ),
                     }
@@ -632,44 +634,44 @@ export function RecordCard({
                 {...(facts.tier
                   ? {
                       tierValue: (
-                        <RecordTierValue tier={facts.tier} modelSwitch={shown.modelSwitch} />
+                        <RecordTierValue tier={facts.tier} modelSwitch={detail.modelSwitch} />
                       ),
                     }
                   : {})}
                 more={
                   <>
-                    {!quiet && deliveryWordsOf(shown) && (
+                    {!quiet && deliveryWordsOf(detail) && (
                       <RecordCell label={m.cardRecordDelivery()} data-record-cell="delivery">
-                        {deliveryWordsOf(shown)}
+                        {deliveryWordsOf(detail)}
                       </RecordCell>
                     )}
-                    {taskPriorityWords(shown.priority) && (
+                    {taskPriorityWords(detail.priority) && (
                       <RecordCell label={m.uiTaskFactsPriority()} data-record-cell="priority">
-                        {taskPriorityWords(shown.priority)}
+                        {taskPriorityWords(detail.priority)}
                       </RecordCell>
                     )}
-                    {!quiet && shown.runsOn && (
+                    {!quiet && detail.runsOn && (
                       <RecordCell label={m.cardRecordRunsOn()} data-record-cell="runs-on">
-                        {shown.runsOn.label}
+                        {detail.runsOn.label}
                       </RecordCell>
                     )}
                     {!quiet && <TaskResourceUse taskId={taskId} />}
-                    {shown.cost && <RecordCost cost={shown.cost} />}
+                    {detail.cost && <RecordCost cost={detail.cost} />}
                   </>
                 }
               />
             </div>
           </div>
         )}
-        {view === "files" && shown && (
+        {view === "files" && detail && (
           <TaskFilesView
-            detail={shown}
+            detail={detail}
             onOpenCard={(cardId) => void openListedCard(cardId)}
             onPicture={onPicture}
           />
         )}
-        {view === "timeline" && shown?.time && (
-          <TaskTimelineView time={shown.splitTime ?? shown.time} />
+        {view === "timeline" && detail?.time && (
+          <TaskTimelineView time={detail.splitTime ?? detail.time} />
         )}
         {/* The body frame reaches past the card's edges by the room its rows'
             hover tint takes, and pads it back (record.html), so the rows'

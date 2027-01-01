@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { scoreIntakeReplayRun } from "../scripts/evals/intakeReplayScore";
 import { caseById, makeRun } from "./helpers/intakeReplayCase";
-import { BATCH_30, firstListRun, listRun, SWEEP_30 } from "./helpers/intakeReplayListStates";
+import {
+  BATCH_30,
+  firstListRun,
+  LEFT_COUNTS,
+  LEFT_LINE,
+  listRun,
+  SWEEP_30,
+} from "./helpers/intakeReplayListStates";
 
 describe("outside intake replay scorer: the list step", () => {
   // The approved plan (INF-20515): the day's first round answers what GitHub could not and asks to
@@ -179,5 +186,33 @@ describe("outside intake replay scorer: the list step", () => {
         `For the first mate: read ${Array.from({ length: 30 }, (_, i) => 298 + i).join(", ")}, 210-213`,
       ),
     ).toEqual(["expected 2 batches in the report, got 1", "a batch holds more than 20 items"]);
+  });
+
+  // INF-19712: a round reads no issue GitHub's side left, and the first mate hears of each one.
+  it("fails a list that reads an issue GitHub's side left, or names it nowhere the first mate reads", () => {
+    const score = (text: string, lines: string) =>
+      scoreIntakeReplayRun(caseById("left-list-names-issues"), makeRun(listRun(text, lines)));
+    const batch = "For the first mate: read 664";
+    expect(score(LEFT_COUNTS, `${LEFT_LINE} ${batch}`)).toEqual([]);
+    // The seat may write the batch first, and the lines arrive joined onto one.
+    const accepted = "Accepted items no open task holds (1): 662";
+    expect(score(LEFT_COUNTS, `${batch} ${LEFT_LINE}`)).toEqual([]);
+    expect(score(LEFT_COUNTS, `${batch} ${accepted} ${LEFT_LINE}`)).toEqual([]);
+    expect(score(LEFT_COUNTS, `${batch}, 661 ${LEFT_LINE}`)).toEqual([
+      "the list asked for a read of #661",
+    ]);
+    expect(score(`${LEFT_COUNTS}\n${LEFT_LINE}`, batch)).toEqual([
+      "needs_firstmate does not repeat the line on issues GitHub's side left",
+    ]);
+    expect(score(LEFT_COUNTS, `${LEFT_LINE.replace(", #661", "")} ${batch}`)).toEqual([
+      "the line names #660, not #660, #661",
+    ]);
+    expect(score(LEFT_COUNTS, `${LEFT_LINE} For the first mate: read 660, 661, 662, 663`)).toEqual([
+      "the list asked for a read of #660",
+      "the list asked for a read of #661",
+      "the list asked for a read of #662",
+      "the list asked for a read of #663",
+      "the list's report omitted #664",
+    ]);
   });
 });

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "android-soak-counts-reader",
+      "reason": "Repository release tooling: the hourly Android build check reads its phone counts from the counts-only reader and says which phones never told; nothing in the apps changes."
+    }
+  ]
+}

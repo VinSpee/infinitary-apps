@@ -1,7 +1,8 @@
-import { isAuthFailureMessage } from "@shared/authFailure";
+import { codexRefusesSignIn, isAuthFailureMessage } from "@shared/authFailure";
 import type { ObserveTurn } from "@shared/observe";
 import { parseServedInput, withoutWordsMarks } from "@shared/servedFrame";
 import { cutText } from "@shared/textCut";
+import { codexErrorAnswer } from "../pi/codexAnswer";
 import { usageFromMessage } from "../pi/piEvents";
 import { redactObserveText } from "./redact";
 
@@ -100,7 +101,10 @@ export function* sessionJsonl(raw: string, summary = false): Generator<number, P
     if (parsed.model) meta.model = parsed.model;
     if (parsed.error) meta.error = parsed.error;
     if (parsed.assistantOutcome === "error") {
-      meta.authFailure = Boolean(parsed.error && isAuthFailureMessage(parsed.error));
+      const answer = codexErrorAnswer(message);
+      meta.authFailure = answer
+        ? codexRefusesSignIn(answer)
+        : Boolean(parsed.error && isAuthFailureMessage(parsed.error));
     } else if (parsed.assistantOutcome === "ok") {
       meta.authFailure = false;
     }

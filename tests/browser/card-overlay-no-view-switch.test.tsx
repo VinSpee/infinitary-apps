@@ -68,6 +68,10 @@ test("the overlay shows its cards one at a time, with no view switch, while the 
   await expectStackAlone(bridge, TITLES[0] ?? "", "on opening");
 
   await userEvent.click(page.getByRole("button", { name: "Approve", exact: true }));
+  // Looked at once the choice was sent, when Undo is gone (primitives/predicted-changes.md).
+  await expect
+    .element(page.getByRole("button", { name: /^Undo/ }), { timeout: 10_000 })
+    .not.toBeInTheDocument();
   await expectStackAlone(bridge, TITLES[1] ?? "", "after a card is answered");
 
   await page.viewport(WIDE_PANEL, HEIGHT);

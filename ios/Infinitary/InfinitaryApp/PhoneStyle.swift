@@ -261,7 +261,7 @@ struct PhoneChoiceStyle: ButtonStyle {
     }
 }
 
-/// A choice's drawn face, which a plain choice and a review button with its model menu (`PhoneReviewSplit`) share.
+/// A choice's drawn face, which a plain choice and a button with a menu (`PhoneMenuSplit`) share.
 struct PhoneChoiceFace: ViewModifier {
     let kind: PhoneChoiceStyle.Kind
     var chosen = false

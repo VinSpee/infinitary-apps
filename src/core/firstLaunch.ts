@@ -24,8 +24,10 @@ import type { HomeRouting } from "./routing/homeRouting";
 import type { SharingService } from "./sharing/sharingService";
 import type { StandIns } from "./standIns";
 import type { CardStore } from "./storage/cardStore";
+import type { AppDatabase } from "./storage/db";
 import type { SettingsStore } from "./storage/settingsStore";
 import type { TaskService } from "./tasks/taskService";
+import { AddressKeyNote, folderKeyPlace } from "./workspace/addressKeyNote";
 import type { RepoRegistry } from "./workspace/repoRegistry";
 
 /**
@@ -52,6 +54,7 @@ export type FirstLaunch = {
 export function startFirstLaunch(options: {
   host: Pick<HostCapabilities, "app">;
   paths: AppPaths;
+  db: AppDatabase;
   standIns: Pick<StandIns, "releaseNotesDir">;
   settings: SettingsStore;
   routing: Pick<HomeRouting, "firstmateRoutableModels" | "availableModels">;
@@ -68,7 +71,7 @@ export function startFirstLaunch(options: {
     "list" | "capture" | "hasKind" | "hasFinishedTask" | "finishedCrewmates"
   >;
   cards: Pick<CardStore, "hasHistory">;
-  repos: Pick<RepoRegistry, "hasProject">;
+  repos: Pick<RepoRegistry, "hasProject" | "list">;
   /** A project host's sign-in, another integration or a paired device is saved here, read without any value. */
   hasConnections: () => boolean;
   supervisor: {
@@ -206,12 +209,30 @@ export function startFirstLaunch(options: {
       console.warn("[release-tracking] this launch could not be recorded:", error);
     }
   };
+  const addressKeys = new AddressKeyNote({
+    db: options.db,
+    tracking: () => settings.getReleaseTracking(),
+    projects: () => options.repos.list().filter(({ kind }) => kind === "project"),
+    readFolder: folderKeyPlace,
+    createNote: (note, record) => {
+      supervisor.cards.addRecordedFirstmateNote(note, record, { onTop: true });
+    },
+  });
+  /** Neither half holds the start: a failed one is logged, and the next start tries again. */
+  const addressKeysFailed = (error: unknown) =>
+    console.warn("[address-keys] the note about saved keys waits for the next start:", error);
   return {
     firstRun,
     begin: () => {
       firstRun.reconcile();
       firstRun.reconcileFirstCrewmateArrival([...supervisor.cards.values()]);
+      try {
+        addressKeys.listFolders();
+      } catch (error) {
+        addressKeysFailed(error);
+      }
       reconcileReleaseNotes();
+      void addressKeys.tell().catch(addressKeysFailed);
     },
     reconcile: () => {
       firstRun.reconcile();

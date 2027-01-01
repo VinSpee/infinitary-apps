@@ -37,6 +37,14 @@ export type VaultEntry = {
   source?: SecretSource;
 };
 
+/**
+ * How many records a whole reading of the vault opens at once. Read one after
+ * another, each record waits for a turn of a busy process, so the approvals list
+ * a phone waits for grew with every kept secret (docs/secrets.md, "The vault").
+ * Bounded, since a file refused for too many open ones reads as a damaged record.
+ */
+const RECORDS_AT_ONCE = 64;
+
 /** Which kept secret a copy came from, by reference, and the version it copied. */
 export type SecretSource = { ref: string; version: number };
 
@@ -125,12 +133,8 @@ export class SecretVault {
 
   /** Every intact record's metadata. A record that fails its check is left out, never repaired. */
   async list(): Promise<VaultEntry[]> {
-    const entries: VaultEntry[] = [];
-    for (const file of await recordFiles(join(this.dir, "values"))) {
-      const stored = await this.read(join(this.dir, "values", file));
-      if (stored) entries.push(metadata(stored));
-    }
-    return entries.sort((a, b) => a.ref.localeCompare(b.ref));
+    const records = await this.readAll(await recordFiles(join(this.dir, "values")));
+    return entriesOf(records.filter((stored) => stored !== undefined));
   }
 
   /** Recovery cannot silently omit a damaged or unreadable value file. */
@@ -141,13 +145,8 @@ export class SecretVault {
     } catch (error) {
       return (error as NodeJS.ErrnoException).code === "ENOENT" ? [] : undefined;
     }
-    const entries: VaultEntry[] = [];
-    for (const file of files.filter((name) => name.endsWith(".json"))) {
-      const stored = await this.read(join(this.dir, "values", file));
-      if (!stored) return undefined;
-      entries.push(metadata(stored));
-    }
-    return entries.sort((a, b) => a.ref.localeCompare(b.ref));
+    const records = await this.readAll(files.filter((name) => name.endsWith(".json")));
+    return records.every((stored) => stored !== undefined) ? entriesOf(records) : undefined;
   }
 
   async entry(ref: string): Promise<VaultEntry | undefined> {
@@ -229,6 +228,20 @@ export class SecretVault {
     return join(this.dir, "values", `${sha256(ref).slice(0, 32)}.json`);
   }
 
+  /** Each file's record in the files' order, undefined for one that fails its check. */
+  private async readAll(files: readonly string[]): Promise<(Stored | undefined)[]> {
+    const records: (Stored | undefined)[] = [];
+    for (let at = 0; at < files.length; at += RECORDS_AT_ONCE)
+      records.push(
+        ...(await Promise.all(
+          files
+            .slice(at, at + RECORDS_AT_ONCE)
+            .map((file) => this.read(join(this.dir, "values", file))),
+        )),
+      );
+    return records;
+  }
+
   private async read(path: string): Promise<Stored | undefined> {
     let parsed: Stored;
     try {
@@ -254,6 +267,10 @@ export class SecretVault {
       return undefined;
     return parsed;
   }
+}
+
+function entriesOf(records: readonly Stored[]): VaultEntry[] {
+  return records.map(metadata).sort((a, b) => a.ref.localeCompare(b.ref));
 }
 
 async function recordFiles(dir: string): Promise<string[]> {

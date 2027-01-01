@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "task-browser-picks-list-options",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "A crewmate can pick from lists that a site draws itself",
+      "body": "In a task's browser, a crewmate can now choose one option from a site's own list, such as the hour and minute lists of a schedule picker. Before, it could choose only from the browser's standard dropdowns, and filling such a list could pick the wrong option.",
+      "noPicture": "No screen changes: the crewmate's own actions on the page change.",
+      "noDocsSite": "The crew's browser page already says a crewmate clicks and fills in forms; choosing from a list is part of that.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

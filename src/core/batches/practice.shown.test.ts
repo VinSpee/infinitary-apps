@@ -68,13 +68,13 @@ function project() {
   return { at, changes };
 }
 
-/** What each change of `order` reads as once its own try ended, before any crewmate is told. */
+/** What each change of `order` reads as once its own try ended, a clash told before the next try. */
 function results(order: readonly Id[]): Record<Id, string> {
   const [first, second] = order.filter((id) => id !== "task-same") as [Id, Id];
   return {
     "task-same": NOTHING,
     [first]: "fits",
-    [second]: `clashes with ${first}`,
+    [second]: `rebuilding, clashed with ${first}`,
   } as Record<Id, string>;
 }
 

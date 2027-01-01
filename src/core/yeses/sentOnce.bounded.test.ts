@@ -1,5 +1,6 @@
 import type { ForgeWriteAsk } from "@shared/writeAsk";
 import { afterEach, describe, expect, it } from "vitest";
+import { CONFIRMED } from "../../../tests/helpers/confirmedDirections";
 import { cleanup, fixture } from "../../../tests/helpers/githubGatewayHarness";
 import { KnowledgeService } from "../knowledge/knowledgeService";
 
@@ -25,14 +26,17 @@ async function gateway() {
   const knowledge = new KnowledgeService({
     projects: { get: (id) => (id === METER.id ? METER : undefined), list: () => [METER] },
   });
-  knowledge.directions.change({
-    op: "add",
-    id: "intake-replies",
-    scope: METER.id,
-    text: "Outside intake send tasks may post replies and approve runs that plainly follow docs/outside-intake.md, and nothing else; anything odd or ambiguous waits for my click.",
-    reason: "The captain said so in their own words.",
-    heard: { from: "turn" },
-  });
+  knowledge.directions.change(
+    {
+      op: "add",
+      id: "intake-replies",
+      scope: METER.id,
+      text: "Outside intake send tasks may post replies and approve runs that plainly follow docs/outside-intake.md, and nothing else; anything odd or ambiguous waits for my click.",
+      reason: "The captain said so in their own words.",
+      heard: { from: "turn" },
+    },
+    CONFIRMED,
+  );
   const harness = await fixture({ directions: knowledge.directions });
   const asks = (taskId: string) =>
     (harness.tasks.get(taskId)?.delivery?.writeAsks ?? []) as ForgeWriteAsk[];

@@ -56,6 +56,7 @@ extension PhoneJourney {
         waitUntilEnabled(send)
         reveal(send); tapOnPhone(send)
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 15), "Send my picks left the run card up\n\(app.debugDescription)")
+        try await undoRunsOut()
         let sent = try await home("run-card-sent")
         let rows = Dictionary(uniqueKeysWithValues: (sent["rows"] as? [[String: Any]] ?? []).compactMap { row in
             (row["issue"] as? Int).map { ($0, row) }

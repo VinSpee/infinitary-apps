@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "heavy-run-peak-left-out",
+      "reason": "The end line and help a crewmate reads for a declared heavy run now say the measured peak counts only the run's own process group, leaving out a simulator, virtual machine or container started outside it, and on Linux compressed or swapped memory; only what a crewmate is told changes, with no screen or result a person sees."
+    }
+  ]
+}

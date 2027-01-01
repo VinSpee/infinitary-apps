@@ -13,7 +13,13 @@ import { strayCloneTips } from "./taskClone";
  */
 
 /** A task's working copy as git sees it: its folder, the repository it belongs to and its branch. */
-export type CopyAt = { cwd: string; repoDir: string; branch: string };
+export type CopyAt = {
+  cwd: string;
+  repoDir: string;
+  branch: string;
+  /** The commits its own clone brought home off its branch, for a copy whose folder is not there to name them. */
+  strays?: string[];
+};
 
 /** What removing a working copy would lose. */
 export type UnmergedWork = {
@@ -94,7 +100,7 @@ export async function workTips(copy: CopyAt): Promise<string[]> {
     await assertCheckoutRoot(cwd);
     tip = await git(cwd, ["rev-parse", "--verify", "HEAD^{commit}"]);
   }
-  const tips = [tip, branchTip, ...(await strayCloneTips(cwd))];
+  const tips = [tip, branchTip, ...(copy.strays ?? (await strayCloneTips(cwd)))];
   return [...new Set(tips.filter((sha): sha is string => Boolean(sha)))];
 }
 

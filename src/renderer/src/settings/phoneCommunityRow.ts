@@ -1,8 +1,12 @@
 import type { AddedUpdateAnswer } from "@shared/addedItems";
 import * as m from "@shared/i18n/messages.generated";
-import type { ShareStart } from "@shared/listingShare";
+import type { ShareAskKind, ShareStart } from "@shared/listingShare";
 import type { ListedAddAnswer, ListedRow } from "@shared/listings";
+import type { CopyChangeAnswer, CopyChangeRequest } from "@shared/sharedCopies";
 import { refusalWords, type SharedKind, shareRefusal } from "./communityWords";
+import { copyRefusal } from "./copyWords";
+import type { PhoneCommunityOpen, PhoneCommunityPictures } from "./phoneCommunityItem";
+import type { PhoneCommunityCopy, PhoneCommunityPick } from "./phoneCommunityMine";
 
 /**
  * How one item of the phone's Community stands and what may be pressed on it,
@@ -10,7 +14,7 @@ import { refusalWords, type SharedKind, shareRefusal } from "./communityWords";
  */
 
 export type PhoneCommunityPress = {
-  kind: "add" | "update" | "turn-on" | "remove" | "share" | "take-back";
+  kind: "add" | "update" | "turn-on" | "remove" | ShareAskKind | "keep" | "match" | "unlink";
   /** The listing's, the added item's or the made item's own id. */
   id: string;
   item: SharedKind;
@@ -19,6 +23,8 @@ export type PhoneCommunityPress = {
   name: string;
   /** The question that comes first. */
   ask?: { question: string; confirm: string; keep: string };
+  /** What Keep to myself, a pick and Unlink ask of the computer, sent as it stands. */
+  change?: CopyChangeRequest;
 };
 
 /** The answer to a row's last press as the computer gave it; without one, `failed` says why none came. */
@@ -26,13 +32,31 @@ export type PhoneCommunitySaid =
   | { kind: "add"; answer: ListedAddAnswer | null; failed?: string }
   | { kind: "update"; answer: AddedUpdateAnswer | null; failed?: string }
   | { kind: "turn-on" | "remove"; answer: unknown; failed?: string }
-  | { kind: "share" | "take-back"; answer: ShareStart | null; failed?: string };
+  | { kind: ShareAskKind; answer: ShareStart | null; failed?: string }
+  | { kind: "keep" | "match" | "unlink"; answer: CopyChangeAnswer | null; failed?: string };
 
 /** What stands beside an item: its button, or the word in place of one, and why its last press came to nothing. */
 export type PhoneCommunityStands = {
   state?: string;
   error?: string;
   presses: PhoneCommunityPress[];
+};
+
+/** `state` stands in the place of a button, and `error` says what is wrong or why its last press came to nothing. */
+export type PhoneCommunityRow = PhoneCommunityStands & {
+  id: string;
+  name: string;
+  lines: string[];
+  /** How often a shared item was added and what it holds, each on its own. */
+  facts?: string[];
+  /** A shared panel's; its row is then a tile. */
+  pictures?: PhoneCommunityPictures;
+  /** The item whose page the row opens; absent on one with none. */
+  open?: PhoneCommunityOpen;
+  /** How the person's own item stands beside its shared copy. */
+  copy?: PhoneCommunityCopy;
+  /** A listing's, in the place of its presses. */
+  pick?: PhoneCommunityPick;
 };
 
 /** How an item of the public list stands with the first mate's computer. */
@@ -102,7 +126,12 @@ function pressRefusal(said: PhoneCommunitySaid): string | undefined {
     case "turn-on":
     case "remove":
       return said.failed;
+    case "keep":
+    case "match":
+    case "unlink":
+      return copyRefusal(said.answer);
     case "share":
+    case "bring":
     case "take-back":
       if (said.answer === null) return shareRefusal(null, said.kind);
       return said.answer.started ? undefined : shareRefusal(said.answer, said.kind);

@@ -1,13 +1,15 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { rm, writeFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { DeviceInvite } from "../../shared/devices";
 import {
   LINK_COMMAND_PATH,
   type LinkCommandAnswer,
   linkCommandForSchema,
+  PHONE_DOOR_CLOSED,
   PHONE_DOOR_FILES,
   PHONE_DOOR_KEY_HEADER,
   PHONE_DOOR_PATH,
@@ -61,6 +63,18 @@ export type PhoneDoorOptions = {
    */
   listening: () => Promise<void>;
 };
+
+/**
+ * Says, or no longer says, that this open Infinitary has no door because its
+ * managed policy keeps every device on the network out, so a computer that
+ * asks for a link hears the organization's rule (`PHONE_DOOR_CLOSED`). `dir`
+ * is the door's own folder, which the file stands beside.
+ */
+export async function sayDoorClosed(dir: string, closed: boolean): Promise<void> {
+  const file = join(dirname(dir), PHONE_DOOR_CLOSED);
+  if (closed) await writeFile(file, `${process.pid}\n`, { mode: 0o600 });
+  else await rm(file, { force: true });
+}
 
 function digestOf(key: string): Buffer {
   return createHash("sha256").update(key).digest();

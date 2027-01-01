@@ -590,6 +590,7 @@ export const readCatalog = {
         transcriptAfter(current as CrewTranscript, answer as CrewTranscriptRead),
     },
     invalidate: {
+      presentation: true,
       events: (event, args) => CREWMATE_EVENTS.has(event.type) && taskIdOf(event) === args.id,
       pollMs: 1_000,
       sameValue: (current, next) =>
@@ -750,7 +751,8 @@ export const readCatalog = {
     args: knowledgeRefsArgsSchema,
     toRequest: (args) => [args],
     invalidate: { events: (event) => KNOWLEDGE_EVENTS.has(event.type) },
-    description: "The concepts and findings among the ids a card names, with where each stands.",
+    description:
+      "The concepts, findings and standing directions among the ids a card names, with where each stands.",
   }),
   "knowledge.uses": entry({
     channel: "inf:knowledge:uses",

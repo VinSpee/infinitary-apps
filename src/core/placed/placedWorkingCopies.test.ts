@@ -448,7 +448,7 @@ describe("a task that runs on a computer that runs work", () => {
     // Mac's copy of the branch (PlacedCopies.retire), so the read waits for it.
     await expect.poll(() => git(project.home, ["branch", "--list", branch])).toBe("");
     expect(home.tasks.timeline("t-copy").at(-1)?.text).toBe(
-      "working copy on Mac mini removed - its 1 commit not in yet and uncommitted edits saved here first",
+      "working copy on Mac mini cleared - its 1 commit not in yet and uncommitted edits saved here first",
     );
   });
 

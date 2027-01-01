@@ -71,6 +71,8 @@ test("each card opens in the overlay at its window width, hugging the panel's tr
   bridge.answer("inf:overlay:pointer", { ok: true });
   bridge.answer("inf:overlay:wide", { ok: true });
   bridge.answer("inf:overlay:hide", { ok: true });
+  // Whether the page has focus differs by computer and run; a focused one reports the card seen.
+  bridge.answer("inf:cards:seen-update", { ok: true });
   document.documentElement.setAttribute(CARD_OVERLAY_ATTRIBUTE, "");
   await page.viewport(PANEL.width, PANEL.height);
   await openWindow(bridge);

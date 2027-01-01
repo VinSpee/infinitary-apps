@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "temp-root-unread-stop",
+      "reason": "Internal: the project's own test runs say when a busy Mac kept them from checking whether a leftover program ended, and the tests of that cleanup tell it from a program still running. The app is unchanged."
+    }
+  ]
+}

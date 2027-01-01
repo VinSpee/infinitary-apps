@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type ProcessRow, topApps } from "./windows/windowsProcesses.ts";
+import { type ProcessRow, stillThere, topApps } from "./windows/windowsProcesses.ts";
 
 const exe = "C:\\Users\\runner\\AppData\\Local\\Programs\\infinitary\\Infinitary.exe";
 const at = (iso: string, micros: number) => Date.parse(iso) * 1000 + micros;
@@ -53,5 +53,31 @@ describe("which Infinitary.exe processes the Windows check reads as started on t
       { pid: 7328, parent: "" },
       { pid: 7684, parent: "svchost.exe" },
     ]);
+  });
+});
+
+// The update check failed with the hand-over's old window ended and its new one open, since the old
+// window's number still answered (windows.yml run 53025381667). Repeated 80 times on two fresh
+// machines, that number was twice a console Windows had just opened (run 53032208340): 10512 is
+// one of the two, as Windows listed it before and after.
+describe("which processes the Windows check reads as still running", () => {
+  const window = { pid: 10512, started: at("2026-12-31T20:28:07.000Z", 466_209) };
+  const seen = Date.parse("2026-12-31T20:28:12.000Z");
+  const later = { pid: 10512, started: at("2026-12-31T20:28:24.000Z", 614_554) };
+
+  it("keeps the process it saw and drops its number once a later process holds it", () => {
+    expect(stillThere([10512], seen, [window])).toEqual([10512]);
+    expect(stillThere([10512], seen, [later])).toEqual([]);
+    expect(stillThere([10512], seen, [])).toEqual([]);
+  });
+
+  it("keeps each of several processes on its own, in the order asked", () => {
+    const other = { pid: 3412, started: at("2026-12-31T20:27:50.000Z", 0) };
+    expect(stillThere([3412, 10512], seen, [window, other])).toEqual([3412, 10512]);
+    expect(stillThere([3412, 10512], seen, [later, other])).toEqual([3412]);
+  });
+
+  it("counts a holder Windows gives no start for as still running, so no wait for an end passes on it", () => {
+    expect(stillThere([10512], seen, [{ pid: 10512, started: 0 }])).toEqual([10512]);
   });
 });

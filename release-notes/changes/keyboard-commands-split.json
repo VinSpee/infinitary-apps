@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "keyboard-commands-split",
+      "reason": "Internal: the keyboard commands of the shown card move out of the command table's file into one of their own, with every command, its words, keys and place in the list unchanged; nothing a person sees changes."
+    }
+  ]
+}

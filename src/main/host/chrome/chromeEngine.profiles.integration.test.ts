@@ -13,6 +13,7 @@ import { join } from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { chromiumTempEnv } from "../../../../tests/helpers/browserChromiumTemp";
 import {
+  browsersRefused,
   chrome,
   engine,
   engines,
@@ -42,7 +43,9 @@ vi.setConfig({ testTimeout: 15_000 });
 
 serveChromeEngineSite();
 
-describe("a computer whose Chrome cannot open the browser", () => {
+// These cases start only stand-ins. They skip with the others, so a file whose Chrome cases were refused never
+// reads as passed.
+describe.skipIf(browsersRefused)("a computer whose Chrome cannot open the browser", () => {
   it("says Chrome is not installed when the computer has none", async () => {
     const { open } = await opening();
     const dir = scratchDir("chrome-none-");

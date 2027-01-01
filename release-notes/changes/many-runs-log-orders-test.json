@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "many-runs-log-orders-test",
+      "reason": "Tests only: the check of reading several GitHub workflow runs together tries its orders and pairs in many short cases instead of two long ones, so a slow machine no longer runs past a case's time limit."
+    }
+  ]
+}

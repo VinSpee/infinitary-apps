@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "journey-keys-wait-for-marked-off-buttons",
+      "reason": "Internal: a journey's Enter or Space waits until the button it presses is no longer marked off, so the press is not lost. Nothing a person sees in the app changes."
+    }
+  ]
+}

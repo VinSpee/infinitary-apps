@@ -267,21 +267,27 @@ export const workShapeSchema = z.object({
    */
   autonomy_ask: z.boolean().optional(),
   /**
-   * The captain's heard standing direction, with its item, that the first
-   * mate cited for `autonomy_ask` true at the start (`startDirectionSchema`);
+   * The standing direction the captain confirmed, with its item, that the
+   * first mate cited for `autonomy_ask` true at the start (`startDirectionSchema`);
    * the host sets it only after checking the direction, never from the ask.
    */
   autonomy_direction: startDirectionSchema.optional(),
   /**
    * The captain said in words where this task runs (docs/helper.md, "A
-   * task's own Runs on"): a computer that runs work by its device id, or
-   * `this-mac` (`RUNS_ON_THIS_MAC`). The Firstmate passes it only then, at
-   * spawn or with update_task before the task starts; it wins over the
+   * task's own Runs on"): a computer that runs work by its device id,
+   * `this-mac` (`RUNS_ON_THIS_MAC`) or `cloud` (a cloud sandbox). The
+   * Firstmate passes it only then, at spawn or with update_task before the task starts; it wins over the
    * project's Runs on for this task and for each part of it with none of
    * its own. Absent follows the parent's, else the project's.
    */
   runs_on_ask: z.string().optional(),
   placement_requirements: placementRequirementsSchema.optional(),
+  /**
+   * The time the approval's button set for a part that also waits for an
+   * outside event (docs/task-graph.md, "Settings picked at approval"): one
+   * gate holds one wait, so the event's lift puts this one in its place.
+   */
+  start_after: z.number().optional(),
   /** Host-owned acceptance of the existing fallback while an Automatic start waits. */
   placement_fallback_accepted: z.boolean().optional(),
   /**
@@ -538,6 +544,8 @@ export const workShapeSchema = z.object({
         fetch: fetchFailureSchema.optional(),
         /** How git status failed, on `unreadable` (INF-14995); absent on a repair filed before it. */
         status: statusFailureSchema.optional(),
+        /** What held the folder back, as a digest (#3276); absent on other causes and a repair filed before it. */
+        blocker: z.string().optional(),
         /** The merged task whose refresh was refused, by key, or the task that found the folder. */
         after: z.string().optional(),
         /** What found the folder so (INF-572); absent on a repair a merge filed before it. */
@@ -578,6 +586,15 @@ export type InPlacePull = Extract<InPlaceWork, { pull: unknown }>;
 
 export function isFolderRepair(facts: InPlaceWork | undefined): facts is InPlaceFacts {
   return facts !== undefined && "cause" in facts;
+}
+
+/**
+ * Whether starting a dropped task again works in the project's folder: one
+ * whose repair names its blocker, which no later merge files again while it
+ * holds (#3276). Any other starts again as ordinary work.
+ */
+export function startsAgainInFolder(facts: InPlaceWork | undefined): facts is InPlaceFacts {
+  return isFolderRepair(facts) && facts.blocker !== undefined;
 }
 
 /** Work the first mate declared works in the project's folder (`WorkShape.in_place`). */
@@ -626,6 +643,7 @@ export const CAPTAIN_OWNED_SHAPE_FIELDS = [
   "side_effect",
   "side_effect_moment",
   "side_effect_tag",
+  "start_after",
   "branch",
   "into",
   "program",

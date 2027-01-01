@@ -23,12 +23,23 @@ if [[ "$1" == zypper ]]; then
   # repositories' own files, and in the index of a local service, such as
   # Leap's openSUSE service, which rewrites its repositories' files from that
   # index on every zypper call.
+  #
+  # The H.264 codec repository has no such second host: codecs.opensuse.org
+  # alone serves it, and zypper's refresh fails when one repository does. In
+  # alpha cut run 307 that host and openSUSE's download hosts answered 503
+  # through both tries, so each retry read every other repository and still
+  # failed. The package takes nothing from it, so the retry turns it off; a
+  # requirement only it could meet would still fail the install.
   for file in "$root"/etc/zypp/repos.d/*.repo "$root"/usr/share/zypp/local/service/*/repo/*.xml; do
     [[ -f "$file" ]] || continue
-    sed -E 's#(https?)://(download|cdn)\.opensuse\.org([/"])#\1://downloadcontent.opensuse.org\3#g' "$file" > "$file.origin"
+    off='/<repo .*:\/\/codecs\.opensuse\.org\//,/\/>/s/enabled="true"/enabled="false"/'
+    if [[ "$file" == *.repo ]] && grep -q '^baseurl=.*://codecs\.opensuse\.org/' "$file"; then
+      off='s/^enabled=1$/enabled=0/'
+    fi
+    sed -E -e 's#(https?)://(download|cdn)\.opensuse\.org([/"])#\1://downloadcontent.opensuse.org\3#g' -e "$off" "$file" > "$file.origin"
     mv "$file.origin" "$file"
   done
-  from=" from downloadcontent.opensuse.org"
+  from=" from downloadcontent.opensuse.org, without the codec repository"
 elif [[ "$1" == pacman && ( "$status" == 124 || "$status" == 137 ) ]]; then
   # pacman catches only SIGINT and SIGHUP, so a pacman the limit ended left
   # its database lock behind, and the retry would answer "unable to lock

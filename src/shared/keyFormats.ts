@@ -40,4 +40,8 @@ export const KEY_FORMATS = {
   // A Google API key is always AIza and 35 more characters; the exact length
   // keeps a word that only starts with AIza readable.
   googleApiKey: keyFormat("AIza", "[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])"),
+  // A Healthchecks hosted ping address: whoever holds its UUID can report for the check. The host before it is what
+  // tells it from any other UUID, and stays readable.
+  healthchecksPing:
+    /(?<=hc-ping\.com(?:\/|%2[Ff]))[0-9A-Fa-f]{8}-(?:[0-9A-Fa-f]{4}-){3}[0-9A-Fa-f]{12}/g,
 } as const;

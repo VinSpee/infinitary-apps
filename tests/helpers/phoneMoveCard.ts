@@ -65,6 +65,12 @@ export async function raiseMoveCard(
 }
 
 /** Opens the answered move card again, as its notice does. */
-export function showMoveCardPast(core: Core): Promise<unknown> {
-  return core.dispatch("inf:cards:show-past", [moveCardId(core)]);
+export async function showMoveCardPast(
+  core: Core,
+  until: (predicate: () => boolean) => Promise<void>,
+): Promise<unknown> {
+  const id = moveCardId(core);
+  // The phone sends the card's choice as Undo leaves, a moment before it asks for this.
+  await until(() => !core.services.supervisor.cards.has(id));
+  return core.dispatch("inf:cards:show-past", [id]);
 }

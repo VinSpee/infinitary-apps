@@ -4,6 +4,7 @@ import { IN_BROWSER_ATTRIBUTE } from "@shared/platform";
 import { SECRETS_WORDS } from "@shared/secrets";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { fakeBridge } from "./bridge";
 import { draftStandIn, seededHome, subscribed, untouchedDraft } from "./freshHome";
 import { speak } from "./languageSweep";
@@ -68,6 +69,7 @@ test("a card's yeses are one Allow button whose menu picks which one a press giv
   bridge.answer("inf:cards:act", { refusal: HELD });
   await openSize();
   await openWindow(bridge);
+  pressesGoAtOnce();
   await bodyDrawn(TITLE);
   await stageAtRest();
 

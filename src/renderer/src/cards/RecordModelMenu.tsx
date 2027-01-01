@@ -5,12 +5,16 @@ import {
   SWITCH_MISS_MESSAGES,
   type SwitchLevel,
   type SwitchModel,
-  type SwitchOptions,
 } from "@shared/modelSwitch";
 import { useCallback, useRef, useState } from "react";
+import { noteSwitchOptions } from "../app/homeTasks";
+import { heldEntryId } from "../app/stack";
+import { useShellStore } from "../app/store";
+import { useTaskChange } from "../app/useTaskChange";
 import { type CascadeItem, MenuCascade } from "../design/core/MenuCascade";
 import type { RowMenuItem } from "../design/core/MenuPanel";
 import { SlotBadge, SlotBars, slotWords } from "../design/quota/SlotBadge";
+import { useMenuRead } from "./useMenuRead";
 
 export type ModelPick = { model: string } | { level: Slot };
 
@@ -120,28 +124,36 @@ export function RecordModelValue({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [options, setOptions] = useState<SwitchOptions | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const read = useRef(0);
+  const change = useTaskChange();
+  // A switch drawn at its press shows before the home has recorded it, so rows read meanwhile are kept apart.
+  const pressed = useShellStore(
+    (s) =>
+      s.presses.findLast(
+        ({ intent }) =>
+          (intent.kind === "model" || intent.kind === "modelSwitch") && intent.task === taskId,
+      )?.id,
+  );
+  // The answer says which row is checked and which one runs, so rows read before a switch never
+  // stand once the task shows another model.
+  const about = JSON.stringify([model, tier, modelSwitch ?? null, pressed ?? null]);
+  const {
+    view: { read: options },
+    onOpen,
+    onPointed,
+  } = useMenuRead({ entry: heldEntryId({ taskId }), kind: "record", about }, () =>
+    window.infinitary.task.switchOptions(taskId).then((answer) => {
+      // A pick names its model by key alone: the switch drawn at the press takes its name from here.
+      noteSwitchOptions(taskId, answer);
+      return answer;
+    }),
+  );
 
-  const show = useCallback(() => {
+  const show = () => {
     setOpen(true);
     setError(null);
-    setOptions(null);
-    const ask = ++read.current;
-    window.infinitary.task
-      .switchOptions(taskId)
-      .then((answer) => {
-        if (read.current === ask) setOptions(answer);
-      })
-      .catch((caught: unknown) => {
-        if (read.current === ask)
-          setOptions({
-            ok: false,
-            text: caught instanceof Error ? caught.message : String(caught),
-          });
-      });
-  }, [taskId]);
+    onOpen();
+  };
 
   const close = useCallback(() => {
     setOpen(false);
@@ -149,8 +161,8 @@ export function RecordModelValue({
   }, []);
 
   const pick = (to: ModelPick) => {
-    window.infinitary.task
-      .switchModel(taskId, to)
+    setError(null);
+    change(taskId, () => window.infinitary.task.switchModel(taskId, to))
       .then((answer) => {
         if (!answer.ok) setError(answer.text);
       })
@@ -209,7 +221,7 @@ export function RecordModelValue({
             {
               id: "unread",
               label: m.recordModelMenuUnread(),
-              detail: options.text,
+              detail: "text" in options ? options.text : options.error,
               disabled: true,
             },
           ];
@@ -254,6 +266,7 @@ export function RecordModelValue({
         items={items}
         trigger={trigger}
         onClose={close}
+        onPointed={onPointed}
       />
       {error && (
         <span

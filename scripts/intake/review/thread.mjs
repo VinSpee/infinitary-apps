@@ -56,7 +56,9 @@ export const showsPicture = (text) => /!\[|<img|<video|user-attachments\/assets/
  * settled everything asked. `lastRead` is the newest version a review of GitHub's, or a pass or
  * hand-back of the crew's, names, whose lines were read; the crew's requests name none, so after one
  * it can be older than what the crew read, which counts too few lines as read and never too many. `words` are the
- * author's comments since the last answer and `before` their earlier ones. `others` are the comments of
+ * author's comments since the last answer and `before` their earlier ones. `replies` is everything the
+ * project said here, oldest first: the crew, GitHub's review and a maintainer, without a script's
+ * request for missing basics. `others` are the comments of
  * anyone but the author, the crew and automation since the last answer, a maintainer's plain words included.
  */
 export function readThread({ pull, comments, reviews = [], inline = [], canWrite, crewmateLine }) {
@@ -74,6 +76,9 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
   let answeredAt = -Infinity;
   const others = [];
   const words = [];
+  const replies = [];
+  const plain = (body) => body.replace(crewmateLine, "").replace(/<!--[\s\S]*?-->/g, "").trim();
+  const reply = (each, by, body) => void (plain(body) && replies.push({ id: each.id, by, at: each.at, text: plain(body) }));
   for (const each of said) {
     const login = loginOf(each);
     const body = String(each.body ?? "").replace(/\r\n/g, "\n");
@@ -83,6 +88,7 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
       if (login !== WORKFLOW_BOT || !isBotCrewReply({ ...each, body }, crewmateLine) || readScriptMark(body)) continue;
       const review = readReview(body);
       if (review) {
+        reply(each, "github", body);
         const stands = new Set(review.stands);
         const settled = new Set(review.settled);
         open = open.filter(({ id }) => !settled.has(id)).map((request) => (stands.has(request.id) ? { ...request, stood: true } : request));
@@ -97,11 +103,12 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
     }
     const crew = isAutomation(each) || (canWrite.has(login) && login !== author);
     if (crew) {
+      reply(each, opensAsCrew(body, crewmateLine) || readMark(body) ? "crew" : "maintainer", body);
       const mark = readMark(body);
       if (mark && ASKS.has(mark)) {
         asked++;
         lastAsk = { at: each.at };
-        open.push({ id: `${each.id}.1`, by: "crew", at: each.at, url: each.html_url, text: body.replace(crewmateLine, "").replace(/<!--[\s\S]*?-->/g, "").trim(), stood: false });
+        open.push({ id: `${each.id}.1`, by: "crew", at: each.at, url: each.html_url, text: plain(body), stood: false });
         answeredAt = each.at;
       } else if (mark || readPass(body)) {
         [open, lastAsk] = [[], null];
@@ -117,7 +124,7 @@ export function readThread({ pull, comments, reviews = [], inline = [], canWrite
   }
   // GitHub's times are whole seconds, so words in the answer's own second count as after it.
   const since = (each) => each.at >= answeredAt;
-  return { author, open, asked, lastAsk, lastRead, words: words.filter(since), before: words.filter((each) => !since(each)), others: others.filter(since) };
+  return { author, open, asked, lastAsk, lastRead, words: words.filter(since), before: words.filter((each) => !since(each)), replies, others: others.filter(since) };
 }
 
 /**

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "passed-version-keeps-its-place",
+      "reason": "Changes only how the maintainers’ GitHub scripts and review page treat an outside pull request whose reviewed version conflicts with main; no app behavior changes."
+    }
+  ]
+}

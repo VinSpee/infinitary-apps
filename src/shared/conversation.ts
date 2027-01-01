@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { type SentFile, sentFilesSchema, sentPicturesSchema } from "./attachments.ts";
-import { type LastRound, type LastTurn, lastTurnReplySchema } from "./lastTurn";
+import { lastTurnReplySchema } from "./lastTurn";
 import { throughSchema } from "./through";
+import type { ShownRound, ShownTurn } from "./turnIntents";
 
 /**
  * The conversation (INF-6337's plan, the captain's Approve and build;
@@ -44,6 +45,15 @@ const roundBase = {
   at: z.number(),
 };
 
+/**
+ * The message's own id, which Try again names (`tryAgainRequestSchema`); the
+ * round's `id` is its place in the record. A round keeps it once the message is
+ * back with the first mate, since only that shows a window its Try again was
+ * made. Absent on a line that is no message, and from an older core, some of
+ * which send it only while an interrupt sets the message aside.
+ */
+const messageAsk = { askId: z.string().optional() };
+
 /** What a round the captain typed carries of the files it sent (docs/composer.md, "Files you sent"). */
 const sentFilesFields = {
   /** The text files it sent, pasted or dropped, by name and size. */
@@ -65,8 +75,7 @@ export const conversationRoundSchema = z.discriminatedUnion("kind", [
     you: z.string(),
     /** The first mate's reply, as the strip keeps it; null while none was given. */
     reply: lastTurnReplySchema.nullable(),
-    /** The message's own id while an interrupt sets it aside, which Try again names; `id` is only the page's. */
-    askId: z.string().optional(),
+    ...messageAsk,
     through: throughSchema.optional(),
     /** Spoken on a call with the first mate (docs/live-voice.md), not typed. */
     spoken: z.literal(true).optional(),
@@ -108,8 +117,7 @@ export const conversationRoundSchema = z.discriminatedUnion("kind", [
      * is also a message (null while none was given); absent on any other line.
      */
     reply: lastTurnReplySchema.nullable().optional(),
-    /** That message's own id while an interrupt sets it aside, which Try again names. */
-    askId: z.string().optional(),
+    ...messageAsk,
     /** The pictures the line sent. */
     sent: sentPicturesSchema.optional(),
     ...sentFilesFields,
@@ -169,7 +177,7 @@ export type StripRound = {
   /** When it was recorded, where the page or the window's message says. */
   at?: number;
 } & (
-  | { kind: "message"; round: LastRound }
+  | { kind: "message"; round: ShownRound }
   | { kind: "choice"; label: string; spoken?: true }
   | { kind: "reply"; you: string; files?: SentFile[]; spoken?: true }
 );
@@ -179,7 +187,7 @@ export type StripPage = { rounds: readonly ConversationRound[]; seq: number };
 
 /** The window's messages and the newest page of the conversation, as the strip reads them. */
 export type StripInput = {
-  turn: LastTurn | null;
+  turn: ShownTurn | null;
   /** The newest message's place in the window's sequence. */
   seq: number;
   /**
@@ -213,7 +221,7 @@ export function stripRounds(input: StripInput): StripRound[] {
     extra: { id?: string; card?: ConversationCard } = {},
     savedTakenBack = false,
   ): StripRound => {
-    const said = messages[i] as LastRound;
+    const said = messages[i] as ShownRound;
     return {
       key: `m:${seq - i}`,
       kind: "message",
@@ -222,6 +230,7 @@ export function stripRounds(input: StripInput): StripRound[] {
       round: {
         you: said.you,
         reply: said.reply,
+        ...(said.sending ? { sending: true as const } : {}),
         ...(said.files ? { files: said.files } : {}),
         ...(said.words !== undefined ? { words: said.words } : {}),
         ...(said.through ? { through: said.through } : {}),

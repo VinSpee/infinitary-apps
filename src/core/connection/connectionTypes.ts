@@ -320,6 +320,12 @@ export type ConnectionOptions = {
    */
   command?: (request: IncomingMessage, response: ServerResponse) => void;
   /**
+   * `infinitary tailscale` at the local door (docs/run.md, "Tailscale by
+   * command"): a POST on `TAILSCALE_COMMAND_PATH` carrying the door's key.
+   * Absent, that path is 404 as any other.
+   */
+  tailscale?: (request: IncomingMessage, response: ServerResponse) => void;
+  /**
    * The yes at this computer (docs/managed-policy.md, "A yes on this
    * computer"): a paired window or phone controls this first mate only
    * while it holds one, and asks for it when it connects without.

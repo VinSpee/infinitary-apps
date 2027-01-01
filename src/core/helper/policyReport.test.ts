@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { NO_POLICY } from "@shared/managedPolicy";
 import { describe, expect, it, vi } from "vitest";
+import { handWatches } from "../../../tests/helpers/handWatches";
 import { joined } from "../../../tests/helpers/helperSignIns";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 
@@ -16,34 +17,35 @@ describe("a computer that runs work tells its home its policy", () => {
     const policyDir = scratchDir("infinitary-helper-policy-");
     writeFileSync(join(policyDir, "managed-policy.json"), '{"disableBrowser": true}');
     vi.stubEnv("INFINITARY_MANAGED_POLICY_DIR", policyDir);
+    const watches = handWatches();
     const world = await joined();
     const heard = () => world.policies().of(world.deviceId)?.effective ?? null;
 
-    await expect.poll(heard, { timeout: 5_000 }).toEqual({
+    await expect.poll(heard).toEqual({
       ...NO_POLICY,
       disableBrowser: true,
       disableRemoteAccess: false,
     });
 
     writeFileSync(join(policyDir, "managed-policy.json"), '{"disableBrowser": false}');
-    await expect.poll(heard, { timeout: 5_000 }).toEqual(NO_POLICY);
-    mkdirSync(join(policyDir, "managed-policy.d"));
-    writeFileSync(
-      join(policyDir, "managed-policy.d", "20-browser.json"),
-      '{"disableBrowser": true}',
-    );
-    await expect.poll(heard, { timeout: 5_000 }).toEqual({ ...NO_POLICY, disableBrowser: true });
+    await watches.tell(policyDir, "managed-policy.json");
+    await expect.poll(heard).toEqual(NO_POLICY);
+    const dropIn = join(policyDir, "managed-policy.d");
+    mkdirSync(dropIn);
+    writeFileSync(join(dropIn, "20-browser.json"), '{"disableBrowser": true}');
+    await watches.tell(policyDir, "managed-policy.d");
+    await expect.poll(heard).toEqual({ ...NO_POLICY, disableBrowser: true });
 
-    // A home that restarted heard nothing yet; the computer says it whole on reaching it again.
+    // A home that restarted starts with nothing heard; the computer says it whole on reaching it
+    // again, which may be before the restart returns here.
+    const before = world.policies();
     await world.restartHome();
-    expect(world.policies().of(world.deviceId)).toBeNull();
-    await expect.poll(heard, { timeout: 5_000 }).toEqual({ ...NO_POLICY, disableBrowser: true });
+    expect(world.policies()).not.toBe(before);
+    await expect.poll(heard).toEqual({ ...NO_POLICY, disableBrowser: true });
 
-    writeFileSync(
-      join(policyDir, "managed-policy.d", "20-remote.json"),
-      '{"disableRemoteAccess": true}',
-    );
-    await expect.poll(() => world.work.inReach(world.deviceId), { timeout: 5_000 }).toBe(false);
+    writeFileSync(join(dropIn, "20-remote.json"), '{"disableRemoteAccess": true}');
+    await watches.tell(dropIn, "20-remote.json");
+    await expect.poll(() => world.work.inReach(world.deviceId)).toBe(false);
     expect(heard()).toEqual({ ...NO_POLICY, disableBrowser: true });
   }, 20_000);
 });

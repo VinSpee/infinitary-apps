@@ -19,12 +19,12 @@ import type {
   HostFileChooser,
   HostLoadOutcome,
 } from "../host";
-import { hideKeys } from "../keyFormats";
 import type { CertificateAsker } from "./certificateAsk";
 import type { ConnectionGuardHandle, GuardRefusal } from "./connectionGuard";
 import type { CrewmateCommands } from "./crewmateCommands";
 import { opensAnotherApp, originKey, type PageRequest, type pageBlock } from "./destinations";
 import type { PageDiagnostics } from "./diagnostics";
+import type { HiddenValues } from "./hiddenValues";
 import { hidePageKeys } from "./keyShapes";
 import type { OutlineOptions, RefBook } from "./outline";
 import { answerTarget } from "./pageAnswers";
@@ -127,6 +127,8 @@ export type Browser = {
    * are replaced when it moves to another profile.
    */
   hiddenAddresses: Set<string>;
+  /** What its pages' words have hidden from the crewmate, so no later answer shows it. */
+  hiddenValues: HiddenValues;
   /** The one way its pages reach the internet; it closes with the browser. */
   guard: ConnectionGuardHandle;
   /** Origins on this Mac the crewmate opened: the local servers every page of it reaches. */
@@ -311,12 +313,16 @@ export type BrowsersCore = {
    * installed browser's typed refusal, or nothing when it failed otherwise.
    */
   engineRefusal(taskId: string): HostEngineRefused | undefined;
-  /** The browser's pages reopen at `url` in the kept profile, or out of it; false when they could not. */
+  /**
+   * The browser's pages reopen at `url` in the kept profile, or out of it; nothing when they
+   * could not. `replaced` runs once the new page has taken the old ones' place, before it loads.
+   */
   moveProfile(
     taskId: string,
     browser: Browser,
     kept: boolean,
     url: string,
+    replaced?: () => void,
   ): Promise<HostLoadOutcome | undefined>;
   /**
    * The browser goes; with a reason the captain keeps reading why. `returned`: Return
@@ -592,14 +598,15 @@ export function signedIn(browser: Browser): boolean {
 
 /**
  * An address as the crewmate reads it: once signed in, without its query
- * and fragment, and with a key in a known format hidden.
+ * and fragment, and with a key in a known format hidden, and every value
+ * its pages' words hid.
  *
  * `held` is for what is read for the crewmate while the captain holds the
  * browser, which its own reads never are: a sign-in may be under way, and its
  * next read comes after the return, so this one reads as that one will.
  */
 export function shown(browser: Browser, url: string, held = false): string {
-  return held || signedIn(browser) ? hideKeys(bareAddress(url)) : url;
+  return held || signedIn(browser) ? browser.hiddenValues.hideAddress(bareAddress(url)) : url;
 }
 
 /** An address up to its fragment: a move that changes only the fragment stays on the page. */
@@ -609,7 +616,11 @@ export function withoutFragment(url: string): string {
 
 /** Words the page shows, as the crewmate reads them: with a key, in a known format or shaped like one, hidden once signed in (`held`: see `shown`). */
 export function pageWords(browser: Browser, text: string, held = false): string {
-  return held || signedIn(browser) ? hidePageKeys(text) : text;
+  if (!held && !signedIn(browser)) return text;
+  const { hiddenValues } = browser;
+  return hiddenValues.hide(
+    hidePageKeys(text, false, undefined, (value) => hiddenValues.note(value)),
+  );
 }
 
 /**
@@ -620,7 +631,11 @@ export function pageWords(browser: Browser, text: string, held = false): string 
  * the captain hid has none.
  */
 export function titleOf(browser: Browser, entry: PageEntry, held = false): string {
-  if (entry.hidden) return "";
+  return entry.hidden ? "" : readTitle(browser, entry, held);
+}
+
+/** `titleOf`, for a page the captain hid too: to judge it, never to give it. */
+export function readTitle(browser: Browser, entry: PageEntry, held = false): string {
   const title = entry.page.title().trim();
   const address = entry.page.url();
   const bare = address.replace(/^https?:\/\//i, "");
@@ -672,6 +687,7 @@ export function outlineOptions(browser: Browser): OutlineOptions {
     typedOnly: withheld,
     // A key the page shows - one the captain just made - never reaches it.
     hideKeys: withheld,
+    hiddenValues: browser.hiddenValues,
   };
 }
 

@@ -16,9 +16,9 @@
   "batchesPanelBatchName": "Lote #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Lote #{number} · {count} alteração",
-    "many": "Lote #{number} · {count} alterações",
-    "other": "Lote #{number} · {count} alterações"
+    "one": "Lote #{number}\u2003{count} alteração",
+    "many": "Lote #{number}\u2003{count} alterações",
+    "other": "Lote #{number}\u2003{count} alterações"
   },
   "batchesPanelChangeClashesKey": "Em conflito com {key}",
   "batchesPanelChangeClashesTrial": "Em conflito na execução antecipada de #{number}",
@@ -61,7 +61,7 @@
   "batchesPanelCountQueued": "{count} aguardando na fila do seu CI",
   "batchesPanelCountQueuedFor": "aguardando na fila do seu CI há {duration}",
   "batchesPanelEmpty": "Nenhum lote neste projeto",
-  "batchesPanelEndedTook": "{time} · levou {took}",
+  "batchesPanelEndedTook": "{time}\u2003levou {took}",
   "batchesPanelFix": "correção {keys}",
   "batchesPanelFixRunFailed": "verificações com a correção {key} falharam antes da aprovação",
   "batchesPanelFixRunPassed": "verificações com a correção {key} passaram antes da aprovação",
@@ -69,6 +69,7 @@
   "batchesPanelHeld": "retido há {duration}",
   "batchesPanelHoldChecks": "Retido desde as {time}: as verificações falharam",
   "batchesPanelHoldMergeWay": "Retido desde as {time}: os ajustes de mesclagem do seu projeto recusam esta forma de mesclar",
+  "batchesPanelHoldMergedUnknown": "Retido desde as {time}: foi mesclado onde seu projeto fica, em uma versão que o Infinitary não conhece",
   "batchesPanelHoldRefused": "Retido desde as {time}: a mesclagem foi recusada ({detail})",
   "batchesPanelHoldRules": "Retido desde as {time}: as regras de branch do seu projeto recusam a mesclagem",
   "batchesPanelHoldUnconfirmed": "Retido desde as {time}: a mesclagem não foi confirmada onde seu projeto fica, e a solicitação de pull continua aberta",
@@ -107,9 +108,9 @@
   "batchesPanelNewBatch": "Novo lote",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "Novo lote · {count} alteração",
-    "many": "Novo lote · {count} alterações",
-    "other": "Novo lote · {count} alterações"
+    "one": "Novo lote\u2003{count} alteração",
+    "many": "Novo lote\u2003{count} alterações",
+    "other": "Novo lote\u2003{count} alterações"
   },
   "batchesPanelNext": "próximo às {time}",
   "batchesPanelNextAfter": "após {key}",
@@ -273,7 +274,7 @@
     "many": "{count} esperando",
     "other": "{count} esperando"
   },
-  "batchesPanelWaitingHeading": "esperando",
+  "batchesPanelWaitingHeading": "Esperando",
   "batchesPanelWaitsForWords": "esperando {key} há {duration}",
   "batchesPanelWhoApprove": "{key} fez uma correção. Aprove para mesclar este lote.",
   "batchesPanelWhoCard": "{key} precisa da sua resposta para continuar.",
@@ -282,6 +283,7 @@
   "batchesPanelWhoFixRunning": "As verificações estão rodando de novo com a correção de {key}.",
   "batchesPanelWhoFixRunningFailed": "As verificações estão rodando de novo com a correção de {key}, e algumas já falharam.",
   "batchesPanelWhoFixing": "{key} fez uma correção. Ela entra neste lote e as verificações rodam de novo.",
+  "batchesPanelWhoMergedUnknown": "O Infinitary não consegue saber quais alterações entraram. Tentar de novo as devolve à fila para uma nova solicitação de pull, sem as que já foram mescladas.",
   "batchesPanelWhoNoWay": "Os ajustes de mesclagem do seu projeto recusam esta forma de mesclar.",
   "batchesPanelWhoNone": "Ninguém está corrigindo este lote. Seu imediato foi avisado quando ele ficou retido.",
   "batchesPanelWhoOwn": "{key} está corrigindo a própria alteração. Nada é necessário de você.",

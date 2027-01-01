@@ -27,6 +27,21 @@ export function runningParent(
 }
 
 /**
+ * Which of `pids`, each running at `seen` (`Date.now()`), still run. Windows
+ * hands an ended process's number to one it starts later, so a number whose
+ * holder started after `seen` names another process. A holder Windows gives
+ * no start for counts as still running, so a check that waits for an end
+ * never passes on it.
+ */
+export function stillThere(
+  pids: readonly number[],
+  seen: number,
+  rows: readonly Pick<ProcessRow, "pid" | "started">[],
+): number[] {
+  return pids.filter((pid) => rows.some((row) => row.pid === pid && row.started <= seen * 1000));
+}
+
+/**
  * Each Infinitary.exe in `rows` that no running Infinitary.exe started, with
  * the name of what did, empty once that has exited.
  */

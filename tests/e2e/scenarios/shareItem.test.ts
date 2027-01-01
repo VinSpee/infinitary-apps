@@ -66,6 +66,23 @@ test("a share asked in words reads the folder once a list that became a backgrou
   await draftsTheCopy(crewmate);
 });
 
+test("a share asked in words goes on when its list's end follows the host's question about it", async () => {
+  const crewmate = askedInWords();
+  crewmate.next();
+  crewmate.result(backgroundJobReceipt("d869b7d0"));
+  crewmate.next();
+  const question = renderWake({
+    facts: { kind: "check-back-ask", command: LIST, runMs: 420_000, boundMs: 7_200_000 },
+  });
+  const end = jobEndWords(
+    "d869b7d0",
+    LIST,
+    await printed(["list"], { kind: "answer", answer: LISTED }),
+  );
+  crewmate.said(`${question}\n\n${end}`);
+  copiesAndDrafts(crewmate);
+});
+
 /**
  * INF-21572: on a loaded Mac, "a window controlling another computer shares a
  * panel kept there" read "Tokyo is live." in Activity and no such card came.
@@ -200,6 +217,11 @@ async function looksAgain() {
 
 /** The message that brings a crewmate its background job's end. */
 function jobEnd(jobId: string, command: string, tail: string): string {
+  const body = jobEndWords(jobId, command, tail);
+  return frameServedInput([{ kind: "wake", origin: "agent", body }]).text;
+}
+
+function jobEndWords(jobId: string, command: string, tail: string): string {
   const facts = {
     kind: "job-exit",
     to: "crewmate",
@@ -209,7 +231,7 @@ function jobEnd(jobId: string, command: string, tail: string): string {
     durationMs: SYNC_CAP_MS + 1000,
     tail,
   } as const;
-  return frameServedInput([{ kind: "wake", origin: "agent", body: renderWake({ facts }) }]).text;
+  return renderWake({ facts });
 }
 
 const stands = (state: string, note: string): ShareReply => ({

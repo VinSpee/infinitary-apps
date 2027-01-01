@@ -1,5 +1,5 @@
 import type { PanelBatchChecks } from "@infinitary/contracts";
-import { checksCount } from "@infinitary/ui";
+import { checksCount, FACT_GAP } from "@infinitary/ui";
 import * as m from "./messages.generated";
 import { took } from "./words";
 
@@ -70,7 +70,7 @@ export function ChecksBar({
       <span
         className={`fm-batches-panel-bar${place === "details" ? " fm-batches-details-bar" : ""}`}
         role="img"
-        aria-label={counts.map((count) => count.text).join(" · ")}
+        aria-label={counts.map((count) => count.text).join(FACT_GAP)}
       >
         <span style={width(checks.passed)} />
         {checks.failed > 0 && (
@@ -84,7 +84,7 @@ export function ChecksBar({
         <span data-batches-checks-said="">
           {drawn.map((count, at) => (
             <span key={count.kind} data-batches-count={count.kind}>
-              {at > 0 && " · "}
+              {at > 0 && FACT_GAP}
               <span
                 className={
                   count.kind === "failed" || count.kind === "unknown"

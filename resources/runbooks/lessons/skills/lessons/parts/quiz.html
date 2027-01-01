@@ -46,12 +46,35 @@
     var firstTry = results.filter(function (r) { return r.firstTry; }).length;
     var summary = { n: items.length, done: results.length, firstTry: firstTry,
       items: results.map(function (r) { return [r.id, r.firstTry ? 1 : 0, r.misses, r.hints]; }) };
-    if (window.inf && inf.stage) inf.stage("round", JSON.stringify(summary));
+    if (window.inf && inf.stage) inf.stage("round", summary, resume);
     return summary;
+  }
+  // A new page of the same card (an app restart, the card back on the stage, another
+  // window) gets the round back here from the app's draft, so no answer is lost.
+  function resume(saved) {
+    if (!saved || saved.n !== items.length || !Array.isArray(saved.items)) return;
+    // A round revised under the same id keeps its draft; only the same items resume.
+    if (!saved.items.every(function (r, i) { return items[i] && items[i].id === r[0]; })) return;
+    results = saved.items.map(function (r) { return { id: r[0], firstTry: r[1] === 1, misses: r[2], hints: r[3] }; });
+    index = results.length;
+    if (index < items.length) show(); else finish();
+    report();
+  }
+  function finish() {
+    L.drawProgress(el("dots"), el("count"), results, items.length, items.length);
+    var summary = report();
+    ["prompt", "main"].forEach(function (id) { el(id).hidden = true; });
+    el("dots").hidden = false;
+    el("finish").hidden = false;
+    L.drawFinish(el("finish"), summary, CONFIG.nextGoal);
   }
   function show() {
     var item = items[index];
     misses = 0; hints = 0; locked = false;
+    // Another window's shorter round can resume over the finish screen.
+    el("prompt").hidden = false;
+    el("main").hidden = false;
+    el("finish").hidden = true;
     L.drawProgress(el("dots"), el("count"), results, index, items.length);
     el("prompt").textContent = item.q;
     el("feedback").textContent = "";
@@ -107,12 +130,9 @@
   el("advance").addEventListener("click", function () {
     index++;
     if (index < items.length) { show(); return; }
-    var summary = report();
-    ["prompt", "main"].forEach(function (id) { el(id).hidden = true; });
-    el("dots").hidden = false;
-    el("finish").hidden = false;
-    L.drawFinish(el("finish"), summary, CONFIG.nextGoal);
+    finish();
   });
-  if (items.length) show();
+  // Staged from the start, so a round sent before any answer arrives as done 0, not as nothing.
+  if (items.length) { show(); report(); }
 })(window.FMLesson);
 </script>

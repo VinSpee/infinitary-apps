@@ -1,4 +1,5 @@
 import { type Said, said, saidLine } from "@shared/i18n/said";
+import { failureSaid } from "@shared/i18n/saidError";
 import { offeringKey, type ReasoningChoice } from "@shared/modelSlots";
 import type { EffortSwitch, EffortSwitchView } from "@shared/modelSwitch";
 import { type Reasoning, reasoningWordInEnglish, reasoningWordPart } from "@shared/reasoning";
@@ -381,7 +382,7 @@ export class EffortSwitches {
       else host.deliverPendingToTask(resumed);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : String(caught);
-      const failed = saidLine(said("crewmateEffortReopenFailed", { message }));
+      const failed = saidLine(said("crewmateEffortReopenFailed", { message: failureSaid(caught) }));
       options.tasks.note(taskId, failed.text, { news: true, data: { said: failed.said } });
       options.broadcastEvent({
         type: "firstmate_note",

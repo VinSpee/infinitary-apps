@@ -165,6 +165,22 @@ export const terminalStepPressSchema = z.object({
 });
 export type TerminalStepPress = z.infer<typeof terminalStepPressSchema>;
 
+/**
+ * The host op the step's Run here button carries (`TerminalHerePress` as
+ * JSON): the window opens a terminal in the card with it and sends nothing
+ * until the person's Return (docs/terminals.md, "A step in its card").
+ */
+export const TERMINAL_HERE_OP = "run-step-here" as const;
+export const terminalHerePressSchema = z.object({
+  task: z.string().min(1),
+  generation: z.number().int().positive(),
+  command: z.string().min(1),
+  folder: z.string().min(1).optional(),
+  /** Each computer the step names, in its order. */
+  computers: z.array(z.object({ id: computerId, name: z.string() })).min(1),
+});
+export type TerminalHerePress = z.infer<typeof terminalHerePressSchema>;
+
 /** The order the home sends a computer that runs work to open a step there. */
 export const TERMINAL_STEP_ORDER = "inf:computer:terminal-step";
 export const terminalStepRunSchema = z.object({
@@ -178,6 +194,13 @@ export const terminalStepRunSchema = z.object({
 });
 export type TerminalStepRun = z.infer<typeof terminalStepRunSchema>;
 
+export const terminalStepNotRunSchema = z.object({
+  status: z.literal("not-run"),
+  reason: z.enum(["declined", "closed", "folder-missing", "folder-version", "folder-edits"]),
+  /** What the folder was at, for a folder off its version. */
+  head: z.string().max(64).optional(),
+});
+
 /**
  * How a run ended, as the computer that opened it read its private folder:
  * the command's exit status and the end of its output, or why nothing ran.
@@ -188,12 +211,7 @@ export const terminalStepResultSchema = z.discriminatedUnion("status", [
     exit: z.number().int(),
     output: z.string().max(TERMINAL_OUTPUT_CHARS),
   }),
-  z.object({
-    status: z.literal("not-run"),
-    reason: z.enum(["declined", "closed", "folder-missing", "folder-version", "folder-edits"]),
-    /** What the folder was at, for a folder off its version. */
-    head: z.string().max(64).optional(),
-  }),
+  terminalStepNotRunSchema,
   z.object({ status: z.literal("no-terminal") }),
   z.object({ status: z.literal("unknown") }),
 ]);

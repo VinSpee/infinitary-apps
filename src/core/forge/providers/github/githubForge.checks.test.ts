@@ -659,7 +659,7 @@ describe("GitHubForge", () => {
     // What the merge boundary reads: the newer request decided every check
     // the older one left, so the version's checks passed.
     expect(checkSnapshotSummary({ headSha: head, ...facts, absenceDeclared: false })).toMatchObject(
-      { overall: "green", words: "5 passed · 3 skipped" },
+      { overall: "green", words: "5 passed\u20033 skipped" },
     );
     expect(facts.items.filter((item) => item.run === 43983054190)).toEqual([]);
     expect(facts.items.find((item) => item.name === linux)).toMatchObject({

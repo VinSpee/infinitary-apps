@@ -158,10 +158,13 @@ export async function failureOfCall(call: Promise<unknown>, what: string): Promi
   throw new Error(`${what} was not refused`);
 }
 
+/** A look can take many seconds on a busy computer, and tells what was so as it began: only one begun after the limit fails. */
 export async function until(holds: () => Promise<boolean>, seconds: number, what: string) {
   const deadline = performance.now() + seconds * 1000;
-  while (!(await holds())) {
-    expect(performance.now() < deadline, `${what} did not happen within ${seconds} s`);
+  for (;;) {
+    const began = performance.now();
+    if (await holds()) return;
+    expect(began < deadline, `${what} did not happen within ${seconds} s`);
     await new Promise((resolve) => setTimeout(resolve, 200));
   }
 }

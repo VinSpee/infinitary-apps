@@ -3,7 +3,7 @@ title: Cài đặt
 description: Tải về Infinitary bản ổn định cho Mac, Linux hoặc Windows, hoặc tải cho iPhone và iPad trên App Store.
 ---
 
-Tải về bản phát hành ổn định của Infinitary cho [Mac](https://getinfinitary.com/downloads/#macos), [Linux](https://getinfinitary.com/downloads/#linux) hoặc [Windows](https://getinfinitary.com/downloads/#windows).
+Tải về bản phát hành ổn định của Infinitary cho [Mac](https://getinfinitary.com/vi/downloads/#macos), [Linux](https://getinfinitary.com/vi/downloads/#linux) hoặc [Windows](https://getinfinitary.com/vi/downloads/#windows).
 Nếu bạn muốn xác minh một tệp tải về, hãy so sánh mã kiểm tra SHA-256 của nó với mã hiển thị bên cạnh tệp đó trên trang tải về.
 
 ## Trên Mac {#on-a-mac}

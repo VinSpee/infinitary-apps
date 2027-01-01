@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "card-lines-read-lightly",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Open merge cards no longer slow your computer every minute",
+      "body": "Each minute Infinitary checks that every open merge card still shows the right number of changed lines. With many cards open that started around a hundred Git commands at once, which slowed your own work and could hold up a batch being combined for minutes. It now reads a few changes at a time, and counts one again only when something it depends on moved. The cards show the same lines as before.",
+      "noPicture": "The cards look the same; only how much work the computer does behind them changed.",
+      "noDocsSite": "No page says when the app counts a change's lines or what that costs the computer.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

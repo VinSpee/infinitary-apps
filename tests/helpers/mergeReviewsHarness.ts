@@ -1,6 +1,7 @@
 import type { ChangePresentationDraft } from "@shared/changePresentation";
 import type { MergeReview } from "@shared/mergeReview";
 import { RISK_DIMENSIONS, type RiskDeclaration } from "@shared/risk";
+import type { WorkShape } from "@shared/routingPolicy";
 import { expect, vi } from "vitest";
 import type { Batches } from "../../src/core/batches/batches";
 import {
@@ -55,7 +56,7 @@ export const SKIPPABLE: ForgeRuleset = {
  * `host` between calls. A shape puts the project's delivery ask on the task.
  */
 export async function onGitHub(
-  shape?: { delivery_ask: "queue-pr" },
+  shape?: Pick<WorkShape, "delivery_ask" | "into">,
   prepareContribution?: (taskId: string) => Promise<string | undefined>,
   batches?: () => Batches | undefined,
   theirs?: Pick<ChangeDeliveryOptions, "forgeAccounts" | "theirStories">,
@@ -147,7 +148,7 @@ export async function onGitHub(
  * person's own, its line standing in as what was put in it: every change
  * lined up, and every version an approving review went to.
  */
-export async function onGitHubInBatches() {
+export async function onGitHubInBatches(theirs?: Parameters<typeof onGitHub>[3]) {
   const lined: Parameters<Batches["enqueue"]>[1][] = [];
   const approvedAt: string[] = [];
   const batches = {
@@ -156,9 +157,10 @@ export async function onGitHubInBatches() {
     },
     standing: () => undefined,
     status: () => undefined,
+    placeOf: () => undefined,
     sentBack: () => [],
   } as unknown as Batches;
-  const at = await onGitHub(undefined, undefined, () => batches);
+  const at = await onGitHub(undefined, undefined, () => batches, theirs);
   at.repos.configure(at.task.repoId as string, { delivery: "queue-pr" });
   Object.assign(at.forge, {
     mergeWays: async () => ({ squash: true, rebase: true, merge: true }),
@@ -166,7 +168,7 @@ export async function onGitHubInBatches() {
       approvedAt.push(head);
     },
   });
-  return { at, lined, approvedAt };
+  return { at, batches, lined, approvedAt };
 }
 
 /** The merge card a contributor's pull request was approved on: one naming its review, or its saved story's. */

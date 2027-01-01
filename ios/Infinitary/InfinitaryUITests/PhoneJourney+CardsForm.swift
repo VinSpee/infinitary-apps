@@ -232,6 +232,7 @@ extension PhoneJourney {
             } catch { print("Card dismissal state could not be read: \(error)") }
         }
         XCTAssertTrue(dismissed, app.debugDescription)
+        try await undoRunsOut(closing: choice)
         let answered = try await home("card-state", method: "GET")
         let past = try XCTUnwrap(answered["choice"] as? [String: Any])
         let answers = try XCTUnwrap(past["answers"] as? [[String: Any]])

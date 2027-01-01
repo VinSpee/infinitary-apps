@@ -22,7 +22,7 @@ import { allowsStrip, gateStrip } from "./requestStrips";
  * A crewmate card's yeses the host keeps: a marked yes (`allows`) and a
  * standing yes beside a kept write (`standing`, docs/forge.md, "A yes that
  * still stands"), the same send whose click also asks the first mate to keep
- * the card's words as a project direction heard from that card.
+ * the card's words as a project direction.
  */
 
 /**

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "tests-start-no-installed-browser",
+      "reason": "Internal: this project's tests and scripts start no installed Chrome or Edge on a Mac or Windows PC someone uses, and a branch can request chosen Mac unit files. The app does not change."
+    }
+  ]
+}

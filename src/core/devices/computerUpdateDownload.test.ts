@@ -58,6 +58,14 @@ describe.runIf(process.platform === "darwin")(
     it("downloads this Mac's version itself, counts it in one line rewritten in place, keeps it and starts again", async () => {
       const release = await published(100);
       const at = await world({ kept: true, fromAnotherMac: true, download: release.download });
+      // The script there looks once a second, later on a busy Mac: the last
+      // bytes wait for a count before them.
+      release.holdLast(() =>
+        at.said.some(({ copy }) => {
+          const received = copy?.download?.received ?? 0;
+          return received > 0 && received < release.size;
+        }),
+      );
       const verifier = release.verifier;
       const before = at.start({ appVersion: "0.1.20", verifier });
       await expect

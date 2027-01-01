@@ -5,7 +5,7 @@ import { shownToCaptain } from "@shared/cardPlace";
 import { type CardMutation, TURN_IMAGES_MAX, type TurnImage } from "@shared/cards";
 import { deviceUpdateCardOfOffer } from "@shared/deviceUpdateNudge";
 import type { HostReplyEmote } from "@shared/emotes";
-import { cardWordsMark, saidMark } from "@shared/i18n/said";
+import { cardWordsMark, said, saidMark } from "@shared/i18n/said";
 import { isSettingPress } from "@shared/settingPress";
 import { shortTaskTitle } from "@shared/taskTitle";
 import { loadImages } from "../attachments";
@@ -54,6 +54,7 @@ import { START_DIRECTION_NOT_SPAWNED } from "../prompts/startDirection";
 import { secretAskCardId } from "../secrets/askCard";
 import { LOCAL_MACHINE_ID, type WritingModel } from "../session/session";
 import { type BoundTool, bindTool } from "../session/tools";
+import { wordsCardFact } from "../storage/choiceLine";
 import type { TaskRecord } from "../storage/taskRecordTypes";
 import type { SettleRefusal } from "../tasks/taskGraph";
 import { TaskService } from "../tasks/taskService";
@@ -78,6 +79,7 @@ import { FIRSTMATE_CARD_PREFIX, type OwnCardWrite } from "./cardEmit";
 import { answeringOnCommentWords, isCommentLine, ownCardLineWords } from "./cardMutationText";
 import { escapeCardText } from "./cardText";
 import type { DecisionCapture } from "./decisionCapture";
+import { turnDirectionsCardId } from "./directionCards";
 import { refuseStepDone } from "./doneClose";
 import { withoutEmoteMarks } from "./emoteMarks";
 import { lineNamesRefusal, linkLineRelated, linkRelated } from "./firstmateLine";
@@ -92,6 +94,10 @@ import { writeStartedLine } from "./startedFromCard";
 import { takenBackOf, takenBackRefusalText } from "./takeBack";
 import { intoChecker } from "./taskInto";
 import { unheardDirectionNotice } from "./unheardDirection";
+
+// i18n-exempt: ends a refusal served to the first mate, never shown to a person
+const SPAWN_WITHOUT_WORDS =
+  "Without such words, pass direction with a confirmed direction naming this work's kind, or omit autonomy_ask and pass leave_merging_to_project true.";
 
 /**
  * The first mate's tools (docs/orchestrator-contract.md): cards, crew,
@@ -263,19 +269,20 @@ export function buildFirstmateTools(
     host.replyEmote("nod");
   };
   const delegate: CrewDelegate = {
-    checkInto: intoChecker({ repos: host.options.repos, tasks: host.options.tasks }),
+    checkInto: intoChecker({
+      repos: host.options.repos,
+      tasks: host.options.tasks,
+      hostDefault: host.options.hostDefaultBranch,
+    }),
     namedWords: () => host.asks.namedWords(host.heldSources().messages),
     escalationEligible: (taskId) => supervisor.escalationEligible(taskId),
     premiumCanServe: () => premiumCanServe(host.options),
     ...(host.options.markBatchRepair ? { markBatchRepair: host.options.markBatchRepair } : {}),
-    commission: async ({ direction, directionItem, leaveMergingToProject, ...given }) => {
+    commission: async ({ direction, directionItem, leaveMergingToProject, quote, ...given }) => {
       let input = given;
-      if (
-        input.shape?.autonomy_ask === true &&
-        direction &&
-        supervisor.mergeDirections?.enabled()
-      ) {
-        // INF-15301: a direction heard from the captain may set merging by
+      let mergingQuote: { words: string; card?: string } | undefined;
+      if (input.shape?.autonomy_ask === true && direction) {
+        // INF-15301: a direction the captain confirmed may set merging by
         // itself as the work starts; its merge card is still read to hold.
         const parent = input.parent ? host.options.tasks.resolve(input.parent.trim()) : undefined;
         const cited = supervisor.overrides.startDirection(
@@ -285,20 +292,30 @@ export function buildFirstmateTools(
         );
         if (!cited.ok) throw new Error(cited.text);
         const item = directionItem?.trim();
-        input = {
-          ...input,
-          shape: {
-            ...input.shape,
-            autonomy_direction: { ...cited.direction, ...(item ? { item } : {}) },
-          },
-        };
+        if (supervisor.mergeDirections?.enabled())
+          input = {
+            ...input,
+            shape: {
+              ...input.shape,
+              autonomy_direction: { ...cited.direction, ...(item ? { item } : {}) },
+            },
+          };
+      } else if (input.shape?.autonomy_ask === true && !direction) {
+        // Only this turn can hold the words: no card or tab is on a task not made yet.
+        const cited = captainWordsIn(
+          host.authority(),
+          { quote, lead: "Nothing spawned:", turnOnly: true },
+          () => ({ ok: false, text: OVERRIDE_REFUSED }),
+        );
+        if (!cited.ok) throw new Error(`${cited.text} ${SPAWN_WITHOUT_WORDS}`);
+        mergingQuote = cited;
       } else if (
         input.shape?.autonomy_ask !== undefined &&
         supervisor.mergeDirections?.enabled() &&
         (direction || !host.authority().asked.some((words) => words.trim() !== ""))
       )
         throw new Error(
-          "Nothing spawned: while the merge decision use is on, autonomy_ask is only for the captain's own words for this task, or true with a heard direction naming its kind. Otherwise omit it and pass leave_merging_to_project true: the app reads standing directions at the merge offer.",
+          "Nothing spawned: while the merge decision use is on, autonomy_ask is only for the captain's own words for this task, or true with a confirmed direction naming its kind. Otherwise omit it and pass leave_merging_to_project true: the app reads standing directions at the merge offer.",
         );
       // The message's pictures ride the brief, which goes out before the
       // message attaches to the new task below.
@@ -314,6 +331,12 @@ export function buildFirstmateTools(
       });
       // Attach first (P1): the ask that caused the spawn is about the new task.
       host.asks.attach(handle.taskId, "spawn_crewmate", true);
+      if (mergingQuote)
+        host.options.tasks.note(
+          handle.taskId,
+          said("recordNoteMergingOnYourWords", { words: mergingQuote.words }),
+          { news: true, actor: "firstmate", data: wordsCardFact(mergingQuote.card) },
+        );
       const record = host.options.tasks.get(handle.taskId);
       if (record?.title) host.turn.replyFacts.app = startedReply(record.title);
       host.noteDelivery({
@@ -475,28 +498,30 @@ export function buildFirstmateTools(
       if (stepRefusal) return { text: stepRefusal.text };
       const clickRefused = clickRefusal(record, input.closingSentence);
       if (clickRefused) return { text: clickRefused };
-      // The captain's own words, checked as an override's are: this turn's,
-      // or the words on this task the first mate cites (INF-1216). His
+      // The captain's own words, checked as an override's are: quoted from this
+      // turn, or from the words on this task the first mate cites (INF-1216). His
       // click on a merge approves that merge, never a close.
-      let captainWords: string | undefined;
+      let captainWords: { words: string; card?: string } | undefined;
       const from = input.captainWordsFrom?.trim();
       if (from) {
-        const said = captainWordsIn(host.authority(), from, (cited) =>
-          supervisor.overrides.citedCaptainWords(record.id, cited),
+        const cited = captainWordsIn(
+          host.authority(),
+          { from, quote: input.quote, lead: "Not closed:", refusesMergeClick: true },
+          (named) => supervisor.overrides.citedCaptainWords(record.id, named),
         );
-        if (!said.ok) return { text: said.text.replace(OVERRIDE_REFUSED, "Not closed:") };
-        if (said.mergeClick)
+        if (!cited.ok) return { text: cited.text };
+        if (cited.mergeClick)
           return {
             text: "Not closed: the words cited are the captain's click on a merge, which approves that merge and asks no close. Cite their words that ask the close, or close without captain_words.",
           };
         // A direction's words pass only the holds its override names, never
         // every hold a close's own words pass (INF-7021).
-        if (said.direction)
+        if (cited.direction)
           return {
             // i18n-exempt: a refusal served to the first mate, never shown to a person
-            text: `Not closed: the standing words are the captain's direction d:${said.direction.id}, which passes only the holds its override names and asks no close. Cite their own words that ask the close, or close without captain_words.`,
+            text: `Not closed: the standing words are the captain's direction d:${cited.direction.id}, which passes only the holds its override names and asks no close. Cite their own words that ask the close, or close without captain_words.`,
           };
-        captainWords = said.words;
+        captainWords = cited;
       }
       const close = () =>
         supervisor.settling.done.close(record.id, {
@@ -504,11 +529,22 @@ export function buildFirstmateTools(
           ...(input.carriedBy ? { carriedBy: input.carriedBy } : {}),
           ...(input.deliveredIn ? { deliveredIn: input.deliveredIn } : {}),
           ...(input.evidence ? { evidence: input.evidence } : {}),
-          ...(captainWords ? { captainWords } : {}),
+          ...(captainWords
+            ? {
+                captainWords: captainWords.words,
+                ...(captainWords.card === undefined ? {} : { captainWordsCard: captainWords.card }),
+              }
+            : {}),
           ...(input.dropWaiting?.length ? { dropWaiting: input.dropWaiting } : {}),
         });
       const { ok, ...result } = await settled(record.id, input.closingSentence, close);
       if (ok) host.asks.attach(record.id, "settle_task");
+      if (ok && captainWords)
+        host.options.tasks.note(
+          record.id,
+          said("recordNoteClosedOnYourWords", { words: captainWords.words }),
+          { news: false, actor: "firstmate", data: wordsCardFact(captainWords.card) },
+        );
       return result;
     },
   };
@@ -653,6 +689,10 @@ export function buildFirstmateTools(
           ? withNote(noted, linkLineRelated(host.options.tasks, others, names))
           : noted;
       }
+      const dropped = supervisor.cards.droppedWords(
+        card.id && resolveFirstmateCardId(card.id),
+        card.body,
+      );
       const written: OwnCardWrite = {};
       const cardId = supervisor.addFirstmateCard(
         card,
@@ -678,7 +718,8 @@ export function buildFirstmateTools(
         answeredAsks(cardId, written.line?.answered),
       );
       // The receipt says what the line did, so one answer is never written twice.
-      return written.line ? { shown: cardId, line: ownCardLineWords(written) } : cardId;
+      const line = [ownCardLineWords(written), dropped.trim()].filter(Boolean).join(" ");
+      return line ? { shown: cardId, line } : cardId;
     },
     (card) => {
       // Someone else's card keeps its own rules: the contribution refuses
@@ -1077,13 +1118,8 @@ export function buildFirstmateTools(
         return appDispatch(channel, args, actor);
       },
       heard: (change) => heardDirection(host.authority(), change, supervisor.overrides),
-      unheard: (change) =>
-        unheardDirectionNotice(
-          host.authority(),
-          change,
-          supervisor.overrides,
-          host.options.knowledge?.directions,
-        ),
+      asksOn: () => (host.turn.directionsCard ??= turnDirectionsCardId()),
+      unheard: (change) => unheardDirectionNotice(host.authority(), change, supervisor.overrides),
       // The host builds the card from the line's offer, never the
       // Firstmate, so its button does what its words say (docs/devices.md,
       // "Asking the first mate").

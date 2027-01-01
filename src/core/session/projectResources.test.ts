@@ -22,6 +22,7 @@ vi.mock("node:fs/promises", { spy: true });
 const real = await vi.importActual<typeof FsPromises>("node:fs/promises");
 
 let checked: (path: string) => void = () => {};
+let asking: (path: string) => void = () => {};
 const held = new Map<string, Promise<void>>();
 const asked: string[] = [];
 
@@ -33,6 +34,7 @@ beforeEach(() => {
   }) as typeof lstat);
   vi.mocked(realpath).mockImplementation((async (path: string) => {
     asked.push(String(path));
+    asking(String(path));
     await held.get(String(path));
     return real.realpath(path);
   }) as typeof realpath);
@@ -42,6 +44,7 @@ afterEach(() => {
   vi.mocked(lstat).mockRestore();
   vi.mocked(realpath).mockRestore();
   checked = () => {};
+  asking = () => {};
   held.clear();
   asked.length = 0;
 });
@@ -90,15 +93,41 @@ describe("a project file changed between its check and its read", () => {
 });
 
 describe("a project file whose read does not finish", () => {
+  // The limits run on a clock only the test moves, so the time this computer's own disk
+  // takes never counts as a read that does not finish.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("is given up at the limit with the main thread free, and nothing after it is read", async () => {
     const { cwd } = await project();
     const file = join(cwd, "AGENTS.md");
     let answer: () => void = () => {};
     held.set(file, new Promise((settle) => (answer = settle)));
+    const reached = new Promise<void>((settle) => {
+      asking = (path) => path === file && settle();
+    });
     let beats = 0;
-    const beat = setInterval(() => (beats += 1), 10);
+    let beat: ReturnType<typeof setInterval> | undefined;
     try {
-      const read = await projectResources({ cwd }, { eachMs: 500 });
+      let answered = false;
+      const reading = projectResources({ cwd }, { eachMs: 500 }).finally(() => (answered = true));
+      await reached;
+      // The main thread keeps its beat for as long as the read is held.
+      await new Promise<void>((settle) => {
+        beat = setInterval(() => {
+          beats += 1;
+          if (beats > 5) settle();
+        }, 10);
+      });
+      vi.advanceTimersByTime(499);
+      await new Promise<void>((settle) => setImmediate(settle));
+      expect(answered).toBe(false);
+      vi.advanceTimersByTime(1);
+      const read = await reading;
       expect(read).toEqual({ skills: [], skipped: [{ path: "AGENTS.md", why: "held" }] });
       expect(beats).toBeGreaterThan(5);
       expect(asked.filter((path) => path !== cwd)).toEqual([file]);
@@ -120,6 +149,8 @@ describe("a project file whose read does not finish", () => {
         symlinkSync(join(cwd, `layer-${layer + 1}`), join(at, name), "junction");
     }
     put(join(cwd, `layer-${layers}`, "SKILL.md"), "Rivet in layers.\n");
+    // Each path followed in the layers takes 10 ms, so the limit passes some 50 paths in.
+    asking = (path) => path.includes("layer") && vi.advanceTimersByTime(10);
     const read = await projectSkillTrees({ cwd }, { allMs: 500 });
     expect(read.instructions?.content).toBe("Rivets are counted in pairs.\n");
     expect(read.skipped).toEqual([

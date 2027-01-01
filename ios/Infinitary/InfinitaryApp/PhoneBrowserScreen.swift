@@ -529,6 +529,8 @@ private struct PhoneBrowserCardSheet: View {
                     if let host {
                         CardWebView(host: host).frame(height: host.height)
                             .accessibilityElement(children: .contain).accessibilityIdentifier("browser-card-body")
+                            // Knowledge opens on Home, behind this sheet and its page.
+                            .phoneCardDirection(host, shown: true, opens: false)
                     }
                     PhoneCardThread(messages: PhoneCardPane.messages(card, session), working: false)
                 }.padding(PhoneTheme.space4).frame(maxWidth: PhoneColumn.width).frame(maxWidth: .infinity)

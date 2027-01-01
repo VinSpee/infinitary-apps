@@ -26,6 +26,7 @@ import { HomeRoute } from "../../src/core/helper/route";
 import { helperWords } from "../../src/core/helper/words";
 import { WorkingCopies } from "../../src/core/helper/workingCopies";
 import { WorkDevices } from "../../src/core/placed/workDevices";
+import { ENGINE_SWITCH } from "../../src/main/host/engineChoice";
 import { deviceChipOf } from "../../src/shared/platform";
 import { claimedPort } from "../helpers/claimedPort";
 import { scratchDir, socketScratchDir } from "../helpers/scratchDirs";
@@ -133,6 +134,7 @@ async function sshHome(options: {
       "INFINITARY_DEVICE_NAME",
       "ELECTRON_RENDERER_URL",
       "PI_OFFLINE",
+      ENGINE_SWITCH,
     ].map((name) => [name, them.env[name] ?? ""]),
   );
   const port = await claimedPort();

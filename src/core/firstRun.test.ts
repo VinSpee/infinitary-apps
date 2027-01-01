@@ -109,7 +109,7 @@ function setup(initialOpen = true) {
     restart: () => {
       cards.dispose();
       // Mirror production startup: CardService's constructor runs before
-      // services.ts binds onCardPlaced, then firstLaunch.begin() catches up.
+      // homeStartEnd.ts binds onCardPlaced, then firstLaunch.begin() catches up.
       onCardPlaced = undefined;
       cards = makeCards();
       service = makeService();

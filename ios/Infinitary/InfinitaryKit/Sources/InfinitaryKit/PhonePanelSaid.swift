@@ -62,21 +62,21 @@ public struct PhonePanelPartsFit: Sendable, Equatable {
     /// A subpixel of rounding is not a part that does not fit.
     static let slack = 0.5
 
-    /// `widths` is nil for a part said on rest, which is never drawn; `dot` is the room between two drawn parts.
-    public init(widths: [Double?], dot: Double, beside: Double, below: Double) {
+    /// `widths` is nil for a part said on rest, which is never drawn; `gap` is the room between two drawn parts.
+    public init(widths: [Double?], gap: Double, beside: Double, below: Double) {
         let first = widths.compactMap(\.self).first
         self.below = first.map { $0 > beside + Self.slack } ?? false
-        shown = Self.whole(widths, dot: dot, room: self.below ? below : beside)
+        shown = Self.whole(widths, gap: gap, room: self.below ? below : beside)
     }
 
     /// The first drawn part always shows, cut by the header when even a line of its own is too narrow for it.
-    static func whole(_ widths: [Double?], dot: Double, room: Double) -> [Bool] {
+    static func whole(_ widths: [Double?], gap: Double, room: Double) -> [Bool] {
         var used: Double?
         var full = false
         return widths.map { width in
             guard let width, !full else { return false }
             guard let held = used else { used = width; return true }
-            let next = held + dot + width
+            let next = held + gap + width
             guard next <= room + slack else { full = true; return false }
             used = next
             return true

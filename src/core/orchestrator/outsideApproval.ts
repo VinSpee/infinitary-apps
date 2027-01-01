@@ -5,8 +5,8 @@ import type { ChangeDeliveryOptions } from "./changeContext";
 type Tasks = ChangeDeliveryOptions["tasks"];
 
 /**
- * The approving review the captain chose their click to send when an outside
- * pull request goes in line for the next batch (docs/forge.md, "An outside
+ * The approving review the captain chose their click to send when a reviewed
+ * pull request someone else opened goes in line for the next batch (docs/forge.md, "An outside
  * pull request in a batch"), so its author sees the approval at once while
  * the change waits for its batch. It is marked on the merge review before it
  * goes out and never sent again at that version, whatever came back; a failed

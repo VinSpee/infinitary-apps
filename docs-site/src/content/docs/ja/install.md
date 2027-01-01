@@ -3,7 +3,7 @@ title: インストール
 description: Mac、Linux、Windows 用の安定版 Infinitary をダウンロードするか、iPhone と iPad 用を App Store で入手します。
 ---
 
-[Mac](https://getinfinitary.com/downloads/#macos)、[Linux](https://getinfinitary.com/downloads/#linux)、[Windows](https://getinfinitary.com/downloads/#windows) 用の Infinitary 安定版をダウンロードしてください。
+[Mac](https://getinfinitary.com/ja/downloads/#macos)、[Linux](https://getinfinitary.com/ja/downloads/#linux)、[Windows](https://getinfinitary.com/ja/downloads/#windows) 用の Infinitary 安定版をダウンロードしてください。
 ダウンロードしたファイルを検証したい場合は、その SHA-256 チェックサムを、ダウンロードページでそのファイルの横に表示されているものと比べてください。
 
 ## Mac の場合 {#on-a-mac}

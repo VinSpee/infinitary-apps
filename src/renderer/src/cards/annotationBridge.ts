@@ -7,6 +7,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { useShellStore } from "../app/store";
 import type { FrameController } from "../plugins/frames/frameController";
 import { whenFrameHeld } from "../plugins/frames/frameFocus";
+import { wakePage } from "./cardFind";
 import { startCardCursorAtWordsEnd } from "./cardVisual";
 import { cardBodyHtml } from "./prototypeSrcdoc";
 import { revealInCard } from "./RevisionNavigation";
@@ -247,6 +248,7 @@ export function useAnnotationBridge(
         const t = target(note);
         if (!t) return "missing";
         const shown = frame.current;
+        wakePage(shown);
         const revealed = await controller.current.revealAnnotation(
           t,
           note.place ? (note.place.picture ?? 0) : undefined,

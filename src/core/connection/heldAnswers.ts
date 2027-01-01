@@ -112,6 +112,11 @@ export function* resultParts(
   return { text: `${head}${pieces.join("")}}`, wholeBytes };
 }
 
+/** An answer's frame that also names the push it went ahead of (`after`, `answers-between-parts.md`). */
+export function passingText(text: string, after: number): string {
+  return `${text.slice(0, -1)},"after":${after}}`;
+}
+
 /** The frame that says why request `id` was refused. */
 export function refusalText(id: string | number, error: string) {
   return bareFrame({ t: "result", id, ok: false, error });
@@ -137,9 +142,14 @@ export const HELD_LIMITS = { count: 128, bytes: 8 * 1024 * 1024 } as const;
  * had the view write and digest a long record's whole board at each read, and
  * the home digest it again, on the one main thread they share (INF-17207).
  * A hidden secret's value lives in the window only until Esc
- * (docs/private-details.md, "Hidden secrets").
+ * (docs/private-details.md, "Hidden secrets"). What a terminal shows is kept
+ * only where its shell runs (docs/terminals.md, "What is kept").
  */
-const NEVER_HELD: ReadonlySet<string> = new Set(["inf:tasks:board", "inf:tasks:secret"]);
+const NEVER_HELD: ReadonlySet<string> = new Set([
+  "inf:tasks:board",
+  "inf:tasks:secret",
+  "inf:terminal:read",
+]);
 
 type Kept = { digest: string; text: string; bytes: number };
 

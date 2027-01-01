@@ -4,6 +4,7 @@ import { join } from "node:path";
 import type { PersonalManifest } from "@shared/personal/contracts";
 import type { PluginSource } from "@shared/personal/manifest";
 import { lintPanelSources, type PanelLintFinding } from "../plugins/pluginLint";
+import { askCleanup } from "../workspace/git";
 import { errorText } from "./errorText";
 import {
   changedExtensionIds,
@@ -230,6 +231,8 @@ export class PanelLiveBuilds {
         return { touched, findings, commit };
       })
       .finally(() => this.committing.splice(this.committing.indexOf(taskId), 1));
+    // The workspace has no remote, so no fetch would ever ask.
+    if (commit.committed) askCleanup(this.host.options.workspaceDir);
     // The last commit holds the working files now, placed or newer: the
     // rails take it from there.
     this.unplace(taskId);

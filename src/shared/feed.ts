@@ -278,7 +278,10 @@ export function feedLineFrom(event: FmEvent): Omit<FeedLine, "at"> | null {
         said("feedFirstMateProblem", {
           problem: event.replyRefused
             ? plainProblemSaid(event.error, { replyRefused: event.replyRefused })
-            : plainProblem(event.error),
+            : plainProblem(
+                event.error,
+                event.cutOff?.class === "signed_out" ? { cutOff: event.cutOff } : undefined,
+              ),
         }),
       );
     default: {

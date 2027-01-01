@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "held-read-tests-own-clock",
+      "reason": "Internal: the tests of folder reads the system holds no longer count the time of the test computer's own disk against the read limit, so a slow disk no longer fails them; the app itself is unchanged."
+    }
+  ]
+}

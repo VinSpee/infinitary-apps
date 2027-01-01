@@ -5,6 +5,7 @@ import type { DeviceGrant } from "@shared/devices";
 import { PROTOCOL_VERSION } from "@shared/ipc";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WebSocket } from "ws";
+import { denseText } from "../../../tests/helpers/denseText";
 import { digest, follow, home, stopHomeLinks, stops } from "../../../tests/helpers/homeLinkHarness";
 import { slowLink } from "../../../tests/helpers/slowLink";
 import { HomeLink } from "./homeLink";
@@ -18,7 +19,6 @@ afterEach(stopHomeLinks);
 
 /** A push as long as a long task's record is when it is read: 1,001,035 bytes in issue #1487's readings. */
 function longCards(n: number) {
-  const line = "<p>Sounded the next mile of the channel and noted the depth at each buoy.</p>";
   return cardSchema.array().parse([
     {
       id: `card-soundings-${n}`,
@@ -26,7 +26,7 @@ function longCards(n: number) {
       author: "firstmate",
       priority: 15,
       meta: "First mate",
-      body: line.repeat(Math.ceil(1_001_035 / line.length)),
+      body: denseText(1_001_035, `soundings-${n}`),
       actions: [],
       status: "ready",
       createdAt: 1000,
@@ -78,10 +78,55 @@ describe("a link that slows while the home is sending", () => {
   });
 });
 
+// INF-23991: a click is answered while the list that shows it is still on its way, so the window must know it is.
+describe("a click answered ahead of the lists still on their way", () => {
+  it("leaves the link behind until the list that replaced the newest one it passed has been handed on", async () => {
+    const at = await home();
+    const link = await slowLink(at.at, 256 * 1024);
+    stops.push(link.close);
+    const view = follow({ ...(await at.join()), at: link.at, also: [] });
+    view.link.start();
+    await view.until(() => view.catchUps.length === 1);
+    const list = (body: string) => longCards(1).map((card) => ({ ...card, body }));
+    // Goes in parts for about a second; the next waits, and the one after the click takes its place.
+    at.events.emit("inf:cards", list(denseText(270_000)));
+    at.events.emit("inf:cards", list("<p>With the pressed card gone.</p>"));
+    expect(view.behinds).toEqual([]);
+    await view.link.invoke("inf:cards:act", ["card-soundings-1", "go"]);
+    expect(view.pushes).toEqual([]);
+    expect(view.link.state().behind).toBe(true);
+    at.events.emit("inf:cards", list("<p>And one more card.</p>"));
+    await view.until(() => view.link.state().behind === false);
+    expect(view.pushes).toHaveLength(2);
+    expect(view.behinds).toEqual([
+      { behind: true, pushes: 0 },
+      { behind: false, pushes: 2 },
+    ]);
+  });
+
+  it("is behind no longer once a welcome has it read everything again", async () => {
+    const at = await home();
+    const link = await slowLink(at.at, 256 * 1024);
+    stops.push(link.close);
+    const view = follow({ ...(await at.join()), at: link.at, also: [] });
+    view.link.start();
+    await view.until(() => view.catchUps.length === 1);
+    at.events.emit("inf:cards", longCards(1));
+    await view.link.invoke("inf:cards:act", ["card-soundings-1", "go"]);
+    expect(view.link.state().behind).toBe(true);
+    // The home starts again and numbers its pushes from one.
+    await at.quit();
+    await at.listen();
+    await view.until(() => view.catchUps.length === 2);
+    expect(view.catchUps).toEqual(["reload", "reload"]);
+    expect(view.link.state().behind).toBe(false);
+  });
+});
+
 // Issue #879: a controlling computer wrote a whole file at once, so its ping waited behind it, nothing came back for
 // longer than a ping, and it cut its own link: "The connection to the other computer went mid-request."
 describe("a file sent over a slow upload", () => {
-  // 1 MiB of base64 at 512 KiB a second takes about two seconds: eight pings, and four of the home's heartbeats.
+  // 1 MiB of base64 at 512 KiB a second takes about a second and a half once packed: six pings, and three of the home's heartbeats.
   it("arrives whole on one connection, though it takes many pings to send", async () => {
     const at = await home({ heartbeatMs: 500 });
     const link = await slowLink(at.at, 512 * 1024, 512 * 1024);

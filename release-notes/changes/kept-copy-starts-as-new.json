@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "kept-copy-starts-as-new",
+      "kind": "fix",
+      "title": "A new task never inherits a closed task’s Git settings",
+      "body": "A task that reuses a closed task’s working copy now starts with the Git settings a new copy would have. The closed task’s push address, hooks, name and email, and hidden file flags stay behind. Installed dependencies are still kept. A closed task’s timeline now says its working copy was cleared, not removed.",
+      "area": "tasks",
+      "noPicture": "The Git state inside a working copy shows on no screen, and the timeline changes by one word.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ]
+}

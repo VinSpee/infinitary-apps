@@ -121,7 +121,7 @@ struct PhoneCrewSummary: View {
     private func reviewing(_ builderID: String) -> some View {
         let builder = tasks.first { $0.id == builderID }
         return keyRow(PhoneMessages.crewSummaryReviewing(), id: "crew-summary-reviewing") {
-            if let builder { keyButton(builder.key, task: builder) } else { Text(PhoneMessages.crewSummaryAnotherTask()).font(PhoneFont.micro) }
+            if let builder { keyButton(builder.key, task: builder) } else { Text(PhoneMessages.crewSummaryAnotherTask()).font(PhoneFont.caption) }
         }
     }
 
@@ -172,7 +172,7 @@ struct PhoneCrewSummary: View {
                             ForEach(running) { part in
                                 HStack(alignment: .firstTextBaseline, spacing: 0) {
                                     keyButton(part.key, task: part)
-                                    if let place = part.place?.wordedWhere, !place.isEmpty {
+                                    if let place = part.whereWords, !place.isEmpty {
                                         Text(" " + place).font(PhoneFont.label).foregroundStyle(PhoneTheme.muted)
                                     }
                                 }
@@ -197,7 +197,7 @@ struct PhoneCrewSummary: View {
     }
 
     @ViewBuilder private func rows(_ facts: PhoneTaskFacts, now: Double) -> some View {
-        let project = PhoneWords.row([session.board?.projects.first { $0.id == task.projectId }?.name, task.place?.wordedWhere]
+        let project = PhoneWords.row([session.board?.projects.first { $0.id == task.projectId }?.name, task.whereWords]
             .compactMap { $0 }.filter { !$0.isEmpty }).joined()
         let plan = facts.status.mark == "done" || facts.status.mark == "dropped" ? nil : facts.plan.flatMap { $0.items.isEmpty ? nil : $0 }
         VStack(alignment: .leading, spacing: Self.rowGap) {
@@ -371,7 +371,7 @@ struct PhoneFooterRow: Layout {
 struct PhoneFactLabel: View {
     let text: String
     var body: some View {
-        Text(text).textCase(.uppercase).font(PhoneFont.label).tracking(PhoneFont.labelTracking).foregroundStyle(PhoneTheme.muted)
+        Text(text).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
     }
 }
 
@@ -392,11 +392,10 @@ struct PhonePlanProgress: View {
 
     var body: some View {
         PhonePlanProgressRow {
-            Text(count).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize(horizontal: false, vertical: true).layoutValue(key: PhonePlanProgressRole.self, value: .count)
+            Text(count).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize(horizontal: false, vertical: true).layoutValue(key: PhonePlanProgressRole.self, value: .count)
             if let skipped {
-                Text(skipped).font(PhoneFont.micro).foregroundStyle(PhoneTheme.muted).fixedSize(horizontal: false, vertical: true).layoutValue(key: PhonePlanProgressRole.self, value: .count)
+                Text(skipped).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted).fixedSize(horizontal: false, vertical: true).layoutValue(key: PhonePlanProgressRole.self, value: .count)
             }
-            Text("·").foregroundStyle(PhoneTheme.muted).fixedSize().accessibilityHidden(true).layoutValue(key: PhonePlanProgressRole.self, value: .dot)
             Text(step).lineLimit(1).truncationMode(.tail).accessibilityIdentifier("crew-summary-plan")
                 .layoutValue(key: PhonePlanProgressRole.self, value: .step)
             Text(PhonePlanProgressRow.least(step)).lineLimit(1).fixedSize().hidden().accessibilityHidden(true)
@@ -408,10 +407,10 @@ struct PhonePlanProgress: View {
 
 enum PhonePlanProgressRole: LayoutValueKey {
     static let defaultValue: Part? = nil
-    enum Part { case count, dot, step, least, age }
+    enum Part { case count, step, least, age }
 }
 
-/// Places `PhonePlanProgress` on one first baseline, or with the dot left out and the name and age on a line under the count,
+/// Places `PhonePlanProgress` on one first baseline, or with the name and age on a line under the count,
 /// the age under the name where the name would not keep its first letters beside it.
 struct PhonePlanProgressRow: Layout {
     static let leastLetters = 4
@@ -449,13 +448,13 @@ struct PhonePlanProgressRow: Layout {
         func parts(_ part: PhonePlanProgressRole.Part) -> [LayoutSubview] { subviews.filter { $0[PhonePlanProgressRole.self] == part } }
         func ideal(_ view: LayoutSubview) -> CGSize { view.sizeThatFits(.unspecified) }
         let gap = PhoneTheme.space2
-        let counts = parts(.count), dot = parts(.dot).first, age = parts(.age).first
+        let counts = parts(.count), age = parts(.age).first
         guard let step = parts(.step).first else { return Places() }
         let countsWidth = counts.map { ideal($0).width }.reduce(0, +) + gap * CGFloat(max(0, counts.count - 1))
         let stepWhole = ideal(step).width, least = parts(.least).first.map { ideal($0).width } ?? stepWhole
         let ageWidth = age.map { ideal($0).width + gap } ?? 0
         let room = width ?? .infinity
-        let beside = room - countsWidth - (dot.map { gap + ideal($0).width + gap } ?? gap) - ageWidth
+        let beside = room - countsWidth - gap - ageWidth
         let below = beside < min(stepWhole, least)
 
         var places = Places()
@@ -497,10 +496,10 @@ struct PhonePlanProgressRow: Layout {
             places.size.height = ageBeside ? named : line([], top: named, withAge: true)
         } else {
             let kept = max(0, min(stepWhole, beside))
-            places.size.height = line(countItems + (dot.map { [($0, ideal($0).width)] } ?? []) + [(step, kept)], top: 0, withAge: true)
+            places.size.height = line(countItems + [(step, kept)], top: 0, withAge: true)
         }
         if room.isFinite { places.size.width = room }
-        // A layout cannot leave a view out, so the measuring words, and the dot when the name goes under, go far off screen.
+        // A layout cannot leave a view out, so the measuring words go far off screen.
         for view in subviews where !places.frames.contains(where: { $0.view == view }) {
             places.frames.append((view, CGRect(x: -10_000, y: 0, width: 0, height: 0)))
         }
@@ -690,7 +689,7 @@ struct PhoneSlotBadge: View {
         }
         HStack(spacing: 6) {
             PhoneSlotBars(slot: slot)
-            Text(label).textCase(.uppercase).font(PhoneFont.micro).fontWeight(.medium).tracking(PhoneFont.labelTracking).foregroundStyle(color)
+            Text(label).font(PhoneFont.caption).fontWeight(.medium).foregroundStyle(color)
         }
     }
 }

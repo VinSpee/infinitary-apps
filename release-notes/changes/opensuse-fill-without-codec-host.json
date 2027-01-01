@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "opensuse-fill-without-codec-host",
+      "reason": "Filling the openSUSE image a Linux package check installs in no longer fails when openSUSE's codec host is down, since a retry leaves out that repository, which the package takes nothing from; only how the project checks its packages changes."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 /**
  * The first step of GitHub's review of outside pull requests, with no model (docs/outside-intake.md,
  * "Reviewed on GitHub"): it picks what to read, counts it against the day, and writes each pull
- * request's change and words as the one text its two readers get. It only reads GitHub and git, and
+ * request's change and words as the one text its readers get. It only reads GitHub and git, and
  * checks out nothing of a pull request.
  *
  *   node scripts/intake/review/list.ts --pulls <file> --basics <file> --out <folder> [--ledger <file>] [--read <file>] [--items 12,34]
@@ -15,26 +15,27 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { type Finding, readFindings } from "../basics-post.mjs";
-import { Objects } from "../basics.ts";
+import { eachOf, Objects } from "../basics.ts";
 import { readMethodTemplates } from "../draft-check.mjs";
-import { loginOf, mayWrite, WRITES } from "../outside.mjs";
 import { type GitHubReader, gitHubReader } from "../shadow/github.mjs";
 import { type Ledger, recount, rerunBatches } from "../shadow/list.mjs";
 import { isOwnRun } from "../shadow/newest-artifact.mjs";
+import { creditable } from "../../../src/shared/creditable.ts";
 import type { TurnItem } from "../turn-facts.mjs";
-import { readChange, shown } from "./change.ts";
+import { addedLines, readChange, shown } from "./change.ts";
 import type { Decision } from "./decide.ts";
-import { agreedIssues, type Facts, fits, heldBack, type NamedIssue, namedNumbers, reviewText } from "./material.ts";
+import { agreedIssues, type Facts, fits, heldBack, type NamedIssue, namedNumbers, newMark, reviewText, withoutRecord } from "./material.ts";
 import { AT_ONCE, type Left, leftOut, type Owed, owedReviews, type Read, REVIEWS_PER_DAY, roomFor } from "./queue.ts";
+import { askingOnce, asTheyAre, fetchVersions, type Others, relatedText, relatedTo, writersOf } from "./related.ts";
 import { type Comment, type InlineComment, type PullReview, readThread, stateOf } from "./thread.mjs";
-import { asItStood, type Edits, editsReader, mainAt, openAt, owedThen, readVersions, TRIAL_AT_ONCE } from "./trial.ts";
+import { asItStood, beforeReplaced, type Edits, editsReader, mainAt, openAt, othersAt, owedThen, readVersions, type Replaced, replacedReader, TRIAL_AT_ONCE } from "./trial.ts";
 
 export const WORKFLOW = "outside-review.yml";
 /** The names of the jobs `rerunBatches` counts by, as the workflow ends them. */
 export const JOBS = { list: "List reviews", unit: /· Review \d+$/ };
 /** Pull requests one run reads at most, those it hands to the crew with no model included. */
 const MOST_READ = 15;
-const MOST_ISSUES = 10;
+const MOST_NAMED = 15;
 
 /** Everything said on one pull request, with who can write; the posting job reads it again the same way. */
 export type Said = { pull: Record<string, unknown> & { user: { login: string }; title: string; body: string | null; head: { sha: string } }; comments: Comment[]; reviews: PullReview[]; inline: InlineComment[]; canWrite: Set<string> };
@@ -46,29 +47,34 @@ export async function readSaid(gh: GitHubReader, number: number): Promise<Said> 
     gh.readAll(`/{repo}/pulls/${number}/reviews?per_page=100`),
     gh.readAll(`/{repo}/pulls/${number}/comments?per_page=100`),
   ]);
-  const canWrite = new Set<string>();
-  const logins = new Set([...comments, ...reviews, ...inline].filter((each) => mayWrite(each)).map((each) => loginOf(each)));
-  for (const login of logins) {
-    const { permission } = await gh.read(`/{repo}/collaborators/${encodeURIComponent(login)}/permission`);
-    if (WRITES.has(permission)) canWrite.add(login);
-  }
-  return { pull, comments, reviews, inline, canWrite };
+  return { pull, comments, reviews, inline, canWrite: await writersOf(gh, [...comments, ...reviews, ...inline]) };
 }
 
-/** The issues of this project the pull request names in its own words. */
-async function issuesNamed(gh: GitHubReader, project: string, number: number, text: string): Promise<NamedIssue[]> {
-  const found: NamedIssue[] = [];
-  for (const named of namedNumbers(text, project).filter((each) => each !== number).slice(0, MOST_ISSUES)) {
+/** The issues of this project the pull request names in its own words, and the other pull requests. */
+async function namedIn(gh: GitHubReader, project: string, number: number, text: string): Promise<{ issues: NamedIssue[]; pulls: number[] }> {
+  const issues: NamedIssue[] = [];
+  const pulls: number[] = [];
+  for (const named of namedNumbers(text, project).filter((each) => each !== number).slice(0, MOST_NAMED)) {
     try {
       const issue = await gh.read(`/{repo}/issues/${named}`);
-      if (issue.pull_request) continue;
-      found.push({ number: named, title: issue.title, body: issue.body ?? "", open: issue.state === "open", labels: issue.labels.map((label: { name: string }) => label.name) });
+      if (issue.pull_request) pulls.push(named);
+      else issues.push({ number: named, title: issue.title, body: issue.body ?? "", open: issue.state === "open", labels: issue.labels.map((label: { name: string }) => label.name) });
     } catch (error) {
       // A number nobody gave an issue is no fault of the reading.
       if (![404, 410].includes((error as { status: number }).status)) throw error;
     }
   }
-  return found;
+  return { issues, pulls };
+}
+
+/** The commits GitHub links to no account, or whose address credits nobody ("The review"). */
+async function unlinkedOf(gh: GitHubReader, shas: readonly string[]): Promise<string[]> {
+  const unlinked = new Set<string>();
+  await eachOf(shas, async (sha) => {
+    const said = await gh.read(`/{repo}/commits/${sha}`);
+    if (!said.author?.login || !creditable(said.commit?.author?.email ?? "")) unlinked.add(sha);
+  });
+  return shas.filter((sha) => unlinked.has(sha));
 }
 
 /** A decision made before any model reads. */
@@ -76,16 +82,19 @@ const held = (owed: Owed, state: string, why: string[]): Decision => ({
   number: owed.number, head: owed.head, key: owed.key, kind: owed.kind, state, outcome: "crew", why, firstYes: false, words: [], kept: [], dropped: [],
 });
 
-/** One pull request's text and facts, the decision that no model reads it, or null when it moved since the list. */
-export async function prepare({ gh, objects, main, project, item, owed, pulls }: {
+/** What one reading's jobs need: its text and facts, the related pull requests' files, and the lines the change adds, which no try may hold. */
+export type Material = { facts: Facts; text: string; related: { number: number; text: string }[]; added: string[] };
+
+/** One pull request's material, the decision that no model reads it, or null when it moved since the list. */
+export async function prepare({ gh, objects, main, project, item, owed, others }: {
   gh: GitHubReader;
   objects: Objects;
   main: string;
   project: string;
   item: TurnItem;
   owed: Owed;
-  pulls: readonly { number: number; title: string }[];
-}): Promise<{ facts: Facts; text: string } | { held: Decision } | null> {
+  others: Others;
+}): Promise<Material | { held: Decision } | null> {
   const said = await readSaid(gh, owed.number);
   if (said.pull.head.sha !== owed.head) return null;
   const { crewmateLine } = readMethodTemplates();
@@ -95,21 +104,28 @@ export async function prepare({ gh, objects, main, project, item, owed, pulls }:
   const why = heldBack({ thread, change }).map((each) => `${each.reason}: ${each.why}`);
   if (why.length > 0) return { held: held(owed, state, why) };
   const description = said.pull.body ?? "";
-  const issues = await issuesNamed(gh, project, owed.number, [said.pull.title, description, ...change.commits.map((each) => each.message)].join("\n"));
-  const text = reviewText({
-    number: owed.number, kind: owed.kind, accepted: owed.accepted, title: said.pull.title, description, thread, change, issues,
-    pulls: pulls.filter((each) => each.number !== owed.number),
+  const { issues, pulls } = await namedIn(gh, project, owed.number, [said.pull.title, description, ...change.commits.map((each) => each.message)].join("\n"));
+  const { pulls: answered } = await namedIn(gh, project, owed.number, thread.replies.map((each) => each.text).join("\n"));
+  const related = await relatedTo({
+    gh, objects, main, project, number: owed.number, named: [...pulls, ...answered], issues: issues.map((issue) => issue.number), paths: change.files.map((file) => file.path), others, crewmateLine,
   });
+  const unlinked = await unlinkedOf(gh, change.commits.map((each) => each.sha));
+  const { text: words, record } = withoutRecord(description, owed.head);
+  const mark = newMark();
+  const text = reviewText({
+    number: owed.number, kind: owed.kind, accepted: owed.accepted, title: said.pull.title, description: words, record, unlinked, thread, change, issues, related,
+    pulls: others.open.filter((each) => each.number !== owed.number),
+  }, mark);
   if (!fits(text)) return { held: held(owed, state, ["size: its words and change together are more than one reading holds"]) };
   const facts: Facts = {
     number: owed.number, head: owed.head, key: owed.key, state, kind: owed.kind, accepted: owed.accepted, author: thread.author,
     open: thread.open.map(({ id, stood, url }) => ({ id, stood, ...(url ? { url } : {}) })),
     asked: thread.asked,
     agreedIssues: agreedIssues(issues),
-    lines: change.lines, fresh: change.fresh, inGitHub: change.inGitHub.map(shown),
+    lines: change.lines, fresh: change.fresh, inGitHub: change.inGitHub.map(shown), behind: change.behind, unlinked,
     words: thread.words.map(({ id, where }) => ({ id, where })),
   };
-  return { facts, text };
+  return { facts, text, related: related.map((each) => ({ number: each.number, text: relatedText(each, mark) })), added: addedLines(change.text) };
 }
 
 /** Whether GitHub's side is reading issues now, which goes first on the plan both share. */
@@ -120,23 +136,23 @@ export async function issuesGoFirst(gh: GitHubReader): Promise<boolean> {
 
 const json = (file: string | undefined) => (file && existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null);
 
-const fetchHead = (objects: Objects, head: string) => objects.read("fetch", "origin", "--no-tags", "--no-write-fetch-head", "--filter=blob:none", head);
-
-/** Writes one reading's material where the readers and the deciding step look for it. */
-function keepMaterial(out: string, index: number, found: { facts: Facts; text: string }): void {
+/** Writes one reading's material where the readers and the scripts between them look for it. */
+function keepMaterial(out: string, index: number, found: Material): void {
   const folder = join(out, "material", String(index));
-  mkdirSync(folder, { recursive: true });
+  mkdirSync(join(folder, "related"), { recursive: true });
+  for (const { number, text } of found.related) writeFileSync(join(folder, "related", `${number}.txt`), text);
+  writeFileSync(join(folder, "added.json"), JSON.stringify(found.added));
   writeFileSync(join(folder, "text.txt"), found.text);
   writeFileSync(join(folder, "facts.json"), JSON.stringify(found.facts));
 }
 
-/** The step's outputs: `picks` is the review jobs' matrix, and a trial's pick names main as it was. */
-export const outputsOf = (picks: readonly { index: number; number: number; main?: string }[], decided: readonly Decision[]) =>
-  `picks=${JSON.stringify(picks.map(({ index, number, main }) => ({ index, number, main })))}\nany=${picks.length + decided.length > 0}\n`;
+/** The step's outputs: `picks` is the matrix of the jobs after it, and a trial's pick names main as it was. */
+export const outputsOf = (picks: readonly { index: number; number: number; head: string; main?: string }[], decided: readonly Decision[]) =>
+  `picks=${JSON.stringify(picks.map(({ index, number, head, main }) => ({ index, number, head, main })))}\nany=${picks.length + decided.length > 0}\n`;
 
 /** Prepares the past versions a run was started with; `room` is how many may start, and `waits` why the rest do not. */
-export async function listTrial({ gh, edits, objects, project, versions, room, waits, out }: { gh: GitHubReader; edits: Edits; objects: Objects; project: string; versions: string; room: number; waits: string; out: string }) {
-  const picks: { index: number; number: number; key: string; main: string }[] = [];
+export async function listTrial({ gh, edits, replaced, objects, project, versions, room, waits, out }: { gh: GitHubReader; edits: Edits; replaced: Replaced; objects: Objects; project: string; versions: string; room: number; waits: string; out: string }) {
+  const picks: { index: number; number: number; head: string; key: string; main: string }[] = [];
   const decided: Decision[] = [];
   const waiting: Left[] = [];
   const pulls = room > 0 ? await gh.readAll("/{repo}/pulls?state=all&per_page=100", { maxPages: 100 }) : [];
@@ -147,15 +163,17 @@ export async function listTrial({ gh, edits, objects, project, versions, room, w
       continue;
     }
     try {
-      await fetchHead(objects, head);
       const main = await mainAt(objects, at);
-      const found = await prepare({ gh: asItStood(gh, edits, version), objects, main, project, ...(await owedThen(gh, version)), pulls: openAt(pulls, at) });
+      const open = await beforeReplaced(replaced, openAt(pulls, at), at);
+      await fetchVersions(objects, [head]);
+      await fetchVersions(objects, open.map((each) => each.head));
+      const found = await prepare({ gh: asItStood(gh, edits, version), objects, main, project, ...(await owedThen(gh, version)), others: othersAt({ gh, edits, replaced, objects, open, at }) });
       if (found === null) throw new Error("its version is not the one asked for");
       if ("held" in found) decided.push(found.held);
       else {
         const index = picks.length + 1;
         keepMaterial(out, index, found);
-        picks.push({ index, number, key: found.facts.key, main });
+        picks.push({ index, number, head, key: found.facts.key, main });
       }
     } catch (error) {
       waiting.push({ number, why: `it could not be read as it stood: ${(error as Error).message}` });
@@ -172,7 +190,7 @@ async function main(): Promise<void> {
   if ((!values.pulls && !trial) || !values.out) throw new Error("usage: node scripts/intake/review/list.ts --pulls <file> --basics <file> --out <folder> [--ledger <file>] [--read <file>] [--items 12,34] [--versions 12@commit@first@moment]");
   const now = Date.now();
   const project = process.env.GITHUB_REPOSITORY as string;
-  const gh = gitHubReader({ repository: project, token: process.env.GITHUB_TOKEN });
+  const gh = askingOnce(gitHubReader({ repository: project, token: process.env.GITHUB_TOKEN }));
   const objects = new Objects(process.cwd());
   const at = (await objects.read("rev-parse", "HEAD")).trim();
   const [run, attempt] = [Number(process.env.GITHUB_RUN_ID), Number(process.env.GITHUB_RUN_ATTEMPT)];
@@ -187,7 +205,7 @@ async function main(): Promise<void> {
   const room = yields ? 0 : roomFor(ledger.batches, trial ? TRIAL_AT_ONCE : AT_ONCE);
   const waits = yields ? "issues are being read first" : room === 0 ? `the day's ${REVIEWS_PER_DAY} reviews are used` : "this run is full";
   if (trial) {
-    const { picks, decided, waiting } = await listTrial({ gh, edits: editsReader(process.env.GITHUB_TOKEN), objects, project, versions: values.versions, room, waits, out: values.out });
+    const { picks, decided, waiting } = await listTrial({ gh, edits: editsReader(process.env.GITHUB_TOKEN), replaced: replacedReader(process.env.GITHUB_TOKEN, project), objects, project, versions: values.versions, room, waits, out: values.out });
     ledger.batches += picks.length;
     writeFileSync(join(values.out, "ledger.json"), JSON.stringify(ledger));
     writeFileSync(join(values.out, "list.json"), JSON.stringify({ trial, picks, held: decided, waiting, left: [], open: [], read: {} }));
@@ -205,15 +223,16 @@ async function main(): Promise<void> {
 
   /** Why an owed one this run came to did not start. */
   const later = new Map<number, string>();
-  const picks: { index: number; number: number; key: string }[] = [];
+  const picks: { index: number; number: number; head: string; key: string }[] = [];
   const decided: Decision[] = [];
   const byNumber = new Map(items.map((item) => [item.number, item]));
-  const open = room > 0 && owed.length > 0 ? (await gh.readAll("/{repo}/pulls?state=open&per_page=100")).map(({ number, title }) => ({ number, title })) : [];
+  const open = room > 0 && owed.length > 0 ? (await gh.readAll("/{repo}/pulls?state=open&per_page=100")).map(({ number, title, head }) => ({ number, title, head: head.sha })) : [];
+  await fetchVersions(objects, open.map((each) => each.head));
   for (const each of owed.slice(0, room > 0 ? MOST_READ : 0)) {
     if (picks.length === room) break;
     try {
-      await fetchHead(objects, each.head);
-      const found = await prepare({ gh, objects, main: at, project, item: byNumber.get(each.number) as TurnItem, owed: each, pulls: open });
+      await fetchVersions(objects, [each.head]);
+      const found = await prepare({ gh, objects, main: at, project, item: byNumber.get(each.number) as TurnItem, owed: each, others: asTheyAre(gh, open) });
       if (found === null) {
         later.set(each.number, "it moved since the list");
         continue;
@@ -224,7 +243,7 @@ async function main(): Promise<void> {
       }
       const index = picks.length + 1;
       keepMaterial(values.out, index, found);
-      picks.push({ index, number: each.number, key: each.key });
+      picks.push({ index, number: each.number, head: each.head, key: each.key });
     } catch (error) {
       later.set(each.number, "it could not be read; the run's log says why");
       console.log(`#${each.number}: ${(error as Error).message}`);

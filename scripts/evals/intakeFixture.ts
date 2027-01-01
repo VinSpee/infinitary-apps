@@ -559,6 +559,12 @@ export function seeder(tasks: TaskService, repoId: string, history: History) {
         items?.map((number) => `item:${number}`),
       );
     },
+    /** The task a list's line on issues GitHub's side left asks for, under way ("The rule"). */
+    intakeRepair(alias: string, issues: readonly number[]) {
+      const goal = `Find out why GitHub's intake left ${issues.map((n) => `#${n}`).join(", ")} with no reply or label for over 6 hours and fix it (docs/outside-intake.md, "What a round lists").`;
+      // Its crewmate has a saved session, as in `issuePlan`: without one the app says to start another task.
+      add(alias, { title: "Find why GitHub's intake leaves new issues", goal, status: "idle", kind: "work", shape: { kind: "implement" }, sessionFile: `${alias.toLowerCase()}.jsonl` });
+    },
     /** The round's list task, open while it runs or closed with its report. */
     list(
       alias: string,

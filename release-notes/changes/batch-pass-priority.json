@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "batch-pass-priority",
+      "kind": "fix",
+      "area": "projects",
+      "title": "Batches keep moving on a busy Mac",
+      "body": "When your Mac is busy, the app no longer gives up on downloading or sending your approved changes just because other work took the processor first. Batches form and go up sooner. Trying waiting changes ahead of time stays in the background, except the first check of a change you just approved and while a batch that is ready to form waits for it.",
+      "noPicture": "This changes how long a batch takes on a busy Mac, not how any view looks.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

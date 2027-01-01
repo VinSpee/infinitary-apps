@@ -16,10 +16,10 @@
   "batchesPanelBatchName": "Dávka #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Dávka #{number} · {count} změna",
-    "few": "Dávka #{number} · {count} změny",
-    "many": "Dávka #{number} · {count} změny",
-    "other": "Dávka #{number} · {count} změn"
+    "one": "Dávka #{number}\u2003{count} změna",
+    "few": "Dávka #{number}\u2003{count} změny",
+    "many": "Dávka #{number}\u2003{count} změny",
+    "other": "Dávka #{number}\u2003{count} změn"
   },
   "batchesPanelChangeClashesKey": "Koliduje s úkolem {key}",
   "batchesPanelChangeClashesTrial": "Koliduje v předběžném běhu dávky #{number}",
@@ -63,7 +63,7 @@
   "batchesPanelCountQueued": "Ve frontě svého CI: {count}",
   "batchesPanelCountQueuedFor": "čeká ve frontě svého CI už {duration}",
   "batchesPanelEmpty": "V tomto projektu nejsou žádné dávky",
-  "batchesPanelEndedTook": "{time} · trvání {took}",
+  "batchesPanelEndedTook": "{time}\u2003trvání {took}",
   "batchesPanelFix": "úprava: {keys}",
   "batchesPanelFixRunFailed": "kontroly s úpravou z úkolu {key} selhaly před jejím schválením",
   "batchesPanelFixRunPassed": "kontroly s úpravou z úkolu {key} prošly před jejím schválením",
@@ -71,6 +71,7 @@
   "batchesPanelHeld": "zadržena {duration}",
   "batchesPanelHoldChecks": "Zadržena od {time}: kontroly selhaly",
   "batchesPanelHoldMergeWay": "Zadržena od {time}: nastavení sloučení vašeho projektu tento způsob sloučení nepovoluje",
+  "batchesPanelHoldMergedUnknown": "Zadržena od {time}: tam, kde váš projekt sídlí, se sloučila ve verzi, kterou Infinitary nezná",
   "batchesPanelHoldRefused": "Zadržena od {time}: sloučení bylo odmítnuto ({detail})",
   "batchesPanelHoldRules": "Zadržena od {time}: pravidla větví vašeho projektu sloučení odmítají",
   "batchesPanelHoldUnconfirmed": "Zadržena od {time}: hostitel vašeho projektu sloučení nepotvrdil a pull request je stále otevřený",
@@ -111,10 +112,10 @@
   "batchesPanelNewBatch": "Nová dávka",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "Nová dávka · {count} změna",
-    "few": "Nová dávka · {count} změny",
-    "many": "Nová dávka · {count} změny",
-    "other": "Nová dávka · {count} změn"
+    "one": "Nová dávka\u2003{count} změna",
+    "few": "Nová dávka\u2003{count} změny",
+    "many": "Nová dávka\u2003{count} změny",
+    "other": "Nová dávka\u2003{count} změn"
   },
   "batchesPanelNext": "další v {time}",
   "batchesPanelNextAfter": "po úkolu {key}",
@@ -295,7 +296,7 @@
     "many": "{count} čeká",
     "other": "{count} čeká"
   },
-  "batchesPanelWaitingHeading": "čekající",
+  "batchesPanelWaitingHeading": "Čekající",
   "batchesPanelWaitsForWords": "čeká na úkol {key} {duration}",
   "batchesPanelWhoApprove": "Úkol {key} připravil úpravu. Schvalte ji, aby se tato dávka sloučila.",
   "batchesPanelWhoCard": "Úkol {key} potřebuje vaši odpověď, aby mohl pokračovat.",
@@ -304,6 +305,7 @@
   "batchesPanelWhoFixRunning": "Kontroly s úpravou z úkolu {key} znovu běží.",
   "batchesPanelWhoFixRunningFailed": "Kontroly s úpravou z úkolu {key} znovu běží a některé už selhaly.",
   "batchesPanelWhoFixing": "Úkol {key} připravil úpravu. Přidá se do této dávky a kontroly poběží znovu.",
+  "batchesPanelWhoMergedUnknown": "Infinitary nedokáže určit, které změny se dostaly dovnitř. „Zkusit znovu“ je vrátí do řady pro nový pull request, bez těch už sloučených.",
   "batchesPanelWhoNoWay": "Nastavení sloučení vašeho projektu tento způsob sloučení nepovoluje.",
   "batchesPanelWhoNone": "Tuto dávku nikdo neopravuje. Váš první důstojník dostal zprávu, když byla zadržena.",
   "batchesPanelWhoOwn": "Úkol {key} opravuje svou vlastní změnu. Od vás nic není potřeba.",

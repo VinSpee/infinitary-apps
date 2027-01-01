@@ -127,6 +127,7 @@ class SceneTierJourney : Journey() {
         var pressedAt = 0L
         choice.tapWhenStill(before = { pressedAt = System.currentTimeMillis() })
         if (!waitForGone(By.res("card-title").text(title), 20_000)) fail("The card $title never left\n${dump()}")
+        undoRunsOut()
         return pressedAt
     }
 

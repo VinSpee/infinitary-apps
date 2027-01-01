@@ -76,6 +76,21 @@ describe("spentAllowanceOf", () => {
   });
 });
 
+// Issue #646: a five-hour reading that outlived its reset must not hide the spent week behind it.
+it("holds an Antigravity refusal against the spent week once the five-hour reading's cycle ended", () => {
+  const week = NOW + 3 * 24 * 60 * 60_000;
+  const reading = snapshot([
+    { id: "model:gemini:5h", label: "session (Gemini)", percentRemaining: 0, resetsAtMs: NOW },
+    { id: "model:gemini:7d", label: "weekly (Gemini)", percentRemaining: 0, resetsAtMs: week },
+  ]);
+  const row = reading.providers[0];
+  if (!row?.accountId) throw new Error("the reading has no account");
+  row.provider = "antigravity";
+  expect(
+    heldAgainst({ class: "no_headroom" }, ANTIGRAVITY_PROVIDER_ID, reading, row.accountId, NOW),
+  ).toMatchObject({ resetsAt: week });
+});
+
 describe("heldAgainst for OpenCode Go", () => {
   // The captain's plan: hold until the latest reset among the spent meters.
   const session = {

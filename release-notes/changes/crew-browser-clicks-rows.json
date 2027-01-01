@@ -1,0 +1,17 @@
+{
+  "entries": [
+    {
+      "id": "crew-browser-clicks-rows",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Crewmates can click rows and cards on more websites",
+      "body": "Many websites make a row, a card or an icon clickable without marking it as a button or a link. A crewmate's browser showed those as plain text, so the crewmate could not click them. It can now, with a real click, on a Mac, Windows and Linux. A button inside such a row stays a separate choice, and a check that asks whether you are human still waits for you.",
+      "noPicture": "The change is in what a crewmate reads and clicks; the Browser tab looks the same.",
+      "noDocsSite": "The crew's browser page says a crewmate clicks in pages, without listing what it can click.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

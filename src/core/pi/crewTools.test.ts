@@ -351,9 +351,14 @@ describe("crew tools", () => {
       user_words: "merge it yourself when it's green",
       repo_id: "r1",
       shape: { kind: "fix", autonomy_ask: true },
+      quote: "merge it yourself when it's green",
     });
     expect(delegate.commission).toHaveBeenCalledWith(
-      expect.objectContaining({ repoId: "r1", shape: { kind: "fix", autonomy_ask: true } }),
+      expect.objectContaining({
+        repoId: "r1",
+        shape: { kind: "fix", autonomy_ask: true },
+        quote: "merge it yourself when it's green",
+      }),
     );
 
     // `false` is an ask too - "ask me before merging this one" on an
@@ -841,12 +846,14 @@ describe("crew tools", () => {
       why: "released",
       evidence: "v1.2.3 published and verified",
       captain_words: "turn",
+      quote: "The meter fix is out, close it.",
       closing_sentence: sentence,
     });
     expect(delegate.closeDone).toHaveBeenCalledWith("ab12", {
       why: "released",
       evidence: "v1.2.3 published and verified",
       captainWordsFrom: "turn",
+      quote: "The meter fix is out, close it.",
       closingSentence: sentence,
     });
     expect(released?.content[0]?.text).toBe("closed");
@@ -995,9 +1002,10 @@ describe("spawn_crewmate's groups (contract v4.12, primitives P7)", () => {
     return tools.find((tool) => tool.name === "spawn_crewmate")?.parameters as Schema;
   };
 
-  it("serves twenty-four top-level parameters, the two groups one level deep", () => {
+  it("serves twenty-five top-level parameters, the two groups one level deep", () => {
     const properties = spawnSchema().properties ?? {};
-    expect(Object.keys(properties)).toHaveLength(24);
+    expect(Object.keys(properties)).toHaveLength(25);
+    expect(properties.quote?.type).toBe("string");
     expect(properties.found_on?.type).toBe("string");
     expect(properties.short_title?.type).toBe("string");
     expect(properties.direction?.type).toBe("string");

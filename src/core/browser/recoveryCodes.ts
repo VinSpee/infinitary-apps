@@ -56,11 +56,13 @@ const CODE_AMONG_WORDS =
   /(?<![\w@/.-])(?:\d{3,5}(?: \d{3,5})+|[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*)(?![\w@-])/g;
 
 /** Text close to words naming codes, with what looks like a code among its words hidden. */
-export function hideCodesAmongWords(text: string): string {
+export function hideCodesAmongWords(text: string, found?: (code: string) => void): string {
   return text.replace(CODE_AMONG_WORDS, (word) => {
     if (DATE.test(word) || !/\d/.test(word)) return word;
     const grouped = /[ -]/.test(word) && word.length >= 7;
-    return grouped || /^\d{6,}$/.test(word) || word.length >= 10 ? KEY_HIDDEN : word;
+    if (!grouped && !/^\d{6,}$/.test(word) && word.length < 10) return word;
+    found?.(word);
+    return KEY_HIDDEN;
   });
 }
 
@@ -119,18 +121,25 @@ export class PageCodes {
     }
   }
 
-  /** The text with each listed code hidden wherever it stands, as on a button that copies one. */
-  hide(text: string): string {
+  /** The text with each listed code hidden wherever it stands, as on a button that copies one; `found` hears each. */
+  hide(text: string, found?: (code: string) => void): string {
     if (this.codes.size === 0) return text;
     return text
       .split("\n")
-      .map((line) => this.hideIn(line))
+      .map((line) => this.hideIn(line, found))
       .join("\n");
   }
 
-  private hideIn(line: string): string {
+  private hideIn(line: string, found?: (code: string) => void): string {
     const words = wordsAlone(line);
-    if (words.length > 0 && words.every((word) => this.codes.has(word))) return hideWords(line);
-    return line.replace(CODE_AMONG_WORDS, (word) => (this.codes.has(word) ? KEY_HIDDEN : word));
+    if (words.length > 0 && words.every((word) => this.codes.has(word))) {
+      for (const code of line.match(CODE_AMONG_WORDS) ?? []) found?.(code);
+      return hideWords(line);
+    }
+    return line.replace(CODE_AMONG_WORDS, (word) => {
+      if (!this.codes.has(word)) return word;
+      found?.(word);
+      return KEY_HIDDEN;
+    });
   }
 }

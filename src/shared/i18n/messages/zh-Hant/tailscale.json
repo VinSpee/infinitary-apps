@@ -1,0 +1,18 @@
+{
+  "tailscaleApproval": "如果你的 Tailscale 網路要求管理員核准新裝置，請在那裡核准這台電腦。",
+  "tailscaleCodeNotAway": "其他網路中的手機還無法連線到這台電腦。要讓它能連線，請先執行以下指令，再產生新的 QR Code：",
+  "tailscaleCodeNowhere": "還沒有手機能連線到這台電腦，因為它在私人網路上沒有位址。請先執行以下指令，再產生新的 QR Code：",
+  "tailscaleCommandHelp": "讓手機透過你的 Tailscale 網路，從任何地方連線到這台電腦。",
+  "tailscaleControls": "請改為在那台電腦上執行此指令。",
+  "tailscaleGetApp": "請改為在這台電腦上安裝 Tailscale App，並在其中登入：",
+  "tailscaleIsOff": "這台電腦上的內建 Tailscale 已關閉。",
+  "tailscaleIsOn": "這台電腦已加入你的 Tailscale 網路，名稱為 {name}。",
+  "tailscaleNoAccount": "需要一個免費的 Tailscale 帳號。",
+  "tailscalePhoneNext": "在手機上，用同一個帳號開啟 Infinitary 裡的 Tailscale，或使用 Tailscale App。要取得供手機掃描的 QR Code，請執行：",
+  "tailscaleSignInLeft": "內建 Tailscale 已開啟，但這台電腦尚未登入。要完成登入，請執行：",
+  "tailscaleSignInPage": "要將這台電腦加入你的 Tailscale 網路，請在任何裝置上打開這個頁面，或掃描它的 QR Code，然後登入：",
+  "tailscaleStillWaits": "這台電腦尚未加入網路。要繼續，請再執行一次此指令。",
+  "tailscaleToTurnOn": "要讓手機從其他網路連線到它，請執行：",
+  "tailscaleUsageHelp": "on 將這台電腦加入你的 Tailscale 網路，手機就能從任何地方連線到它。off 讓它退出，status 說明目前狀態。",
+  "tailscaleWaits": "正在等待你登入。這台電腦加入網路後，此指令會自行結束。"
+}

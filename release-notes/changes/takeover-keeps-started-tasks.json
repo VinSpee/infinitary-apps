@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "takeover-keeps-started-tasks",
+      "kind": "fix",
+      "area": "devices",
+      "title": "After a takeover, started tasks go on from what they pushed",
+      "body": "When another computer takes over your first mate, each started task gets its folder back at the version it last pushed. A task whose commits were never pushed says how many and which computer has them, and Merge waits for them. A message to a task whose folder could not come back says so at once.",
+      "noPicture": "The change shows as sentences on a task, a card and in Settings during a takeover, with no new view to picture.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

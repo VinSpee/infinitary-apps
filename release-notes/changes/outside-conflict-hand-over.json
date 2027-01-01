@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-conflict-hand-over",
+      "reason": "Internal: the GitHub workflow that starts a reviewed outside pull request's checks also names a version that conflicts with main once its turn is near, so the maintainers' crew brings main in only then, once for each version. What may start is unchanged, and nothing a person using the app sees changes."
+    }
+  ]
+}

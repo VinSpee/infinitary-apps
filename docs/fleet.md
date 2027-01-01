@@ -55,7 +55,11 @@ and nothing says it is unsigned.
 ## A folder inside a git checkout
 
 A task's working copy is always a whole repository, so a folder below the top of a git checkout is never a project of its own.
-Adding one, in Settings or through the first mate's `adopt`, answers the project already added at the checkout's top, and the setup card's check names that project as already on the list (`RepoRegistry.insideCheckout`, `src/core/workspace/repoRegistry.ts`).
+Adding one,
+in Settings or through the first mate's `adopt`,
+answers the project already added at the checkout's top,
+and the setup card's check names that project as already on the list (`RepoSetup.insideCheckout`,
+`src/core/workspace/repoSetup.ts`).
 With none added there, both refuse it with the words a changed project folder gets, asking for the git project's main folder instead.
 
 ## A folder that is not there
@@ -83,9 +87,20 @@ A copy offers no fresh clone, and the folder's runbooks and panels are not read 
 Settings' Add project shows Folder on <computer> for each computer that runs work, once the first mate's computer lists the `folder-bundle` contract change: a path typed there is checked on that computer, and its reason shows when it cannot be used.
 A window on that computer itself shows its own folder picker in that pill's place, since the folder it picks is that computer's.
 
-`RepoRegistry.setup` (`bringOver`, `src/core/workspace/repoRegistry.ts`, through `FolderArrivals`, `src/core/workspace/folderArrivals.ts`) asks that computer through the computer port (`ComputerFoldersSide`, `src/core/computers/folders.ts`):
+`RepoRegistry.setup` (`RepoSetup.bringOver`,
+`src/core/workspace/repoSetup.ts`,
+through `FolderArrivals`,
+`src/core/workspace/folderArrivals.ts`) asks that computer through the computer port (`ComputerFoldersSide`,
+`src/core/computers/folders.ts`):
 
-1. `look` reads the folder with git's read-only commands: its name, whether it is a git repository's top, its branch and its remotes, each address with any sign-in taken out.
+1. `look` reads the folder with git's read-only commands:
+   its name,
+   whether it is a git repository's top,
+   its branch and its remotes,
+   each address as the folder's git settings hold it,
+   before git rewrites it for a request (`savedRemoteAddress`,
+   `src/core/workspace/git.ts`),
+   with any sign-in taken out.
    A folder with the origin of a project already on the list is answered as that project.
 2. `bundle` makes a git bundle there of every branch and tag and, as one commit on `refs/infinitary/folder-worktree`, the files git does not ignore that differ from the checkout: edited, staged, untracked and deleted ones.
    The bundle is made in a git folder of the app's own outside the folder, so nothing is written into it, its `.git` included (`bundleFolder`, `src/core/files/folderBundle.ts`).
@@ -104,7 +119,7 @@ A step that fails removes the new folder.
 
 A project may hold several repositories, and each task works in one of them (`docs/architecture.md`, rev-11).
 A repository joins a project when it is added, or later by a move ("Moving a repository to another project" below): setup's `project` names the project by its task key, and the repository's tasks take that key.
-`project` and `key` are never both given, and Scratch, the personal workspace and an unknown key are refused in words before anything is cloned, created or linked (`RepoRegistry.joining`).
+`project` and `key` are never both given, and Scratch, the personal workspace and an unknown key are refused in words before anything is cloned, created or linked (`RepoSetup.joining`).
 The first mate passes `project` to `project-setup`; the setup card then asks "Add {repository} to {project}?", shows a Project fact instead of Task key, and its button reads Add repository.
 Settings' Add a repository button adds to a project at once:
 it ends the heading's line of a project of one and follows the last tab of a project of several,
@@ -141,7 +156,7 @@ Combining two projects is moving the repositories of one into the other, never r
 ## Adding a removed project back
 
 Removing a project removes its row and its fleet-root link and deletes no folder, so a project cloned into the projects folder leaves its folder there (`RepoRegistry.unregister`).
-Adding it back links that folder where it is instead of cloning a second copy beside it named with -2 (`RepoRegistry.leftFolder`, `src/core/workspace/repoRegistry.ts`).
+Adding it back links that folder where it is instead of cloning a second copy beside it named with -2 (`RepoSetup.leftFolder`, `src/core/workspace/repoSetup.ts`).
 A clone looks under the name it would take and each numbered name after it, up to the first free one, in the projects folder and in the fleet root, where projects went before another folder was chosen.
 It takes a real folder that no project holds, that is the top of its own git repository, and whose remote is the same project: the same address, or the same owner and name on the same host however the address is spelled, ignoring case where the host does (`sameProject`).
 A folder in a chosen projects folder is taken only while its name is free in the fleet root, where it is linked again.
@@ -200,6 +215,7 @@ Where it lives is the approved address, not whatever git currently says.
 The app notices a changed origin at startup and before starting a task, and proposes the exact address on the same card; no detection writes the registry or moves its API write fence.
 The address must still match git when the captain approves it, and a read failure never clears an address.
 Detection and registration read the configured origin address before git's transport rewrites, so a local mirror does not become the approved hosting address.
+The approved address holds no sign-in; the folder's own git settings keep the one written there (`docs/saved-data/project-addresses.md`).
 Removing the origin also chooses Local merge and returns Runs on to this computer.
 A project with no approved address cannot choose Pull requests in Settings or through the first mate.
 The expanded Settings row offers Name, Scope, Folder and Where it lives with Save details, using the same dispatcher; its hosting field accepts the address the folder already points at rather than editing git configuration.
@@ -303,7 +319,20 @@ Moved verbatim from `AGENTS.md` on 2026-09-24; `docs/README.md` lists this page.
   A chosen folder is refused, with the reason beside the row, when it is not there, sits inside the app's own data or inside a managed project, or cannot be written to; one that has gone missing since (a drive not plugged in) refuses the next clone/init rather than being created anew.
   The person changes it in Settings or asks the first mate to change it on their own words through the action catalog's `projects-folder` line.
   Each repo carries a workspace KIND (`repoKindSchema`: `project` | `personal`, migration 37 - the personal workspace is a kind, never a posture), a delivery posture (`direct-pr` | `local-only`, defaulted by remote presence - new postures extend `repoDeliverySchema` in `src/shared/repos.ts`, the seam a future validation pipeline plugs into) and an autonomy flag (on = the agent may land green work itself).
-  Autonomy has delivery's and rigor's shape since contract v3.9 (captain ruling F7 A, 2026-09-20): the repository column is the default, `spawn_crewmate autonomy_ask` carries the captain's own words for one task, or, while the merge decision use is on, a heard direction naming the task's kind with `direction` and `direction_item` (`docs/delivery-rigor.md`, "Merging set at start from a direction"), and `autonomyFor`/`autonomyForRecord` in `src/shared/repos.ts` is the one derivation - the ask (read by PRESENCE, so `false` is an ask), then the repo; a repo-less task, a personal-workspace task and an answer task are not held at all - no standing answer to enforce, and no merge to hold (v3.8's deliverable refusal speaks first on the last).
+  Autonomy has delivery's and rigor's shape since contract v3.9 (captain ruling F7 A,
+  2026-09-20):
+  the repository column is the default,
+  `spawn_crewmate autonomy_ask` carries the captain's own words for one task, turned on only with those exact words as `quote`,
+  or,
+  while the merge decision use is on,
+  a confirmed direction naming the task's kind with `direction` and `direction_item` (`docs/delivery-rigor.md`,
+  "Merging set at start from a direction"),
+  and `autonomyFor`/`autonomyForRecord` in `src/shared/repos.ts` is the one derivation - the ask (read by PRESENCE,
+  so `false` is an ask),
+  then the repo;
+  a repo-less task,
+  a personal-workspace task and an answer task are not held at all - no standing answer to enforce,
+  and no merge to hold (v3.8's deliverable refusal speaks first on the last).
   The HOST enforces it, not just the prompt: `settleTaskOnce` refuses a first-mate-actor `merge-pr`/`land` on an autonomy-off task with the structured `autonomy-off` `SettleRefusal`, whose one way out is the open merge card's own merge action (a `SettleWay` carrying a `card`, not a `tool`), unless the app holds that card's Merge after its change moved on, when it offers no way and says the card waits for its crewmate, or no card is up because the captain's click already approved the merge and that approval stands, when it offers no way and says the host merges once the gates pass and the click is no override (INF-4525); a captain click (`actor: "captain"`) is never refused.
   The mint stamps `WorkShape.autonomy` as provenance the quiet way rigor is stamped, while every decision derives the effective value live; `SettleFacts.strip`, `crew_status` and the context crew lines carry it per task.
   Removal refuses while tasks are on the repo (naming them by key) and never deletes repo data.

@@ -18,7 +18,7 @@ Jede Einstellung ist ein Schalter: `true` schaltet ihren Teil aus, und `false` o
 | `disableDiagnostics` | Die Diagnose. Infinitary behält und sendet keine Diagnose vom verwalteten Computer oder den damit gekoppelten Telefonen und vergisst seine Installations-ID und die Ereignisse, die auf das Senden warten. Auch was aus **Community** hinzugefügt wird, zählt es nicht. |
 | `disableCardSharing` | Das Teilen von Karten als Link. Keine Karte bietet **Teilen** an, und offene Links bleiben in den Einstellungen aufgelistet, zum Kopieren oder Beenden. |
 | `disableUsageConnection` | Die eigenen Nutzungsberichte der Person. In den Einstellungen lässt sich keine Berichtsverbindung hinzufügen oder bearbeiten, und eine bereits gespeicherte sendet nichts, während **Entfernen** weiter angeboten wird. Eine Berichtseinrichtung der Firma in den verwalteten Einstellungen von Claude Code ist nicht diese Verbindung und berichtet weiter. |
-| `disableSecretsWithoutAsking` | **Immer erlaubt** für aufbewahrte Geheimnisse. Einstellungen → **Geheimnisse** zeigt die Wahl ausgeschaltet, die Karte eines Geheimnisses bietet kein **Immer erlauben** an, und jedes Geheimnis auf Immer erlaubt fragt wieder vor jeder Nutzung. Die Einstellung bleibt gespeichert und gilt wieder, sobald die Richtlinie aufgehoben wird. |
+| `disableSecretsWithoutAsking` | **Immer erlaubt** und **Für dieses Projekt erlauben** für aufbewahrte Geheimnisse. Einstellungen → **Geheimnisse** zeigt die Wahl ausgeschaltet, die Karte eines Geheimnisses bietet keines von beiden an, und jedes Geheimnis, das auf Immer erlaubt steht oder in einem Projekt erlaubt ist, fragt wieder vor jeder Nutzung. Beides bleibt gespeichert und gilt wieder, sobald die Richtlinie aufgehoben wird. |
 
 Jeder Computer liest seine eigene Richtlinie.
 Läuft eine Aufgabe auf einem anderen Computer der Person, folgt sie der strengeren der Richtlinien beider Computer, sodass eine Richtlinie auf dem Computer, auf dem der erste Offizier lebt, auch für Arbeit gilt, die er anderswohin schickt.
@@ -147,7 +147,7 @@ Ein Hook antwortet wie in Claude Code: Vor einer Aktion stoppt sie der Exit-Code
 Ein Hook, der nicht starten kann oder länger als sein `timeout` in Sekunden läuft (60, wenn er fehlt), stoppt die Aktion oder lässt ihr Ergebnis danach fehlschlagen.
 
 Installiere jedes Programm, das ein Hook ausführt, unter einem absoluten Pfad in einem Ordner, den nur Administratoren beschreiben können, denn wer das Programm ändern kann, bestimmt, was der Hook tut.
-Ein Hook, den Infinitary nicht so ausführen kann, wie er geschrieben ist, stoppt jede Aktion, die er abdeckt, sodass ein Fehler nie eine Aktion durchlässt: ein Programm oder Skript ohne seinen absoluten Pfad, eine Datei aus dem Ordner des Projekts, ein `matcher`, der kein regulärer Ausdruck ist, oder ein `timeout`, der nicht zwischen 1 und 600 Sekunden liegt.
+Ein Hook, den Infinitary nicht so ausführen kann, wie er geschrieben ist, stoppt jede Aktion, die er abdeckt, sodass ein Fehler nie eine Aktion durchlässt: ein Programm oder Skript ohne seinen absoluten Pfad, eine Datei aus dem Ordner des Projekts, ein `matcher`, der kein regulärer Ausdruck ist, eine andere `shell` als `bash` oder ein `timeout`, der nicht zwischen 1 und 600 Sekunden liegt.
 Infinitary liest den `if`-Filter von Claude Code nicht, also läuft ein Hook mit einem solchen Filter bei jeder Aktion, die sein `matcher` abdeckt.
 
 Die Hooks aller Orte werden vereint, und jeder Hook läuft einmal, egal wie viele Orte ihn nennen.
@@ -202,12 +202,13 @@ Slack, die Dienste von Google und die Auswahl von Notion, Linear und Atlassian i
 | Google Drive | `https://drivemcp.googleapis.com/mcp/v1` |
 | Google Docs | `https://docsmcp.googleapis.com/mcp/v1` |
 | Google Sheets | `https://sheetsmcp.googleapis.com/mcp/v1` |
+| Google Chat | `https://chatmcp.googleapis.com/mcp/v1` |
 | Notion | `https://mcp.notion.com/mcp` |
 | Linear | `https://mcp.linear.app/mcp` |
 | Atlassian | `https://mcp.atlassian.com/v2/mcp` |
 
-`https://*mcp.googleapis.com/*` deckt alle fünf Dienste von Google ab und keine andere Adresse von Google.
-Eine Google-Anmeldung ohne Drive erreicht nur Gmail und Calendar, und ihre Zeile bleibt nutzbar, solange die Liste einen der beiden erlaubt.
+`https://*mcp.googleapis.com/*` deckt alle sechs Dienste von Google ab und keine andere Adresse von Google.
+Eine Google-Anmeldung ohne Drive und Google Chat erreicht nur Gmail und Calendar, und ihre Zeile bleibt nutzbar, solange die Liste einen der beiden erlaubt.
 
 ### MCP-Server auf diesem Computer {#mcp-servers-on-this-computer}
 

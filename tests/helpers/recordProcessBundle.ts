@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { basename, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { build } from "vite";
+import { contractChangeFiles } from "../../src/core/connection/contractChanges";
 import { scratchDir } from "./scratchDirs";
 
 /** The real record reader entry, bundled as shipped, with the installed SQLite module. */
@@ -21,6 +22,9 @@ export async function bundleNodeProcess(entry: string): Promise<string> {
     configFile: false,
     logLevel: "silent",
     root,
+    // Baked in as electron.vite.config.ts does: the bundle has no source
+    // folder beside it to list.
+    define: { __INF_CONTRACT_CHANGES__: JSON.stringify(contractChangeFiles()) },
     resolve: {
       alias: { "@core": resolve(root, "src/core"), "@shared": resolve(root, "src/shared") },
     },

@@ -71,6 +71,8 @@ export class CardRequiredActions {
     // (docs/required-actions.md, "A step's way back"). A Run in Terminal still
     // out keeps its deferral: only its result ends it (`dropTerminalRun`).
     if (!shown && (action.state !== "deferred" || action.opened)) return;
+    // A terminal inside the card keeps it up until its command ends (docs/terminals.md).
+    if (shown && action.opened?.here) return;
     if (this.host.tasks.delivery.captainActionReady(taskId)) return;
     this.host.tasks.delivery.deferCaptainAction(taskId, { state: "blocked" });
     if (shown) this.seams.takeDown(action.cardId, "waiting-on-work-it-needs");

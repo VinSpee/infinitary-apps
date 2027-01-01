@@ -1,6 +1,6 @@
 /**
- * The words of the wakes a crewmate hears about checks: a repair assessed, a
- * main check observed, checks settled, a run watched and a job that exited
+ * The words of the wakes a crewmate hears about checks: a repair assessed or
+ * ended late, a main check observed, checks settled, a run watched and a job that exited
  * (INF-2625's plan, the wakes row; `tests/helpers/wakeWords.ts` says why),
  * byte for byte.
  */
@@ -70,6 +70,34 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
       wake: { facts: { kind: "repair-assessed", head: "4be7c1d90a2f", verdict: "failed" } },
       words:
         "An independent assessment of your repair at 4be7c1d90a2f did not finish, so the captain's kept merge approval ended and they decide again. Drive the checks green on the change as it is now and put up a new merge card; do not declare the repair again.",
+    },
+  ],
+  "repair-ended-late": [
+    {
+      name: "with the answer its call would have had",
+      wake: {
+        facts: {
+          kind: "repair-ended-late",
+          from: "7f8d2e74860e",
+          to: "efd88abebd1e",
+          answer: "Repair declaration refused: toHead must be the head pushed there.",
+        },
+      },
+      words:
+        "The repair you declared from 7f8d2e74860e to efd88abebd1e has ended, after your infinitary-change-axi check call stopped waiting. Its answer:\n\nRepair declaration refused: toHead must be the head pushed there.",
+    },
+    {
+      name: "stopped without an answer",
+      wake: {
+        facts: {
+          kind: "repair-ended-late",
+          from: "7f8d2e74860e",
+          to: "efd88abebd1e",
+          stopped: "it had not ended after 60 minutes, at checking the commits that arrived",
+        },
+      },
+      words:
+        "The repair you declared from 7f8d2e74860e to efd88abebd1e has ended, after your infinitary-change-axi check call stopped waiting, without an answer: it had not ended after 60 minutes, at checking the commits that arrived. Read your task with infinitary-task-axi tasks to see whether the repair is recorded, and declare it again only if it is not. If it ends this way twice, report it as a blocker.",
     },
   ],
   "main-check-observed": [
@@ -712,6 +740,43 @@ const CASES: WordsCases<CrewmateChecksWakeKind> = {
       },
       words:
         '[job] background job j-14 did not finish: "pnpm vitest run" was stopped after 1h 2m, when the Claude Code process it ran in ended. No exit will come; run it again if you still need its result.',
+    },
+    // Outside request #3600: the move that ended a command says so, and where its output is.
+    {
+      name: "stopped by its task's move to another account",
+      wake: {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "bybac1mss",
+          command: "Run the long suite",
+          exitCode: null,
+          durationMs: 270_000,
+          interrupted: "client",
+          moved: true,
+          output: { path: "/private/tmp/claude-501/tasks/bybac1mss.output" },
+        },
+      },
+      words:
+        '[job] background job bybac1mss did not finish: "Run the long suite" was stopped after 4m 30s, when this task\'s move to another account or model ended the Claude Code process it ran in. No exit will come; use what it had already done, and run again only what is still missing. Its output is in /private/tmp/claude-501/tasks/bybac1mss.output, on the computer that ran it. If it was a heavy run still waiting in line, it keeps its place for 30 minutes: run the same command again with the same processors and memory.',
+    },
+    {
+      name: "that ended unseen as its task moved to another account",
+      wake: {
+        facts: {
+          kind: "job-exit",
+          to: "crewmate",
+          jobId: "bybac1mss",
+          command: "Run the long suite",
+          exitCode: null,
+          durationMs: 270_000,
+          interrupted: "client",
+          unseen: true,
+          moved: true,
+        },
+      },
+      words:
+        '[job] background job bybac1mss did not report an end: "Run the long suite" had run for 4m 30s when this task\'s move to another account or model ended the Claude Code process it ran in, and nobody saw how it ended. It may have finished. No exit will come; check what it left before you run it again.',
     },
   ],
 };

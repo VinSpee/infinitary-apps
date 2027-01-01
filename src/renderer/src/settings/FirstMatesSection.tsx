@@ -1,5 +1,7 @@
+import { FACT_GAP } from "@shared/factGap";
 import type { FirstMateRow, FirstMatesView, ShowFirstMateRefusal } from "@shared/firstMates";
 import * as m from "@shared/i18n/messages.generated";
+import { remoteAllowsLine } from "@shared/remoteAccessWords";
 import { useEffect, useState } from "react";
 import { useShellStore } from "../app/store";
 import { Button } from "../design";
@@ -25,7 +27,9 @@ import { TakeOverCopyLines, TakeOverRowView, useTakeOver } from "./TakeOverSecti
  * and Leave on every one that is another computer's, shown or not, Take
  * over on one that cannot be switched to while it
  * offers it (docs/view.md, "A computer that cannot control"), then Add
- * another first mate. A computer that keeps
+ * another first mate, a named Settings place: a row of the ways to connect
+ * to an existing one, or this computer's organization's rule where it lets
+ * no other be shown. A computer that keeps
  * only one other computer's first mate shows today's Controlling row
  * instead, and this section holds only Add another first mate.
  */
@@ -74,10 +78,29 @@ export function FirstMatesSectionView({
   onShow,
   onLeave,
 }: FirstMatesSectionViewProps) {
-  const add = (
-    <div data-first-mates-add="" style={{ marginTop: addOnly ? SECTION_GAP : "var(--space-3)" }}>
+  // Picked in the menu, the section opens at Join by its address.
+  const [connecting] = useState(() => useShellStore.getState().firstMateConnect);
+  useEffect(() => {
+    if (connecting) useShellStore.setState({ firstMateConnect: false });
+  }, [connecting]);
+  const add = view.organizationAllows ? (
+    <div
+      data-first-mates-closed=""
+      data-setting="add-first-mate"
+      style={{ marginTop: SECTION_GAP }}
+    >
+      <SectionLabel>{m.devicesFirstMatesAdd()}</SectionLabel>
+      <div className="fm-devices-say" role="status">
+        <div>{remoteAllowsLine(view.organizationAllows)}</div>
+        <div>{m.settingsFirstMatesOrganization()}</div>
+      </div>
+    </div>
+  ) : (
+    <div data-first-mates-add="" data-setting="add-first-mate" style={{ marginTop: SECTION_GAP }}>
+      <SectionLabel>{m.devicesFirstMatesAdd()}</SectionLabel>
       <JoinAnotherMac
         another
+        {...(connecting && view.joinsByAddress ? { opens: "address" as const } : {})}
         followStatus={{
           afterAdd: "keeps",
           joins: view.joinsByAddress,
@@ -150,7 +173,7 @@ function FirstMateRowView({
     row.listedAsWork ? m.settingsFirstMatesListedAsWork({ name: row.name }) : null,
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(FACT_GAP);
   if (asking)
     return (
       <div

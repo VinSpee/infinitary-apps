@@ -74,6 +74,70 @@ describe("gateCall", () => {
   });
 });
 
+// Intent (#3883): people expected the text a crewmate writes for an app command to arrive as
+// written, so a line whose shell would change it does not run, whatever the crew's mode, and the
+// crewmate reads how to write it. Each runtime names its shell tool and its line its own way.
+describe("a line whose shell would change an app command's text", () => {
+  const changed = 'infinitary-task-axi progress --text "The plan costs $14.99."';
+  const whole = "infinitary-task-axi progress --text 'The plan costs $14.99.'";
+  const shells = [
+    ["Claude's Bash", (command: string) => gateAction("claude", "Bash", { command }, undefined)],
+    [
+      "Claude's PowerShell",
+      (command: string) => gateAction("claude", "PowerShell", { command }, undefined),
+    ],
+    ["Pi", (command: string) => gateAction("pi", "bash", { command }, undefined)],
+    [
+      "Antigravity",
+      (command: string) =>
+        gateAction("antigravity", "run_command", { CommandLine: command }, undefined, {
+          kind: "execute",
+        }),
+    ],
+  ] as const;
+  const modes = ["full", "auto", "ask"] as const;
+
+  it.each(shells)("does not run from %s in any mode, and asks nobody", async (_, action) => {
+    for (const mode of modes) {
+      const ask = async (): Promise<GateVerdict> => {
+        throw new Error("asked");
+      };
+      const verdict = await gateCall({ mode }, ask, { ...action(changed), pass: "app" });
+      expect(verdict).toMatchObject({ run: false, step: "text" });
+      expect(verdict.text).toContain("$14.99");
+      expect(verdict.text).toContain("single quotes");
+    }
+  });
+
+  it.each(shells)("decides the whole text from %s as before", async (_, action) => {
+    for (const mode of modes) {
+      const asked: GateAction[] = [];
+      const ask = async (a: GateAction) => {
+        asked.push(a);
+        return { ...ran(a), step: mode === "ask" ? ("consent" as const) : ("reviewer" as const) };
+      };
+      expect(await gateCall({ mode }, ask, action(whole))).toMatchObject({ run: true });
+      expect(asked.length).toBe(mode === "full" ? 0 : 1);
+      for (const each of asked) expect(each).not.toHaveProperty("changes");
+    }
+  });
+
+  it("leaves a hook's stop to the home, which records it", async () => {
+    const hook = { answer: "deny" as const, name: "stop", words: "no" };
+    const asked: GateAction[] = [];
+    await gateCall(
+      { mode: "full" },
+      async (a) => {
+        asked.push(a);
+        return { run: false, step: "hook", key: actionKey(a) };
+      },
+      { ...gateAction("pi", "bash", { command: changed }, undefined), hook },
+    );
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).not.toHaveProperty("changes");
+  });
+});
+
 /**
  * The rule (docs/managed-policy.md, "A session's own computer"): a call runs
  * on a computer only by a step its own mode allows, whatever the home

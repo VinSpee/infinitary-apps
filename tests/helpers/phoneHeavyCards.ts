@@ -1,6 +1,10 @@
+import { deflateRawSync } from "node:zlib";
 import { RELOAD_READS } from "@core/connection/connection";
-import { type JournalEntry, replayBytes, replayOf } from "@core/connection/journal";
+import { type JournalEntry, replacedFrame, replayOf } from "@core/connection/journal";
+import { MESSAGE_COMPRESSION } from "@core/connection/messageCompression";
+import { PHONE_PART_BYTES } from "@core/connection/outbox";
 import type { Core } from "@core/index";
+import { denseText } from "./denseText";
 import { phoneFullList } from "./phoneFullList";
 
 /** What the test home lends the heavy cards: its away cards, which `away-cleanup` closes, and its wait. */
@@ -9,10 +13,21 @@ export type HeavyCardsHome = {
   until: (predicate: () => boolean) => Promise<void>;
 };
 
-/** The line the heavy cards repeat to their size. */
-const harbourLine = "<p>The harbour log kept every tide, mooring and pilot boat of the season.</p>";
-
-const answerBytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value) ?? "null");
+/**
+ * What a frame takes of the link to a phone, whose system's own socket agrees
+ * on compression: its parts, each packed alone. A check sizes its link by it.
+ */
+function crossingBytes(text: string): number {
+  const data = Buffer.from(text);
+  let bytes = 0;
+  for (let at = 0; at < data.length; at += PHONE_PART_BYTES)
+    bytes += deflateRawSync(
+      data.subarray(at, at + PHONE_PART_BYTES),
+      MESSAGE_COMPRESSION.zlibDeflateOptions,
+    ).length;
+  return bytes;
+}
+const answerCrossing = (value: unknown) => crossingBytes(JSON.stringify(value) ?? "null");
 
 /**
  * The test home's heavy cards (`PhoneWeakLinkTests`): cards large enough that a list of them outlasts what a slow
@@ -22,11 +37,21 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
   const { awayCards, until } = home;
   /** The open `heavy-archive` card. */
   let archive: string | undefined;
+  /** The newest `heavy-card` card, which `away-cleanup` may have closed. */
+  let log: string | undefined;
+  /** The whole season's log, whose body is about `bytes` long and opens with `first`. */
+  const seasonsLog = (bytes: number, first = "") =>
+    core.services.supervisor.addFirstmateCard({
+      id: "phone-heavy-card",
+      title: "The whole season's harbour log",
+      body: first + denseText(bytes),
+      actions: [],
+    });
   const fullList = phoneFullList(core);
   const reloadWeight = async (board: [] | [{ closed: false }]) => {
     let total = 0;
     for (const read of RELOAD_READS)
-      total += answerBytes(await core.dispatch(read, read === "inf:tasks:board" ? board : []));
+      total += answerCrossing(await core.dispatch(read, read === "inf:tasks:board" ? board : []));
     return total;
   };
   return {
@@ -34,11 +59,11 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
       switch (command) {
         case "POST heavy-away": {
           // INF-2669: what a phone misses while away from a long-running computer whose card list grows by about
-          // 80 KB, four cards of about 20 KB each: four card lists, each pushed whole, and the task board's change pushed
+          // 80 KB, four cards of about 20 KB each as they cross: four card lists, each pushed whole, and the task board's change pushed
           // with each (`inf:tasks:delta`; whole on `inf:tasks` only first and after rows vanish). Each list waits for its own push, as `away-traffic`'s do, so none is coalesced; `away-cleanup`
           // closes the cards. Both grow with what the journeys sharing this home left. The home sends the lighter of
-          // a replay, `replayBytes` (INF-3750's option C: only the newest list and board go whole), and the phone's
-          // re-read, `reloadBytes`, whose board leaves out closed rows (INF-6832): a check sizes its link by the lighter.
+          // a replay (`journal.ts`, `replayBytes`; INF-3750's option C: only the newest list and board go whole), and the phone's
+          // re-read, whose board leaves out closed rows (INF-6832): a check sizes its link by the lighter of the two as they cross, `replayBytes` and `reloadBytes`.
           const cardsPushed = new Set<string>();
           const away: JournalEntry[] = [];
           const stopWatching = core.events.subscribe((channel, payload) => {
@@ -62,7 +87,7 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
               const card = core.services.supervisor.addFirstmateCard({
                 id: `phone-heavy-${n}`,
                 title,
-                body: `<p>${title}.</p>${harbourLine.repeat(Math.ceil(20_000 / harbourLine.length))}`,
+                body: `<p>${title}.</p>${denseText(26_000, title)}`,
                 actions: [],
               });
               cards.push(card);
@@ -73,31 +98,30 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
             stopWatching();
           }
           const reloadBytes = await reloadWeight([{ closed: false }]);
-          return { cards, replayBytes: replayBytes(replayOf(away)), reloadBytes };
+          let replay = 0;
+          for (const { entry, replaced } of replayOf(away))
+            replay += crossingBytes(replaced ? replacedFrame(entry.seq) : entry.frame);
+          return { cards, replayBytes: replay, reloadBytes };
         }
         case "POST heavy-card": {
-          // INF-2832: one card of about 80 KB, so the card list a reload reads whole outlasts the phone's wait for one
+          // INF-2832: one card of about 80 KB as it crosses, so the card list a reload reads whole outlasts the phone's wait for one
           // message on a slow link; `away-cleanup` closes it. The list and the other first reads grow with what the
           // checks sharing this home left, so a check sizes its link from `listBytes`, the card list read now, and
           // `reloadBytes`, every first read a reload makes.
-          const card = core.services.supervisor.addFirstmateCard({
-            id: "phone-heavy-card",
-            title: "The whole season's harbour log",
-            body: harbourLine.repeat(Math.ceil(80_000 / harbourLine.length)),
-            actions: [],
-          });
+          const card = seasonsLog(106_000);
+          log = card;
           awayCards.push(card);
-          const listBytes = answerBytes(await core.dispatch("inf:cards:list", []));
+          const listBytes = answerCrossing(await core.dispatch("inf:cards:list", []));
           return { card, listBytes, reloadBytes: await reloadWeight([]) };
         }
         case "POST heavy-archive": {
-          // INF-14320: one card of about a megabyte, so its card list going out on a fast link lets the home send that
-          // much ahead of the phone's answers, as on fast Wi-Fi; `heavy-archive-close` closes it, and the card list
-          // goes again without it. `away-cleanup` closes it too, if it is still open.
+          // INF-14320: one card of about a megabyte as it crosses, so its card list going out on a fast link lets the home send that
+          // much ahead of the phone's answers, as on fast Wi-Fi. `away-cleanup` closes it, if `heavy-archive-close` has
+          // not.
           const card = core.services.supervisor.addFirstmateCard({
             id: "phone-heavy-archive",
             title: "The harbour's whole archive",
-            body: harbourLine.repeat(Math.ceil(1_000_000 / harbourLine.length)),
+            body: denseText(1_300_000, "archive"),
             actions: [],
           });
           awayCards.push(card);
@@ -110,9 +134,16 @@ export function phoneHeavyCards(core: Core, home: HeavyCardsHome) {
             throw new Error("The heavy archive card is not open");
           awayCards.splice(awayCards.indexOf(card), 1);
           archive = undefined;
+          // The home sends only the cards that changed, and a card gone is no more than its id left out. So an open
+          // `heavy-card` is written anew in the same turn, and one push carries both; it takes as
+          // much of the link as the list the check sized it from, whatever other cards the checks sharing this home left
+          // in that list: `denseText` packs to about three quarters of its length.
+          const left = (await core.dispatch("inf:cards:list", [])).filter(({ id }) => id !== card);
           // Withdrawn by its author, unseen, so it leaves the list: `inf:cards:close` only puts a card aside, and the
           // list would still carry its megabyte.
           core.services.supervisor.closeCard(card, { kind: "firstmate" }, "Weak link test");
+          if (log && awayCards.includes(log))
+            seasonsLog(Math.ceil((answerCrossing(left) * 4) / 3), "<p>Season closed.</p>");
           return { ok: true };
         }
         default:

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "job-tests-slow-shell",
+      "reason": "Test-only: the background job tests no longer give a real shell a fixed time to start and finish, so a busy computer no longer fails them; no app behavior changes."
+    }
+  ]
+}

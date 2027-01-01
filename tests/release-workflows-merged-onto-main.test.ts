@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import { root } from "./helpers/releaseWorkflows";
@@ -75,14 +75,15 @@ process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1
       execFileSync("git", args, { cwd: work, env, encoding: "utf8" }).trim();
     const commit = (files: Record<string, string>) => {
       for (const [file, text] of Object.entries(files)) {
-        execFileSync("mkdir", ["-p", join(work, file, "..")]);
+        mkdirSync(join(work, file, ".."), { recursive: true });
         writeFileSync(join(work, file), text);
       }
       git("add", "-A");
       git("commit", "-q", "-m", `change ${Object.keys(files).join(" ")}`);
     };
-    execFileSync("git", ["init", "-q", "--bare", "-b", "main", join(dir, "origin.git")], { env });
-    execFileSync("git", ["clone", "-q", join(dir, "origin.git"), work], { env });
+    const origin = join(dir, "origin.git");
+    execFileSync("git", ["init", "-q", "--bare", "-b", "main", origin], { env });
+    execFileSync("git", ["clone", "-q", origin, work], { env });
     git("checkout", "-q", "-b", "main");
     commit({
       "package.json": '{ "type": "module" }\n',
@@ -90,6 +91,14 @@ process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1
       "release-notes/changes/first.json": firstNote,
       "shared.txt": "first\n",
     });
+    const stepIn = (cwd: string, base: string) => {
+      const run = spawnSync(
+        "bash",
+        [join(root, "scripts/release-notes-change.sh"), "origin/main", base],
+        { cwd, env, encoding: "utf8" },
+      );
+      return { status: run.status, stdout: run.stdout.trim(), stderr: run.stderr.trim() };
+    };
     /**
      * Pushes and fetches as the full checkout does, then runs the step at
      * HEAD, from the batch version given or from where the branch left main.
@@ -97,19 +106,27 @@ process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1
     const step = (batch?: string) => {
       git("push", "-q", "--force", "--all", "origin");
       git("fetch", "-q", "--prune", "origin");
-      const base = batch ?? git("merge-base", "origin/main", "HEAD");
-      const run = spawnSync(
-        "bash",
-        [join(root, "scripts/release-notes-change.sh"), "origin/main", base],
-        {
-          cwd: work,
-          env,
-          encoding: "utf8",
-        },
-      );
-      return { status: run.status, stdout: run.stdout.trim(), stderr: run.stderr.trim() };
+      return stepIn(work, batch ?? git("merge-base", "origin/main", "HEAD"));
     };
-    return { git, commit, step };
+    // Each pushed object stays a file of its own, so one can be lost alone.
+    const serve = { "uploadpack.allowFilter": "true", "receive.unpackLimit": "100000" };
+    /**
+     * Pushes main and HEAD's branch, then runs the step in a new clone that
+     * leaves file contents on the origin, as a pushed branch's checkout does
+     * (ci.yml). `lost` names a file version the origin no longer has.
+     */
+    const stepWithoutContents = (batch: string, lost?: string) => {
+      for (const [key, value] of Object.entries(serve))
+        execFileSync("git", ["config", key, value], { cwd: origin, env });
+      const branch = git("branch", "--show-current");
+      git("push", "-q", "origin", "main", branch);
+      if (lost) rmSync(join(origin, "objects", lost.slice(0, 2), lost.slice(2)));
+      const clone = mkdtempSync(join(dir, "clone-"));
+      const from = ["--filter=blob:none", "--branch", branch, `file://${origin}`, clone];
+      execFileSync("git", ["clone", "-q", ...from], { env });
+      return stepIn(clone, batch);
+    };
+    return { git, commit, step, stepWithoutContents };
   }
 
   it("refuses a branch's note that main's newer rules refuse, reading main's notes beside the branch's", () => {
@@ -237,6 +254,63 @@ process.exit(spawnSync(process.execPath, args, { stdio: "inherit" }).status ?? 1
       stdout: `this change adds ${FIX_NOTE}, and the release-notes ledger is consistent`,
       stderr: "",
     });
+  });
+
+  /**
+   * INF-23273's rebuild: its practice version and main had each merged the
+   * same changes, so the two shared six merge bases, and the step died asking
+   * GitHub for a docs/contract.json that git had made by merging those bases
+   * with each other. Here main and the version each merge the same three
+   * changes after an edit of their own, so no commit holds a page as the
+   * changes alone make it. Each edits its own line of every page: git misses
+   * only the pages it made whose ids start as one it looked up before, so one
+   * page would show nothing, and these 32 fail the merge twice in a row under
+   * git 2.54 to 2.56, which GitHub's Linux runners have; no other git fails it.
+   */
+  it("reads a branch in a clone without file contents when its batch's version shares several merge bases with main, and fails on a file version the origin lost", () => {
+    const { git, commit, stepWithoutContents } = scratch(
+      REAL_RULES,
+      exclusion("first", "Tests only."),
+    );
+    const changes = ["change-1", "change-2", "change-3"];
+    const pages = (edited?: string) =>
+      Object.fromEntries(
+        Array.from({ length: 32 }, (_, page) => [
+          `pages/${page}.md`,
+          ["main", "batch", ...changes]
+            .map((line) => `${line} on page ${page}${line === edited ? ", edited" : ""}\n\n\n`)
+            .join(""),
+        ]),
+      );
+    commit(pages());
+    for (const change of changes) {
+      git("checkout", "-q", "-b", change, "main");
+      commit(pages(change));
+    }
+    git("checkout", "-q", "-b", "infinitary-batch/practice", "main");
+    commit(pages("batch"));
+    git("checkout", "-q", "main");
+    commit(pages("main"));
+    for (const branch of ["main", "infinitary-batch/practice"]) {
+      git("checkout", "-q", branch);
+      for (const change of changes) git("merge", "-q", "--no-edit", change);
+    }
+    const version = git("rev-parse", "HEAD");
+    expect(git("merge-base", "--all", "main", version).split("\n")).toHaveLength(3);
+    git("checkout", "-q", "-b", "inf/told-rebuild");
+    commit({ [FIX_NOTE]: exclusion("batch-2744-test-repairs", SHORTENED_REASON) });
+    expect(stepWithoutContents(version)).toMatchObject({
+      status: 0,
+      stdout: `this change adds ${FIX_NOTE}, and the release-notes ledger is consistent`,
+    });
+
+    const lost = git("rev-parse", "main:pages/0.md");
+    const run = stepWithoutContents(version, lost);
+    expect(run).toMatchObject({ status: 128, stdout: "" });
+    expect(run.stderr).toContain(`not our ref ${lost}`);
+    expect(run.stderr).toContain(
+      "::error title=Release notes::git merge-tree failed with status 128, so the branch could not be read merged onto main; run the check again.",
+    );
   });
 
   it("reads a fix as it stands when its batch's version does not merge onto main, and says why", () => {

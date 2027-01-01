@@ -1284,9 +1284,10 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
     ).toBeUndefined();
   });
 
-  it("gives a task in a container no Antigravity model of its own accord, and one the captain named stays named", () => {
+  it("gives a task no model whose program cannot work inside its runtime, and one the captain named stays named", () => {
     // INF-18976's goal: "Antigravity runs its own commands on the computer, so such a project
     // refuses its crewmates by name": the start refuses a named one, so it is never swapped here.
+    // INF-18979's goal: on Windows "the shared mode is refused by name", which Claude's file tools need.
     const db = openInMemoryDatabase();
     const model = (provider: string, id: string, effectivePercentRemaining: number) => ({
       provider,
@@ -1299,20 +1300,27 @@ describe("Router - reviewer placement (R9, delivery rigor phase 3)", () => {
       settings: new SettingsStore(db),
       quota: fakeQuota({
         generatedAt: "now",
-        models: [model("antigravity", "gemini-3-pro", 90), model("codex", "gpt-5.5", 20)],
+        models: [
+          model("antigravity", "gemini-3-pro", 90),
+          model("claude", "claude-opus-5-6", 60),
+          model("codex", "gpt-5.5", 20),
+        ],
       }),
       availableModels: () => [
         { provider: "google-antigravity", id: "gemini-3-pro" },
+        { provider: "anthropic-claude", id: "claude-opus-5-6" },
         { provider: "openai-codex", id: "gpt-5.5" },
       ],
-      contained: (taskId) => taskId === "t-contained",
+      contained: (taskId) => (({ "t-docker": "docker", "t-wsl": "wsl" }) as const)[taskId] ?? null,
     });
     const placed = { work: [], samples: [], charges: {} };
     const chosen = (taskId: string, shape: WorkShape) =>
       router.decide(taskId, "summarize the notes", shape, { placed })?.choice?.id;
-    expect(chosen("t-contained", UNCLEAR)).toBe("gpt-5.5");
+    expect(chosen("t-docker", UNCLEAR)).toBe("claude-opus-5-6");
+    expect(chosen("t-wsl", UNCLEAR)).toBe("gpt-5.5");
     expect(chosen("t-worktree", UNCLEAR)).toBe("gemini-3-pro");
-    expect(chosen("t-contained", override("gemini-3-pro"))).toBe("gemini-3-pro");
+    expect(chosen("t-docker", override("gemini-3-pro"))).toBe("gemini-3-pro");
+    expect(chosen("t-wsl", override("claude-opus-5-6"))).toBe("claude-opus-5-6");
   });
 
   it("routes a task among the pool it is given - another computer's own sign-ins - and never this Mac's", () => {

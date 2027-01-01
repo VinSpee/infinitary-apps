@@ -5,6 +5,7 @@ import type {
   PanelTaskRow,
 } from "@infinitary/contracts";
 import {
+  FACT_GAP,
   Disclosure,
   focusWithRing,
   Row,
@@ -461,7 +462,7 @@ export default function BatchesPanel({
                   toneLabel={short}
                   // The folded header's words: what is happening and for how long.
                   trailing={short}
-                  ariaLabel={`${title} · ${short}`}
+                  ariaLabel={`${title}, ${short}`}
                   onClick={() => details({ repoId: repo.repoId, batch: "open" })}
                   {...rowStop(`open:${repo.repoId}`)}
                 />
@@ -516,7 +517,7 @@ export default function BatchesPanel({
                   )}
                 </div>
               )}
-              {showsTryAgain && (
+              {showsTryAgain && !open.hold?.mergedUnknown && (
                 <p className="fm-batches-panel-effect" data-batches-try-again-effect="">
                   {m.batchesPanelTryAgainEffect()}
                 </p>
@@ -618,7 +619,7 @@ export default function BatchesPanel({
                 )}
                 {repo.line.length > 0 && (
                   <div className="fm-batches-panel-detail" data-batches-line-practice="">
-                    <span>{practiceSummary(repo, true, now).join(" · ")}</span>
+                    <span>{practiceSummary(repo, true, now).join(FACT_GAP)}</span>
                   </div>
                 )}
                 {can.some((which) => which === "start-now" || which === "pause" || which === "resume") && (
@@ -704,7 +705,7 @@ export default function BatchesPanel({
                         {short}
                       </span>
                     }
-                    ariaLabel={`${taskName(entry)} · ${m.batchesPanelLeftOut()} · ${short} · ${said}`}
+                    ariaLabel={`${taskName(entry)}, ${m.batchesPanelLeftOut()}, ${short}, ${said}`}
                     rest={said}
                     onClick={() => (card ? showCard(card) : openTask(entry.taskId))}
                     {...rowStop(`left:${repo.repoId}:${entry.taskId}`)}

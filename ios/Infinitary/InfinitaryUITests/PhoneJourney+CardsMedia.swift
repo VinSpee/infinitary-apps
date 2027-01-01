@@ -56,7 +56,7 @@ extension PhoneJourney {
         let note = try XCTUnwrap(fixture["note"] as? String)
         // INF-1879: put the staged choice aside without discarding it or answering it.
         showCard(choice)
-        let reported = phoneFormCount(in: app, matching: #"1 to answer · 1 changed"#)
+        let reported = phoneFormCount(in: app, matching: #"1 to answer, 1 changed"#)
         XCTAssertTrue(reported.waitForPresence(timeout: 10), app.debugDescription)
         tapOnPhone(app.buttons["put-aside-card"])
         XCTAssertTrue(cardHeading(choice).waitForAbsence(timeout: 10), app.debugDescription)
@@ -194,7 +194,7 @@ extension PhoneJourney {
             $0["who"] as? String == "captain" && $0["text"] as? String == "Keep the northern entrance clear."
         })
         // INF-1919 (the captain's Approve and build): the send turns the card over to its thread, where the reply shows.
-        XCTAssertEqual(app.staticTexts["thread-count"].label, "THREAD · \(sent.count)")
+        XCTAssertEqual(app.staticTexts["thread-count"].label, "Thread\u{2003}\(sent.count)")
         picture("card-thread-sent")
         // Card turns it back; the face's latest line names the reply, and an answer that lands there lights it.
         tapOnPhone(app.buttons["thread-return"])
@@ -302,6 +302,7 @@ extension PhoneJourney {
         // choice above, and on the merge part's note Done (testMergeCard).
         tapOnPhone(gotIt)
         XCTAssertTrue(cardHeading(note).waitForAbsence(timeout: 10), app.debugDescription)
+        try await undoRunsOut(closing: note)
         let closed = try await home("card-state", method: "GET")
         XCTAssertNotNil(closed["note"] as? [String: Any])
         XCTAssertEqual(closed["leaks"] as? Int, 0)

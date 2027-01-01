@@ -45,6 +45,7 @@ it.each([
           return (options.pool ? macMini.id : null) === computerId ? opus : waits;
         },
         commit: (_taskId: string, preview: RoutePreview) => preview.result,
+        propose: (_taskId: string, preview: RoutePreview) => preview.result,
       } as unknown as Router,
     });
     try {

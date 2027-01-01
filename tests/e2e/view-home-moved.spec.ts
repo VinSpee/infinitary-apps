@@ -72,8 +72,12 @@ test("a Mac controlling another finds it at its new address by its announcement,
 
     await test.step("another computer announcing Infinitary is dialed and refused while the home is away", async () => {
       await pro.close();
-      announcements.announce([{ name: "MacBook Pro", at: stranger.at }]);
+      // The other computer announces only once the view says the home is
+      // away: the view says so when its one redial at once fails (docs/view.md,
+      // "Reaching the other Mac"), and a redial that hears an announcement also
+      // looks up its address, about 6 s in all, past this wait.
       await expect(contact).not.toHaveAttribute("data-remote-control", "in-reach");
+      announcements.announce([{ name: "MacBook Pro", at: stranger.at }]);
       await expect.poll(stranger.dialed, { timeout: 60_000 }).toBeGreaterThan(0);
       await expect(contact).not.toHaveAttribute("data-remote-control", "in-reach");
       // Nothing of the other computer is kept as a way to the home.

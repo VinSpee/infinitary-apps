@@ -1,7 +1,8 @@
 /**
  * The page as a crewmate reads it (docs/task-browser.md, "What a crewmate
  * reads"): the browser's own accessibility tree, folded into one short line
- * per heading, piece of text and control. Each control the crewmate can use
+ * per heading, piece of text, control and element the page makes clickable
+ * without calling it a control. Each control and each clickable element
  * carries a ref (`g3:e5`) that its commands take: it names its page's book
  * (`g3`) as well as the control (`e5`), so it is refused anywhere but on the
  * page that gave it, never used on another page's element. A line whose own
@@ -27,8 +28,9 @@
  */
 
 import { cutText } from "@shared/textCut";
-import { hideKeys } from "../keyFormats";
+import type { Clickable } from "./clickable";
 import { browserCommand } from "./commandWords";
+import { HiddenValues } from "./hiddenValues";
 import { type PageKeyRule, pageKeyRule } from "./keyShapes";
 
 /** One accessibility node, as the host reads it off the page. */
@@ -86,6 +88,12 @@ export type BrowserNode = {
    * is not.
    */
   drawnText?: DrawnText;
+  /** How the page makes the element clickable, whatever its role (`clickable.ts`). */
+  clickable?: Clickable;
+  /** The browser's tree has no such node: the host added it for a clickable element. */
+  added?: true;
+  /** The browser draws this list of options itself (`select`), so none of them is on the page to be clicked. */
+  nativeList?: true;
 };
 
 /** The words a picture shows, in the page's reading order, and whether the tree leaves any out. */
@@ -102,10 +110,18 @@ export type DrawnPiece = { text: string; aside?: boolean } | { frame: number };
 export type DrawnTyped = { target: number; text: string };
 
 /**
- * What a ref names: the element, the words the crewmate read it by, and
- * the site of the human check it sits in, which only the captain answers.
+ * What a ref names: the element, the words the crewmate read it by, the site
+ * of the human check it sits in, which only the captain answers, and whether
+ * a click on it must find a place clear of what is inside it.
  */
-export type RefEntry = { ref: string; target: number; role: string; name: string; check?: string };
+export type RefEntry = {
+  ref: string;
+  target: number;
+  role: string;
+  name: string;
+  check?: string;
+  clear?: true;
+};
 
 /** A ref as the outline writes it: its book, then its control, as in `g3:e5`. */
 export const REF_PATTERN = "g\\d+:e\\d+";
@@ -136,27 +152,32 @@ export class RefBook {
     return this.book;
   }
 
-  refFor(target: number, role: string, name: string, check?: string): string {
-    const known = this.byTarget.get(target);
-    if (known) {
-      known.role = role;
-      known.name = name;
-      if (check) known.check = check;
-      else delete known.check;
-      return known.ref;
-    }
-    this.book ??= this.mint();
-    const entry: RefEntry = {
-      ref: `g${this.book}:e${this.next}`,
+  refFor(target: number, role: string, name: string, check?: string, clear = false): string {
+    const read: Omit<RefEntry, "ref"> = {
       target,
       role,
       name,
       ...(check ? { check } : {}),
+      ...(clear ? { clear: true } : {}),
     };
+    const known = this.byTarget.get(target);
+    if (known) {
+      delete known.check;
+      delete known.clear;
+      Object.assign(known, read);
+      return known.ref;
+    }
+    this.book ??= this.mint();
+    const entry: RefEntry = { ref: `g${this.book}:e${this.next}`, ...read };
     this.next += 1;
     this.byTarget.set(target, entry);
     this.byRef.set(entry.ref, entry);
     return entry.ref;
+  }
+
+  /** Whether the book already gave the element a ref, which its line then keeps. */
+  names(target: number): boolean {
+    return this.byTarget.has(target);
   }
 
   resolve(ref: string): RefEntry | undefined {
@@ -166,6 +187,15 @@ export class RefBook {
   /** The crewmate typed this into the element, replacing what it held. */
   noteTyped(target: number, text: string): void {
     this.typed.set(target, text);
+  }
+
+  /**
+   * The crewmate typed this at the element's cursor, which held `held`. The
+   * whole is the crewmate's to read only when all of `held` was.
+   */
+  noteAdded(target: number, held: string, text: string): void {
+    const own = this.holdsTyped(target, held) ? this.typed.get(target) : "";
+    if (own || !squash(held)) this.typed.set(target, `${own}${text}`);
   }
 
   /** Whether the element holds just what the crewmate typed into it: then it is the crewmate's to read. */
@@ -422,7 +452,7 @@ export function unreadTypedOn(
  * says what a key is; the page's own come with them, since words anywhere on
  * a page name its recovery codes, its title and what is around a frame included.
  */
-export function unreadKeyOn(nodes: readonly BrowserNode[]): boolean {
+export function unreadKeyOn(nodes: readonly BrowserNode[], known?: HiddenValues): boolean {
   const drawn = nodes.find((node) => node.drawnText)?.drawnText;
   if (!drawn?.unread) return false;
   const words = drawn.pieces.flatMap((piece, at): BrowserNode[] =>
@@ -439,10 +469,10 @@ export function unreadKeyOn(nodes: readonly BrowserNode[]): boolean {
           },
         ],
   );
-  return keysHidden(words, nodes).hidden;
+  return keysHidden(words, nodes, known).hidden;
 }
 
-/** One line each, children folded into the line: a heading's or a button's text is its name. */
+/** One line each, their text folded into its name; what else in them can be used gets a line beneath. */
 const LEAVES = new Set([...CONTROLS, "heading", "image", "img", "math", "meter", "progressbar"]);
 
 /** Roles that frame what they hold: a line of their own, their content indented beneath. */
@@ -476,6 +506,15 @@ const FRAMES = new Set([
 
 /** Named only, a group or region is a frame too; unnamed it says nothing. */
 const NAMED_FRAMES = new Set(["group", "region"]);
+
+/** Unnamed, these hold one thing of a list or a table, so one the page makes clickable is a row, and one in a row is its words. */
+const ITEMS = new Set(["listitem", "row", "article", "figure"]);
+
+/** Leaves that only say something, so in a row their words are the row's. */
+const WORDED = new Set(["heading", "image", "img"]);
+
+/** The role of a line for an element the page makes clickable without calling it a control. */
+export const CLICKABLE = "clickable";
 
 /** Nodes that never say anything a reader needs. */
 const SILENT = new Set(["InlineTextBox", "ListMarker", "LineBreak", "MenuListPopup"]);
@@ -566,15 +605,23 @@ export function marksById(nodes: readonly BrowserNode[]): Map<string, Mark> {
   return marks;
 }
 
-function annotation(node: BrowserNode, marks: ReadonlyMap<string, Mark>): string {
-  const mark = marks.get(node.id);
-  if (!mark) return "";
-  const bits: string[] = [];
-  if (mark.datetime) bits.push(`time: ${clipMark(mark.datetime, 80)}`);
-  if (mark.title && flat(mark.title) !== flat(node.name) && mark.title !== mark.datetime) {
-    bits.push(`title: ${JSON.stringify(clipMark(mark.title, 200))}`);
-  }
-  return bits.length > 0 ? ` (${bits.join(", ")})` : "";
+/** The time and the title a line adds in brackets, of every node whose words it shows. */
+function annotation(
+  shown: readonly BrowserNode[],
+  marks: ReadonlyMap<string, Mark>,
+  said?: string,
+): string {
+  const bits = shown.flatMap((node) => {
+    const mark = marks.get(node.id);
+    if (!mark) return [];
+    const title = mark.title && flat(mark.title);
+    const told = title === flat(node.name) || mark.title === mark.datetime || said === title;
+    return [
+      ...(mark.datetime ? [`time: ${clipMark(mark.datetime, 80)}`] : []),
+      ...(mark.title && !told ? [`title: ${JSON.stringify(clipMark(mark.title, 200))}`] : []),
+    ];
+  });
+  return bits.length > 0 ? ` (${[...new Set(bits)].join(", ")})` : "";
 }
 
 /**
@@ -604,12 +651,30 @@ export function passageOf(
     .replace(/[ \t]+\n/g, "\n")
     .replace(/[ \t]{2,}/g, " ")
     .trim();
-  if (text.length <= FULL_TEXT_MAX) return { hidden: false, text, omitted: 0 };
-  return {
-    hidden: false,
-    text: cutText(text, FULL_TEXT_MAX),
-    omitted: text.length - FULL_TEXT_MAX,
-  };
+  return { hidden: false, ...wholePassage(text) };
+}
+
+/** A passage within what one answer reads out, and how much of it is left. */
+function wholePassage(text: string): { text: string; omitted: number } {
+  if (text.length <= FULL_TEXT_MAX) return { text, omitted: 0 };
+  return { text: cutText(text, FULL_TEXT_MAX), omitted: text.length - FULL_TEXT_MAX };
+}
+
+/**
+ * What a clickable line says in full, put together from the pieces in it as
+ * the line itself is: no one node of the page holds it. Nothing when no line
+ * carries the ref.
+ */
+export function rowPassage(
+  page: readonly BrowserNode[],
+  refs: RefBook,
+  ref: string,
+  options: OutlineOptions = {},
+): { text: string; omitted: number } | undefined {
+  const row = outlinePage(page, refs, options).lines.find(
+    (line) => line.role === CLICKABLE && line.text.includes(` [${ref}]`),
+  );
+  return row && wholePassage(row.full ?? "");
 }
 
 function quoted(text: string): string {
@@ -636,11 +701,11 @@ function shortAddress(href: string, pageUrl: string | undefined, bare: boolean):
   }
 }
 
-/** Whether an outline line is a control or heading named exactly `text`. */
+/** Whether an outline line is a control or heading named exactly `text`; a row names itself alone. */
 function namesLine(line: string | undefined, text: string): boolean {
   if (!line) return false;
   const body = line.trimStart();
-  return !body.startsWith("text ") && body.includes(` ${quoted(text)}`);
+  return !/^(text|clickable) /.test(body) && body.includes(` ${quoted(text)}`);
 }
 
 function stateWords(node: BrowserNode): string[] {
@@ -680,11 +745,20 @@ export type OutlineOptions = {
    * A key in a format a service issues (`keyFormats.ts`) reads as
    * `[key hidden]` wherever the page's words reach the crewmate - a name,
    * a value, an address, a tooltip - and so do words shaped like a key
-   * (`keyShapes.ts`) and recovery codes, though not in an address; a
-   * search or wait never finds one: once the captain has held the page, it
-   * may show a key he just made.
+   * (`keyShapes.ts`) and recovery codes, and an address that holds one of
+   * those; a search or wait never finds one: once the captain has held the
+   * page, it may show a key he just made.
    */
   hideKeys?: boolean;
+  /** What the page's browser has hidden before, which this read hides too and adds to. */
+  hiddenValues?: HiddenValues;
+  /**
+   * Whether a search asks for some words, read on a line by its number. A
+   * plain line of those gets a ref too, and so does the piece of a clickable
+   * line that says them, since a page may listen for its clicks from far
+   * above, where nothing tells which part of it a click is for.
+   */
+  found?: (words: string, line: number) => boolean;
 };
 
 /**
@@ -696,11 +770,12 @@ export type OutlineOptions = {
 export function keysHidden(
   nodes: readonly BrowserNode[],
   around: readonly BrowserNode[] = [],
+  known?: HiddenValues,
 ): {
   nodes: BrowserNode[];
   hidden: boolean;
 } {
-  const rule = pageKeyRule(nodes, around);
+  const rule = pageKeyRule(nodes, around, known);
   const read = nodes.map((node) => nodeKeysHidden(node, rule));
   return { nodes: read.map((each) => each.node), hidden: read.some((each) => each.hidden) };
 }
@@ -789,6 +864,8 @@ export type OutlineLine = {
    * shows cut short. Never text the outline keeps back.
    */
   words: string;
+  /** The whole of what a clickable line says, which its ref reads when the line shows it cut short. */
+  full?: string;
 };
 
 export type Outline = {
@@ -818,18 +895,21 @@ export function outlinePage(
 ): Outline {
   const typing = options.typedOnly ? typedHidden(page, refs) : undefined;
   const read = typing?.nodes ?? page;
-  const hiding = options.hideKeys ? keysHidden(read) : { nodes: read, hidden: false };
+  const known = options.hiddenValues ?? new HiddenValues();
+  const hiding = options.hideKeys ? keysHidden(read, [], known) : { nodes: read, hidden: false };
   const nodes = hiding.nodes;
   const onPage = new Map(read.map((node) => [node.id, node]));
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const children = new Set(nodes.flatMap((node) => node.childIds));
-  const roots = nodes.filter((node) => !children.has(node.id));
+  const parents = new Map(nodes.flatMap((node) => node.childIds.map((id) => [id, node] as const)));
+  const roots = nodes.filter((node) => !parents.has(node.id));
   const lines: OutlineLine[] = [];
   const words: string[] = [];
   const withheld: string[] = [];
   let linkKeys = false;
   const seen = new Set<string>();
   const marks = marksById(nodes);
+  /** What a search may give a ref to: the node of a line with none, and each piece of a row that has several. */
+  const plain = new Map<OutlineLine, readonly BrowserNode[]>();
 
   const emit = (
     depth: number,
@@ -837,19 +917,67 @@ export function outlinePage(
     role: string,
     onScreen: boolean | undefined,
     full?: string,
-  ): void => {
+  ): OutlineLine => {
     const text = `${"  ".repeat(depth)}${line}`;
-    lines.push({
+    const emitted: OutlineLine = {
       text,
       depth,
       role,
       ...(onScreen !== undefined ? { onScreen } : {}),
       words: full ? `${line}\n${full}` : line,
-    });
+      ...(full && role === CLICKABLE ? { full } : {}),
+    };
+    lines.push(emitted);
+    return emitted;
   };
   /** Whether a node's own words hide a key: its value, tooltip or address do not count. */
   const namesHidden = (node: BrowserNode): boolean => onPage.get(node.id)?.name !== node.name;
   const lastLine = (): string | undefined => lines.at(-1)?.text;
+
+  /** The human check each element holds, by the element's id: a press on it could reach the check. */
+  const checkInside = new Map<string, string>();
+  for (const node of nodes) {
+    const check = humanCheckOf(node.frameUrl);
+    let holder = check && parents.get(node.id);
+    while (check && holder && !checkInside.has(holder.id)) {
+      checkInside.set(holder.id, check);
+      holder = parents.get(holder.id);
+    }
+  }
+
+  /**
+   * The human check a press on an element could reach. What is no control of
+   * its own, such as a piece of a row's words, hands its press to the
+   * clickable element it stands in, so that element's check is its own too.
+   */
+  const checkReached = (node: BrowserNode): string | undefined => {
+    let taker: BrowserNode | undefined = node;
+    while (taker && !taker.clickable && !isControl(taker) && !isFrame(taker))
+      taker = parents.get(taker.id);
+    return checkInside.get((taker && !isFrame(taker) ? taker : node).id);
+  };
+
+  /**
+   * A node's ref as its line writes it. Only a control that holds none other
+   * is pressed at its middle, wherever that is.
+   */
+  const refOf = (
+    node: BrowserNode,
+    role: string,
+    name: string,
+    check: string | undefined,
+    clear = true,
+  ): string => {
+    if (node.target === undefined) return "";
+    return ` [${refs.refFor(node.target, role, name, check ?? checkReached(node), clear)}]`;
+  };
+
+  const named = (node: BrowserNode): boolean =>
+    node.target !== undefined && refs.names(node.target);
+
+  /** Whether an element whose role names no control has its ref on the line: a click, a key or a search asks for one. */
+  const refers = (node: BrowserNode): boolean =>
+    node.clickable !== undefined || namesHidden(node) || named(node);
 
   const optionNames = (node: BrowserNode): string[] => {
     const names: string[] = [];
@@ -867,15 +995,9 @@ export function outlinePage(
     return names;
   };
 
-  const leafLine = (node: BrowserNode, check: string | undefined): string => {
-    const name = squash(node.name);
-    const parts = [node.role === "img" ? "image" : node.role];
-    if (name) parts.push(quoted(name));
-    if (node.target !== undefined && (CONTROLS.has(node.role) || namesHidden(node))) {
-      parts.push(`[${refs.refFor(node.target, node.role, name, check)}]`);
-    }
+  const leafLine = (node: BrowserNode, head: string, listed: boolean): string => {
     const value = node.value === undefined ? "" : String(node.value);
-    let line = parts.join(" ");
+    let line = head;
     // A field inside this one reads as part of its line, so this line answers for it.
     const holds = typing?.around.has(node.id) === true;
     if (holds) withheld.push(line);
@@ -898,11 +1020,12 @@ export function outlinePage(
         options.pageUrl,
         options.withholdQueries === true,
       );
-      const read = options.hideKeys ? hideKeys(address) : address;
-      if (read !== address) linkKeys = true;
-      line += ` → ${read}`;
+      const found = () => {
+        linkKeys = true;
+      };
+      line += ` → ${options.hideKeys ? known.hideAddress(address, found) : address}`;
     }
-    if (node.role === "combobox" || node.role === "listbox") {
+    if (!listed && (node.role === "combobox" || node.role === "listbox")) {
       const names = optionNames(node);
       if (names.length > 0) {
         const shown = names.slice(0, OPTIONS_SHOWN).join(", ");
@@ -913,19 +1036,121 @@ export function outlinePage(
     }
     const states = stateWords(node);
     if (states.length > 0) line += ` (${states.join(", ")})`;
-    line += annotation(node, marks);
+    line += annotation([node], marks);
     if (node.name && cutShort(node.name)) line += ` (${CUT_SHORT})`;
     return line;
   };
 
-  /** Mark a node's whole subtree read, answering whether any of it shows text. */
-  const fold = (id: string): boolean => {
+  /** Mark a node's whole subtree read, less the parts given, answering whether any of it shows text. */
+  const fold = (id: string, parts?: readonly string[]): boolean => {
     const node = byId.get(id);
-    if (!node || seen.has(node.id)) return false;
+    if (!node || seen.has(node.id) || parts?.includes(node.id)) return false;
     seen.add(node.id);
     let text = node.role === "StaticText" && squash(node.name) !== "";
-    for (const child of node.childIds) text = fold(child) || text;
+    for (const child of node.childIds) text = fold(child, parts) || text;
     return text;
+  };
+
+  const isControl = (node: BrowserNode): boolean => !node.ignored && CONTROLS.has(node.role);
+
+  const isGroup = (node: BrowserNode): boolean =>
+    !node.ignored && (FRAMES.has(node.role) || (NAMED_FRAMES.has(node.role) && node.name !== ""));
+
+  /** The outermost things inside a node that `wanted` picks. */
+  const outermost = (node: BrowserNode, wanted: (inner: BrowserNode) => boolean): string[] =>
+    node.childIds.flatMap((id) => {
+      const inner = byId.get(id);
+      if (!inner || seen.has(id) || SILENT.has(inner.role)) return [];
+      return wanted(inner) ? [id] : outermost(inner, wanted);
+    });
+
+  /** Whether a node reads as a clickable line: its role says no more than that it holds something. */
+  const isRow = (node: BrowserNode): boolean =>
+    node.clickable !== undefined &&
+    !isFrame(node) &&
+    (node.ignored || ITEMS.has(node.role) || !(LEAVES.has(node.role) || isGroup(node)));
+
+  /** Whether what a row holds keeps a line of its own beneath the row's, so its words are not the row's. */
+  const isRowPart = (node: BrowserNode): boolean => {
+    if (node.clickable || isFrame(node) || node.properties.editable) return true;
+    if (node.ignored) return false;
+    if (LEAVES.has(node.role) && !WORDED.has(node.role)) return true;
+    if (isGroup(node)) return !ITEMS.has(node.role) || (node.name !== "" && !!node.namedBy);
+    return namesHidden(node) && (node.role === "StaticText" || WORDED.has(node.role));
+  };
+
+  /** What a row says itself, what in it keeps a line of its own, and both as the page has them. */
+  const readRow = (row: BrowserNode) => {
+    const parts: string[] = [];
+    const said: BrowserNode[] = [];
+    const inside: BrowserNode[] = [];
+    let unnamedImage = false;
+    const read = (node: BrowserNode): void => {
+      if (seen.has(node.id) || SILENT.has(node.role)) return;
+      if (node !== row && isRowPart(node)) {
+        parts.push(node.id);
+        inside.push(node);
+        return;
+      }
+      const whole =
+        node.role === "StaticText" ||
+        (WORDED.has(node.role) && !node.ignored && outermost(node, isRowPart).length === 0);
+      if (whole && flat(node.name)) {
+        said.push(node);
+        inside.push(node);
+      } else if (whole && node.role !== "StaticText") unnamedImage ||= node.role !== "heading";
+      else for (const id of node.childIds) if (byId.has(id)) read(byId.get(id) as BrowserNode);
+    };
+    read(row);
+    const isImage = (node: BrowserNode) => node.role === "image" || node.role === "img";
+    const text = flat(
+      said
+        .filter((node) => !isImage(node))
+        .map((node) => node.name)
+        .join(" "),
+    );
+    // A picture's words often only repeat the text beside it.
+    const body = flat(
+      said
+        .filter((node) => !isImage(node) || !text.includes(flat(node.name)))
+        .map((node) => node.name)
+        .join(" "),
+    );
+    // A name the browser made of the row's content says what its parts do too.
+    const own = row.namedBy && row.role !== "StaticText" ? flat(row.name) : "";
+    const words = body.includes(own) ? body : own.includes(body) ? own : `${own} ${body}`;
+    return { parts, said, inside, words, unnamedImage };
+  };
+
+  /** Write a row's line and what is in it, unless it only listens around other things and says nothing itself. */
+  const emitRow = (
+    node: BrowserNode,
+    depth: number,
+    onScreen: boolean | undefined,
+    check: string | undefined,
+  ): boolean => {
+    const { parts, said, inside, words: text, unnamedImage } = readRow(node);
+    if (!text && node.clickable === "listens" && parts.length > 0) return false;
+    // Two pieces of one row may do two things. One a search gave a ref to keeps its line.
+    const pieces = said.length > 1 ? said : [];
+    const beneath = inside
+      .filter((each) => parts.includes(each.id) || (pieces.includes(each) && named(each)))
+      .map((each) => each.id);
+    fold(node.id, beneath);
+    if (text) words.push(text);
+    const states = stateWords(node);
+    const line = [
+      CLICKABLE,
+      text ? ` ${quoted(text)}` : "",
+      refOf(node, CLICKABLE, squash(text), check),
+      !text && unnamedImage ? " (image)" : "",
+      states.length > 0 ? ` (${states.join(", ")})` : "",
+      annotation([node, ...said.filter((each) => each !== node)], marks, text),
+      cutShort(text) ? ` (${CUT_SHORT})` : "",
+    ].join("");
+    plain.set(emit(depth, line, CLICKABLE, onScreen, text), pieces);
+    for (const id of beneath) walk(id, depth + 1, onScreen, check);
+    return true;
   };
 
   // `check` is the human check a node sits in, whose controls only the captain uses.
@@ -948,6 +1173,7 @@ export function outlinePage(
       }
       return;
     }
+    if (isRow(node) && emitRow(node, depth, onScreen, check)) return;
     seen.add(node.id);
     if (node.role === "StaticText") {
       const text = squash(node.name);
@@ -956,18 +1182,18 @@ export function outlinePage(
         words.push(flat(node.name));
         // A label read right after its control says nothing new.
         if (!namesLine(lastLine(), text)) {
-          const ref =
-            (cutShort(node.name) || namesHidden(node)) && node.target !== undefined
-              ? ` [${refs.refFor(node.target, "text", text, check)}]`
-              : "";
-          const cut = cutShort(node.name) ? ` (${CUT_SHORT})` : "";
-          emit(
+          const cut = cutShort(node.name);
+          const ref = cut || refers(node) ? refOf(node, "text", text, check) : "";
+          // i18n-exempt: served to a crewmate model, not shown to a person
+          const head = `text ${quoted(text)}`;
+          const line = emit(
             depth,
-            `text ${quoted(text)}${ref}${annotation(node, marks)}${cut}`,
+            `${head}${ref}${annotation([node], marks)}${cut ? ` (${CUT_SHORT})` : ""}`,
             "text",
             onScreen,
             flat(node.name),
           );
+          if (!ref) plain.set(line, [node]);
         }
       }
       return;
@@ -983,16 +1209,34 @@ export function outlinePage(
       if (node.name && lastLine()?.startsWith(label)) {
         lines.pop();
       }
-      emit(
+      const name = squash(node.name);
+      const head = `${node.role === "img" ? "image" : node.role}${name ? ` ${quoted(name)}` : ""}`;
+      const control = CONTROLS.has(node.role);
+      // A heading's link, or a tab's cross, is as much there to be used as
+      // what holds it, and a frame's own line says whose check it is. A field
+      // in a control reads as part of its line.
+      const kept = (inner: BrowserNode): boolean =>
+        isFrame(inner) ||
+        inner.clickable !== undefined ||
+        (isControl(inner) && !(control && FIELDS.has(inner.role)));
+      const list = node.role === "combobox" || node.role === "listbox";
+      const whole = node.nativeList || (FIELDS.has(node.role) && !list);
+      const parts = whole ? [] : outermost(node, kept);
+      // A field that opens a list is pressed where it is typed in, which is a part of it.
+      const clear = !control || (parts.length > 0 && !FIELDS.has(node.role));
+      const ref = control || refers(node) ? refOf(node, node.role, name, check, clear) : "";
+      const line = emit(
         depth,
-        leafLine(node, check),
+        leafLine(node, `${head}${ref}`, parts.length > 0),
         node.role,
         onScreen,
         node.name ? flat(node.name) : undefined,
       );
-      if (node.role === "combobox" || node.role === "listbox") return;
+      if (!ref) plain.set(line, [node]);
+      if (list && parts.length === 0) return;
       // A control's own text is its name; mark the rest read so it is not repeated.
-      for (const child of node.childIds) fold(child);
+      for (const child of node.childIds) fold(child, parts);
+      for (const part of parts) walk(part, depth + 1, onScreen, check);
       return;
     }
     if (isFrame(node)) {
@@ -1001,7 +1245,7 @@ export function outlinePage(
       const host = frameHost(node.frameUrl);
       const inCheck = humanCheckOf(node.frameUrl) ?? check;
       const named = node.name ? ` ${quoted(node.name)}` : "";
-      const from = host ? ` from ${host}` : "";
+      const from = host ? ` from ${options.hideKeys ? known.hideAddress(host) : host}` : "";
       const head = `frame${named}${from}${inCheck && inCheck !== check ? `: ${HUMAN_CHECK_WORDS}` : ""}`;
       if (node.childIds.length === 0) {
         emit(depth, `${head} (its content could not be read)`, "frame", onScreen);
@@ -1014,9 +1258,10 @@ export function outlinePage(
       if (lines.length === at && line) line.text += " (shows nothing to read)";
       return;
     }
-    const framed = FRAMES.has(node.role) || (NAMED_FRAMES.has(node.role) && node.name);
-    if (framed) {
-      emit(depth, node.name ? `${node.role} ${quoted(node.name)}` : node.role, node.role, onScreen);
+    if (isGroup(node)) {
+      const named = node.name ? `${node.role} ${quoted(node.name)}` : node.role;
+      const ref = node.clickable === "hand" ? refOf(node, node.role, squash(node.name), check) : "";
+      emit(depth, `${named}${ref}`, node.role, onScreen);
       for (const child of node.childIds) walk(child, depth + 1, onScreen, check);
       return;
     }
@@ -1024,6 +1269,19 @@ export function outlinePage(
   };
 
   for (const root of roots) walk(root.id, 0);
+  const asked = (words: string, at: number) => options.found?.(words, at + 1) === true;
+  const found = lines
+    .flatMap((line, at) => {
+      const nodes = asked(line.words, at) ? (plain.get(line) ?? []) : [];
+      return line.role === CLICKABLE ? nodes.filter((node) => asked(node.name, at)) : nodes;
+    })
+    .flatMap((node) => (node.target === undefined ? [] : [{ ...node, target: node.target }]));
+  if (found.length > 0) {
+    // An element with a ref shows it on every read, so its line is written as any later read has it.
+    for (const node of found) refs.refFor(node.target, node.role, squash(node.name));
+    const { found: _, ...rest } = options;
+    return outlinePage(page, refs, rest);
+  }
 
   return {
     text: lines.map((line) => line.text).join("\n"),

@@ -166,6 +166,7 @@ function automatic(options: {
       inOrder: orderPolicyOnlyRoute,
       preview: () => opus,
       commit: (_taskId: string, preview: RoutePreview) => preview.result,
+      propose: (_taskId: string, preview: RoutePreview) => preview.result,
     } as unknown as Router,
     repo: options.repo,
     catalog: () => [],

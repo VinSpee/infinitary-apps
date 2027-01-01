@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "تعذّر على Infinitary الوصول إلى التنزيل. تحقّق من اتصالك وحاول مرة أخرى.",
   "updateDownloading": "جارٍ تنزيل {version}",
   "updateDownloadingButton": "جارٍ التنزيل…",
+  "updateEndsTerminals": "تنتهي الطرفية عند تحديث حاسوبها أو إعادة تشغيله. المفتوحة الآن: {names}.",
   "updateFromTerminal": "يُحدَّث هذا التثبيت من الطرفية.",
   "updateInstallAsksPassword": "يطلب «تثبيت» كلمة مرورك، ثم يبدأ Infinitary من جديد.",
   "updateInstallReplaces": "يستبدل «تثبيت» هذه النسخة، ثم يبدأ Infinitary من جديد.",

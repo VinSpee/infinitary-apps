@@ -16,8 +16,8 @@
   "batchesPanelBatchName": "Bündel #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "one": "Bündel #{number} · {count} Änderung",
-    "other": "Bündel #{number} · {count} Änderungen"
+    "one": "Bündel #{number}\u2003{count} Änderung",
+    "other": "Bündel #{number}\u2003{count} Änderungen"
   },
   "batchesPanelChangeClashesKey": "Kollidiert mit {key}",
   "batchesPanelChangeClashesTrial": "Kollidiert auf dem frühen Lauf von #{number}",
@@ -59,7 +59,7 @@
   "batchesPanelCountQueued": "{count} warten in der Warteschlange seiner CI",
   "batchesPanelCountQueuedFor": "wartet seit {duration} in der Warteschlange seiner CI",
   "batchesPanelEmpty": "Keine Bündel in diesem Projekt",
-  "batchesPanelEndedTook": "{time} · Dauer {took}",
+  "batchesPanelEndedTook": "{time}\u2003Dauer {took}",
   "batchesPanelFix": "Korrektur {keys}",
   "batchesPanelFixRunFailed": "Überprüfungen mit Korrektur {key} vor ihrer Freigabe fehlgeschlagen",
   "batchesPanelFixRunPassed": "Überprüfungen mit Korrektur {key} vor ihrer Freigabe erfolgreich",
@@ -67,6 +67,7 @@
   "batchesPanelHeld": "seit {duration} angehalten",
   "batchesPanelHoldChecks": "Seit {time} angehalten: Die Überprüfungen sind fehlgeschlagen",
   "batchesPanelHoldMergeWay": "Seit {time} angehalten: Die Einstellungen deines Projekts erlauben diese Art des Zusammenführens nicht",
+  "batchesPanelHoldMergedUnknown": "Seit {time} angehalten: Dort, wo dein Projekt liegt, wurde es in einer Version zusammengeführt, die Infinitary nicht kennt",
   "batchesPanelHoldRefused": "Seit {time} angehalten: Das Zusammenführen wurde abgelehnt ({detail})",
   "batchesPanelHoldRules": "Seit {time} angehalten: Die Branch-Regeln deines Projekts lehnen das Zusammenführen ab",
   "batchesPanelHoldUnconfirmed": "Seit {time} angehalten: Das Zusammenführen wurde dort, wo dein Projekt liegt, nicht bestätigt, und der Pull Request ist noch offen",
@@ -103,8 +104,8 @@
   "batchesPanelNewBatch": "Neues Bündel",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "one": "Neues Bündel · {count} Änderung",
-    "other": "Neues Bündel · {count} Änderungen"
+    "one": "Neues Bündel\u2003{count} Änderung",
+    "other": "Neues Bündel\u2003{count} Änderungen"
   },
   "batchesPanelNext": "nächstes {time}",
   "batchesPanelNextAfter": "nach {key}",
@@ -251,7 +252,7 @@
     "one": "{count} wartet",
     "other": "{count} warten"
   },
-  "batchesPanelWaitingHeading": "wartend",
+  "batchesPanelWaitingHeading": "Wartend",
   "batchesPanelWaitsForWords": "wartet seit {duration} auf {key}",
   "batchesPanelWhoApprove": "{key} hat eine Korrektur erstellt. Bestätige sie, um dieses Bündel zusammenzuführen.",
   "batchesPanelWhoCard": "{key} braucht deine Antwort, um weiterzumachen.",
@@ -260,6 +261,7 @@
   "batchesPanelWhoFixRunning": "Die Überprüfungen laufen erneut mit der Korrektur von {key}.",
   "batchesPanelWhoFixRunningFailed": "Die Überprüfungen laufen erneut mit der Korrektur von {key}, und einige sind schon fehlgeschlagen.",
   "batchesPanelWhoFixing": "{key} hat eine Korrektur erstellt. Sie kommt in dieses Bündel und die Überprüfungen laufen erneut.",
+  "batchesPanelWhoMergedUnknown": "Infinitary kann nicht erkennen, welche Änderungen enthalten sind. Erneut versuchen stellt sie für einen neuen Pull Request wieder in die Reihe, ohne die bereits zusammengeführten.",
   "batchesPanelWhoNoWay": "Die Einstellungen deines Projekts erlauben diese Art des Zusammenführens nicht.",
   "batchesPanelWhoNone": "Niemand korrigiert dieses Bündel. Dein Erster Offizier wurde beim Anhalten informiert.",
   "batchesPanelWhoOwn": "{key} korrigiert die eigene Änderung. Du musst nichts tun.",

@@ -2,11 +2,11 @@ import { execFile } from "node:child_process";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { hostEnv } from "../hostEnv";
 import { appPathsFor } from "../paths";
-import { git } from "./git";
+import { cleanupsSettled, git } from "./git";
 import { WorkspaceService } from "./workspaceService";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
@@ -14,6 +14,10 @@ import { WorkspaceService } from "./workspaceService";
 vi.mock("../utilityQos", async (importOriginal) =>
   (await import("../../../tests/helpers/unclampedQos")).unclampedQos(importOriginal),
 );
+
+// A local merge leaves the app's cleanup of the project running, and the
+// file's end removes the folders, so it waits for that cleanup first.
+afterAll(cleanupsSettled);
 
 describe("instruction-only names (issue #755)", () => {
   it("keeps the chosen name in each project's Git refs, without cross-project collisions", async () => {

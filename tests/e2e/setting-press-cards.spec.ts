@@ -12,12 +12,13 @@ import { scratchDir } from "../helpers/scratchDirs";
 import { BUILDER } from "./deviceFixtures";
 import { askFirstmate } from "./lastTurn";
 import { type LaunchedApp, launchApp } from "./launch";
+import { endLoadRun } from "./loadRunEnd";
 import { APP_CATALOG_PROMPT_MARKER, SPAWN_PROMPT_MARKER } from "./mockProvider";
 import { failHomeReading } from "./placementMemory";
 import { taskKey } from "./rails";
 import { readSavedData } from "./savedData";
 import { LOAD_RUN_MARKER, LOAD_RUN_RELEASE, loadRun } from "./scenarios/loadRun";
-import { showCard, shownCard, shownCardFrame } from "./stack";
+import { expectNoCard, showCard, shownCard, shownCardFrame } from "./stack";
 import { pressKey } from "./windowKeys";
 
 /**
@@ -64,11 +65,12 @@ test("the scheduler's card says a run waits, and the press turns it off and star
     await expect.poll(async () => (await home())?.runs[0]?.state).toBe("waiting");
     const { tasks } = await page.evaluate(() => window.infinitary.tasks.board());
     const task = tasks.find((each) => each.key === key);
+    if (!task) throw new Error("Missing declared-run task");
     work = readSavedData(
       run.userDataDir,
       (db) =>
         (
-          db.prepare("SELECT worktree_dir AS dir FROM tasks WHERE id = ?").get(task?.id) as {
+          db.prepare("SELECT worktree_dir AS dir FROM tasks WHERE id = ?").get(task.id) as {
             dir: string;
           }
         ).dir,
@@ -89,6 +91,7 @@ test("the scheduler's card says a run waits, and the press turns it off and star
     await expect
       .poll(async () => (await feed(page)).filter((text) => text === line))
       .toEqual([line]);
+    await endLoadRun(run.userDataDir, task.id, join(work, LOAD_RUN_RELEASE));
   } finally {
     if (work) writeFileSync(join(work, LOAD_RUN_RELEASE), "done");
     await run.close();
@@ -134,7 +137,8 @@ test("a computer's switch and its copy change on the press, from this window, an
       const title = m.devicesPressCopyTitle({ device });
       const first = await ask(page, "standby-keep", { deviceId }, title);
       await press(first, NOT_NOW);
-      await expect(first).toHaveCount(0);
+      // Asked again while Not now waits for Undo, the first mate would find its card still open.
+      await expectNoCard(page, title);
       expect(await copies()).toEqual([]);
       const card = await ask(page, "standby-keep", { deviceId }, title);
       await press(card, m.devicesPressCopyKeep());

@@ -73,6 +73,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.getinfinitary.kit.FACT_GAP
 import com.getinfinitary.kit.PhoneAnswer
 import com.getinfinitary.kit.PhoneAskList
 import com.getinfinitary.kit.PhoneBoard
@@ -296,7 +297,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                                 .heightIn(min = 32.dp).padding(horizontal = PhoneTheme.space3, vertical = 6.dp).testTag("tag-chip-${chip.handle}"),
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(chip.name, style = PhoneFonts.mono.ownDirectionFromLeading(), color = if (pressed) palette.text else palette.secondary)
+                            Text(chip.name, style = PhoneFonts.caption.ownDirectionFromLeading(), color = if (pressed) palette.text else palette.secondary)
                             chip.count?.let { Text(PhoneCardLinks.number(it), style = PhoneFonts.mono, color = palette.muted) }
                         }
                     }
@@ -342,7 +343,7 @@ fun TasksPane(session: PhoneSession, focus: ProjectFocus, findAsked: Boolean, fo
                 if (open) {
                     items(part.rows, key = { "row-${part.id}-${it.id}" }) { row ->
                         part.restStart(row)?.let { rest ->
-                            Text(rest.title.uppercase(), style = PhoneFonts.micro, color = palette.muted,
+                            Text(rest.title, style = PhoneFonts.caption, color = palette.muted,
                                 modifier = Modifier.padding(top = PhoneTheme.space2, bottom = 2.dp).semantics { heading() }.testTag("subline-${rest.raw}"))
                         }
                         TaskRow(session, canChange, row, part, list, { open(it) }, ::act, { start(it, "start-task") }, row == part.rows.last() && part.aside.isEmpty())
@@ -399,7 +400,7 @@ private fun SearchField(query: String, change: (String) -> Unit, focus: FocusReq
 @Composable
 private fun GroupHeader(part: PhoneTaskList.Part, open: Boolean, toggle: () -> Unit) {
     val palette = LocalPalette.current
-    val title = part.section.title.uppercase()
+    val title = part.section.title
     if (part.section.folds) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = toggle).testTag("group-${part.id}")
@@ -409,13 +410,13 @@ private fun GroupHeader(part: PhoneTaskList.Part, open: Boolean, toggle: () -> U
                 },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PhoneTheme.space2),
         ) {
-            Text(title, style = PhoneFonts.micro, color = palette.muted)
+            Text(title, style = PhoneFonts.caption, color = palette.muted)
             Text(PhoneCardLinks.number(part.count), style = PhoneFonts.micro, color = palette.muted, modifier = Modifier.weight(1f))
             Icon(if (open) PhoneIcons.chevronDown else PhoneIcons.chevronRight, contentDescription = null, tint = palette.secondary, modifier = Modifier.size(14.dp))
         }
     } else {
         Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).semantics { heading() }.testTag("group-${part.id}"), contentAlignment = Alignment.CenterStart) {
-            Text(title, style = PhoneFonts.micro, color = palette.muted)
+            Text(title, style = PhoneFonts.caption, color = palette.muted)
         }
     }
 }
@@ -458,7 +459,7 @@ private fun TaskRow(
         val end = said.indexOf(' ', said.indexOf(task.key) + task.key.length) + 1
         withStyle(SpanStyle(color = palette.muted, fontFamily = PhoneFonts.data)) { append(said.take(end)) }
         withStyle(SpanStyle(color = if (waiting) palette.text else palette.secondary)) { append(said.drop(end)) }
-        if (word.isNotEmpty()) withStyle(SpanStyle(color = if (word == PhoneMessages.`phoneTaskFactsCouldNotStart`()) palette.warning else palette.muted)) { append(" · $word") }
+        if (word.isNotEmpty()) withStyle(SpanStyle(color = if (word == PhoneMessages.`phoneTaskFactsCouldNotStart`()) palette.warning else palette.muted)) { append("${FACT_GAP}$word") }
     }
     val spoken = listOfNotNull(
         task.key, task.title, word.ifEmpty { null }, list.projectName(task).ifEmpty { null },
@@ -493,12 +494,12 @@ private fun TaskRow(
                     Text(title, style = PhoneFonts.body, maxLines = 3, modifier = Modifier.weight(1f))
                     if (trailing.outOfReach) {
                         Spacer(Modifier.width(PhoneTheme.space2))
-                        Text(trailing.reach, style = PhoneFonts.mono, color = if (trailing.connecting) palette.muted else palette.warning, maxLines = 1)
+                        Text(trailing.reach, style = PhoneFonts.caption, color = if (trailing.connecting) palette.muted else palette.warning, maxLines = 1)
                     }
                 }
-                wait?.let { Text(it, style = PhoneFonts.mono.ownDirectionFromLeading(), color = palette.secondary) }
+                wait?.let { Text(it, style = PhoneFonts.caption.ownDirectionFromLeading(), color = palette.secondary) }
                 match?.let {
-                    Text("${it.place} · ${PhoneWords.apart(it.snippet)}", style = PhoneFonts.caption, color = palette.muted,
+                    Text("${it.place}$FACT_GAP${PhoneWords.apart(it.snippet)}", style = PhoneFonts.caption, color = palette.muted,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("task-match-${task.id}"))
                 }
             }

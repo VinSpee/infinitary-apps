@@ -116,7 +116,7 @@ export function writeAnthropicToolUse(
 export function writeAnthropicError(
   res: ServerResponse,
   status: number,
-  error: { type: string; message: string },
+  error: { type: string; message: string; code?: string },
   headers: Record<string, string> = {},
 ): void {
   res.writeHead(status, { "content-type": "application/json", ...headers });

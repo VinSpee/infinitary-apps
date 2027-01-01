@@ -80,10 +80,14 @@ struct PhoneView: View {
     @State private var linkText = ""
     /// INF-5265: the way in Your computer's Add another computer picked, opened once Settings has closed.
     @State private var addWay: PhoneAddWay?
+    /// The task whose record opens once Settings is away: a sheet asked for while another closes can be lost.
+    @State private var settingsTask: String?
     /// Settings while it shows, and where it was last asked to show: a panel's `point.openSettings` names a place,
     /// Settings' own button none, and Command-I and the reach line Your computer (`openSettings`).
     @State private var settings: PhoneSettingsOpening?
     @State private var filtering = false
+    /// Settings or Filter is up, until it has gone from the screen: `settings` and `filtering` clear as it starts to close.
+    @State private var sheetUp = false
     @State private var keyboardVisible = false
     /// The first screen's get-Infinitary link or sample row, while a keyboard rings it; nowhere until a key is pressed.
     @State private var firstScreenRing: String?
@@ -154,14 +158,16 @@ struct PhoneView: View {
                 model.removed ? nil : PhoneProjectFilterActions(offered: session.projectFilterShown, focused: session.projectFocus != nil,
                                                                open: { filtering = true }, clear: { session.savedProjectFocus = nil })
             })
-            .sheet(isPresented: $filtering) {
+            .sheet(isPresented: $filtering, onDismiss: sheetClosed) {
                 if let session = model.shown { PhoneFilterSheet(session: session) }
             }
-            .sheet(item: $settings, onDismiss: openAddWay) { opening in
+            .onChange(of: settings != nil || filtering) { _, up in if up { sheetUp = true } }
+            .sheet(item: $settings, onDismiss: settingsClosed) { opening in
                 if let session = model.shown {
                     PhoneSettingsSheet(session: session, request: opening.request, model: model,
                                        leave: { named in Task { await model.leave(named) } },
-                                       forget: { pin in model.forgetMac(pin) }, add: { way in addWay = way })
+                                       forget: { pin in model.forgetMac(pin) }, add: { way in addWay = way },
+                                       openTask: { id in settingsTask = id })
                         .environment(model.secrets).environment(model.google).environment(model.settings).environment(model.pushes)
                 }
             }
@@ -255,6 +261,17 @@ struct PhoneView: View {
     private func openSettings(_ place: PhoneSettingsRequest.Where = .list) {
         if settings == nil { settings = PhoneSettingsOpening(request: PhoneSettingsRequest(place: place)) }
         else { settings?.ask(place) }
+    }
+
+    private func sheetClosed() { sheetUp = settings != nil || filtering }
+
+    private func settingsClosed() {
+        sheetClosed()
+        if let task = settingsTask {
+            settingsTask = nil
+            model.shown?.raisedTaskID = task
+        }
+        openAddWay()
     }
 
     /// Opens the way in picked under Add another computer, once Settings has gone.
@@ -398,7 +415,7 @@ struct PhoneView: View {
             .environment(\.phoneCloseSheets) { settings = nil; filtering = false }
             .environment(\.phoneSentSession, session)
             .environment(\.phoneGlanceOpening, model.glanceOpening)
-            .environment(\.phonePushAsking, pushes?.asking == true)
+            .environment(\.phoneTasksCovered, pushes?.asking == true || sheetUp)
             // The sample's made-up work never reaches the Home Screen widgets, which keep saying no computer is joined.
             .background { if !session.isSample { PhoneGlanceWatch(session: session, writer: model.glance) } }
             .environment(\.phoneLeaveSample) { model.leaveSample() }

@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "cloud-sandbox-limit-tests-date",
+      "reason": "The tests of a cloud sandbox provider's monthly limit run on a fixed date, so they no longer fail in a month's last hours. No shipped behavior changed."
+    }
+  ]
+}

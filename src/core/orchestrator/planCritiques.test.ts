@@ -611,6 +611,34 @@ describe("Critique on a ready plan card", () => {
     expect(h.resolved()).toBe(1);
   });
 
+  it("saved to the backlog while its critique runs, stays there and comes back with what the critique found", async () => {
+    const [build] = PLAN.actions;
+    const h = await planned({
+      ...PLAN,
+      actions: [
+        build,
+        { id: "later", label: "Save and defer", until: { kind: "word", backlog: true } },
+      ],
+    });
+    h.press();
+    await briefed(h.critic);
+    const cardId = h.shown()?.id as string;
+    h.supervisor.cards.showOpenCard(cardId);
+    await tick();
+    h.supervisor.cardActions.act(cardId, "later", "chrome");
+    await tick();
+    expect(h.tasks.get(h.taskId)?.backlogSince).toEqual(expect.any(Number));
+    await h.verdict();
+    expect(h.tasks.get(h.taskId)?.backlogSince).toEqual(expect.any(Number));
+    expect(h.shown()).toBeUndefined();
+    h.supervisor.hostOps.runTaskOp(h.taskId, "start-task");
+    await tick();
+    expect(h.shown()?.id).toBe(cardId);
+    expect(h.shown()?.body).toContain(
+      m.cardCritiqueFoundBoth({ model: CRITIC_MODEL, serious: 1, worthRaising: "1" }),
+    );
+  });
+
   it("keeps the planner's report in the critic's basis, with no review assignment named", async () => {
     // The planner's turn ended with "The plan is up.", its recorded answer.
     const h = await planned();

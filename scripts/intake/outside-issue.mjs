@@ -42,6 +42,12 @@ export function isComplete(lines) {
 
 const gitIn = (cwd) => (args) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 
+/** Each outside pull request `ref` holds, by number, with its merge commit. */
+export function outsideMerges({ cwd = process.cwd(), ref = "HEAD" } = {}) {
+  const log = gitIn(cwd)(["log", "--merges", `--grep=${OUTSIDE_MERGE}`, "--format=%H %(trailers:key=Infinitary-Outside-Pull-Request,valueonly,separator=%x2C)", ref, "--"]);
+  return new Map([...log.matchAll(/^([0-9a-f]+) .*#(\d+)$/gm)].map(([, commit, number]) => [Number(number), commit]));
+}
+
 /**
  * Every issue the commits reachable from `ref` name, by number: `{ lines, broken }`, each line with
  * its `commit` and when it was committed.

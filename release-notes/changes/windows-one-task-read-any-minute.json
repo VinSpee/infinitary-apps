@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "windows-one-task-read-any-minute",
+      "reason": "A test only: the Windows check's read of one scheduled task passes at any time of the minute, since the task it reads no longer comes due while it is read; nothing in the app changes."
+    }
+  ]
+}

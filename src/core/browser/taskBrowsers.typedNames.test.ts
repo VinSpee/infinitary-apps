@@ -40,7 +40,11 @@ async function opened({ handBack = true, shown = nodes } = {}) {
   return { ...h, browser, page };
 }
 
-const typedIn = (text: string) => Object.values(TYPED).filter((typed) => text.includes(typed));
+/** What was typed that a text holds; how many lines the page has is no such text. */
+const typedIn = (text: string) => {
+  const said = text.replace(/^outline: lines .*$/m, "");
+  return Object.values(TYPED).filter((typed) => said.includes(typed));
+};
 
 /** The outline's own lines, without their refs and their depth. */
 const outlineOf = (text: string) =>
@@ -74,6 +78,7 @@ describe('typed text in the name of what holds it (docs/task-browser.md, "A sign
       // Named by the paragraph above it, and the heading by the button it holds.
       'button "Send it to (value hidden)"',
       'heading "Next: Send it to (value hidden)" (level 2)',
+      'button "Send it to (value hidden)"',
       // Its value is its own content, the typed part included.
       'combobox "Floor" (value hidden) (collapsed)',
       // Of a label the page does not show, the tree gives none of its words.
@@ -100,7 +105,7 @@ describe('typed text in the name of what holds it (docs/task-browser.md, "A sign
       return outlineOf((await browser.inspect({ full: true })).text);
     };
     const inFrame = await lines(framed);
-    expect(inFrame).toHaveLength(29);
+    expect(inFrame).toHaveLength(30);
     expect(inFrame).toEqual(await lines(nodes));
     // Only the snapshot says what is in a part the tree has no node for.
     const unread = 'checkbox "(value hidden)" (not checked)';
@@ -118,7 +123,7 @@ describe('typed text in the name of what holds it (docs/task-browser.md, "A sign
     }
     const read = await said(browser.inspect({ full: true }));
     const refs = [...read.matchAll(/^ *(?:radio|button|checkbox|combobox) .*\[(g\d+:e\d+)\]/gm)];
-    expect(refs).toHaveLength(12);
+    expect(refs).toHaveLength(13);
     // What the captain's view says the crewmate did last names the control too.
     const did: string[] = [];
     for (const ref of refs.map((match) => match[1] as string)) {

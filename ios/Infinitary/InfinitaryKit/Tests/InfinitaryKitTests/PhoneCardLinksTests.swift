@@ -94,8 +94,8 @@ struct PhoneCardLinksTests {
     }
 
     @Test func theCountNamesVotesAndNotes() {
-        #expect(PhoneCardLinks.countWords(votes: 1, notes: 1) == "1 vote · 1 note")
-        #expect(PhoneCardLinks.countWords(votes: 2, notes: 0) == "2 votes · 0 notes")
+        #expect(PhoneCardLinks.countWords(votes: 1, notes: 1) == "1 vote\u{2003}1 note")
+        #expect(PhoneCardLinks.countWords(votes: 2, notes: 0) == "2 votes\u{2003}0 notes")
     }
 
     @Test func theMenuOffersShareOnlyOnACardThatCanBeShared() {

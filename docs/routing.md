@@ -73,7 +73,14 @@ Models no allowance is read for take turns inside a slot (INF-3782): nothing ran
 Only models a person placed take turns (`ModelSlots.routable`'s `placed`); models the slot record's fallback placed keep list order, so an install signed in only to OpenRouter does not scatter its crewmates across that whole catalog.
 A subscription in the same slot with a reading, or whose reading has not landed (above), still comes first, and an older model of a line among them sits out as same-line recency says.
 `Router` reads each one's newest chosen routing row (`DecisionStore.lastChosenIds`, seeking `decisions_routing_model_recent`) and passes them to the pure engine as `turns`.
-Every start, review, move, Automatic placement and named or pinned pick writes a routing row, so it counts as that model's turn, and each runs inside `Router.inOrder`, so the next one sees it; a restart keeps the turn because the record does.
+Every start that goes ahead,
+review,
+move,
+Automatic placement and named or pinned pick writes a routing row,
+so it counts as that model's turn,
+and each runs inside `Router.inOrder`,
+so the next one sees it;
+a restart keeps the turn because the record does.
 A preview writes nothing and never advances the turn; a resume keeps its model while a level holds it ("A model that left every level" below), the first mate's model is picked once and kept, and the decision-model walk (`orderCandidates`) keeps pool order.
 Such a choice records `decidedBy: runway-order` with `selection.turns`, and the models that took turns as candidates in the unknown band, so Why this model lists them and says they take turns.
 When routing finds no model for a local start, the local runtime can use its own default only if it serves a model of its own (`PiAuthService.servesAnyModel`).
@@ -402,7 +409,7 @@ CPU capacity is 80% of the observed idle logical CPUs.
 Memory room starts from installed memory minus the one memory-used figure, then keeps the larger of 512 MiB and 10% of installed RAM untouched, then subtracts pending demand.
 The home's receiver works that figure out once for each fresh reading (`memoryUsedBytes` in `src/core/placed/memoryUsed.ts`).
 A reading with no figure is refused, as a missing Linux estimate is.
-Linux is a reading that carries its available-memory estimate: the figure counts installed memory minus that estimate as used.
+Linux is a reading that carries its available-memory estimate: the figure counts installed memory minus that estimate as used, at any pressure level.
 A Mac is a reading that carries purgeable or file-backed bytes.
 At normal pressure the figure counts free, speculative and inactive memory as free, and also free, purgeable and file-backed bytes, and keeps the larger free part, capped at installed memory.
 At warning or critical pressure nothing counts as free, so the figure reads all installed memory as used and the Mac has no memory room.
@@ -467,7 +474,7 @@ So `evaluatePlacement` admits a start on a Mac refused only for memory when ever
 no crewmate's turn starts or runs there,
 and no start is set aside there.
 The processor check stays, and so does every other refusal.
-At critical pressure, with no pressure level read, and on Linux and Windows, a computer short on memory takes nothing.
+At critical pressure, with no pressure level read, and on Linux and Windows at any level, a computer short on memory takes nothing.
 
 - **Room wins.**
   Such a Mac is compared only when no computer has room, so wherever one has room the ordinary rules choose as they would without it; a decision model's wait pick is the exception (below).
@@ -501,7 +508,7 @@ One start of it can pass that wait: `evaluatePlacement` with `anyway`, whose dec
   A press covers the one start it asks for; the override covers the task's starts until it ends.
 - **Where it starts.**
   The ordinary rules choose first, so a computer with room, or a Mac that can take its one task, still wins.
-  Otherwise the computer with the most room among those refused only for room takes it, critical memory pressure included; one macOS reads as critical comes after the rest.
+  Otherwise the computer with the most room among those refused only for room takes it, critical memory pressure included; one that reads critical comes after the rest.
   A decision model's wait pick starts on the computer it picked, when that one is refused only for room.
 - **What it never passes.**
   Every other refusal holds: the sign-in, model, system, tools, project access, work hours, a bound computer, a computer out of reach, and a reading that is missing or old.
@@ -527,7 +534,14 @@ Callers replay their current snapshots to seed a restarted reader; an equal repl
 Each answer also carries what learning compares the next reading with, each account's last reading and each allowance window's cycle since its start (`PlacedLearning`), and the caller hands it to the next request, which a fresh reader takes up before its first reading, since the reader lets its process go between readings five minutes apart and a fresh one would otherwise start every cycle again and learn no price; a running reader keeps its own.
 Task starts, Automatic placement and moves share one ordered preparation, decision and commitment chain, so each new placement sees its predecessor’s committed charge.
 A review whose task row follows routing is created within that chain, including an independent repair assessment.
-Computer facts and session reopening stay outside that chain.
+Computer facts and session reopening stay outside that chain, and the time a start stands in it never makes the facts it already read older (`docs/helper.md`).
+A queued start that waits decides again at each look,
+so its decision is only proposed (`Router.propose`):
+it saves a routing row when the level asked or served,
+the rule or whether the named model is served differs from the task's newest row,
+and otherwise only once the start claims the task (`Router.claimed`).
+A different model alone saves none, since models no allowance is read for take turns by these rows and each look's row would hand the next look another model.
+A wait of days therefore keeps the rows it began with (outside issue #2467).
 Opening the reader and receiving an answer each have a ten-second bound.
 A missing, stopped or timed-out reader rejects its pending requests rather than running history reads on the main thread.
 Placement and account selection then proceed with the original allowance readings and no placed-work charges; agent task searches report the reader’s error rather than an empty result.

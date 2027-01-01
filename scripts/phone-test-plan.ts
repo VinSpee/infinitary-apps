@@ -140,6 +140,10 @@ export const PHONE_PARTS = [
   // The plain edges beside Home's shown card stand at its height after a page turn, a swipe and a pick from the menu.
   { name: "cards-edges", test: "testCardRowEdges", photos: false },
   { name: "cards-swipe", test: "testCardsSwipeToDecide", photos: false, keys: true, devices: ["ipad"], why: "Swipe to decide runs on iPhone and iPad, with its 120 pt decide cap and popover menu on wide screens" },
+  // #2904, #2781: a tapped choice or Got it waits 4 seconds with Undo, with Swipe to decide off as on.
+  { name: "cards-undo", test: "testCardPressWaits", photos: false, devices: ["ipad"], why: "the upright iPad's pager has a row of its own above the message box, where Undo names its choice beside N new" },
+  // The settings menu on a ready plan's approval: its picks in the line above the buttons, in the card's draft and on the filed builds.
+  { name: "cards-build", test: "testCardBuildMenu", photos: false, keys: true, devices: ["ipad"], why: "the iPad opens, walks, picks from and closes the approval's menu from its own keyboard" },
   // INF-3124: a thread read from its start keeps its place as new lines arrive.
   { name: "cards-place", test: "testThreadKeepsItsPlace", photos: false },
   // INF-3296: notes on a card's parts and selected words, queued and sent as one reply.
@@ -156,10 +160,14 @@ export const PHONE_PARTS = [
   { name: "cards-run", test: "testRunCard", photos: false },
   // INF-5531 piece 2: a crewmate's card reads live app data through the panels' reads while it is open, and stops once ended.
   { name: "cards-reads", test: "testCardLiveReads", photos: false },
+  // A standing direction's id in a card opens its words beside the link, and Open in Knowledge opens it on Home.
+  { name: "cards-directions", test: "testCardDirections", photos: false, keys: true, devices: ["ipad"], why: "the iPad lays the words out beside a link in its wide card, and a keyboard's Tab, Return and Escape reach, open and close them" },
   // INF-14427's share-phones part: a card shared from its menu, a vote and a note from its link, and End link.
   { name: "cards-share", test: "testCardShare", photos: false, devices: ["ipad"], why: "the iPad shows the system share sheet as a popover from Create link, which iOS refuses to show without a place to point at" },
   // Outside request #501: a tap on Copy puts a card's whole block of text to take out on the device's clipboard.
   { name: "cards-copy", test: "testCardBlockCopy", photos: false },
+  // The note of a finished change offers a new version of the shared runbook it changed, on the home that lists it as shared.
+  { name: "cards-new-version", test: "testCardOffersNewVersion", photos: false },
   // INF-2568: the message box and a card's reply with the keyboard up; each launches fresh and the merge fixture runs once a home.
   { name: "keyboard-pinned", test: "testKeyboardOverPinnedCard", photos: false, devices: ["ipad"], why: "the iPad's keyboard and its taller suggestion row, upright and turned, over the message box and a reply" },
   { name: "keyboard-scrolling", test: "testKeyboardOverScrollingCard", photos: false, devices: ["ipad"], why: "a card that scrolls on the iPhone fits whole above the iPad's keyboard (INF-2737 held back a phone release)" },
@@ -171,6 +179,8 @@ export const PHONE_PARTS = [
   { name: "card-questions", test: "testCardQuestionSteps", photos: false },
   // INF-3454: Google's row in the phone's Settings, signing in to the test home's stand-in Google and out again.
   { name: "google", test: "testGoogleSignInAndOut", photos: false },
+  // What that row says and does once signed in: Google Cloud's two steps, a second account's own row, and each Sign out.
+  { name: "google-rows", test: "testGoogleRowsOnceSignedIn", photos: false },
   // INF-3563: Settings' pages on a home that holds accounts, rules, usage, projects and runbooks: what each shows,
   // what the phone may change, and the keys that reach it.
   { name: "settings-pages", test: "testSettingsPages", photos: false, devices: ["ipad"], why: "the project amount field gets the iPad's numbers-and-punctuation keyboard in place of its pop-up number pad" },

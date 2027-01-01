@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "voice-press-row-at-rest-test",
+      "reason": "Tests only: the voice press journey compares a pressed button's row with the message above it once both stand still."
+    }
+  ]
+}

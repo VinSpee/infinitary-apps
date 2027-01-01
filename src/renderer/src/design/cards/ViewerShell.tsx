@@ -137,8 +137,8 @@ export const HEADING_STYLE: React.CSSProperties = {
 };
 
 export const META_STYLE: React.CSSProperties = {
-  fontFamily: "var(--font-mono)",
-  fontSize: "var(--text-xs)",
+  fontFamily: "var(--font-ui)",
+  fontSize: "var(--text-sm)",
   color: "var(--fg-3)",
   whiteSpace: "nowrap",
 };

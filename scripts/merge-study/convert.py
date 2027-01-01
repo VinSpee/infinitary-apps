@@ -1,4 +1,4 @@
-"""Merge a decoder adapter and write a System One GGUF with llama.cpp's converter."""
+"""Write a Q8_0 GGUF from a decoder adapter or the pinned raw Gemma E4B."""
 
 import argparse
 import gc
@@ -21,10 +21,16 @@ def serving_template(name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("llama_cpp", type=Path)
-    parser.add_argument("checkpoint", type=Path)
+    parser.add_argument("checkpoint", type=Path, nargs="?")
     parser.add_argument("out", type=Path)
+    parser.add_argument("--raw", choices=("choice", "generation"))
     args = parser.parse_args()
-    recipe = json.loads((args.checkpoint / "recipe.json").read_text())
+    if bool(args.raw) == bool(args.checkpoint):
+        parser.error("Supply either a checkpoint or --raw choice|generation")
+    if args.raw:
+        recipe = dict(base="gemma", revision=BASES["gemma"][1], id="gemma-raw")
+    else:
+        recipe = json.loads((args.checkpoint / "recipe.json").read_text())
     name = recipe["base"]
     if name in ENCODERS or name == "tev":
         raise ValueError("Only export non-experimental decoders; score encoders and lab-only Tev with fit.py")
@@ -37,8 +43,9 @@ def main():
     from conversion.gemma import Gemma4Model, Gemma4UnifiedModel
 
     with tempfile.TemporaryDirectory(dir=args.out.parent) as scratch:
-        ranker = Ranker(name, recipe["rank"], args.checkpoint)
-        model = ranker.model.merge_and_unload(safe_merge=True)
+        ranker = Ranker(name, recipe.get("rank"), args.checkpoint, raw=bool(args.raw), exporting=True)
+        print(f"Packing {recipe['id']} on {ranker.device} from {ranker.dtype}", flush=True)
+        model = ranker.model if args.raw else ranker.model.merge_and_unload(safe_merge=True)
         model.save_pretrained(scratch)
         ranker.tokenizer.save_pretrained(scratch)
         del model, ranker
@@ -50,9 +57,16 @@ def main():
         with torch.inference_mode():
             export = cls(Path(scratch), gguf.LlamaFileType.MOSTLY_Q8_0, args.out, model_name=recipe["id"])
             writer = export.gguf_writer
-            writer.add_decision_type(gguf.DecisionType.PPLX_DECIDER)
-            writer.add_decision_temperature("choice", 1.0)
-            writer.add_chat_template([{"name": "systemone", "template": serving_template(name)}])
+            # Ollama disables generation for decision GGUFs. The thinking comparison
+            # generates a prefix on the same raw weights and scores only its next letter.
+            if args.raw != "generation":
+                prompt = serving_template(name)
+                if args.raw:
+                    prompt = ("{% if 'thinking_prefix' in state %}{{ state.thinking_prefix }}"
+                              "{% else %}" + prompt + "{% endif %}")
+                writer.add_decision_type(gguf.DecisionType.PPLX_DECIDER)
+                writer.add_decision_temperature("choice", 1.0)
+                writer.add_chat_template([{"name": "systemone", "template": prompt}])
             export.write()
 
 

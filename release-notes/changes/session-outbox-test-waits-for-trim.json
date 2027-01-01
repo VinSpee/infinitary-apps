@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "session-outbox-test-waits-for-trim",
+      "reason": "Internal: one unit test waits for the saved event list to be trimmed before it checks it; the app is unchanged."
+    }
+  ]
+}

@@ -73,6 +73,7 @@ import { answerTaskAxiCommand } from "./cli";
 import { CommandProcess } from "./commandProcess";
 import type { FeedbackOpInput } from "./feedbackCommands";
 import type { FilesOpInput } from "./fileCommands";
+import { CommandEnd, KeptAnswers, TIMEOUT, within } from "./keptAnswers";
 import { type LoadConnection, loadAxi } from "./loadCommands";
 import {
   AXI_ADDRESS_ENV,
@@ -294,31 +295,16 @@ function stopsBrowser(message: AxiCallMessage): boolean {
   return input?.page === undefined && !input?.withdraw;
 }
 
-type Parked = {
-  command: string;
-  op: AxiCallMessage["op"];
-  work: Promise<OpAnswer>;
-  /** Its place among the channel's operations, in the order they began. */
-  place: number;
-};
-
 type Grant = {
   taskId: string;
   keyFile: string;
   digest: string;
   tools: TaskTools;
-  /**
-   * Operations that ran past their shell's limit, in the order they began, each kept for
-   * one later command of the same tool: a browser's answer never reaches an
-   * integrations command, nor the other way. Overlapping commands can each
-   * run past the limit, so one tool can hold several.
-   */
-  parked: Map<string, Parked[]>;
+  kept: KeptAnswers<OpAnswer>;
 };
 
-type Outcome = { exitCode: number; stdout: string };
-
-const TIMEOUT = Symbol("timeout");
+/** `cut`: the command was ended before it answered, so nothing it had read back was printed. */
+type Outcome = { exitCode: number; stdout: string; cut?: true };
 
 function digestOf(key: string): string {
   return createHash("sha256").update(key).digest("hex");
@@ -343,29 +329,6 @@ function shellDeadline(
   const stillAnswering = Number.isFinite(started) && started > 0 && received < started + cap;
   const origin = stillAnswering ? Math.min(started, received) : received;
   return origin + cap - CAP_MARGIN_MS;
-}
-
-/**
- * Wait for `work` until `deadline`, or for good without one. A deadline
- * already past still lets a settled answer win: a later command in the same
- * shell shares that deadline, and a finished kept answer must not become
- * `BUSY` forever.
- */
-async function within<T>(
-  work: Promise<T>,
-  deadline: number | undefined,
-): Promise<T | typeof TIMEOUT> {
-  if (deadline === undefined) return work;
-  const left = Math.max(0, deadline - Date.now());
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<typeof TIMEOUT>((resolve) => {
-    timer = setTimeout(() => resolve(TIMEOUT), left);
-  });
-  try {
-    return await Promise.race([work, late]);
-  } finally {
-    if (timer) clearTimeout(timer);
-  }
 }
 
 /** When an operation that starts now is put by: at its shell's deadline, or `LATE_ANSWER_MS` from now if that is later. */
@@ -394,12 +357,16 @@ function loadOperation(argv: string[]): boolean {
 function interruptedOutcome(command: { tool: string; argv: string[] }, message: string): Outcome {
   const operation = command.argv[0];
   if (command.tool !== LOAD_COMMAND || (operation !== "claim" && operation !== "receipt"))
-    return failed(message, "FAILED");
+    return { ...failed(message, "FAILED"), cut: true };
   const answer = failed(
     message,
     operation === "claim" ? "CLAIM_UNAVAILABLE" : "RECEIPT_UNAVAILABLE",
   );
-  return { ...answer, stdout: `${answer.stdout}retrySeconds: ${RESOURCE_REFRESH_MS / 1000}\n` };
+  return {
+    ...answer,
+    stdout: `${answer.stdout}retrySeconds: ${RESOURCE_REFRESH_MS / 1000}\n`,
+    cut: true,
+  };
 }
 
 /** A command that did not answer within its minute. */
@@ -511,7 +478,7 @@ export class AxiChannel {
         keyFile,
         digest: digestOf(key),
         tools,
-        parked: new Map(),
+        kept: new KeptAnswers(),
       };
       this.grants.set(taskId, grant);
       this.byDigest.set(grant.digest, grant);
@@ -615,13 +582,14 @@ export class AxiChannel {
           keyFile: "",
           digest: "",
           tools,
-          parked: new Map(),
+          kept: new KeptAnswers(),
         },
         {
           tool,
           argv: form.getAll("arg"),
           bin: form.get("bin") || tool,
           cwd: form.get("cwd") ?? "",
+          end: new CommandEnd(),
         },
       ),
     );
@@ -660,7 +628,10 @@ export class AxiChannel {
 
   private async handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const received = Date.now();
+    const end = new CommandEnd();
+    response.once("close", () => end.end(response.writableFinished));
     const answer = (outcome: Outcome): void => {
+      if (outcome.cut) end.end(false);
       response.writeHead(200, { "content-type": "text/plain; charset=utf-8" });
       response.end(`${outcome.exitCode}\n${outcome.stdout}`);
     };
@@ -721,7 +692,7 @@ export class AxiChannel {
     const deadline = shellDeadline(received, form.get("cap"), form.get("started"));
     const appSpecs = isAppToolCommand(tool) ? this.appSpecsFor(grant, tool) : undefined;
     if (tool === BROWSER_COMMAND && this.options.browserDisabled?.(grant.taskId)) {
-      grant.parked.delete(tool);
+      grant.kept.forget(tool);
       answer(failed(browserPolicyRefusal().text, "REFUSED"));
       return;
     }
@@ -751,6 +722,7 @@ export class AxiChannel {
         argv: form.getAll("arg"),
         bin: form.get("bin") || tool,
         cwd: form.get("cwd") ?? "",
+        end,
         deadline,
         ...(appSpecs ? { toolSpecs: appSpecs } : {}),
       }),
@@ -780,6 +752,7 @@ export class AxiChannel {
       argv: string[];
       bin: string;
       cwd: string;
+      end: CommandEnd;
       deadline?: number;
       toolSpecs?: readonly BridgeToolSpec[];
     },
@@ -828,7 +801,7 @@ export class AxiChannel {
    */
   private async answerLoad(
     grant: Grant,
-    command: { tool: string; argv: string[]; cwd: string; deadline?: number },
+    command: { tool: string; argv: string[]; cwd: string; end: CommandEnd; deadline?: number },
   ): Promise<Outcome> {
     const stopsAt = Date.now() + PROCESS_BOUND_MS;
     const controller = new AbortController();
@@ -869,51 +842,50 @@ export class AxiChannel {
    */
   private async call(
     grant: Grant,
-    command: { tool: string; cwd: string; deadline?: number },
+    command: { tool: string; cwd: string; end: CommandEnd; deadline?: number },
     message: AxiCallMessage,
     stopsAt: number,
     signal?: AbortSignal,
   ): Promise<ChannelReply<OpAnswer>> {
     const { tool, deadline } = command;
-    const parkedKey =
+    const keptFor =
       tool === LOAD_COMMAND &&
       (message.op === "load.claim" ||
         message.op === "load.receipt" ||
         message.op === "load.peak" ||
-        message.op === "load.own")
+        message.op === "load.own" ||
+        message.op === "load.pace")
         ? `${tool}:${message.command}`
         : tool;
+    const processEnds = stopsAt - CAP_MARGIN_MS;
     for (;;) {
-      const parked = stopsBrowser(message)
-        ? await this.owedBeforeStop(grant, parkedKey)
-        : grant.parked.get(parkedKey)?.[0];
-      if (!parked) break;
-      const settled = await within(parked.work, deadline);
-      if (settled === TIMEOUT) {
+      const earlier = await grant.kept.readBack(
+        keptFor,
+        command.end,
+        Math.min(deadline ?? processEnds, processEnds),
+        stopsBrowser(message) ? (op) => STOP_ENDS.has(op) : undefined,
+      );
+      if (!earlier) break;
+      const { one, answer } = earlier;
+      if (!answer) {
         return {
           kind: "busy",
-          command: parked.command,
-          ...(STOP_ENDS.has(parked.op) ? { ends: true as const } : {}),
+          command: one.command,
+          ...(STOP_ENDS.has(one.op) ? { ends: true as const } : {}),
         };
       }
-      // Another later command may have read this one back while both waited:
-      // an answer is read back once, so this command takes the next kept one.
-      const queue = grant.parked.get(parkedKey);
-      const at = queue ? queue.indexOf(parked) : -1;
-      if (!queue || at < 0) continue;
-      queue.splice(at, 1);
-      if (queue.length === 0) grant.parked.delete(parkedKey);
       // A browser command refused only because the captain held the browser
       // did nothing, and its words go stale once he returns control: this
       // command runs in its place and reads who holds the browser now.
-      if (!(tool === BROWSER_COMMAND && "held" in settled && settled.held)) {
-        return { kind: "earlier", command: parked.command, answer: settled };
+      if (!(tool === BROWSER_COMMAND && "held" in answer && answer.held)) {
+        return { kind: "earlier", command: one.command, answer };
       }
+      grant.kept.drop(one);
     }
     this.begun += 1;
     const place = this.begun;
     // Aborts just before this command's process is stopped.
-    const stops = () => AbortSignal.timeout(Math.max(0, stopsAt - CAP_MARGIN_MS - Date.now()));
+    const stops = () => AbortSignal.timeout(Math.max(0, processEnds - Date.now()));
     const work: Promise<OpAnswer> = (
       tool === LOAD_COMMAND
         ? this.load(grant, message, command.cwd, signal)
@@ -958,37 +930,14 @@ export class AxiChannel {
     const settled = await within(
       work,
       tool === FILES_COMMAND || isAppToolCommand(tool)
-        ? Math.min(putBy ?? Number.POSITIVE_INFINITY, stopsAt - CAP_MARGIN_MS)
+        ? Math.min(putBy ?? processEnds, processEnds)
         : putBy,
     );
     if (settled === TIMEOUT) {
-      const kept = grant.parked.get(parkedKey) ?? [];
-      grant.parked.set(parkedKey, kept);
-      kept.push({ command: message.command, op: message.op, work, place });
-      // Two can reach their limits in the other order than they began.
-      kept.sort((a, b) => a.place - b.place);
+      grant.kept.keep({ tool: keptFor, command: message.command, op: message.op, work, place });
       return { kind: "running", command: message.command };
     }
     return { kind: "answer", answer: settled };
-  }
-
-  /**
-   * The kept command a browser's stop reads back first: an action or a picture
-   * that finished, or one still running. A stop never waits for an open or a
-   * read, nor for what is queued behind one, which it ends too: past those it
-   * runs, and their answers mean nothing once the browser is gone.
-   */
-  private async owedBeforeStop(grant: Grant, parkedKey: string): Promise<Parked | undefined> {
-    const kept = [...(grant.parked.get(parkedKey) ?? [])];
-    const settled = await Promise.all(
-      kept.map(({ work }) => Promise.race([work, TIMEOUT]).then((first) => first !== TIMEOUT)),
-    );
-    const finished = kept.find(({ op }, at) => settled[at] && !STOP_ENDS.has(op));
-    if (finished) return finished;
-    const running = kept.find((_, at) => !settled[at]);
-    if (running && !STOP_ENDS.has(running.op)) return running;
-    grant.parked.delete(parkedKey);
-    return undefined;
   }
 
   private async load(
@@ -1001,6 +950,7 @@ export class AxiChannel {
     if (!load) return { text: "This task has no load command.", refused: "refused" };
     try {
       if (message.op === "load.own") return { data: { commands: await ownPlaceCommands(cwd) } };
+      if (message.op === "load.pace") return { data: await load.pace() };
       if (message.op === "load.read") return { data: load.read() };
       if (message.op === "load.groups") return { data: { groups: load.groups() } };
       if (message.op === "load.cancel") {
@@ -1241,23 +1191,48 @@ export class AxiChannel {
     const { share } = grant.tools;
     // i18n-exempt: the share command's answers are read by a crewmate, in English
     if (!share) return { text: "This task has no share command.", refused: "refused" };
-    const input = (message.input ?? {}) as Partial<ShareOpInput["share.draft"]> & { id?: unknown };
+    const input = (message.input ?? {}) as Partial<
+      ShareOpInput["share.draft"] & ShareOpInput["share.bring-draft"]
+    > & { id?: unknown };
     const words = (value: unknown) => (typeof value === "string" ? value : "");
     const meantPublic = Array.isArray(input.meantPublic) ? input.meantPublic.map(String) : [];
+    const item = typeof input.item === "string" ? { item: input.item } : {};
+    const settles = Array.isArray(input.settles)
+      ? input.settles.map((one) => ({ path: words(one?.path), words: words(one?.words) }))
+      : undefined;
     try {
       switch (message.op) {
         case "share.list":
           return await share.items();
         case "share.check":
           return await share.check({ folder: words(input.folder), meantPublic });
+        case "share.version":
+          return await share.version({ folder: words(input.folder), ...item });
+        case "share.bring":
+          return await share.bring({ folder: words(input.folder), ...item });
+        case "share.bring-draft":
+          return await share.bringDraft({
+            folder: words(input.folder),
+            ...item,
+            says: Array.isArray(input.says) ? input.says.map(String) : [],
+            reach: words(input.reach),
+            settles: settles ?? [],
+          });
         case "share.draft":
           return await share.draft({
             folder: words(input.folder),
-            name: words(input.name),
-            description: words(input.description),
-            license: words(input.license),
+            ...(typeof input.name === "string" ? { name: input.name } : {}),
+            ...(typeof input.description === "string" ? { description: input.description } : {}),
+            ...(typeof input.license === "string" ? { license: input.license } : {}),
+            ...(typeof input.note === "string" ? { note: input.note } : {}),
+            ...(Array.isArray(input.changed) ? { changed: input.changed.map(String) } : {}),
+            ...(settles ? { settles } : {}),
             ...(typeof input.repository === "string" ? { repository: input.repository } : {}),
             meantPublic,
+            ...item,
+            ...(Array.isArray(input.sharesKept)
+              ? { sharesKept: input.sharesKept.map(String) }
+              : {}),
           });
         case "share.withdraw":
           return await share.withdraw({ id: words(input.id) });

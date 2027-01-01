@@ -221,6 +221,98 @@ describe('a key the page shows after a handback (docs/task-browser.md, "A signed
     expect(read.text).not.toContain(KEY);
   });
 
+  it("opens a link whose address reads hidden by its ref", async () => {
+    const { browser, page } = await shownKey();
+    page.boxes.set(52, { x: 10, y: 400, width: 60, height: 30 });
+    page.nodeList.push({
+      id: "5",
+      role: "link",
+      name: "Edit",
+      ignored: false,
+      childIds: [],
+      target: 52,
+      properties: { url: `https://keys.example/tokens/${KEY}/edit` },
+    });
+    const read = await browser.inspect({});
+    const ref = /link "Edit" \[(g\d+:e\d+)\] → \/tokens\/\[key hidden\]\/edit/.exec(read.text)?.[1];
+    const clicked = await browser.act({ action: "click", ref: ref as string });
+    expect(page.effects).toContain("click 40,415");
+    expect(clicked.text).toContain('Clicked link "Edit"');
+  });
+
+  it("gives a page it cannot read no id in the pages list, and the one it can its own", async () => {
+    const id = "5c1f7a90-3b2e-4d68-9a17-c04e6f8b2d35";
+    const { browser, page } = await shownKey();
+    page.nodeList = keyNodes("none yet");
+    page.pageTitle = "Documents";
+    page.current = `https://keys.example/documents/${id}`;
+    expect((await browser.pages()).text).toContain(`https://keys.example/documents/${id}`);
+    const { nodes } = page;
+    page.nodes = async () => {
+      throw new Error("the page is gone");
+    };
+    const listed = await browser.pages();
+    expect(listed.text).toContain(`https://keys.example/documents/${KEY_HIDDEN}`);
+    expect(listed.text).not.toContain(id);
+    // Only while it cannot be read: its id is no key.
+    page.nodes = nodes;
+    expect((await browser.pages()).text).toContain(`https://keys.example/documents/${id}`);
+  });
+
+  it("keeps the id of a page with no title, whose title is its address", async () => {
+    const id = "5c1f7a90-3b2e-4d68-9a17-c04e6f8b2d35";
+    const { browser, page } = await shownKey();
+    page.nodeList = keyNodes("none yet");
+    page.current = `https://keys.example/documents/${id}`;
+    for (const title of [page.current, page.current.slice("https://".length)]) {
+      page.pageTitle = title;
+      const listed = await browser.pages();
+      expect(listed.text).toContain(`at https://keys.example/documents/${id}`);
+      expect(listed.text).not.toContain(KEY_HIDDEN);
+    }
+  });
+
+  it("photographs a page whose link is only long, or carries a file, and hides no key", async () => {
+    const { browser, page } = await shownKey();
+    page.pageTitle = "Reports";
+    page.current = "https://keys.example/reports";
+    page.nodeList = [
+      ...keyNodes("none yet"),
+      ...[`https://keys.example/export/${"x/".repeat(10_000)}`, "data:text/csv,a%0Ab"].map(
+        (url, at) => ({
+          id: `${5 + at}`,
+          role: "link",
+          name: "Export",
+          ignored: false,
+          childIds: [],
+          target: 50 + at,
+          properties: { url },
+        }),
+      ),
+    ];
+    const read = await browser.inspect({});
+    expect(read.text).not.toContain(KEYS_HIDDEN_WORDS);
+    expect((await browser.capture({ reason: "To show the report." })).image).toBeDefined();
+  });
+
+  it("names a page nothing answers at with the key hidden, in the crewmate's wake", async () => {
+    const h = harness({ probe: async () => "refused" });
+    const browser = h.browsers.forTask("t1");
+    await browser.navigate({ url: "http://localhost:5173/" });
+    const handle = { session: h.browsers.session, generation: 1 };
+    const page = h.pages[0] as FakePage;
+    await h.browsers.takeControl("t1", handle);
+    page.nodeList = keyNodes();
+    page.current = `http://localhost:5173/tokens/${KEY}`;
+    await h.browsers.returnControl("t1", handle);
+    await browser.inspect({});
+    h.browsers.watch("t1", () => undefined)();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(h.unanswered.map((wake) => wake.unanswered.url)).toEqual([
+      `http://localhost:5173/tokens/${KEY_HIDDEN}`,
+    ]);
+  });
+
   it("lists a request to the page's address with the key hidden in the network list", async () => {
     const { browser, page } = await shownKey();
     page.opened.onNetwork({

@@ -16,10 +16,13 @@ import { hostPlatform } from "./platform";
  * app-started CPU load clamped to utility). `taskpolicy` execs the program
  * in its own process, so the pid, signals, exit status and output are the
  * program's own. Elsewhere, and on a Mac without the tool, the command is
- * returned unchanged. A separate Mac that runs work draws no character, so
- * its crewmates' shell jobs run at its own priority there, while another
- * user's work on the home's own Mac keeps them below the UI
- * (`JobManagerOptions.belowUi`).
+ * returned unchanged. Crewmates' shell jobs and the app's own git come here
+ * through `atWorkPriority` (./workPriority.ts), which leaves them at the
+ * run's own priority on a separate Mac that runs work, and a batch pass's
+ * fetches and pushes everywhere: they have a time limit, and a busy Mac held
+ * them back past it here (`readRemote`, src/core/batches/stackReplay.ts). So
+ * does an approved change's first try, whose answer the captain waits for
+ * (`gitAtUsualPriority`, src/core/workspace/git.ts).
  */
 
 const TASKPOLICY = "/usr/sbin/taskpolicy";

@@ -2,10 +2,12 @@ import {
   type DriverCommand,
   DriverConnection,
   type Exec,
+  type ExecFace,
   type ExecValues,
   startExec,
+  startThrough,
 } from "../../../worker-environments/lib/client.ts";
-import { gitAddress } from "../../../worker-environments/lib/git.ts";
+import { gitAddress, gitAddressThrough } from "../../../worker-environments/lib/git.ts";
 import {
   type DriverFacts,
   type Environment,
@@ -32,13 +34,19 @@ export type Connection = {
   close(): Promise<void>;
 };
 
+type DriverProgram = {
+  command: string;
+  args: readonly string[];
+  env?: Readonly<Record<string, string>>;
+};
+
 export type DriverHostOptions = {
-  /** The driver's command, and what it needs beyond the environment every child gets. */
-  driver: { command: string; args: readonly string[]; env?: Readonly<Record<string, string>> };
+  /** The driver's command, and what it needs beyond the environment every child gets; or its exec face, called here. */
+  driver: DriverProgram | ExecFace;
   /** Whose environments this host makes, lists and destroys. It never touches another's. */
   owner: string;
   log?: (line: string) => void;
-  /** Stands in for a real driver process in a test. */
+  /** The driver's serve face where it is no process of its own, as an exec face that is called has none. */
   connect?: () => Connection;
 };
 
@@ -50,6 +58,7 @@ const REASONS = {
   destroyed: "this environment was destroyed",
   otherOwner: "this environment has another owner",
   noStart: "this driver cannot start a stopped environment",
+  noServe: "this driver has no serve face",
   noResume: "this driver cannot resume a paused environment",
   noRenewal: "this driver cannot renew a lease",
   otherVersion: (version: string) => `the driver speaks version ${version}`,
@@ -79,9 +88,15 @@ export class DriverHost {
     this.#options = options;
   }
 
-  #command(): DriverCommand {
-    const { command, args, env } = this.#options.driver;
+  #command({ command, args, env }: DriverProgram): DriverCommand {
     return { command, args, env: hostEnv(env) };
+  }
+
+  #connect(): Connection {
+    const { connect, driver, log } = this.#options;
+    if (connect) return connect();
+    if ("open" in driver) throw providerFailed(REASONS.noServe, false);
+    return new DriverConnection(this.#command(driver), log);
   }
 
   /** The running driver. One that ended is started again for the next call; a request it lost is its caller's to repeat. */
@@ -95,8 +110,7 @@ export class DriverHost {
   }
 
   async #start(): Promise<Driver> {
-    const connection =
-      this.#options.connect?.() ?? new DriverConnection(this.#command(), this.#options.log);
+    const connection = this.#connect();
     try {
       const facts = await connection.request("initialize", { protocolVersion: PROTOCOL_VERSION });
       if (facts.protocolVersion !== PROTOCOL_VERSION) {
@@ -249,12 +263,18 @@ export class DriverHost {
     this.#refuseDestroyed(id);
     if (!this.#owned.has(id)) await this.get(id);
     this.#refuseDestroyed(id);
-    return startExec(this.#command(), id, command, values);
+    const { driver } = this.#options;
+    return "open" in driver
+      ? startThrough(driver, hostEnv(), id, command, values)
+      : startExec(this.#command(driver), id, command, values);
   }
 
   /** Git's address for a repository inside (`gitAddress`), for an environment this host has. */
-  gitAddress(id: string, path: string, options?: readonly string[]): string {
-    return gitAddress(this.#command(), id, path, options);
+  async gitAddress(id: string, path: string, options?: readonly string[]): Promise<string> {
+    const { driver } = this.#options;
+    return "open" in driver
+      ? gitAddressThrough(driver, id, path, options)
+      : gitAddress(this.#command(driver), id, path, options);
   }
 
   /** Ends the driver's process. Environments stay, and the next call starts a driver again. */

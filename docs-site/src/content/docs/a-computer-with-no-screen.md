@@ -20,6 +20,7 @@ Infinitary can also do this setup for you.
 At its first launch on your other computer, choose **Another computer** and type the address you use with SSH for the computer with no screen, such as `you@vps`.
 See [Set it up on another computer](/first-launch/#set-it-up-on-another-computer).
 This page does the same setup by hand, with commands.
+To do it with an iPhone, iPad or Android phone and no other computer, see [Set it up with only a phone](#set-it-up-with-only-a-phone).
 
 ## What you need
 
@@ -28,7 +29,7 @@ This page does the same setup by hand, with commands.
 - **An ordinary account there, not root.**
   Sign in to that account over SSH for each step below.
 - **A network both computers are on.**
-  Infinitary never opens a computer to the internet, so put both computers on the same private network, such as Tailscale, unless they share a local network.
+  Your other computers cannot reach it over the internet, so put both computers on the same private network, such as Tailscale, unless they share a local network.
 - **Infinitary on your other computer, not set up yet.**
   You join your first mate from its first launch.
   If you already set up a first mate there, see [If your other computer already has a first mate](#if-your-other-computer-already-has-a-first-mate).
@@ -87,8 +88,10 @@ To keep it running after you log out, and to start it whenever the computer star
 sudo loginctl enable-linger <your account>
 ```
 
+Until that line has run, Infinitary stops about ten seconds after you log out.
+
 Once you connect, you can also find this command in **Settings → Devices** if the computer still needs permission to start before you log in.
-Choose **Run over SSH** to run it from your window with your own SSH key.
+Choose **Run over SSH** to run it from your window, signed in with an SSH key or that account’s password.
 
 To check that Infinitary runs, use `infinitary status`.
 
@@ -143,6 +146,47 @@ The window then reads "Connect one for your first mate on" that computer's name,
 Pick your provider and sign in the way it asks, on the computer you are at.
 When a subscription can answer, the message box opens and your first mate is ready.
 See [First launch](/first-launch/#connect-a-subscription).
+
+## Set it up with only a phone
+
+You can run the commands over SSH and control your first mate from the Infinitary app on an iPhone, iPad or Android phone.
+For now, one step still needs another computer's window, once: connecting a subscription.
+
+1. Install Infinitary and start it, as in steps 1 and 2 above, with the administrator's line if the command prints one.
+2. Put the computer on your Tailscale network, so your phone reaches it from anywhere:
+
+   ```sh
+   infinitary tailscale on
+   ```
+
+   It prints Tailscale's sign-in page as a link and as a code to scan.
+   Sign in there with a free Tailscale account, and the command says when the computer is on the network.
+   Skip this step if the computer already uses the Tailscale app, or if your phone always shares its local network.
+3. Make a code for your phone:
+
+   ```sh
+   infinitary link --phone
+   ```
+
+   Above the code, it warns you when a phone on another network cannot reach the computer.
+   Under it, it names what else is left: a firewall to open, or a start at boot to set up.
+4. Get Infinitary on your phone, choose **Scan the code** and scan it.
+   If the phone cannot reach the computer, press **Turn on Tailscale in this app** and sign in with the same Tailscale account, or use the Tailscale app.
+5. Connect a subscription from another computer's window, once: follow steps 4 to 6 above there.
+   You can remove that computer afterwards.
+6. Back on your phone, message your first mate with what you want done and the address of your project's repository.
+   It adds the project and starts your first task.
+
+Once a subscription is connected, your phone sends messages, answers cards, approves merges, follows tasks and connects Google.
+These still need a computer's window: adding or renewing a subscription, signing in to GitHub or another code host, connecting the other integrations, and confirming the first device that may approve secrets.
+
+On a Mac or a Windows PC nobody sits at, the same commands work with the app's full path in place of `infinitary`:
+
+- **On a Mac**, type `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
+  It starts when your account logs in, so turn on automatic login for that account in System Settings → Users & Groups.
+  macOS offers automatic login only while FileVault is off; with FileVault on, the password you type when the Mac starts logs the account in instead.
+- **On a Windows PC**, in PowerShell, type `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
+  It runs only while your account is signed in, so sign in after each restart and lock the screen instead of signing out.
 
 ## If your other computer already has a first mate
 

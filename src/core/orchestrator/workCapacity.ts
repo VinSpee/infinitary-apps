@@ -3,7 +3,7 @@ import { formatDurationShort } from "@shared/durationWords";
 import type { LoadRun } from "@shared/load";
 import type { QuotaProviderView } from "@shared/quota";
 import type { AllowanceAt } from "../quota/allowanceAt";
-import { effectiveFromProvider, limitingResetOf, modelGroupRooms } from "../quota/catalog";
+import { effectiveFromProvider, limitingResetOf, modelGroupLimits } from "../quota/catalog";
 import type { TaskRecord } from "../storage/taskRecords";
 import type { TaskService } from "../tasks/taskService";
 import { keyOrId } from "../tasks/taskWriter";
@@ -65,14 +65,14 @@ function planRows(plans: readonly AllowanceAt[], now: number) {
     (allowance?.providers ?? []).map((provider) => {
       const left = effectiveFromProvider(provider, now).effectivePercentRemaining;
       const reset = limitingResetOf(provider, now);
-      const groups = left === undefined ? modelGroupRooms(provider, now) : [];
+      const limits = left === undefined ? modelGroupLimits(provider, now) : [];
       return {
         plan: planName(provider, where),
         left:
           left !== undefined
             ? `${Math.round(left)}%`
-            : groups.length > 0
-              ? groups.map(({ group, percent }) => `${group} ${Math.round(percent)}%`).join(", ")
+            : limits.length > 0
+              ? limits.map(({ label, percent }) => `${label} ${Math.round(percent)}%`).join(", ")
               : provider.status === "ok"
                 ? "unknown"
                 : provider.status,

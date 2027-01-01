@@ -70,6 +70,7 @@ describe.runIf(SSH_SERVER_AVAILABLE && process.platform === "darwin")(
         backstopMs?: number;
         gate?: { when: "update" | "join"; ready: string; resume: string };
         connections?: Parameters<typeof home>[0]["connections"];
+        hears?: Parameters<typeof home>[0]["hears"];
         /** Published on our download host, which nothing answers at, with GitHub's copy the release here. */
         fromGitHub?: boolean;
       } = {},
@@ -127,12 +128,21 @@ describe.runIf(SSH_SERVER_AVAILABLE && process.platform === "darwin")(
         idleTimeoutMs,
         sendTimeoutMs: options.backstopMs,
         ...(options.connections ? { connections: options.connections } : {}),
+        ...(options.hears ? { hears: options.hears } : {}),
       });
       return { at, release, record, fetched, address: sshd.address, ssh, them, bundle };
     }
 
     it("downloads, checks and starts Add and Update, with counts from the final response and no app sent here", async () => {
       const { at, release, record, fetched, address } = await fixture(60);
+      // The script there looks once a second, later on a busy Mac: the last
+      // bytes wait for a look before them.
+      release.holdLast(() =>
+        at.said.some(({ copy }) => {
+          const received = copy?.download?.received ?? 0;
+          return received > 0 && received < release.size;
+        }),
+      );
       try {
         const device = await addChecked(at.remote, address);
         expect(device).toMatchObject({ name: "Mac mini" });
@@ -679,16 +689,32 @@ process.exit(ran.status ?? 1);
     });
 
     it("a stalled download falls back instead of calling a reachable Mac unreachable", async () => {
-      const { at, release, address } = await fixture(0, 1_500);
+      let stall: () => void = () => {};
+      const stalled = new Promise<void>((resolve) => {
+        stall = resolve;
+      });
+      const { at, release, address } = await fixture(0, 120_000, {
+        hears: (event) => {
+          if (event.copy?.download?.received) stall();
+        },
+      });
       release.mode("hang");
+      // The quiet limit watches the copy sent next too, which a busy Mac is
+      // slow to start packing: only the test moves the clock, for the download.
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
-        const device = await addChecked(at.remote, address);
+        const operation = addChecked(at.remote, address);
+        await Promise.race([stalled, operation]);
+        await vi.advanceTimersByTimeAsync(120_000);
+        const device = await operation;
+        vi.useRealTimers();
         expect(device.name).toBe("Mac mini");
         expect(at.lines()).toContain(remoteLoginWords.downloadFallback("Mac mini", false));
         expect(at.sending().length).toBeGreaterThan(0);
         expect(at.said.every((event) => event.stage !== "refused")).toBe(true);
         await expect.poll(() => release.active()).toBe(0);
       } finally {
+        vi.useRealTimers();
         await release.stop();
       }
     });

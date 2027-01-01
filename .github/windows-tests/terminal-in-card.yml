@@ -1,0 +1,6 @@
+# A step's command in a terminal inside its card (docs/terminals.md, "The
+# pseudoterminal"): real PowerShell in node-pty's own ConPTY, answering a
+# hidden prompt, stopped by Control+C and told its size. It writes only
+# throwaway folders under the runner account's temporary folder.
+name: Run a step in a terminal inside its card on Windows
+test: src/core/terminals/terminals.integration.test.ts

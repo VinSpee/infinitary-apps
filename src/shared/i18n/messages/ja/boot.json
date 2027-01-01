@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "動かし続け、このコンピューターと一緒に開始するには、管理者がこれを一度実行します：",
+  "bootMissing": "このコンピューターの起動時に Infinitary を開始する設定がありません。別の方法で開始していない場合は、これを実行します：",
+  "bootMissingAtLogin": "{user} のログイン時に Infinitary を開始する設定がありません。別の方法で開始していない場合は、これを実行します：",
   "bootOffRunAgain": "停止するには、もう一度実行してください。",
   "bootOffStopRefusedLinux": "Infinitary は {user} として起動時に開始しなくなりましたが、systemd は実行中の処理を停止しませんでした：{reason}",
-  "bootOffStopRefusedMac": "launchd が Infinitary の実行を停止しなかったため、引き続き {user} として起動時に開始します：{reason}"
+  "bootOffStopRefusedMac": "launchd が Infinitary の実行を停止しなかったため、引き続き {user} として起動時に開始します：{reason}",
+  "bootStopsAfterLogout": "{user} がログアウトすると約 10 秒後に Infinitary は停止し、このコンピューターの起動時にも開始されません。"
 }

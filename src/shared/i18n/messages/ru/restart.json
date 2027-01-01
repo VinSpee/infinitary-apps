@@ -5,6 +5,7 @@
   "restartWaiting": "Работа не продолжилась после повторного открытия приложения: {reason}.",
   "restartWhyComputerReopened": "её компьютер снова открылся и ещё не подтвердил новый запрос",
   "restartWhyComputerUpdate": "сначала нужно обновить её компьютер",
+  "restartWhyFolderGone": "её папки нет на компьютере, где живёт ваш старпом",
   "restartWhyMustUpdateOn": "сначала нужно обновить Infinitary на {computer}",
   "restartWhyNewGuidance": "новые указания пришли до того, как автоматическое восстановление подтвердилось",
   "restartWhyNoConversation": "её сохранённый разговор недоступен",

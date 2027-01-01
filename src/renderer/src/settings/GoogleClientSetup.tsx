@@ -1,6 +1,7 @@
 import { formatDate, formatList } from "@shared/i18n/format";
 import * as m from "@shared/i18n/messages.generated";
 import {
+  GOOGLE_CHAT_APP_PAGE,
   GOOGLE_CLIENT_SETUP_PAGE,
   GOOGLE_FOLLOW_UP_WAITS_MS,
   GOOGLE_MCP_SERVICES,
@@ -15,13 +16,18 @@ import { useFileDrop } from "../design/core/FileControls";
 import { useHereAs } from "../devices/useFirstMatePlace";
 import { messageOf } from "./automationParts";
 
+/** Google's page takes a Chat app only with a picture address; this one is Google's own, from its Chat guides. */
+const CHAT_APP_AVATAR = "https://developers.google.com/chat/images/quickstart-app-avatar.png";
+
 /**
  * Setting up the person's own Google client (docs/integrations.md,
  * "Google"; design skill `components/integrations/IntegrationRow`): Google's Personal mode page opens in the browser, where the person makes
  * a Desktop app client, and the file Google gives for it is dropped, chosen
  * or pasted here. The file goes to the home whole, which keeps its secret
  * in Secrets and answers only whether a client is kept; the field clears
- * either way. Kept, the row goes on to Google's notice and sign-in.
+ * either way. Kept, the row goes on to Google's notice and sign-in. A last,
+ * optional step sets up the Chat app Google asks for before it sends a Chat
+ * message.
  */
 export function GoogleClientSetup({
   refused,
@@ -179,6 +185,24 @@ export function GoogleClientSetup({
               </div>
             </div>
           </li>
+          <li>
+            <p>{m.integrationsGoogleSetupStepChat()}</p>
+            <ul data-integration-setup-chat-steps="">
+              <li>{m.integrationsGoogleSetupStepChatName()}</li>
+              <li>{m.integrationsGoogleSetupStepChatAvatar({ url: CHAT_APP_AVATAR })}</li>
+              <li>{m.integrationsGoogleSetupStepChatSave()}</li>
+            </ul>
+            <div className="fm-forges-aside-actions">
+              <Button
+                variant="secondary"
+                size="sm"
+                data-integration-setup-chat=""
+                onClick={() => void window.infinitary.app.openExternal(GOOGLE_CHAT_APP_PAGE)}
+              >
+                {m.integrationsGoogleSetupOpenChat()}
+              </Button>
+            </div>
+          </li>
         </ol>
         <span
           role="status"
@@ -247,7 +271,9 @@ const serviceName = (service: string) =>
         ? m.integrationsGoogleServiceDrive()
         : service === "docs"
           ? m.integrationsGoogleServiceDocs()
-          : m.integrationsGoogleServiceSheets();
+          : service === "sheets"
+            ? m.integrationsGoogleServiceSheets()
+            : m.integrationsGoogleServiceChat();
 
 /** Sentences as one line: a sentence ending in a full-width stop, as Chinese and Japanese write it, takes no space after. */
 export function sentences(parts: readonly string[]): string {
@@ -263,7 +289,7 @@ export function sentences(parts: readonly string[]): string {
  * The Google row's state from its client facts (INF-5549's plan): a refused
  * client first, then a refused sign-in as every row shows it, then a client
  * Google's MCP servers refused or a service turned off, then one that ends,
- * then a sign-in that left Drive out. Undefined, the row shows its health as
+ * then a sign-in that left Drive out, then one that left Google Chat out. Undefined, the row shows its health as
  * any sign-in row does.
  */
 export function googleClientState(
@@ -293,14 +319,15 @@ export function googleClientState(
     const off: readonly GoogleMcpService[] = client.mcp.off ?? client.mcp.services ?? [];
     const names = formatList(off.map(serviceName));
     const count = Math.max(off.length, 1);
-    // What still works: the rest, less Drive, Docs and Sheets while the sign-in leaves them out.
+    // What still works: the rest, less what the sign-in leaves out.
     const works = GOOGLE_MCP_SERVICES.filter(
       (service) =>
         !off.includes(service) &&
         !(
           client.withoutDrive &&
           (service === "drive" || service === "docs" || service === "sheets")
-        ),
+        ) &&
+        !(client.withoutChat && service === "chat"),
     );
     return {
       words:
@@ -337,6 +364,13 @@ export function googleClientState(
       words: m.integrationsGoogleWithoutDrive(),
       tone: "quiet",
       detail: m.integrationsGoogleWithoutDriveDetail(),
+      next: "sign-in-again",
+    };
+  if (client.withoutChat)
+    return {
+      words: m.integrationsGoogleWithoutChat(),
+      tone: "quiet",
+      detail: m.integrationsGoogleWithoutChatDetail(),
       next: "sign-in-again",
     };
   return undefined;

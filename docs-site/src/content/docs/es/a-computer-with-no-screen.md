@@ -20,6 +20,7 @@ Infinitary también puede hacer esta configuración por ti.
 En su primer inicio en tu otra computadora, elige **Otra computadora** y escribe la dirección que usas con SSH para la computadora sin pantalla, como `you@vps`.
 Consulta [Configurarlo en otra computadora](/es/first-launch/#set-it-up-on-another-computer).
 Esta página hace la misma configuración a mano, con comandos.
+Para hacerlo con un iPhone, iPad o teléfono Android y sin otra computadora, consulta [Configúralo solo con un teléfono](#set-it-up-with-only-a-phone).
 
 ## Lo que necesitas {#what-you-need}
 
@@ -28,7 +29,7 @@ Esta página hace la misma configuración a mano, con comandos.
 - **Una cuenta normal ahí, no root.**
   Inicia sesión en esa cuenta por SSH para cada paso de abajo.
 - **Una red en la que estén ambas computadoras.**
-  Infinitary nunca abre una computadora a internet, así que pon ambas computadoras en la misma red privada, como Tailscale, a menos que compartan una red local.
+  Tus otras computadoras no pueden llegar a ella por internet, así que pon ambas computadoras en la misma red privada, como Tailscale, a menos que compartan una red local.
 - **Infinitary en tu otra computadora, todavía sin configurar.**
   Te unes a tu primer oficial desde su primer inicio.
   Si ya configuraste un primer oficial ahí, consulta [Si tu otra computadora ya tiene un primer oficial](#if-your-other-computer-already-has-a-first-mate).
@@ -38,7 +39,7 @@ Esta página hace la misma configuración a mano, con comandos.
 
 ## 1. Instalar Infinitary {#1-install-infinitary}
 
-En la [página de descargas](https://getinfinitary.com/downloads/#linux), copia el enlace del paquete para el sistema de esa computadora.
+En la [página de descargas](https://getinfinitary.com/es/downloads/#linux), copia el enlace del paquete para el sistema de esa computadora.
 Luego, en la computadora sin pantalla, descárgalo e instálalo.
 En Ubuntu:
 
@@ -87,8 +88,10 @@ Para que siga ejecutándose después de cerrar sesión, y para que se inicie cad
 sudo loginctl enable-linger <your account>
 ```
 
+Hasta que se ejecute esa línea, Infinitary se detiene unos diez segundos después de que cierras la sesión.
+
 Al conectarte, también encontrarás este comando en **Configuración → Dispositivos** si el equipo aún necesita permiso para arrancar antes de que inicies sesión.
-Elige **Ejecutar por SSH** para ejecutarlo desde tu ventana con tu propia clave SSH.
+Elige **Ejecutar por SSH** para ejecutarlo desde tu ventana, con una clave SSH o la contraseña de esa cuenta.
 
 Para comprobar que Infinitary se está ejecutando, usa `infinitary status`.
 
@@ -143,6 +146,47 @@ Luego la ventana dice «Conecta una para tu primer oficial en» y el nombre de e
 Elige tu proveedor e inicia sesión como te lo pida, en la computadora en la que estás.
 Cuando una suscripción puede responder, se abre el cuadro de mensaje y tu primer oficial está listo.
 Consulta [Primer inicio](/es/first-launch/#connect-a-subscription).
+
+## Configúralo solo con un teléfono {#set-it-up-with-only-a-phone}
+
+Puedes ejecutar los comandos por SSH y controlar a tu primer oficial desde la app Infinitary en un iPhone, iPad o teléfono Android.
+Por ahora, un paso todavía necesita una vez la ventana de otra computadora: conectar una suscripción.
+
+1. Instala Infinitary e inícialo, como en los pasos 1 y 2 de arriba, con la línea del administrador si el comando imprime una.
+2. Añade la computadora a tu red de Tailscale, para que tu teléfono llegue a ella desde cualquier lugar:
+
+   ```sh
+   infinitary tailscale on
+   ```
+
+   Imprime la página de inicio de sesión de Tailscale como enlace y como código para escanear.
+   Inicia sesión ahí con una cuenta gratuita de Tailscale, y el comando avisa cuando la computadora está en la red.
+   Omite este paso si la computadora ya usa la app de Tailscale, o si tu teléfono siempre comparte su red local.
+3. Crea un código para tu teléfono:
+
+   ```sh
+   infinitary link --phone
+   ```
+
+   Encima del código te avisa cuando un teléfono en otra red no puede llegar a la computadora.
+   Debajo dice qué más falta: un firewall que abrir o un inicio al arrancar que configurar.
+4. Instala Infinitary en tu teléfono, elige **Escanea el código** y escanéalo.
+   Si el teléfono no puede llegar a la computadora, pulsa **Activar Tailscale en esta app** e inicia sesión con la misma cuenta de Tailscale, o usa la app de Tailscale.
+5. Conecta una suscripción una vez desde la ventana de otra computadora: sigue ahí los pasos 4 a 6 de arriba.
+   Después puedes quitar esa computadora.
+6. De vuelta en tu teléfono, envía a tu primer oficial un mensaje con lo que quieres que haga y la dirección del repositorio de tu proyecto.
+   Él añade el proyecto e inicia tu primera tarea.
+
+Con una suscripción conectada, tu teléfono envía mensajes, responde tarjetas, aprueba fusiones, sigue las tareas y conecta Google.
+Esto todavía necesita la ventana de una computadora: añadir o renovar una suscripción, iniciar sesión en GitHub u otro servicio de código, conectar las demás integraciones y confirmar el primer dispositivo que puede aprobar secretos.
+
+En una Mac o una PC con Windows frente a la que no se sienta nadie, los mismos comandos funcionan con la ruta completa de la app en lugar de `infinitary`:
+
+- **En una Mac**, escribe `/Applications/Infinitary.app/Contents/MacOS/Infinitary`.
+  Se inicia cuando tu cuenta inicia sesión, así que activa el inicio de sesión automático de esa cuenta en Ajustes del Sistema → Usuarios y grupos.
+  macOS ofrece el inicio de sesión automático solo con FileVault desactivado; con FileVault activado, la contraseña que escribes al encender la Mac es la que inicia la sesión de la cuenta.
+- **En una PC con Windows**, en PowerShell, escribe `& "$env:LOCALAPPDATA\Programs\Infinitary\Infinitary.exe"`.
+  Solo se ejecuta mientras tu cuenta tiene la sesión iniciada, así que inicia sesión después de cada reinicio y bloquea la pantalla en lugar de cerrar la sesión.
 
 ## Si tu otra computadora ya tiene un primer oficial {#if-your-other-computer-already-has-a-first-mate}
 

@@ -72,10 +72,10 @@ class SettingsPagesJourney : SettingsJourney() {
             requireThat(!exists(By.res("settings-appearance")), "Appearance shows on the First mate side")
         }
         rowSays("projects", "2 projects")
-        rowSays("intelligence", "4 accounts · 1 needs a sign-in")
-        rowSays("runbooks", "$on on · ${books.length() - on} off")
-        rowSays("usage", "19.00M tokens · Last 30 days")
-        rowSays("automation", "1 active · 1 paused")
+        rowSays("intelligence", "4 accounts\u20031 needs a sign-in")
+        rowSays("runbooks", "$on on\u2003${books.length() - on} off")
+        rowSays("usage", "19.00M tokens\u2003Last 30 days")
+        rowSays("automation", "1 active\u20031 paused")
         rowSays("community", "Runbooks and panels people share")
         settingsToTop()
         appearances("settings-pages", By.res("settings-computer"), "the Settings list")
@@ -134,7 +134,7 @@ class SettingsPagesJourney : SettingsJourney() {
     private fun intelligence() {
         pressRow("intelligence")
         val summary = settingsReveal(By.res("intelligence-summary"), "Intelligence's summary")
-        requireThat(summary.text == "4 accounts · 1 needs a sign-in", "Intelligence's summary reads \"${summary.text}\"")
+        requireThat(summary.text == "4 accounts\u20031 needs a sign-in", "Intelligence's summary reads \"${summary.text}\"")
         val accounts = listOf("personal", "work", "team", "metered").map { By.res("intelligence-account-acct_phone_$it") }
         fact("Intelligence lists the accounts in the computer's order") {
             // The sheet lists its parts in the order it draws them, but leaves out a part scrolled wholly out of sight,
@@ -149,7 +149,7 @@ class SettingsPagesJourney : SettingsJourney() {
         }
         settingsToTop()
         fact("An account names its provider, its plan and its sign-in") {
-            requireSoon("The personal account's words") { wordsIn(settingsReveal(accounts[0], "the personal account")).let { "Personal" in it && "Plus · ada@example.com" in it } }
+            requireSoon("The personal account's words") { wordsIn(settingsReveal(accounts[0], "the personal account")).let { "Personal" in it && "Plus\u2003ada@example.com" in it } }
         }
         fact("A meter names its window and how much is left") {
             requireThat(meter("session").startsWith("session, 74%"), "The session meter says \"${meter("session")}\"")
@@ -167,7 +167,7 @@ class SettingsPagesJourney : SettingsJourney() {
         }
         // INF-10022: a pay-per-use account with no allowance reader says what it spent this month.
         fact("A pay-per-use account says what it spent this month") {
-            requireWordsIn(By.res("intelligence-state-acct_phone_metered"), "About $0.0036 this month, estimated · 1 reply had no price", whole = false)
+            requireWordsIn(By.res("intelligence-state-acct_phone_metered"), "About $0.0036 this month, estimated\u20031 reply had no price", whole = false)
         }
         settingsToTop()
         appearances("settings-intelligence", By.res("intelligence-summary"), "Intelligence's summary")
@@ -201,7 +201,7 @@ class SettingsPagesJourney : SettingsJourney() {
             val other = settingsReveal(By.res("intelligence-computers-dev_phone_builder"), "Builder Mac's pick")
             requireThat(home.visibleBounds.left < other.visibleBounds.left, "The first mate's computer comes first")
             requireThat(home.isChecked, "Intelligence opened on another computer")
-            requireThat(home.spoken == "Test Mac mini: 4 accounts · 1 needs a sign-in", "The first mate's computer reads \"${home.spoken}\"")
+            requireThat(home.spoken == "Test Mac mini: 4 accounts\u20031 needs a sign-in", "The first mate's computer reads \"${home.spoken}\"")
             // Never reached since its computer started, Builder Mac reads connecting or out of reach.
             requireThat(other.spoken?.startsWith("Builder Mac: ") == true, "Builder Mac reads \"${other.spoken}\"")
             requireThat(!device.hasObject(group), "Another computer's accounts show before it is picked")

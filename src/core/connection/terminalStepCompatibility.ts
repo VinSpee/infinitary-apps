@@ -1,11 +1,13 @@
 import { channelIn, type Spelling } from "@shared/codeNames";
 import * as m from "@shared/i18n/messages.generated";
-import { TERMINAL_STEP_OP, terminalStepPressSchema } from "@shared/terminalStep";
+import { TERMINAL_HERE_OP, TERMINAL_STEP_OP, terminalStepPressSchema } from "@shared/terminalStep";
 import { contractChange } from "./contractChanges";
 import { type JournalEntry, pushFrameIn } from "./journal";
 
 /** A step that runs in the captain's terminal (`terminal-step.md`). */
 export const TERMINAL_STEP = contractChange("terminal-step");
+/** A terminal inside a step's card (`step-terminal-here.md`, docs/terminals.md). */
+export const STEP_TERMINAL_HERE = contractChange("step-terminal-here");
 
 /**
  * What a window reads of a terminal step: whether it lists the change, and
@@ -13,10 +15,15 @@ export const TERMINAL_STEP = contractChange("terminal-step");
  * the same Mac stand in front of the home; a paired window, of its own
  * computer). Run in Terminal shows only where it would open.
  */
-export type TerminalStepReads = { reads: boolean; here: readonly string[] };
+export type TerminalStepReads = {
+  reads: boolean;
+  here: readonly string[];
+  /** Whether it draws a terminal inside a card; without it, it gets no Run here. */
+  inCard?: boolean;
+};
 
 // A step's `terminal` and a captain action's `ran` and `opened` are objects, and JSON.stringify writes no spaces.
-const MARKS = [TERMINAL_STEP_OP, '"terminal":{', '"ran":{', '"opened":{'];
+const MARKS = [TERMINAL_STEP_OP, TERMINAL_HERE_OP, '"terminal":{', '"ran":{', '"opened":{'];
 
 /** Whether a serialized frame may hold anything this window reads differently. */
 export function carriesTerminalStep(text: string): boolean {
@@ -35,28 +42,46 @@ function shownHere(action: { effect?: { arg?: unknown } }, reads: TerminalStepRe
   return parsed.success && parsed.data.on.some((id) => reads.here.includes(id));
 }
 
+function opOf(item: unknown): unknown {
+  return (item as { effect?: { op?: unknown } } | null)?.effect?.op;
+}
+
+/** Run here as a window reads it that gets no Run in Terminal, whose place as the usual choice it takes. */
+function usualFor(dropped: unknown, here: unknown): unknown {
+  const { default: usual, variant } = dropped as { default?: true; variant?: string };
+  return usual && variant ? { ...(here as object), default: usual, variant } : here;
+}
+
 /**
  * `value` as this window reads it: Run in Terminal only where it would open,
- * and for a window from before the change, each terminal step as a step the
- * captain confirms by hand, its command the last instruction. A part with
- * nothing to change comes back as the same object, so a reply without a
- * terminal step costs one walk and no copy.
+ * Run here only where a terminal can be drawn in the card, and for a window
+ * from before the change, each terminal step as a step the captain confirms
+ * by hand, its command the last instruction. A part with nothing to change
+ * comes back as the same object, so a reply without a terminal step costs
+ * one walk and no copy.
  */
 export function terminalStepFor(value: unknown, reads: TerminalStepReads): unknown {
   if (Array.isArray(value)) {
     let changed = false;
     const kept: unknown[] = [];
+    let dropped: unknown;
     for (const item of value) {
       if (
-        item &&
-        typeof item === "object" &&
-        (item as { effect?: { op?: unknown } }).effect?.op === TERMINAL_STEP_OP &&
+        opOf(item) === TERMINAL_STEP_OP &&
         !shownHere(item as { effect?: { arg?: unknown } }, reads)
       ) {
         changed = true;
+        dropped = item;
         continue;
       }
-      const next = terminalStepFor(item, reads);
+      if (opOf(item) === TERMINAL_HERE_OP && !(reads.reads && reads.inCard)) {
+        changed = true;
+        continue;
+      }
+      const next =
+        dropped && opOf(item) === TERMINAL_HERE_OP
+          ? usualFor(dropped, item)
+          : terminalStepFor(item, reads);
       if (next !== item) changed = true;
       kept.push(next);
     }
@@ -101,7 +126,7 @@ export function terminalStepFor(value: unknown, reads: TerminalStepReads): unkno
  * turns only on the computers it stands in front of, in any order.
  */
 function readsKey(reads: TerminalStepReads): string {
-  return reads.reads ? JSON.stringify([...reads.here].sort()) : "";
+  return reads.reads ? JSON.stringify([!!reads.inCard, ...[...reads.here].sort()]) : "";
 }
 
 /** A frame parsed from its text with its terminal steps as this window reads them. */

@@ -73,6 +73,9 @@ class CommunityScreensTest : PhoneScreenFixture() {
         override fun reach(side: PhoneCommunity.Side) = PhoneCommunity.Reach.Older
         override val itemsReach = PhoneCommunity.Reach.Older
         override val picturesReach = PhoneCommunity.Reach.Ready
+        override val linksCopies = false
+        override val bringsShared = false
+        override val versionKeepsGitHub = false
     }, script = null)
 
     private fun draw(dark: Boolean, page: @Composable () -> Unit) = compose.setContent {
@@ -86,7 +89,7 @@ class CommunityScreensTest : PhoneScreenFixture() {
     private fun show(json: String, changes: Boolean = true, dark: Boolean = false): PhoneCommunity {
         val page = PhoneJson.format.decodeFromString(PhoneCommunityPage.serializer(), json)
         val community = community(changes)
-        draw(dark) { CommunityPage(page, community, changes, open = {}) { press, row -> asked += "${press.kind} ${press.item} ${press.id} on $row" } }
+        draw(dark) { CommunityPage(page, community, changes, open = {}, openTask = { asked += "task $it" }) { press, row -> asked += "${press.kind} ${press.item} ${press.id} on $row" } }
         return community
     }
 
@@ -152,6 +155,65 @@ class CommunityScreensTest : PhoneScreenFixture() {
         for (id in listOf("reading-list", "bill-reminder", "inbox-sweeper")) for (kind in listOf("share", "take-back")) {
             compose.onNodeWithTag("community-$kind-mine-runbook-$id").assertDoesNotExist()
         }
+    }
+
+    /**
+     * INF-21958's approved plan: "Show the same lines and buttons in Community's Mine", and the captain's "i don't think we
+     * should render diff": what changed opens in the words of the tasks and commits, with the way to each.
+     */
+    @Test fun whatChangedInEitherCopyOpensInPlace() {
+        show(COPIES_PAGE)
+        picture("settings-community-copies-light")
+        val both = "mine-runbook-reading-log"
+        compose.onNodeWithTag("community-told-$both").assertDoesNotExist()
+        press("community-changed-$both")
+        compose.onNodeWithTag("community-told-$both").assertExists()
+        compose.onNodeWithTag("community-task-yours-0-$both").assertDoesNotExist()
+        assertEquals("https://github.com/kai-w/reading-log/commit/1", opens("community-commit-theirs-0-$both"))
+        assertEquals("https://github.com/kai-w/reading-log/pulls", opens("community-proposed-$both"))
+        press("community-changed-mine-panel-tide-table")
+        picture("settings-community-copies-told-light")
+        press("community-task-yours-0-mine-panel-tide-table")
+        press("community-changed-$both")
+        compose.onNodeWithTag("community-told-$both").assertDoesNotExist()
+        assertEquals("What changed is only read", listOf("task t1"), asked)
+    }
+
+    @Test fun eachCopyOffersWhatItsStandingAllows() {
+        show(COPIES_PAGE)
+        press("community-bring-mine-runbook-packing-list")
+        press("community-keep-mine-panel-tide-table")
+        press("community-unlink-mine-panel-tide-table")
+        press("community-pick-unmatched-runbook-budget-tracker")
+        compose.onNodeWithTag("community-pick-item-weekly-budget").performClick()
+        press("community-pick-unmatched-runbook-budget-tracker")
+        compose.onNodeWithTag("community-pick-none").performClick()
+        assertEquals(
+            listOf(
+                "bring runbook packing-list on mine-runbook-packing-list", "keep panel tide-table on mine-panel-tide-table",
+                "unlink panel tide-table on mine-panel-tide-table", "match runbook budget-tracker on unmatched-runbook-budget-tracker",
+                "match runbook budget-tracker on unmatched-runbook-budget-tracker",
+            ),
+            asked,
+        )
+        // The change GitHub holds would be undone by a new version, and only the person's own change is theirs to keep.
+        compose.onNodeWithTag("community-share-mine-runbook-packing-list").assertDoesNotExist()
+        for (id in listOf("packing-list", "reading-log")) compose.onNodeWithTag("community-keep-mine-runbook-$id").assertDoesNotExist()
+    }
+
+    @Test @Config(qualifiers = "+night") fun copiesInDark() {
+        show(COPIES_PAGE, changes = false, dark = true)
+        press("community-changed-mine-runbook-reading-log")
+        picture("settings-community-copies-told-dark")
+        for (tag in listOf("bring-mine-runbook-packing-list", "keep-mine-panel-tide-table", "pick-unmatched-runbook-budget-tracker"))
+            compose.onNodeWithTag("community-$tag").assertIsNotEnabled()
+    }
+
+    @Test @Config(qualifiers = WIDE) fun copiesOnAWideTablet() {
+        show(COPIES_PAGE)
+        press("community-changed-mine-runbook-reading-log")
+        picture("settings-community-copies-told-wide")
+        compose.onNodeWithTag("community-told-mine-runbook-reading-log").assertExists()
     }
 
     @Test fun aSideWithNothingSaysSo() {
@@ -293,7 +355,7 @@ private val FIND_PAGE = """
         {
           "id": "evening-recap",
           "name": "Evening recap",
-          "lines": ["by ana-r · v1.0.0","Gathers what each task did today into one evening note."],
+          "lines": ["by ana-r\u2003v1.0.0","Gathers what each task did today into one evening note."],
           "facts": ["20 adds","1 skill","1 card part"],
           "open": {"id":"evening-recap","kind":"runbook","name":"Evening recap","author":"ana-r"},
           "presses": [{"kind":"add","id":"evening-recap","item":"runbook","label":"Add","name":"Add Evening recap"}]
@@ -301,7 +363,7 @@ private val FIND_PAGE = """
         {
           "id": "standup-notes",
           "name": "Standup notes",
-          "lines": ["by ana-r · v1.1.0","Gathers what each task did yesterday into one morning note."],
+          "lines": ["by ana-r\u2003v1.1.0","Gathers what each task did yesterday into one morning note."],
           "facts": ["140 adds"],
           "open": {"id":"standup-notes","kind":"runbook","name":"Standup notes","author":"ana-r"},
           "presses": [{"kind":"update","id":"standup-notes","item":"runbook","label":"Update","name":"Update Standup notes to version 1.1.0"}]
@@ -316,7 +378,7 @@ private val FIND_PAGE = """
         {
           "id": "tokyo-clock",
           "name": "Tokyo clock",
-          "lines": ["by ana-r · v1.0.0","The time in Tokyo, beside your own."],
+          "lines": ["by ana-r\u2003v1.0.0","The time in Tokyo, beside your own."],
           "facts": ["1,200 adds"],
           "pictures": {
             "alt": "Picture of Tokyo clock",
@@ -332,7 +394,7 @@ private val FIND_PAGE = """
         {
           "id": "world-clocks",
           "name": "World clocks",
-          "lines": ["by ana-r · v1.0.0","Four cities in one row."],
+          "lines": ["by ana-r\u2003v1.0.0","Four cities in one row."],
           "facts": ["Fewer than 10 adds"],
           "pictures": {"alt":"Picture of World clocks","themes":[]},
           "open": {"id":"world-clocks","kind":"panel","name":"World clocks","author":"ana-r"},
@@ -367,18 +429,73 @@ private val ADDED_PAGE = """
   "sides": {"name":"Community","choices":[{"value":"find","label":"Find"},{"value":"added","label":"Added"},{"value":"mine","label":"Mine"}],"value":"added"},
   "sections": [
     { "id":"runbook","label":"Runbooks", "rows": [
-      { "id":"added-runbook-evening-recap","name":"Evening recap","lines":["By ana-r · https://github.com/ana-r/desk/evening-recap · version 1.0.0"], "presses": [
+      { "id":"added-runbook-evening-recap","name":"Evening recap","lines":["By ana-r\u2003https://github.com/ana-r/desk/evening-recap\u2003version 1.0.0"], "presses": [
         {"kind":"remove","id":"evening-recap","item":"runbook","label":"Remove","name":"Remove Evening recap","ask":{"question":"Remove Evening recap? Its files and its panels' saved data go with it.","confirm":"Remove","keep":"Keep"}}
       ] },
-      { "id":"added-runbook-standup-notes","name":"Standup notes","lines":["By ana-r · https://github.com/ana-r/desk/standup-notes · version 1.0.0","Version 1.1.0 is in Community."], "presses": [
+      { "id":"added-runbook-standup-notes","name":"Standup notes","lines":["By ana-r\u2003https://github.com/ana-r/desk/standup-notes\u2003version 1.0.0","Version 1.1.0 is in Community."], "presses": [
         {"kind":"update","id":"standup-notes","item":"runbook","label":"Update","name":"Update Standup notes to version 1.1.0"},
         {"kind":"remove","id":"standup-notes","item":"runbook","label":"Remove","name":"Remove Standup notes","ask":{"question":"Remove Standup notes? Its files and its panels' saved data go with it.","confirm":"Remove","keep":"Keep"}}
       ] }
     ] },
     { "id":"panel","label":"Panels", "rows": [
-      { "id":"added-panel-world-clocks","name":"World clocks","lines":["By ana-r · https://github.com/ana-r/desk/world-clocks · version 1.0.0"],"error":"Stopped: it was withdrawn from Community as harmful. It does nothing until you turn it back on.", "presses": [
+      { "id":"added-panel-world-clocks","name":"World clocks","lines":["By ana-r\u2003https://github.com/ana-r/desk/world-clocks\u2003version 1.0.0"],"error":"Stopped: it was withdrawn from Community as harmful. It does nothing until you turn it back on.", "presses": [
         {"kind":"turn-on","id":"world-clocks","item":"panel","label":"Turn back on","name":"Turn World clocks back on"},
         {"kind":"remove","id":"world-clocks","item":"panel","label":"Remove","name":"Remove World clocks","ask":{"question":"Remove World clocks? Its files and saved data go with it.","confirm":"Remove","keep":"Keep"}}
+      ] }
+    ] }
+  ]
+}
+"""
+
+/** What the Settings script answers of each way two copies can stand, and of a listing no item is linked to. */
+private val COPIES_PAGE = """
+{
+  "summary": "Runbooks and panels people share",
+  "sides": {"name":"Community","choices":[{"value":"find","label":"Find"},{"value":"added","label":"Added"},{"value":"mine","label":"Mine"}],"value":"mine"},
+  "sections": [
+    { "id":"runbook","label":"Runbooks", "rows": [
+      { "id":"mine-runbook-packing-list","name":"Packing list","lines":["Shared as version 1.0.0. The shared copy has a change yours does not."],"facts":["30 adds"],"open":{"id":"packing-list","kind":"runbook","name":"Packing list"},
+        "copy": {
+        "changed": {"label":"What changed","name":"What changed in Packing list","sides": [
+          {"id":"theirs","changes":[{"words":"Add a line for travel adapters","day":"Dec 30, 2026","by":"by kai-w","link":{"label":"On GitHub","name":"On GitHub: Add a line for travel adapters","url":"https://github.com/kai-w/packing-list/commit/1"}}],"files":"Files: guide.md."}
+        ]}
+      },
+        "presses": [
+        {"kind":"bring","id":"packing-list","item":"runbook","label":"Bring it in","name":"Bring the shared copy's change into Packing list"},
+        {"kind":"take-back","id":"packing-list","item":"runbook","label":"Take back","name":"Take Packing list back"}
+      ] },
+      { "id":"mine-runbook-reading-log","name":"Reading log","lines":["Shared as version 2.0.0. Both copies have changed since."],"facts":["30 adds"],"open":{"id":"reading-log","kind":"runbook","name":"Reading log"},
+        "copy": {
+        "changed": {"label":"What changed","name":"What changed in Reading log","sides": [
+          {"id":"yours","title":"Your copy","changes":[{"words":"The reading log keeps the page each book was left at.","day":"Dec 30, 2026"}],"files":"Files: guide.md."},
+          {"id":"theirs","title":"The shared copy","changes":[{"words":"Sort the finished books by month","day":"Dec 30, 2026","by":"by kai-w","link":{"label":"On GitHub","name":"On GitHub: Sort the finished books by month","url":"https://github.com/kai-w/reading-log/commit/1"}}],"files":"Files: guide.md."}
+        ]},
+        "proposed": {"label":"2 proposed changes wait on GitHub","url":"https://github.com/kai-w/reading-log/pulls"}
+      },
+        "presses": [
+        {"kind":"bring","id":"reading-log","item":"runbook","label":"Bring together","name":"Bring both copies of Reading log together"},
+        {"kind":"take-back","id":"reading-log","item":"runbook","label":"Take back","name":"Take Reading log back"}
+      ] },
+      { "id":"unmatched-runbook-budget-tracker","name":"Budget tracker","lines":["Shared as version 1.2.0. Which of your runbooks is it?"],
+        "pick": {"name":"Which of yours is Budget tracker","shown":"Choose","choices": [
+        {"id":"item-weekly-budget","label":"Weekly budget","chosen":false,"press":{"kind":"match","id":"budget-tracker","item":"runbook","change":{"act":"match","listing":"budget-tracker","item":"weekly-budget"},"label":"Weekly budget","name":"Weekly budget"}},
+        {"id":"none","label":"None of these","chosen":false,"press":{"kind":"match","id":"budget-tracker","item":"runbook","change":{"act":"match","listing":"budget-tracker","item":null},"label":"None of these","name":"None of these"}}
+      ]},
+        "presses": [] }
+    ] },
+    { "id":"panel","label":"Panels", "rows": [
+      { "id":"mine-panel-tide-table","name":"Tide table","lines":["Shared as version 1.0.0. Yours has changed since."],"facts":["30 adds"],"open":{"id":"tide-table","kind":"panel","name":"Tide table"},"error":"Your copy changed again, so nothing was kept. Look at what changed now, then choose again.",
+        "copy": {
+        "notes": ["Could not read the shared copy on GitHub.","Last read: 1 hour ago."],
+        "changed": {"label":"What changed","name":"What changed in Tide table","sides": [
+          {"id":"yours","changes":[{"words":"The tide table shows the next low water first.","day":"Dec 30, 2026","task":{"id":"t1","key":"INF-12","name":"INF-12 Refresh the homepage"}}],"files":"Files: panel.tsx and manifest.json."}
+        ]},
+        "keep": {"kind":"keep","id":"tide-table","item":"panel","change":{"act":"keep","item":{"kind":"panel","id":"tide-table"},"seen":"s1"},"label":"Keep to myself","name":"Keep to myself: Tide table"}
+      },
+        "presses": [
+        {"kind":"share","id":"tide-table","item":"panel","label":"Share new version","name":"Share a new version of Tide table"},
+        {"kind":"take-back","id":"tide-table","item":"panel","label":"Take back","name":"Take Tide table back"},
+        {"kind":"unlink","id":"tide-table","item":"panel","change":{"act":"match","listing":"tide-table","item":null},"label":"Unlink","name":"Unlink Tide table from its shared copy"}
       ] }
     ] }
   ]

@@ -78,7 +78,9 @@ test("a task record shows its real background process share and clears it after 
             (share) => share.taskId === task.id,
           );
           if (share && share.residentBytes > 0)
-            return (await row.textContent()) === `${computer.label} · ${taskResourceWords(share)}`;
+            return (
+              (await row.textContent()) === `${computer.label}\u2003${taskResourceWords(share)}`
+            );
         }
         return false;
       })

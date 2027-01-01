@@ -1,0 +1,11 @@
+reviewed ar/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed de/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed es/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed fr/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed ja/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed ko/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed ru/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed vi/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed pt-br/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed zh-hans/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0
+reviewed zh-hant/cards-and-decisions.md #things-only-you-can-do read=3bf319f0c80dbdc0 lines=fa0ae1f5,c20542fb,bec42df0

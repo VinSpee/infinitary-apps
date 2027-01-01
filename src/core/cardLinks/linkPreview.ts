@@ -1,5 +1,6 @@
 import { createCipheriv, createHash, hkdfSync, randomBytes } from "node:crypto";
 import { LINK_PICTURE } from "@shared/cardLinks";
+import { FACT_GAP } from "@shared/factGap";
 import { inLanguage } from "@shared/i18n/current";
 import { ledRightToLeft } from "@shared/i18n/direction";
 import { formatLanguageDate } from "@shared/i18n/format";
@@ -108,15 +109,15 @@ export async function postWords(
     const until = m.cardPostUntil({
       date: formatLanguageDate(facts.until, { month: "long", day: "numeric" }),
     });
-    const foot =
-      asks && choices > 1 ? `${m.cardPostChoices({ count: choices })} · ${until}` : until;
+    const said = asks && choices > 1 ? [m.cardPostChoices({ count: choices }), until] : [until];
+    const foot = said.join(FACT_GAP);
     return {
       picture: { language: copy.language, name: who, what, foot },
       post: {
         // A post takes its title's direction from the first letter, which is the name's.
         title: oneLine(ledRightToLeft(m.cardPostTitle({ who, what })), POST_TITLE_MAX),
         titleOnX: oneLine(asks ? m.cardPostAnswer() : m.cardPostRead(), POST_TITLE_MAX),
-        description: oneLine(foot, POST_DESCRIPTION_MAX),
+        description: said.map((fact) => oneLine(fact, POST_DESCRIPTION_MAX)).join(FACT_GAP),
       },
     };
   });

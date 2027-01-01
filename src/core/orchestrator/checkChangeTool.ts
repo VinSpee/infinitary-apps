@@ -17,6 +17,7 @@ import {
 import type { CombineStop } from "../batches/repairSet";
 import type { DeclaredRun } from "../batches/trial";
 import { type Forge, type ForgeChange, isSignInForgeFailure } from "../forge";
+import { noteStep } from "../session/requestLimit";
 import type { TaskRecord } from "../storage/taskRecords";
 import { readChangeReading } from "../workspace/changeReading";
 import { git } from "../workspace/git";
@@ -525,6 +526,7 @@ export class CheckChangeTool {
         ]
           .filter(Boolean)
           .join("\n");
+      noteStep("reading the repair's commits"); // i18n-exempt: a step served to the crew
       const whole = await wholeRepairHeads(located.dir, declaredRepair);
       if ("refused" in whole) return [declared, whole.refused].filter(Boolean).join("\n");
       const conflictRepair = whole.repair;
@@ -574,6 +576,7 @@ export class CheckChangeTool {
                 why: caught instanceof Error ? caught.message : String(caught),
               }),
             );
+      noteStep("reading the repair's base where the project lives"); // i18n-exempt: a step served to the crew
       const baseRefusal = approvedHead
         ? await repairBaseRefusal(
             this.context,

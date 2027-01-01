@@ -31,7 +31,11 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
         public var jobs: Int
         /// Whose background jobs the restart stops, by task title; absent from an older computer, which says only the count.
         public var jobsBy: [JobsBy]?
-        public init(tasks: [String], jobs: Int, jobsBy: [JobsBy]? = nil) { self.tasks = tasks; self.jobs = jobs; self.jobsBy = jobsBy }
+        /// The steps whose open terminals the update ends, by title; absent from an older computer.
+        public var terminals: [String]?
+        public init(tasks: [String], jobs: Int, jobsBy: [JobsBy]? = nil, terminals: [String]? = nil) {
+            self.tasks = tasks; self.jobs = jobs; self.jobsBy = jobsBy; self.terminals = terminals
+        }
     }
 
     public struct JobsBy: Decodable, Equatable, Sendable {
@@ -129,8 +133,8 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
     }
 
     /// What Update confirms against (the captain: "this gigantic text blob is bad UX that needs improvement"): the open
-    /// lines say only how many tasks finish first and how many background jobs stop, the computers that follow, and that
-    /// nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
+    /// lines say only how many tasks finish first and how many background jobs stop, the computers that follow, the open
+    /// terminals it ends, and that nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
     public func confirm(name: String) -> Confirm {
         var lines = [stops.tasks.isEmpty
             ? PhoneMessages.viewHomeUpdateConfirmNoTasks()
@@ -140,6 +144,9 @@ public struct PhoneHomeUpdate: Decodable, Equatable, Sendable {
         let following = following
         if !following.isEmpty {
             lines.append(PhoneMessages.settingsHomeUpdateConfirmFollowers(count: following.count, names: PhoneFormats.list(following)))
+        }
+        if let terminals = stops.terminals, !terminals.isEmpty {
+            lines.append(PhoneMessages.updateEndsTerminals(names: PhoneFormats.list(terminals)))
         }
         lines.append(PhoneMessages.viewHomeUpdateConfirmNoUndo(name: name))
         return Confirm(title: PhoneMessages.viewHomeUpdateConfirmTitle(name: name, version: offered ?? version),

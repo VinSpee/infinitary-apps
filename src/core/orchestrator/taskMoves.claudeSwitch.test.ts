@@ -419,6 +419,7 @@ describe("the Claude switch card's Move", () => {
           prepare: async () => ({}),
           inOrder: <T>(fn: () => Promise<T>) => fn(),
           decide: () => ({ choice: currentModel, bucket: "medium" as const, rule: "R8" as const }),
+          claimed: () => {},
           servedChoice: () => ({ model: currentModel, slot: "medium" as const, named: false }),
           servedProvider: () => currentModel.provider,
           holdsAtALevel: () => true,

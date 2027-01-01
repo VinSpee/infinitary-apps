@@ -1,4 +1,7 @@
+import { asAView } from "@core/askedFromAView";
 import type { Core } from "@core/index";
+import { SIGN_IN_RETURN } from "@core/signInReturns";
+import { NOTICE_ACCEPTED } from "@shared/integrations";
 import {
   type GoogleStandIn,
   OWN_CLIENT_ID,
@@ -59,6 +62,36 @@ export function phoneGoogleControls(core: Core, stand: GoogleStandIn) {
     const other = new URL(address);
     other.searchParams.set("state", "from-another-sign-in");
     return { address, other: other.toString() };
+  };
+  /**
+   * The computer signs in to Google itself, as the person's own client with
+   * every box ticked, before the phone opens Settings: how the `google`
+   * part's sign-in ends and where the `google-rows` part starts. It asks as
+   * a view does, since this home opens no page of its own; a phone shows
+   * only the pages it asked for.
+   */
+  const signIn = async (): Promise<{ account: string | null }> => {
+    await core.dispatch("inf:integrations:client", ["google", PHONE_GOOGLE_CLIENT_FILE]);
+    let opened = () => {};
+    const page = new Promise<void>((resolve) => {
+      opened = core.events.subscribe((channel) => {
+        if (channel === "inf:app:sign-in-page") resolve();
+      });
+    });
+    try {
+      const signedIn = asAView(
+        () => core.dispatch("inf:integrations:sign-in", ["google", NOTICE_ACCEPTED]),
+        { changes: [SIGN_IN_RETURN] },
+      );
+      await Promise.race([page, signedIn]);
+      const { address } = await approve();
+      const returned = await fetch(address);
+      if (!returned.ok) throw new Error(`The sign-in refused its return: ${returned.status}`);
+      await signedIn;
+    } finally {
+      opened();
+    }
+    return state();
   };
   /**
    * Who the computer is signed in to Google as, how many sign-in pages it
@@ -169,6 +202,8 @@ export function phoneGoogleControls(core: Core, stand: GoogleStandIn) {
       switch (request) {
         case "POST google-approve":
           return approve();
+        case "POST google-sign-in":
+          return signIn();
         case "GET google-state":
           return state();
         case "POST google-agent-refused":

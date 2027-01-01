@@ -94,15 +94,16 @@ const WRITE_GRAMMAR: Record<ApiDialect, WriteGrammar> = {
   "bitbucket-data-center": {
     // Auto-merge (8.15+) merges later at whatever version is there; ref sync
     // brings a fork's branch up to date with its origin, as merge-upstream does.
+    // As on GitLab, no rule here asks for digits or an exact end.
     merges: (rest) =>
-      /^api\/pull-requests\/\d+\/(?:merge|auto-merge)(?:\/|$)/.test(rest) ||
-      /^git\/pull-requests\/\d+\/rebase(?:\/|$)/.test(rest) ||
-      rest === "sync/synchronize",
+      /^api\/pull-requests\/[^/]+\/(?:merge|auto-merge)(?:[./]|$)/.test(rest) ||
+      /^git\/pull-requests\/[^/]+\/rebase(?:[./]|$)/.test(rest) ||
+      /^sync\/synchronize(?:\.|$)/.test(rest),
     branchOf: async ({ rest, data, query, readDefault, refuse }) => {
       // The repository's own write names its main branch in `defaultBranch`.
       if (rest === "api" && "defaultBranch" in data) refuse();
-      if (rest === "api/default-branch" || rest === "api/branches/default") refuse();
-      if ((rest === "branch-utils/branches" || rest === "api/branches") && "name" in data)
+      if (/^api\/(?:default-branch|branches\/default)(?:\.|$)/.test(rest)) refuse();
+      if (/^(?:branch-utils|api)\/branches(?:\.|$)/.test(rest) && "name" in data)
         return typeof data.name === "string" ? data.name : refuse();
       // A commit through `browse` lands on the branch it names, or the main branch.
       if (/^api\/browse(?:\/|$)/.test(rest)) {

@@ -30,8 +30,8 @@ data class PhoneConversationRound(
     /** The words of the message this one replaced, which the captain took back to send it. */
     val replaces: String?,
     /**
-     * The message's id and when the computer accepted it, from the last turn, which a take back names; null on a round
-     * the last turn does not hold, or from an older computer. A page names a message an interrupt set aside itself.
+     * The message's id, which a take back and Try again name, and when the computer accepted it. A page names every
+     * message's id, and an older computer's names few or none; the time comes from the last turn alone, null elsewhere.
      */
     val askId: String?,
     val sentAt: Double?,

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdirSync, rmSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as wait } from "node:timers/promises";
 import type { DeviceGrant, SteppedDown } from "@shared/devices";
@@ -25,12 +25,16 @@ import {
   homeReachAnswerSchema,
   type MovedProject,
 } from "@shared/homeMove";
+import type { z } from "zod";
 import { DeviceOutOfReachError } from "../connection/connection";
+import { removeTreeSync } from "../removeWhole";
 import { isHalfKey, isLockKey } from "../standby/sealedSecrets";
 import type { KeptJobs } from "../tasks/keptJobs";
 import { git } from "../workspace/git";
 import { ARRIVE_STEPS_ASK_MS, askArriveSteps } from "./arriveSteps";
+import { STILL_UNDOING } from "./arriving";
 import { type DialFound, devicesDialAt, devicesLines } from "./devicesReach";
+import { keepEnded, takeEnded } from "./endedMove";
 import { MoveSizes } from "./moveSizes";
 import { readRemotes } from "./outgoingProjectReads";
 import { OutgoingRecord } from "./outgoingRecord";
@@ -67,8 +71,12 @@ export type LocalTask = {
    * which says nothing of the task: the Ready list names the computer once.
    */
   unanswered?: true;
-  /** Its own move, while one stands: where to, and why it waits when it cannot go on, naming it. */
-  moving?: { to: string; problem?: string };
+  /**
+   * Its own move, while one stands: where to, and why it waits when it cannot
+   * go on, naming it; `unanswered` when it waits only for the destination to
+   * answer or to be in reach again, which that move asks again by itself.
+   */
+  moving?: { to: string; problem?: string; unanswered?: true };
 };
 
 /**
@@ -89,9 +97,17 @@ export type MoveSpaceLine = "space" | "space-here";
 
 /** What the destination answers once the first mate is in place there. */
 type Arrived = { addresses: string[] };
+type Abandoned = z.infer<(typeof homeMoveOrders)[typeof HOME_ABANDON_ORDER]["response"]>;
 
 /** How long the old home waits before asking a destination out of reach again, after the stop. */
 const ASK_AGAIN_MS = 2_000;
+
+/**
+ * How long the destination may give no answer about the started tasks before
+ * the move gives up, long enough for a dropped link to come back. It is asked
+ * again at least once, however long the first silence took.
+ */
+const TASKS_SILENCE_MS = 60_000;
 
 /**
  * How long the destination stays out of reach during the commit before the
@@ -155,6 +171,8 @@ export type OutgoingHost = {
   now?: () => number;
   /** How long the destination stays out of reach before Start here is offered; `START_HERE_OFFER_MS` unless a development run stands in a shorter wait. */
   offerMs?: number;
+  /** How often a destination silent about the started tasks is asked again, and for how long, unless a test stands in shorter waits. */
+  tasksSilence?: { againMs: number; limitMs: number };
   homeKey: () => string;
   /** Adds this home's own entry, by its own name, and hands `destinationId`'s chosen name to the new home. */
   addMovedHome: (
@@ -194,7 +212,13 @@ export type OutgoingHost = {
   sealSignIns?: () => Promise<void>;
   /** The started tasks on this computer, each read against moving to `to`. */
   localTasks: (to: string, signal?: AbortSignal) => Promise<LocalTask[]>;
-  moveTask: (taskId: string, to: string) => Promise<{ ok: boolean; text: string }>;
+  /** Asks a task to move; `unanswered` when it was refused only because the destination did not answer. */
+  moveTask: (
+    taskId: string,
+    to: string,
+  ) => Promise<{ ok: boolean; text: string; unanswered?: true }>;
+  /** Looks again now at a task's move that waits for the destination's answer, which its own look does only once a minute. */
+  lookAgain: (taskId: string) => void;
   cancelTask: (taskId: string) => void;
   /** The project folders the first mate keeps, but the personal workspace, which is in the record. */
   projects: () => { id: string; path: string }[];
@@ -290,6 +314,9 @@ type SecretsRoute = "stay" | "copy" | "move" | "sign";
 /** Why the Secrets stay, said on the Ready list's Secrets line. */
 type StayReason = "older" | "no-lock" | "closed" | "no-confirm" | "no-approver";
 
+/** The Ready list's line for a destination that stopped answering while the started tasks were read. */
+const STOPPED_ANSWERING = "stopped-answering";
+
 /** The old home's list of the record for a move, in the move's own folder (`MoveList`). */
 const LIST_FILE = "list.db";
 
@@ -324,6 +351,8 @@ export class OutgoingHomeMove {
   private readonly record: OutgoingRecord;
   /** The move's last push, which a window opened mid-move reads at once (`now`). */
   private latest: HomeMoveProgress | null = null;
+  /** The last line of a move this app started again after, once asked for (`ended`). */
+  private last: Promise<HomeMoveProgress | null> | null = null;
   private readonly clock = () => this.host.now?.() ?? Date.now();
 
   constructor(private readonly host: OutgoingHost) {
@@ -474,7 +503,7 @@ export class OutgoingHomeMove {
     const tasks = await this.host.localTasks(deviceId, signal);
     // A computer that stopped answering is its own line, once, never a reason a task cannot move.
     if (tasks.some((task) => !task.movable && task.unanswered))
-      gaps.push({ id: "stopped-answering", level: "blocks", text: words.stoppedAnswering(shown) });
+      gaps.push({ id: STOPPED_ANSWERING, level: "blocks", text: words.stoppedAnswering(shown) });
     for (const task of tasks)
       if (!task.movable && !task.unanswered)
         gaps.push({
@@ -708,7 +737,10 @@ export class OutgoingHomeMove {
             ready.addressCheck,
           ),
         };
-      const blocking = ready.gaps.find((gap) => gap.level === "blocks");
+      // A destination silent about the tasks is asked again by the move's first step (`moveTasks`).
+      const blocking = ready.gaps.find(
+        (gap) => gap.level === "blocks" && gap.id !== STOPPED_ANSWERING,
+      );
       if (blocking) return { ok: false, text: blocking.text };
       // Kept here and not going: the move's first and last steps say so, as
       // the Ready list the captain read may have said they go.
@@ -758,6 +790,7 @@ export class OutgoingHomeMove {
       ...(secrets ? { secrets } : {}),
     };
     this.running = running;
+    this.last = takeEnded(this.host.stagingDir).then(() => null);
     void this.run(running).finally(() => {
       if (this.running === running) this.running = null;
     });
@@ -826,13 +859,8 @@ export class OutgoingHomeMove {
     )
       return { ok: false, text: HOME_MOVE_WORDS.stillAsking(running.name) };
     running.startedHere = true;
-    this.host.moveSecrets?.drop(pending.move, pending.to);
     this.host.raiseHomeNumber(pending.homeNumber + 1);
-    this.takeBackMovedHome(pending.movedHome.deviceId);
-    rmSync(this.host.stagingDir, { recursive: true, force: true });
-    running.steps.failed();
-    this.say(running, "failed", HOME_MOVE_WORDS.startedHere(running.name));
-    this.host.onStopped();
+    this.endCommit(running, pending, HOME_MOVE_WORDS.startedHere(running.name));
     return { ok: true, text: HOME_MOVE_WORDS.startedHere(running.name) };
   }
 
@@ -876,6 +904,37 @@ export class OutgoingHomeMove {
   /** Where the running move stands, as its last push said, or null with no move running. */
   now(): HomeMoveProgress | null {
     return this.running ? this.latest : null;
+  }
+
+  /**
+   * How the move ended that this app started again after, or null: a Devices
+   * tab opened in this run says it until another move starts.
+   */
+  ended(): Promise<HomeMoveProgress | null> {
+    this.last ??= takeEnded(this.host.stagingDir);
+    return this.last;
+  }
+
+  /** The first mate starts again whole here, in an app that starts anew: `text`, the move's last line, is kept for it. */
+  private startAgain(running: Running, text: string): void {
+    running.steps.failed();
+    this.say(running, "failed", text);
+    const last = this.latest;
+    this.last = Promise.resolve(last);
+    try {
+      if (last) keepEnded(this.host.stagingDir, last);
+    } catch (caught) {
+      console.warn(`[home move] could not keep how the move ended: ${String(caught)}`);
+    }
+    this.host.onStopped();
+  }
+
+  /** Nothing of the move is left at its destination, or the captain went on without its answer: it ends here. */
+  private endCommit(running: Running, pending: PendingMove, text: string): void {
+    this.host.moveSecrets?.drop(pending.move, pending.to);
+    this.takeBackMovedHome(pending.movedHome.deviceId);
+    removeTreeSync(this.host.stagingDir);
+    this.startAgain(running, text);
   }
 
   private async run(running: Running): Promise<void> {
@@ -990,16 +1049,15 @@ export class OutgoingHomeMove {
           ])
           .catch(() => {});
       if (movedHome) this.takeBackMovedHome(movedHome.deviceId);
-      rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
+      removeTreeSync(join(this.host.stagingDir, running.move));
       // A cancel before the stop ends the pass too, which nothing sealed with yet.
       this.host.moveSecrets?.drop(running.move, running.to);
-      if (!cancelled) running.steps.failed();
       if (running.frozen) {
-        // The first mate stopped: it starts again whole, here.
-        this.say(running, "failed", words.failedAfterStop(running.name, reason(caught)));
-        this.host.onStopped();
+        // None ran there: no arrive was asked.
+        this.startAgain(running, words.failedAfterStop(running.name, reason(caught), null));
         return;
       }
+      if (!cancelled) running.steps.failed();
       this.say(
         running,
         cancelled ? "cancelled" : "failed",
@@ -1062,9 +1120,10 @@ export class OutgoingHomeMove {
     const abandon = () =>
       this.untilAnswered(running, () =>
         this.host.ask(running.to, HOME_ABANDON_ORDER, [{ move: running.move }]),
-      ) as Promise<{ dropped: boolean }>;
+      ) as Promise<Abandoned>;
     let arrived: Arrived | null = null;
-    let refusal: unknown = null;
+    let refusal: string | null = null;
+    let kept: Abandoned["kept"];
     const stopAsking = this.askArriveSteps(running);
     // Each refusal is followed by the abandon; one that did not drop the move
     // asks the arrive again, which answers the arrival once it is there.
@@ -1077,13 +1136,28 @@ export class OutgoingHomeMove {
           break;
         } catch (caught) {
           if (caught instanceof StartedHere) return;
-          refusal = caught;
+          // The first one is why the move failed; a later one only says the undo is not done,
+          // as may the first one an app that started again hears.
+          if (reason(caught) !== STILL_UNDOING) refusal ??= reason(caught);
         }
         try {
-          if ((await abandon()).dropped) break;
-          this.say(running, "arriving", words.waitingFor(running.name));
+          const abandoned = await abandon();
+          if (abandoned.dropped) {
+            kept = abandoned.kept;
+            break;
+          }
+          // The panel shows these words only beside a step that waits, and they name the held file.
+          running.steps.waiting(abandoned.held !== undefined);
+          this.say(
+            running,
+            "arriving",
+            abandoned.held
+              ? words.undoHeld(running.name, abandoned.held.path)
+              : words.waitingFor(running.name),
+          );
         } catch (refused) {
           if (refused instanceof StartedHere) return;
+          running.steps.waiting(true);
           this.say(running, "arriving", words.notDropped(running.name, reason(refused)));
         }
         await new Promise((resolve) => setTimeout(resolve, ASK_AGAIN_MS));
@@ -1092,18 +1166,12 @@ export class OutgoingHomeMove {
       stopAsking();
     }
     if (!arrived) {
-      this.host.moveSecrets?.drop(pending.move, pending.to);
-      this.takeBackMovedHome(pending.movedHome.deviceId);
-      rmSync(this.host.stagingDir, { recursive: true, force: true });
-      running.steps.failed();
-      // The first mate stopped: it starts again whole, here.
-      this.say(running, "failed", words.failedAfterStop(running.name, reason(refusal)));
-      this.host.onStopped();
+      this.endCommit(running, pending, words.failedAfterStop(running.name, refusal, kept));
       return;
     }
     // The first mate runs on the destination now: nothing here starts it
     // again, and the mark stays until this computer starts again as a Mac of it.
-    rmSync(join(this.host.stagingDir, running.move), { recursive: true, force: true });
+    removeTreeSync(join(this.host.stagingDir, running.move));
     // The addresses that answered before the stop go first, so every device dials one that answered.
     const addresses = answeredFirst(arrived.addresses, pending.reached ?? []);
     const [at, ...also] = addresses as [string, ...string[]];
@@ -1242,15 +1310,55 @@ export class OutgoingHomeMove {
     this.host.removeMovedHome(deviceId);
   }
 
-  /** Every started task here moves to the destination first, keeping its key, branch and files. */
+  /**
+   * Every started task here moves to the destination first, keeping its key,
+   * branch and files. A destination that gives no answer, as the tasks are
+   * read, as one is asked to move or as a task's own move asks it, refused
+   * nothing: the move says so and asks again, and gives up only once it stays
+   * silent (`TASKS_SILENCE_MS`).
+   */
   private async moveTasks(running: Running): Promise<void> {
     const words = HOME_MOVE_WORDS;
+    const { againMs, limitMs } = this.host.tasksSilence ?? {
+      againMs: ASK_AGAIN_MS,
+      limitMs: TASKS_SILENCE_MS,
+    };
     const asked = new Set<string>();
+    let silentSince: number | undefined;
+    const stopIfCancelled = () => {
+      if (!running.cancelled) return;
+      for (const id of asked) this.host.cancelTask(id);
+      throw new Cancelled();
+    };
+    const silent = async (waiting: readonly LocalTask[] = []) => {
+      stopIfCancelled();
+      const now = this.clock();
+      silentSince ??= now;
+      const shown = this.shownOf(running.to, running.name);
+      if (now - silentSince >= limitMs) throw new Error(words.stoppedAnswering(shown));
+      running.steps.waiting(true);
+      this.say(running, "tasks", words.askingAgain(shown));
+      for (const task of waiting) this.host.lookAgain(task.id);
+      await wait(againMs, undefined, { signal: running.remoteSignal });
+    };
+    // Only once a whole look was answered: a destination that answers each reading
+    // and no ask would otherwise keep the move here for good.
+    const answered = () => {
+      silentSince = undefined;
+      running.steps.waiting(false);
+    };
     for (;;) {
       running.remoteSignal?.throwIfAborted();
       const local = await this.host.localTasks(running.to, running.remoteSignal);
-      if (local.some((task) => !task.movable && task.unanswered && !asked.has(task.id)))
-        throw new Error(words.stoppedAnswering(this.shownOf(running.to, running.name)));
+      const waiting = local.filter(
+        (task) =>
+          asked.has(task.id) && task.moving?.to === running.to && task.moving.unanswered === true,
+      );
+      const unread = local.some((task) => !asked.has(task.id) && !task.movable && task.unanswered);
+      if (waiting.length || unread) {
+        await silent(waiting);
+        continue;
+      }
       const stays = local.find((task) => !task.movable && !asked.has(task.id));
       if (stays) throw new Error(words.taskStays(stays.refusal ?? stays.id));
       // A task asked to move that stays here, its move waiting on a problem or gone, stops the move.
@@ -1262,20 +1370,28 @@ export class OutgoingHomeMove {
       }
       const left = local.filter((task) => task.movable || asked.has(task.id));
       if (!left.length) {
+        answered();
         running.steps.tasks(asked.size, asked.size);
         return;
       }
-      if (running.cancelled) {
-        for (const id of asked) this.host.cancelTask(id);
-        throw new Cancelled();
-      }
+      stopIfCancelled();
+      let unheard = false;
       for (const task of left) {
         if (asked.has(task.id)) continue;
         running.remoteSignal?.throwIfAborted();
-        asked.add(task.id);
         const done = await this.host.moveTask(task.id, running.to);
+        if (done.unanswered) {
+          unheard = true;
+          break;
+        }
         if (!done.ok) throw new Error(done.text);
+        asked.add(task.id);
       }
+      if (unheard) {
+        await silent();
+        continue;
+      }
+      answered();
       running.steps.tasks(asked.size - left.length, asked.size);
       this.say(running, "tasks", words.tasks(asked.size - left.length, asked.size, running.name));
       await wait(1_000, undefined, { signal: running.remoteSignal });

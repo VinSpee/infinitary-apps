@@ -32,6 +32,14 @@ data class PhoneIntent(val id: Int, val kind: Kind, val state: State, val atMill
 
         /** Take back the newest message: the strip reads it Reverted, its words struck. */
         data class TakeBack(val ask: String) : Kind
+
+        /** The card a press answers and the opening it was made on: a choice, or a note's own button. */
+        val press: Pair<String, String?>?
+            get() = when (this) {
+                is Choose -> card to lifecycle
+                is Close -> card to lifecycle
+                else -> null
+            }
     }
 
     /** `Sent` waits on the home's result, `Accepted` on the snapshot that holds it, `Unknown` lost its result. */

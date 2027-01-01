@@ -86,18 +86,27 @@ class PhoneCardDraftsTest {
             if (words != null) revisions["words"] = revision
             val pick = asked["reviewModel"]?.takeIf { current("reviewModel") }
             if (pick != null) revisions["reviewModel"] = revision
+            val build = asked["buildSettings"]?.takeIf { current("buildSettings") }
+            if (build != null) revisions["buildSettings"] = revision
             draft = draft.copy(revision = revision, answers = answers, words = words ?: draft.words, reviewModel = pick ?: draft.reviewModel,
+                buildSettings = build ?: draft.buildSettings,
                 broughtOver = draft.broughtOver - taken.mapNotNull { it["name"].text }.toSet())
             return JsonObject(mapOf("draft" to json(mapOf(
                 "cardId" to draft.cardId, "lifecycle" to draft.lifecycle, "revision" to draft.revision,
                 "answers" to draft.answers, "words" to draft.words, "notes" to draft.notes, "unsentPicks" to draft.unsentPicks,
                 "broughtOver" to draft.broughtOver,
-            ) + if (draft.reviewModel is JsonNull) emptyMap() else mapOf("reviewModel" to draft.reviewModel))))
+            ) + listOf("reviewModel" to draft.reviewModel, "buildSettings" to draft.buildSettings).filter { it.second !is JsonNull })))
         }
 
         /** Another screen's model pick, JSON's null for Auto, taken as the other `elsewhere` takes its answers. */
         fun elsewhere(pick: JsonElement): PhoneCardDraft {
             change(JsonObject(mapOf("since" to JsonPrimitive(draft.revision), "reviewModel" to pick)))
+            return draft
+        }
+
+        /** Another screen's picked build settings, JSON's null for as usual, taken the same way. */
+        fun elsewhereBuild(picks: JsonElement): PhoneCardDraft {
+            change(JsonObject(mapOf("since" to JsonPrimitive(draft.revision), "buildSettings" to picks)))
             return draft
         }
 
@@ -556,6 +565,81 @@ class PhoneCardDraftsTest {
 
         assertEquals(listOf(CARD, CARD), home.sentCards)
         assertEquals(medium, PhoneReviewPick.read(home.drafts.reviewModels.value["card-2"]))
+    }
+
+    private enum class Build { HighHere, OpusHere, UsualHere, OwnElsewhere, UsualElsewhere }
+
+    /**
+     * Formal verification, bounded check (docs/card-authoring.md, "Unsent picks follow you"; the ask, a menu on Approve and
+     * build for what a person "may want to override", whose picks every window shows): the phone and the computer end on
+     * the same picked settings, those of the last change, where a pick here goes onto what the phone shows then, one not
+     * yet sent counts as later than one another screen makes meanwhile, and Usual settings is a pick like any other; and a
+     * computer without the menu is sent none and shows none here. Every run of one to three picks, each a setting or Usual
+     * settings, made here or elsewhere, each with or without a pause past the quiet window before it, on a computer that
+     * has the menu and one that does not, runs on the real `PhoneCardDrafts` and `PhoneDraftSync`.
+     */
+    @Test fun theLastBuildSettingsPickedAreTheOnesBothScreensHoldInEveryOrder() = runTest {
+        val high = mapOf<String, JsonElement>("priority" to JsonPrimitive("high"))
+        val opus = mapOf<String, JsonElement>("model" to JsonPrimitive("anthropic-claude/claude-opus-5-6"))
+        val own = mapOf<String, JsonElement>("merging" to JsonPrimitive("own"))
+        val none = emptyMap<String, JsonElement>()
+        fun settings(kept: JsonElement?): Map<String, JsonElement> = (kept["settings"] as? JsonObject) ?: none
+        val ones = Build.entries.map { listOf(it) }
+        val twos = ones.flatMap { run -> Build.entries.map { run + it } }
+        val threes = twos.flatMap { run -> Build.entries.map { run + it } }
+        val failures = mutableListOf<String>()
+        var cases = 0
+        for (takes in listOf(true, false)) for (run in ones + twos + threes) for (mask in 0 until (1 shl run.size)) {
+            cases += 1
+            val kept = Kept(PhoneCardDraft(CARD, "open-1", 1))
+            val home = Home(this, kept)
+            home.drafts.readsBuildSettings(takes)
+            home.drafts.cards(listOf(OPEN))
+            home.drafts.welcome(listOf(kept.draft))
+            home.settle()
+            // What the rule says: the settings the phone shows, those the computer holds, and whether one here waits.
+            var shown = none
+            var held = none
+            var waits = false
+            fun here(change: PhoneBuildPicks.Change, next: Map<String, JsonElement>) {
+                home.drafts.pick(CARD, "approve", change)
+                if (shown != next) { shown = next; waits = shown != held }
+            }
+            fun elsewhere(next: Map<String, JsonElement>) {
+                val picks = if (next.isEmpty()) JsonNull else JsonObject(mapOf("actionId" to JsonPrimitive("approve"), "settings" to JsonObject(next)))
+                home.drafts.heard(kept.elsewhereBuild(picks))
+                held = next
+                if (!waits) shown = held
+            }
+            for ((at, step) in run.withIndex()) {
+                if (mask and (1 shl at) != 0) {
+                    home.quiet()
+                    if (waits) { held = shown; waits = false }
+                }
+                when (step) {
+                    Build.HighHere -> here(PhoneBuildPicks.Change.PriorityTo(PhoneBuildPicks.Priority.High), shown + high)
+                    Build.OpusHere -> here(PhoneBuildPicks.Change.Model("anthropic-claude/claude-opus-5-6", "Opus 5.6"), shown + opus)
+                    Build.UsualHere -> here(PhoneBuildPicks.Change.Usual, none)
+                    Build.OwnElsewhere -> elsewhere(own)
+                    Build.UsualElsewhere -> elsewhere(none)
+                }
+                home.settle()
+            }
+            home.quiet()
+            if (waits) held = shown
+            if (!takes) {
+                shown = none
+                held = if (run.lastOrNull { it == Build.OwnElsewhere || it == Build.UsualElsewhere } == Build.OwnElsewhere) own else none
+            }
+            val got = settings(home.drafts.buildSettings.value[CARD]) to settings(kept.draft.buildSettings)
+            if (got != (shown to held) || (!takes && home.sent.isNotEmpty())) {
+                val words = run.withIndex().joinToString { (at, step) -> "${if (mask and (1 shl at) != 0) "pause " else ""}$step" }
+                failures += "${if (takes) "reads" else "older"}, $words: $got, not ${shown to held}, sent ${home.sent.size}"
+            }
+        }
+        assertEquals(emptyList<String>(), failures)
+        // 5 runs of one pick, 25 of two and 125 of three, each with a pause or none before every pick, on both computers.
+        assertEquals(2 * (5 * 2 + 25 * 4 + 125 * 8), cases)
     }
 
     /**

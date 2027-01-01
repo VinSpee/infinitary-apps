@@ -3,13 +3,15 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
-import { join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { fakeHost, quotaFixture } from "../../tests/helpers/bootedCore";
+import { deferred } from "../../tests/helpers/deferred";
 import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { retireClosedCopy } from "./computers/copyClose";
 import { type Core, startCore } from "./index";
@@ -20,7 +22,8 @@ import { savedWorkPage } from "./storage/savedWork";
 import { seedTask } from "./tasks/seedTask";
 import { TaskService } from "./tasks/taskService";
 import { TIMELINE_CAP } from "./tasks/timelineCompaction";
-import { git } from "./workspace/git";
+import * as workspaceGit from "./workspace/git";
+import * as gitCleanup from "./workspace/gitCleanup";
 import { seedProject } from "./workspace/seedProject";
 import { awayCopyRefFor, keptRefFor, OLDER_KEPT_REF_PREFIX } from "./workspace/workspaceService";
 
@@ -31,6 +34,8 @@ vi.mock("./utilityQos", async (importOriginal) =>
 );
 
 vi.setConfig({ testTimeout: 120_000 });
+
+const { git } = workspaceGit;
 
 let core: Core | undefined;
 let userDataDir: string;
@@ -88,6 +93,8 @@ async function movedTo(to: string, from: string): Promise<void> {
     "+refs/tags/*:refs/tags/*",
   ]);
   await git(to, ["remote", "remove", "origin"]);
+  // That fetch asked for a cleanup, and a launch holds back none that already runs.
+  await workspaceGit.cleanupsSettled();
 }
 
 // INF-13489, for INF-13480's finding: after a move of the first mate that
@@ -256,9 +263,55 @@ const cleaningUp = async (repo: string): Promise<string[]> =>
     .split("\n")
     .filter((lock) => existsSync(lock));
 
-// INF-13489: a launch fetches and fast-forwards a project's folder and commits
-// files of its own, git cleans up after each, and a cleanup deletes what no ref
-// named for two weeks. The launch starts none until the saves are named again.
+async function moveWithHeldCleanup(to: string, from: string) {
+  const beforePrune = deferred<void>();
+  const release = deferred<void>();
+  const waitingForCleanup = deferred<void>();
+  const gitFolder = join(realpathSync(dirname(to)), basename(to), ".git");
+  const settleCleanups = workspaceGit.cleanupsSettled;
+  const runCleanup = gitCleanup.cleanUp;
+  const cleanup = vi.spyOn(gitCleanup, "cleanUp").mockImplementation((folder, steps) =>
+    runCleanup(
+      folder,
+      folder === gitFolder
+        ? {
+            ...steps,
+            queued: async (prune) => {
+              beforePrune.resolve();
+              await release.promise;
+              await steps.queued(prune);
+            },
+          }
+        : steps,
+    ),
+  );
+  const wait = vi.spyOn(workspaceGit, "cleanupsSettled").mockImplementationOnce(() => {
+    waitingForCleanup.resolve();
+    return settleCleanups();
+  });
+  let moved = false;
+  const move = movedTo(to, from).then(() => {
+    moved = true;
+  });
+  try {
+    await Promise.race([Promise.all([beforePrune.promise, waitingForCleanup.promise]), move]);
+    await new Promise<void>((turn) => setImmediate(turn));
+    expect(moved, "the move must wait for its own cleanup before launch is recorded").toBe(false);
+  } finally {
+    release.resolve();
+    wait.mockRestore();
+    cleanup.mockRestore();
+    try {
+      await move;
+    } finally {
+      await settleCleanups();
+    }
+  }
+}
+
+// INF-13489: a launch fetches in a project's folder and may end a local merge
+// there, the app cleans the project up after each, and a cleanup deletes what no
+// ref named for two weeks. The launch starts none until the saves are named again.
 it("names a moved project's old saves before any cleanup its launch would start", async () => {
   const root = scratchDir("infinitary-saved-work-due-");
   userDataDir = scratchDir("infinitary-saved-work-");
@@ -269,24 +322,17 @@ it("names a moved project's old saves before any cleanup its launch would start"
   const origin = join(root, "origin");
   const ref = keptRefFor("old");
   const sha = (await projectWith(before, [ref])).get(ref)?.[0] ?? "";
-  await movedTo(shop, before);
+  await moveWithHeldCleanup(shop, before);
   await git(root, ["clone", "--quiet", shop, origin]);
   for (const [name, value] of [
     ["remote.origin.url", origin],
     ["remote.origin.fetch", "+refs/heads/*:refs/remotes/origin/*"],
+    // A person can turn the cleanup off for every project (`git config --global`).
+    ["maintenance.auto", "true"],
     ["fetch.unpackLimit", "1"],
     ["gc.autoPackLimit", "1"],
     // Git 2.54's default one drops old history on a schedule of its own.
     ["maintenance.strategy", "gc"],
-    // The app names gc's jobs one by one, and their repack leaves a large pack
-    // beside a small one, so nothing would be deleted here; at this factor it
-    // makes one pack of all and drops what is old and unnamed, as gc does.
-    ["maintenance.geometric-repack.splitFactor", "1000"],
-    // Git's own cleanup after a command the app runs here, such as the
-    // launch's fast-forward, stays inside that command: one that detaches
-    // drops its maintenance lock (git 2.53) before its gc takes `gc.pid`, so
-    // for a moment no lock says a gc is about to start (INF-14733).
-    ["gc.autoDetach", "false"],
   ] as const)
     await git(shop, ["config", name, value]);
   await git(shop, ["symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"]);
@@ -336,8 +382,8 @@ it("names a moved project's old saves before any cleanup its launch would start"
     },
     { timeout: 20_000, interval: 250 },
   );
-  // One pack is the cleanup's repack done, not the cleanup: it keeps its lock
-  // through the prune after, and the test's own gc refuses to start beside it
+  // One pack is the cleanup's packing done, not the cleanup: it keeps its lock
+  // a moment longer, and the test's own gc refuses to start beside it
   // (INF-14733). Nothing from here adds a pack, so a cleanup that starts later
   // finds nothing to do and takes no lock the gc needs.
   await vi.waitFor(async () => expect(await cleaningUp(shop)).toEqual([]), {

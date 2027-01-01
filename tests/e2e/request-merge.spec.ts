@@ -33,6 +33,7 @@ import { startDemo } from "./demo";
 import { cardBody } from "./frames";
 import {
   hostRepo,
+  STUB_LOGIN,
   STUB_USER_ID,
   type StubReview,
   seedGitHubSignIn,
@@ -1254,10 +1255,19 @@ test("someone else's pull request reads like the captain's own, and Review caref
 // Both merge cards a fork review may show put it in line: the card naming
 // its review and the saved-story card, whose approval names the review only
 // by its pull request.
-for (const card of ["review", "story"] as const) {
-  test(`a reviewed outside pull request joins the next batch from its ${card} card, approved once, with its author's commit unchanged, and its task closes merged`, async () => {
+// A reviewed pull request on a branch of the project itself goes the same
+// way, whoever opened it: the captain's own gets no approving review, since
+// GitHub refuses an author's own, and a teammate's gets one.
+for (const { card, whose } of [
+  { card: "review", whose: "outside" },
+  { card: "story", whose: "outside" },
+  { card: "review", whose: "own" },
+  { card: "review", whose: "teammate" },
+] as const) {
+  const approvals = whose === "own" ? "without an approval" : "approved once";
+  test(`a reviewed ${whose} pull request joins the next batch from its ${card} card, ${approvals}, with its author's commit unchanged, and its task closes merged`, async () => {
     test.setTimeout(3 * 60_000);
-    const userDataDir = scratchDir(`infinitary-outside-batch-${card}-`);
+    const userDataDir = scratchDir(`infinitary-${whose}-batch-${card}-`);
     const repo = seedRepo(userDataDir, "outsidebatch");
     const git = (...args: string[]) =>
       execFileSync("git", ["-C", repo.repoDir, ...args], { stdio: "pipe" })
@@ -1289,13 +1299,20 @@ for (const card of ["review", "story"] as const) {
       title: "fix: read the meter on time",
       body: "The contributor's explanation stays here.",
       headSha: contributed,
-      headRepo: "contributor/r",
-      headRepoId: 912,
+      ...(whose === "outside"
+        ? { headRepo: "contributor/r", headRepoId: 912 }
+        : {
+            headRepo: "o/r",
+            author:
+              whose === "own"
+                ? { login: STUB_LOGIN, id: STUB_USER_ID }
+                : { login: "octo-crew", id: 9919 },
+          }),
     });
     const passed = [{ name: "build", status: "completed", conclusion: "success" }];
     github.setChecks(passed);
     github.setOpenedChecks(passed);
-    seedGitHubSignIn(userDataDir);
+    seedGitHubSignIn(userDataDir, undefined, undefined, STUB_USER_ID);
     const db = openDatabase(userDataDir);
     seedProject(db, {
       id: "repo-forks",
@@ -1337,13 +1354,16 @@ for (const card of ["review", "story"] as const) {
       if (!task) throw new Error("The review task was not recorded");
       // The saved-story card's story is the crew's one comment; the batch adds none.
       const comments = github.commentsOn(CONTRIBUTOR_PULL);
-      await regionShot(shown, test.info().outputPath("evidence", `outside-batch-${card}-card.png`));
+      await regionShot(
+        shown,
+        test.info().outputPath("evidence", `${whose}-batch-${card}-card.png`),
+      );
       await pressKey(page.getByRole("button", { name: MERGE_WORDS.batch, exact: true }), "Enter");
-      await expect
-        .poll(() => github.reviews(), { timeout: 30_000 })
-        .toEqual([
-          { number: CONTRIBUTOR_PULL, body: { commit_id: contributed, event: "APPROVE" } },
-        ]);
+      const approved =
+        whose === "own"
+          ? []
+          : [{ number: CONTRIBUTOR_PULL, body: { commit_id: contributed, event: "APPROVE" } }];
+      await expect.poll(() => github.reviews(), { timeout: 30_000 }).toEqual(approved);
       await expect
         .poll(() => github.merges().map((merge) => merge.method), { timeout: 90_000 })
         .toEqual(["merge"]);
@@ -1357,14 +1377,16 @@ for (const card of ["review", "story"] as const) {
         "Lin Contributor|fix: read the meter on time",
       );
       expect(hosted("log", "-1", "--format=%B", tip)).toContain(
-        `Infinitary-Outside-Pull-Request: contributor/r#${CONTRIBUTOR_PULL}`,
+        whose === "outside"
+          ? `Infinitary-Outside-Pull-Request: contributor/r#${CONTRIBUTOR_PULL}`
+          : `Infinitary-Pull-Request: o/r#${CONTRIBUTOR_PULL}`,
       );
-      // GitHub reads the outside pull request merged; the app neither closes nor comments on it.
+      // GitHub reads the reviewed pull request merged; the app neither closes nor comments on it.
       const requests = github.requests();
       expect(requests).not.toContain(`PATCH /repos/o/r/pulls/${CONTRIBUTOR_PULL}`);
       expect(requests).not.toContain(`PUT /repos/o/r/pulls/${CONTRIBUTOR_PULL}/merge`);
       expect(github.commentsOn(CONTRIBUTOR_PULL)).toEqual(comments);
-      expect(github.reviews()).toHaveLength(1);
+      expect(github.reviews()).toEqual(approved);
       // The review task's kept approval reads the batch's receipt and closes the task as merged.
       await expect
         .poll(
@@ -1376,7 +1398,7 @@ for (const card of ["review", "story"] as const) {
           { timeout: 60_000 },
         )
         .toEqual({ status: "done", closedReason: "merged" });
-      await test.info().attach(`outside-pull-request-batch-${card}`, {
+      await test.info().attach(`${whose}-pull-request-batch-${card}`, {
         body: JSON.stringify(
           {
             requests,
@@ -1395,6 +1417,117 @@ for (const card of ["review", "story"] as const) {
     }
   });
 }
+
+// An approval is bound to the version the review read: a push to the branch
+// after the card shows makes the click merge, line up and approve nothing.
+test("a newer push to a reviewed pull request on a project branch waits for a new review", async () => {
+  const userDataDir = scratchDir("infinitary-project-branch-moved-");
+  const repo = seedRepo(userDataDir, "movedbranch");
+  const git = (...args: string[]) =>
+    execFileSync("git", ["-C", repo.repoDir, ...args], { stdio: "pipe" })
+      .toString()
+      .trim();
+  // e2e-fixture: input -- Two versions that each change a file, so a batch that took either would keep it.
+  const commit = (text: string, subject: string) => {
+    writeFileSync(join(repo.repoDir, "meter.txt"), text);
+    git("add", "meter.txt");
+    git("commit", "--quiet", "-m", subject);
+    return git("rev-parse", "HEAD");
+  };
+  git("switch", "--quiet", "-c", "contribution", "main");
+  const reviewed = commit("The meter reads on time.\n", "fix: read the meter on time");
+  const newer = commit("The meter reads early.\n", "fix: a newer push");
+  git("branch", "--quiet", "--force", "newer-push");
+  git("reset", "--quiet", "--hard", reviewed);
+  git("switch", "--quiet", "main");
+  const origin = "https://github.com/o/r.git";
+  const github = await startGitHubStub();
+  const hosted = hostRepo(github, repo.repoDir, origin);
+  // A push moves the branch and the pull request's ref together; the stand-in reads the branch.
+  const serve = (headSha: string) => {
+    hosted("update-ref", "refs/heads/contribution", headSha);
+    hosted("update-ref", `refs/pull/${CONTRIBUTOR_PULL}/head`, headSha);
+    github.serveNumbered({
+      number: CONTRIBUTOR_PULL,
+      branch: "contribution",
+      title: "fix: read the meter on time",
+      headSha,
+      headRepo: "o/r",
+      author: { login: "octo-crew", id: 9919 },
+    });
+  };
+  serve(reviewed);
+  const passed = [{ name: "build", status: "completed", conclusion: "success" }];
+  github.setChecks(passed);
+  github.setOpenedChecks(passed);
+  seedGitHubSignIn(userDataDir, undefined, undefined, STUB_USER_ID);
+  const db = openDatabase(userDataDir);
+  seedProject(db, {
+    id: "repo-forks",
+    path: repo.repoDir,
+    name: "r",
+    setupKind: "clone",
+    origin,
+    runsOn: null,
+    delivery: "queue-pr",
+    rigor: "quick",
+  });
+  seedHostedOrigins(db, userDataDir);
+  db.close();
+  const launched = await launchApp({
+    withMockProvider: true,
+    scenarios: [contributorReviewAfter("close")],
+    userDataDir,
+    env: { ...github.env, ...SHORT_TICK },
+  });
+  try {
+    const { page } = launched;
+    const input = promptInput(page);
+    await input.fill(`${SPAWN_PROMPT_MARKER} r ${CONTRIBUTOR_REVIEW_MARKER}`);
+    await input.press("Enter");
+    await expect(shownCard(page, CONTRIBUTOR_REVIEW_TITLE)).toBeVisible({ timeout: 45_000 });
+    const task = (await page.evaluate(() => window.infinitary.tasks.board())).tasks.find((row) =>
+      row.title.includes(CONTRIBUTOR_REVIEW_MARKER),
+    );
+    if (!task) throw new Error("The review task was not recorded");
+    const main = hosted("rev-parse", "main");
+    hosted("fetch", "--quiet", repo.repoDir, "newer-push");
+    serve(newer);
+    await pressKey(page.getByRole("button", { name: MERGE_WORDS.batch, exact: true }), "Enter");
+    // The kept approval settles on its refusal: it covers the reviewed version and waits for a
+    // repair or a new review, where a merge that went through would wait on the batch.
+    await expect
+      .poll(
+        () =>
+          readSavedData(userDataDir, (db) => {
+            const approval = new TaskStore(db).get(task.id)?.delivery?.mergeAuthorization;
+            return (
+              approval && {
+                status: approval.status,
+                covers: approval.approvedHead,
+                waiting: approval.waiting && {
+                  on: approval.waiting.on,
+                  head: approval.waiting.head,
+                },
+              }
+            );
+          }),
+        { timeout: 30_000 },
+      )
+      .toEqual({
+        status: "standing",
+        covers: reviewed,
+        waiting: { on: "repair", head: reviewed },
+      });
+    expect(github.reviews()).toEqual([]);
+    expect(github.merges()).toEqual([]);
+    expect(github.requests()).not.toContain("POST /repos/o/r/pulls");
+    expect(hosted("rev-parse", "main")).toBe(main);
+  } finally {
+    await launched.close();
+    await github.close();
+  }
+});
 
 // Careful proof for accepted piece A and the captain's title choice. Each
 // case runs the actual app, git, publisher, forge and saved approval against

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "caller-read-limit-test-on-mac",
+      "reason": "Test only: the test of a command request whose caller is not read in time now ends its limit while the reading is under way, as the app's own limits end, so it passes on a Mac too; nothing in the app changes."
+    }
+  ]
+}

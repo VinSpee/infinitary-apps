@@ -1,3 +1,4 @@
+import type { StoredBuildSettings } from "@shared/buildSettings";
 import { CARD_DRAFTS, type CardDraft, type CardDraftChange } from "@shared/cardDrafts";
 import { OPENED_TEXT_ANSWER } from "@shared/cards";
 import type { FrameAnswer, FrameAnswers } from "@shared/plugins/bridge";
@@ -72,12 +73,14 @@ function windowWith(
     reviewModelPicks: {},
     unsentPicks: {},
     broughtOver: {},
+    buildSettings: {},
     allowPicks: {},
     annotationPick: null,
     sendingReplies: {},
     sendingMessages: 0,
-    pendingCardActions: {},
+    awaitedPresses: [],
     presses: [],
+    waitingPress: null,
     openTaskIds: new Set(["task-1"]),
     thisMac,
     ...start,
@@ -122,6 +125,9 @@ function windowWith(
             Object.entries(state.reviewModelPicks).filter(([id]) => id !== "card-1"),
           ),
     });
+  /** The captain picks on the approval's settings menu, or takes every pick back. */
+  const pickSettings = (picks: StoredBuildSettings | null) =>
+    change({ buildSettings: picks ? { "card-1": picks } : {} });
   return {
     drafts,
     draft,
@@ -133,6 +139,7 @@ function windowWith(
     hear: (next: CardDraft) => hear(next),
     read,
     pickModel,
+    pickSettings,
     state: () => state,
   };
 }
@@ -289,6 +296,43 @@ describe("startCardDrafts", () => {
     at.pickModel({ actionId: "critique", pick: { level: "medium" } });
     await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
     expect(at.draft).not.toHaveBeenCalled();
+  });
+
+  // Intent (INF-21588's approved plan: "the picks are part of the card's unsent
+  // draft and show in every window"; an older home draws no arrow, so it is
+  // sent no pick and shows none).
+  it("shares the picks on an approval's settings menu with every window, and only through a home that reads them", async () => {
+    vi.useFakeTimers();
+    stubStorage();
+    const picks: StoredBuildSettings = {
+      actionId: "build",
+      settings: { computer: "device-mini", priority: "urgent" },
+      names: { computer: "Mac mini" },
+    };
+    const home = draftStandIn([]);
+    const at = windowWith([CARD_DRAFTS]);
+    at.draft.mockImplementation(async (cardId, change) => home.change(cardId, change));
+    at.stack([{ id: "card-1" }]);
+    await vi.runAllTimersAsync();
+    at.pickSettings(picks);
+    await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
+    expect(at.draft.mock.calls.map((call) => call[1])).toEqual([
+      { since: 0, buildSettings: picks },
+    ]);
+    const theirs: StoredBuildSettings = { actionId: "build", settings: { merging: "asks" } };
+    at.live(home.elsewhere("card-1", { buildSettings: theirs }));
+    expect(at.state().buildSettings).toEqual({ "card-1": theirs });
+    at.live(home.elsewhere("card-1", { buildSettings: null }));
+    expect(at.state().buildSettings).toEqual({});
+
+    const older = windowWith([CARD_DRAFTS], VIEW);
+    older.stack([{ id: "card-1" }]);
+    await vi.runAllTimersAsync();
+    older.live(home.elsewhere("card-1", { buildSettings: picks }));
+    expect(older.state().buildSettings).toEqual({});
+    older.pickSettings(theirs);
+    await vi.advanceTimersByTimeAsync(DRAFT_QUIET_MS * 2);
+    expect(older.draft).not.toHaveBeenCalled();
   });
 
   // Intent (the captain's typed-there choice on INF-5374's review): a card's

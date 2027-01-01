@@ -106,7 +106,11 @@ export class BatchControls {
           return "unread" as const;
         });
       if (closed === "unread") return BATCH_WORDS.stopUnread(label);
-      if (closed === "ended") return BATCH_WORDS.stopEnded;
+      // Merged at a version the app does not know, it holds instead of ending.
+      if (closed === "ended")
+        return this.owner.record(repoId).open?.hold
+          ? BATCH_WORDS.stopHeld(label)
+          : BATCH_WORDS.stopEnded;
       if (closed === "still-open") return BATCH_WORDS.stopStillOpen(label);
       settled = [...open.members, ...record.line].map((change) => change.taskId);
       stopped = { repo, open };

@@ -681,7 +681,7 @@ export type OverrideEntry = {
  * stamps its own actor on the row: the captain's Merge anyway click
  * (`passChecksFromCard`) writes as the captain, and update_task override
  * (`declareOverride`), the first mate relaying the captain's words, writes
- * as the first mate. An override whose words are a heard direction of the
+ * as the first mate. An override whose words are a standing direction of the
  * task's project (INF-7021) records that direction, whoever wrote it, so
  * the audit reads it apart from words the captain gave on the task. Any
  * other actor is no known route, so it reads null.

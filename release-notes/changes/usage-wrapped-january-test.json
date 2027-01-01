@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "usage-wrapped-january-test",
+      "reason": "The journey of Usage's Wrapped picture works its menus on a period that reaches back into last year, so it no longer fails in the first hour of January 1. No shipped behavior changed."
+    }
+  ]
+}

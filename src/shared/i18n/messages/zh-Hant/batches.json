@@ -16,7 +16,7 @@
   "batchesPanelBatchName": "批次 #{number}",
   "batchesPanelBatchTitle": {
     "plural": "count",
-    "other": "批次 #{number} · {count} 項變更"
+    "other": "批次 #{number}\u2003{count} 項變更"
   },
   "batchesPanelChangeClashesKey": "與 {key} 衝突",
   "batchesPanelChangeClashesTrial": "在 #{number} 的提前執行上衝突",
@@ -57,7 +57,7 @@
   "batchesPanelCountQueued": "在 CI 佇列中等待 {count}",
   "batchesPanelCountQueuedFor": "已在 CI 佇列中等待 {duration}",
   "batchesPanelEmpty": "這個專案沒有批次",
-  "batchesPanelEndedTook": "{time} · 耗時 {took}",
+  "batchesPanelEndedTook": "{time}\u2003耗時 {took}",
   "batchesPanelFix": "修正：{keys}",
   "batchesPanelFixRunFailed": "核准前帶著修正 {key} 的檢查失敗",
   "batchesPanelFixRunPassed": "核准前帶著修正 {key} 的檢查已通過",
@@ -65,6 +65,7 @@
   "batchesPanelHeld": "已暫緩 {duration}",
   "batchesPanelHoldChecks": "從 {time} 起暫緩：檢查未通過",
   "batchesPanelHoldMergeWay": "從 {time} 起暫緩：專案的合併設定不允許這種合併方式",
+  "batchesPanelHoldMergedUnknown": "從 {time} 起暫緩：它已在專案所在處合併，但合併的版本是 Infinitary 不認識的",
   "batchesPanelHoldRefused": "從 {time} 起暫緩：合併遭到拒絕（{detail}）",
   "batchesPanelHoldRules": "從 {time} 起暫緩：專案的分支規則拒絕合併",
   "batchesPanelHoldUnconfirmed": "從 {time} 起暫緩：專案所在處沒有確認合併，pull request 仍然開著",
@@ -99,7 +100,7 @@
   "batchesPanelNewBatch": "新批次",
   "batchesPanelNewBatchTitle": {
     "plural": "count",
-    "other": "新批次 · {count} 項變更"
+    "other": "新批次\u2003{count} 項變更"
   },
   "batchesPanelNext": "下一批次 {time}",
   "batchesPanelNextAfter": "排在 {key} 之後",
@@ -238,6 +239,7 @@
   "batchesPanelWhoFixRunning": "檢查正在帶著 {key} 的修正重新執行。",
   "batchesPanelWhoFixRunningFailed": "檢查正在帶著 {key} 的修正重新執行，部分已失敗。",
   "batchesPanelWhoFixing": "{key} 做好了修正。它會加入這個批次，檢查會重新執行。",
+  "batchesPanelWhoMergedUnknown": "Infinitary 無法判斷哪些變更已進入。再試一次會讓它們重新排隊，等待新的 pull request，已合併的除外。",
   "batchesPanelWhoNoWay": "專案的合併設定不允許這種合併方式。",
   "batchesPanelWhoNone": "目前沒人在修這個批次。暫緩時已通知你的大副。",
   "batchesPanelWhoOwn": "{key} 正在修正自己的變更。不需要你做什麼。",

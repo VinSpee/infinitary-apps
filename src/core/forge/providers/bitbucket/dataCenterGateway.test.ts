@@ -240,10 +240,61 @@ describe("the gateway on a Bitbucket Data Center repository, through crewmate to
       '{"name":"refs/heads/main"}',
     ],
     ["PUT", `${OWN}/browse/README.md`, '{"message":"edit","content":"x"}'],
+    // The server takes an ending that names the answer's type after the last word.
+    ["POST", `${OWN}/pull-requests/+1/merge.json?version=0`, undefined],
+    ["POST", `${OWN}/pull-requests/1/auto-merge.json`, undefined],
+    [
+      "POST",
+      "/rest/git/latest/projects/PRJ/repos/app/pull-requests/1/rebase.json",
+      '{"version":0}',
+    ],
+    ["POST", "/rest/sync/latest/projects/PRJ/repos/app/synchronize.json", "{}"],
+    ["PUT", `${OWN}/default-branch.json`, '{"id":"refs/heads/inf/fix-notes"}'],
+    [
+      "DELETE",
+      "/rest/branch-utils/latest/projects/PRJ/repos/app/branches.json",
+      '{"name":"refs/heads/main"}',
+    ],
   ] as const)("refuses a raw merge or main branch move: %s %s", async (method, path, body) => {
     const { write, seen } = await fixture();
     const answer = (await write.run({ method, path, ...(body ? { body } : {}) })).text;
     expect(answer).toContain("requires the merge card");
+    expect(seen).toEqual([]);
+  });
+
+  it.each([
+    "/rest/api/latest/%70rojects/PRJ/repos/app",
+    "/rest/api/latest/projects/PRJ/%72epos/app",
+  ])("reads an escaped letter in %s as the same repository", async (path) => {
+    const { write, service, seen } = await fixture();
+    for (const input of [
+      { method: "POST", path: `${path}/pull-requests/1/merge?version=0` },
+      { method: "PUT", path: `${path}/default-branch`, body: '{"id":"refs/heads/inf/fix-notes"}' },
+    ] as const) {
+      expect((await write.run(input)).text).toContain("requires the merge card");
+      await expect(
+        service.write("task-1", { ...input, reason: "Move it." }, "account", true),
+      ).rejects.toThrow("requires the merge card");
+    }
+    expect(seen).toEqual([]);
+  });
+
+  it("refuses a path that holds a `;`, through either sign-in", async () => {
+    const { read, write, service, seen } = await fixture();
+    for (const [method, path] of [
+      ["POST", `${OWN}/pull-requests/1/merge;x?version=0`],
+      ["PUT", `${OWN}/default-branch%3Bx`],
+      ["POST", "/rest/api/latest/projects;x/PRJ/repos/app/pull-requests/1/merge"],
+      ["DELETE", "/rest/api/latest/projects/PRJ/repos;x/app"],
+    ] as const) {
+      expect((await write.run({ method, path })).text).toContain("The path holds a `;`");
+      await expect(
+        service.write("task-1", { method, path, reason: "Move it." }, "account", true),
+      ).rejects.toThrow("The path holds a `;`");
+    }
+    expect((await read.run({ path: `${OWN}/..;/site/pull-requests` })).text).toContain(
+      "The path holds a `;`",
+    );
     expect(seen).toEqual([]);
   });
 

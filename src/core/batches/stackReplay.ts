@@ -3,7 +3,14 @@ import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { BatchChange } from "@shared/batches";
 import { fetchFailureKind } from "../workspace/fetchFailure";
-import { APP_GIT_IDENTITY, generatedPaths, git, REMOTE_TIMEOUT_MS } from "../workspace/git";
+import {
+  APP_GIT_IDENTITY,
+  generatedPaths,
+  git,
+  gitFolderOf,
+  REMOTE_TIMEOUT_MS,
+} from "../workspace/git";
+import { removeLeftOverLocks } from "../workspace/gitLeftOverLocks";
 
 const CONFLICT = 1;
 type Endpoint = { head: string; base: string };
@@ -279,17 +286,99 @@ export function unread(caught: unknown): null {
 /**
  * One read from where the project lives, tried once more when the time limit cut it: a single
  * slow answer otherwise ended a whole pass, and the pass after it read everything again.
+ * It runs at a program's usual priority, since a busy Mac starved it past the limit below the
+ * UI; `belowUi` keeps it there, for a practice run neither a batch nor a new approval waits on.
  */
 export async function readRemote(
   repoDir: string,
   args: readonly string[],
   timeoutMs = REMOTE_TIMEOUT_MS,
+  belowUi = false,
 ): Promise<string> {
-  const read = () => git(repoDir, [...args], { env: { GIT_TERMINAL_PROMPT: "0" }, timeoutMs });
+  const read = () =>
+    git(repoDir, [...args], {
+      env: { GIT_TERMINAL_PROMPT: "0" },
+      timeoutMs,
+      ...(belowUi ? {} : { belowUi }),
+    });
   return read().catch((caught: unknown) => {
     if (fetchFailureKind(caught) !== "timeout") throw caught;
     return read();
   });
+}
+
+/** Git's exit code for an option it does not know. */
+const UNKNOWN_OPTION = 129;
+
+type FetchInto = {
+  repoDir: string;
+  remote?: string | undefined;
+  ref: string;
+  into: string;
+  timeoutMs?: number | undefined;
+  /** As `readRemote`'s. */
+  belowUi?: boolean | undefined;
+};
+
+/**
+ * The commit `ref` is at where the project lives, fetched and kept at `into`.
+ *
+ * The fetch has a time limit, so it writes no ref: a git stopped just as it makes a ref's lock
+ * can leave that lock behind, and each later write of the ref then fails. `into` is written by a
+ * git with no limit. `--refmap=` keeps the fetch from the project's own copy of the branch too.
+ */
+export async function fetchInto(input: FetchInto): Promise<string> {
+  const { repoDir, remote = "origin", ref, into, timeoutMs, belowUi } = input;
+  const read = (...args: string[]) => readRemote(repoDir, args, timeoutMs, belowUi);
+  const fetch = (said: string) => read("fetch", said, "--no-tags", "--refmap=", remote, ref);
+  const commit = await fetch("--porcelain").then(
+    // One line: a flag, the commit before, the commit fetched and where git noted it.
+    (line) => line.split(" ")[2],
+    async (caught: unknown) => {
+      if ((caught as { code?: unknown }).code !== UNKNOWN_OPTION) throw caught;
+      // Git before 2.41 cannot say what it fetched, so a listing names it first.
+      const listed = (await read("ls-remote", "--refs", "--", remote, ref)).split("\n");
+      await fetch("--quiet");
+      return listed.find((row) => row.endsWith(`\t${ref}`))?.split("\t")[0];
+    },
+  );
+  if (!commit) throw new Error(`git named no commit for ${ref}`);
+  await writeRef(repoDir, into, commit);
+  return commit;
+}
+
+/** Writes `ref`, once more where the lock it failed on was left by a stopped git (`removeLeftOverLocks`). */
+async function writeRef(repoDir: string, ref: string, commit: string): Promise<void> {
+  const write = () => git(repoDir, ["update-ref", ref, commit]);
+  await write().catch(async (caught: unknown) => {
+    const removed = await removeLeftOverLocks(await gitFolderOf(repoDir));
+    if (removed.length === 0) throw caught;
+    console.warn(
+      `[batches] writing ${ref} in ${repoDir}: removed ${removed.join(", ")}, left by a stopped git; writing again`,
+    );
+    await write();
+  });
+}
+
+/** The default branch's version where the project lives, fetched into `ref` (`fetchInto`). */
+export function fetchDefault(input: {
+  repoDir: string;
+  defaultBranch: string;
+  ref: string;
+  remote?: string | undefined;
+  timeoutMs?: number | undefined;
+  /** As `readRemote`'s. */
+  belowUi?: boolean | undefined;
+}): Promise<string> {
+  return fetchInto({ ...input, ref: `refs/heads/${input.defaultBranch}`, into: input.ref });
+}
+
+/** Names no commit: a ref read at two commits in one combine stands at neither. */
+const READ_TWICE = "";
+
+/** Note in `refs` that `ref` was read at `head`, null where the project has no such ref. */
+export function noteRef(refs: Map<string, string | null>, ref: string, head: string | null): void {
+  refs.set(ref, refs.has(ref) && refs.get(ref) !== head ? READ_TWICE : head);
 }
 
 /**
@@ -298,26 +387,17 @@ export async function readRemote(
  * same exit code, so only a listing that leaves the ref out reads it gone: a ref still listed
  * is fetched once more, and a failed listing or second fetch fails the pass.
  */
-export async function fetchedCommit(input: {
-  repoDir: string;
-  remote: string;
-  ref: string;
-  into: string;
-  timeoutMs?: number | undefined;
-}): Promise<string | null> {
-  const { repoDir, remote, ref, into, timeoutMs } = input;
-  const read = async () => {
-    await readRemote(
-      repoDir,
-      ["fetch", "--quiet", "--no-tags", remote, `+${ref}:${into}`],
-      timeoutMs,
-    );
-    return git(repoDir, ["rev-parse", "--verify", `${into}^{commit}`]);
-  };
-  return read().catch(async (caught: unknown) => {
+export async function fetchedCommit(input: FetchInto & { remote: string }): Promise<string | null> {
+  const { repoDir, remote, ref, timeoutMs, belowUi } = input;
+  return fetchInto(input).catch(async (caught: unknown) => {
     unread(caught);
-    const listed = await readRemote(repoDir, ["ls-remote", "--refs", "--", remote, ref], timeoutMs);
-    return listed ? read() : null;
+    const listed = await readRemote(
+      repoDir,
+      ["ls-remote", "--refs", "--", remote, ref],
+      timeoutMs,
+      belowUi,
+    );
+    return listed ? fetchInto(input) : null;
   });
 }
 
@@ -327,11 +407,13 @@ export async function stackRefsStand(
   remote: string,
   entries: readonly Pick<BatchChange, "head" | "branch" | "fork" | "number">[],
   timeoutMs = REMOTE_TIMEOUT_MS,
+  belowUi = false,
 ) {
   const refs = entries.map((c) =>
     c.fork === undefined ? `refs/heads/${c.branch}` : `refs/pull/${c.number}/head`,
   );
-  const list = () => readRemote(dir, ["ls-remote", "--refs", "--", remote, ...refs], timeoutMs);
+  const list = () =>
+    readRemote(dir, ["ls-remote", "--refs", "--", remote, ...refs], timeoutMs, belowUi);
   // A listing answers a missing ref with no row, so a failure says nothing about any ref.
   const listed = await list().catch((caught: unknown) => {
     unread(caught);

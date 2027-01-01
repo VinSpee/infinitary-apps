@@ -25,6 +25,10 @@ Work that changes no files (an answer, a question) needs no working copy.
 ## Owner and entry points
 
 - Project identity, setup and removal: `RepoRegistry` in [`../src/core/workspace/repoRegistry.ts`](../src/core/workspace/repoRegistry.ts) (`setup`, `check`, `configure`, `unregister`, `ensurePersonal`, `setRunsOn`, `setProjectsFolder`).
+  It keeps `RepoSetup` in [`../src/core/workspace/repoSetup.ts`](../src/core/workspace/repoSetup.ts) behind `setup` and `check`:
+  how a project is cloned,
+  created or adopted,
+  and the folder and name it gets.
 - The project shape and the derivations: `repoSetupSpecSchema`, `repoKindSchema`, `repoDeliverySchema`, `repoPolicyPatchSchema`, `RepoView`, `deliveryFor` / `deliveryForRecord` and `autonomyFor` / `autonomyForRecord` in [`../src/shared/repos.ts`](../src/shared/repos.ts); `rigorFor` in [`../src/shared/rigor.ts`](../src/shared/rigor.ts).
 - Working copies: `WorkspaceService` in [`../src/core/workspace/workspaceService.ts`](../src/core/workspace/workspaceService.ts) (`createTaskWorktree`, `dispatchBase`, `landTaskWork`, `retireTaskWorktree`, `keepUnlandedWork`, `removeTaskWorktree`, `KEPT_REF_PREFIX`), with the warm pool `WorktreePool` in [`../src/core/workspace/worktreePool.ts`](../src/core/workspace/worktreePool.ts).
 - What `WorkspaceService` keeps behind its own methods:
@@ -55,24 +59,62 @@ The host's `git worktree` commands and task-remote configuration writes run one 
 Linked checkouts and aliases share that queue; unrelated repositories and ordinary Git commands do not wait on it, and a failed command releases it without a retry.
 The warm pool keeps one line per repository too, and checks its copies outside it, so one project's starts and closes never wait on another's (`WorktreePool` in `src/core/workspace/worktreePool.ts`).
 A fetch the app makes starts none of Git's automatic cleanup, because the fetch's time limit would stop it partway and leave a lock file that fails every later one (`git` in `src/core/workspace/git.ts`).
-The app runs that cleanup itself after each fetch that ends well: one at a time per canonical common Git directory, with no time limit, and with nothing waiting on it (`GitCleanups` in `src/core/workspace/gitCleanup.ts`).
+The app runs that cleanup itself after each fetch that ends well,
+and after each local merge and each personal workspace turn's commit,
+since a project with no remote is never fetched (`askCleanup` in `src/core/workspace/git.ts`):
+one at a time per canonical common Git directory,
+with no time limit,
+and with nothing waiting on it (`GitCleanups` in `src/core/workspace/gitCleanup.ts`).
 It runs in two passes (`cleanUp` in `src/core/workspace/gitCleanup.ts`):
 the prune of folders under `.git/worktrees` runs inside the worktree queue,
 since a prune takes a copy `git worktree add` has not yet locked for a dead one,
 and nothing else runs there,
 since every start and close of the project's tasks waits in that queue.
 Git's `gc` does both, so it runs in neither: where the project's settings ask for it, its other jobs run outside the queue by name, under the limit `gc.auto` sets.
-A git before 2.52 cannot merge packs by such a job, so it gets the commands its `gc --auto` would have run, when that would have been due.
-A partial clone gets them before git 2.54, whose job of that name is the first that works there.
-Either way `gc.packRefs` and `gc.writeCommitGraph` still turn their jobs off, and those commands keep `gc`'s other settings, such as `gc.bigPackThreshold`, too.
-Either way the files a stopped git left half-written among the objects go once they are older than `gc.pruneExpire`, since a stopped fetch can leave a whole pack.
+A git before 2.52 cannot name them all, so it gets the commands its `gc --auto` would have run, when that would have been due.
+Either way `gc.packRefs` and `gc.writeCommitGraph` still turn their jobs off.
+The app packs the project's objects itself, outside the queue, and this cleanup starts no git command that deletes one (`src/core/workspace/gitPacking.ts`).
+Git's `repack -d`,
+`prune-packed` and the `git maintenance` jobs that run them delete a copy on the word of any pack they can read,
+and the first pack of a full `git repack` can be read before it is there to stay:
+it goes with that repack when it fails or is stopped.
+No lock says so, so beside a person's `git gc`, a crewmate's or git's own automatic one they deleted the only copies of commits (INF-24269).
+So a copy goes only once a pack the app wrote, under a lasting name and on disk, was read back and holds it, and git's `.keep` marks that pack until the copies are gone.
+Its name is one no pack had before,
+since a repack that listed a pack of that name before passes over its objects for the `.keep` and still deletes it.
+Git's own automatic cleanup (`git maintenance run --auto`) does delete by any pack it can read, and git starts it after a commit or a merge as after a fetch:
+beside a `git gc` or a full repack someone typed, it deleted the only copies of what branches name, whether that one was stopped or ran on and failed because of it (INF-24358).
+So the app turns it off for every git it runs (`startGit` in `src/core/workspace/git.ts`),
+whatever the project's own `maintenance.auto` says, which only the app's own cleanup reads.
+A push still starts it at the other end, where the settings of the repository that receives decide:
+in an origin that is a folder (`src/core/forge/providers/plainGit.ts`) and in a container's copy of the work (`src/core/workspace/insideCopy.ts`).
+Loose objects are packed over `gc.auto`,
+named by a branch or not,
+and packs merged over `gc.autoPackLimit`,
+all but those marked `.keep`,
+git's own packs of old unnamed objects and those `gc.bigPackThreshold` keeps `gc` from;
+`extensions.preciousObjects` leaves everything as it is.
+The packing waits for a later fetch while git's `gc.pid` or `maintenance.lock` or a repack's unfinished pack shows that another cleans up there,
+since git's own cleanup fails when a loose file it has listed goes.
+The app drops no object that nothing names: git's own cleanup still does by age, where a person's or a crewmate's git starts one.
+In a project only the app commits to, as the personal workspace is, nothing does, so those stay, packed.
+Before it removes a pack it removes the one index over all packs (`multi-pack-index`) that a person or git may have written, and writes none:
+git before 2.56 takes an object for lost where that index names a pack that is gone,
+and `git multi-pack-index expire` then deletes the pack that still holds it.
+A `gc.pid` counts as left behind by git's own test:
+at once where it names a process of this computer that is gone, and otherwise when it is twelve hours old.
+So what a stopped packing left goes at the next one that is due (`clearStoppedPacking`).
+Its git runs on after the app quit, so that git too writes its unfinished files in the folder of the app's own that goes then.
+The naming of kept work after a launch waits on `gc.pid` and `maintenance.lock` too, for up to twelve hours, but not on the `gc.pid` the app's own packing writes, which deletes no object.
+The files a stopped git left half-written among the objects go once they are older than `gc.pruneExpire`, since a stopped fetch can leave a whole pack.
 A step that holds the queue for five seconds or more is logged with what it was and how long it took (`withWorktreeFiles` in `src/core/workspace/git.ts`).
 After a cleanup that fails, the next one there waits at least an hour, then twice as long after each further failure in a row, up to a day; a restart of the app forgets the wait.
 A cleanup that fails first removes each lock on a ref or its history that a stopped git left, an empty file at least an hour old at `HEAD.lock` or under `refs/` or `logs/`, in the git folder or a working copy's own, and runs once more when it removed one; only a cleanup that still fails starts that wait (`removeLeftOverLocks` in `src/core/workspace/gitLeftOverLocks.ts`).
 A fetch that failed to write or prune a ref, which git says by exiting 1, removes the same locks and fetches once more when it removed one, so such a lock beside a branch the app fetches does not fail that fetch for good (`git` in `src/core/workspace/git.ts`).
-While a launch names kept work again, no command the app runs starts a cleanup, since one deletes a save no ref names; the project's next fetch, commit or merge does.
+A batch's fetch writes no ref, so stopping it leaves no lock on one; the write after it removes the same old locks and writes once more (`fetchInto` in `src/core/batches/stackReplay.ts`).
+While a launch names kept work again, no command the app runs starts a cleanup in the folder it runs in, since one deletes a save no ref names; the project's next fetch or local merge does.
 A repository whose `maintenance.auto` is off, and a fetch that passes `--no-auto-maintenance` as a hand-over's does, get no cleanup.
-Outside that time the app's own commits and merges keep Git's own cleanup, and a crewmate's shell always does: neither runs under such a limit.
+The git a person or a crewmate runs in a shell of their own still starts Git's own cleanup: the app's setting reaches only the git it runs itself.
 A personal-workspace task has no worktree (its directory is the workspace), takes no rigor tier, refuses every settle mode, and closes as "built in place" when its report is committed.
 
 Verified operations close `done/finished` from reported evidence through the existing settle owner, retiring an isolated working copy when one exists.
@@ -143,6 +185,11 @@ A kept ref the task record names and a project's folder lacks is made again at l
   returns and a launch,
   no copy with leftovers is handed out and none a start is taking is deleted,
   and one project's stuck step holds no other project's.
+- [`../src/core/workspace/gitCleanupBeside.bounded.test.ts`](../src/core/workspace/gitCleanupBeside.bounded.test.ts):
+  no work lost where another git cleanup,
+  or a second Infinitary,
+  starts at any step of the app's,
+  nor where the app's own ends at any step.
 - [`../src/core/workspace/savedWorkRefs.bounded.test.ts`](../src/core/workspace/savedWorkRefs.bounded.test.ts): a missing kept ref made again, and one that is there left alone.
 - [`../src/core/orchestrator/settleService.test.ts`](../src/core/orchestrator/settleService.test.ts): the `autonomy-off` refusal.
 - The Biome fence on `src/core/forge/providers/` in `biome.json`.

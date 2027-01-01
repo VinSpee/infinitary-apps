@@ -3,6 +3,7 @@ package com.getinfinitary.app
 import android.app.Application
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -12,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.toPixelMap
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -30,6 +34,8 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.test.core.app.ApplicationProvider
+import com.getinfinitary.kit.PhoneBuildMenu
+import com.getinfinitary.kit.PhoneBuildPicks
 import com.getinfinitary.kit.PhoneCard
 import com.getinfinitary.kit.PhoneContract
 import com.getinfinitary.kit.PhoneJson
@@ -154,12 +160,12 @@ class CardChoicesTest {
 
         reading = reading(day = "tuesday", boat = null)
         compose.waitForIdle()
-        countShowsWhole("1 to answer · 1 changed")
+        countShowsWhole("1 to answer, 1 changed")
         compose.onRoot().captureRoboImage(File(pictures, "card-answers-one-left.png").path)
 
         reading = reading(day = "tuesday", boat = "pilot")
         compose.waitForIdle()
-        countShowsWhole("2 of 2 picked · 2 changed")
+        countShowsWhole("2 of 2 picked, 2 changed")
         compose.onRoot().captureRoboImage(File(pictures, "card-answers-answered.png").path)
     }
 
@@ -211,7 +217,7 @@ class CardChoicesTest {
             PhoneLook(dark = false) { CardChoices(survey, settings, enabled = true, onChoose = {}, onNoteDone = {}, onStep = { _, _ -> }) }
         }
 
-        compose.onNodeWithText("2 of 2 picked · 1 changed").assertExists()
+        compose.onNodeWithText("2 of 2 picked, 1 changed").assertExists()
         for (tag in listOf("card-answers", "card-question-previous", "card-question-next")) {
             compose.onAllNodesWithTag(tag).assertCountEquals(0)
         }
@@ -337,6 +343,120 @@ class CardChoicesTest {
 
         compose.onNodeWithTag("card-action-critique").performClick()
         assertEquals(listOf("critique"), pressed.map { it["id"].text })
+    }
+
+    /** The plan card of a plan that declares parts, whose approval the computer marks (`builds`). */
+    private val partsPlan = PhoneCard.read(PhoneJson.obj(
+        "id" to JsonPrimitive("card-phone-parts-plan"), "title" to JsonPrimitive("Plan: read the meter on its first paint"),
+        "author" to JsonPrimitive("crewmate"), "body" to JsonPrimitive("<p>The plan reads the meter once on the first paint.</p>"),
+        "actions" to PhoneJson.parse("""[{"id":"save","label":"Save and defer"},{"id":"abandon","label":"Abandon","declines":true},
+            {"id":"critique","label":"Critique","critique":true},{"id":"approve","label":"Approve and build","default":true,"builds":true,
+              "follows":"Files both parts. The second waits for the first to merge."}]"""),
+    ))
+
+    /** What a computer with a second one beside it answers for that approval (`inf:cards:build-menu`), one model's allowance spent. */
+    private val settings = PhoneJson.parse("""{"ok":true,"merging":true,
+        "computers":[{"id":"this-mac","name":"Studio"},{"id":"mini","name":"Mac mini"}],
+        "models":[{"key":"anthropic-claude/claude-opus-5-6","name":"Opus 5.6","level":"high"},
+          {"key":"xai/grok-5","name":"Grok 5","level":"high","miss":"spent"},
+          {"key":"anthropic-claude/claude-sonnet-5-6","name":"Sonnet 5.6","level":"medium"}]}""")
+
+    /** The parts plan's foot over a card's kept picks, as the card page draws it on a computer that reads them. */
+    private fun partsPlanFoot(dark: () -> Boolean = { false }, chosen: (JsonElement) -> Unit): () -> PhoneBuildPicks? {
+        var kept by mutableStateOf<PhoneBuildPicks?>(null)
+        val build = BuildSettingsChoices(
+            picks = { PhoneBuildMenu.picks(kept?.stored, it, homeTakes = true) }, read = { settings },
+            choose = { id, change -> kept = PhoneBuildPicks.changed(kept, id, change) },
+        )
+        compose.setContent {
+            PhoneLook(dark = dark()) {
+                Box(Modifier.fillMaxSize().background(LocalPalette.current.raised), contentAlignment = Alignment.BottomCenter) {
+                    Column { CardChoices(partsPlan, null, enabled = true, onChoose = chosen, onNoteDone = {}, build = build) }
+                }
+            }
+        }
+        return { kept }
+    }
+
+    private fun pickBuildSetting(row: String, choice: String) {
+        compose.onNodeWithTag("build-menu-approve").performClick()
+        compose.onNodeWithTag("build-menu-row-$row").performClick()
+        compose.onNodeWithTag("build-menu-$choice").performClick()
+    }
+
+    /**
+     * The ask, "i would consider a dropdown menu on the approve and build button, like how we did on critique", and "don't
+     * bloat the UI": nothing picked draws no line; a pick presses nothing, leaves the button's words and shows in the line
+     * above the buttons and as its row's value; Cancel on the system's time picker keeps the picks, Set adds the time; and
+     * Usual settings clears them all.
+     */
+    @Test fun settingsPickedOnAnApprovalStandInOneLineUntilUsualSettings() {
+        val pressed = mutableListOf<JsonElement>()
+        var dark by mutableStateOf(false)
+        val kept = partsPlanFoot({ dark }) { pressed += it }
+        compose.onAllNodesWithTag("card-build-picks").assertCountEquals(0)
+        captureScreenRoboImage(File(pictures, "build-menu-rest.png").path)
+
+        compose.onNodeWithTag("build-menu-approve").performClick()
+        compose.onNodeWithTag("build-menu-usual").assertIsSelected()
+        captureScreenRoboImage(File(pictures, "build-menu-open.png").path)
+        compose.onNodeWithTag("build-menu-row-model").performClick()
+        compose.onNodeWithTag("build-menu-model:xai/grok-5").assertIsNotEnabled()
+        captureScreenRoboImage(File(pictures, "build-menu-models.png").path)
+        compose.onNodeWithTag("build-menu-model:anthropic-claude/claude-opus-5-6").performClick()
+        compose.onAllNodesWithTag("build-menu").assertCountEquals(0)
+        compose.onNodeWithTag("card-action-approve").assertTextEquals("Approve and build")
+        compose.onNodeWithTag("card-build-picks").assertTextEquals("Opus 5.6")
+
+        pickBuildSetting("start", "start:time")
+        compose.waitForIdle()
+        captureScreenRoboImage(File(pictures, "build-menu-time.png").path)
+        compose.onNodeWithTag("build-start-cancel").performClick()
+        compose.onNodeWithTag("card-build-picks").assertTextEquals("Opus 5.6")
+        pickBuildSetting("start", "start:time")
+        compose.onNodeWithTag("build-start-set").performClick()
+        assertEquals("03:00", kept()?.start?.time)
+        pickBuildSetting("computer", "computer:mini")
+        pickBuildSetting("priority", "priority:high")
+        pickBuildSetting("merging", "merging:own")
+        assertEquals(listOf("Mac mini", "Starts at 3:00 AM", "Opus 5.6", "High priority", "Merges on its own"), kept()?.words?.map { it.replace('\u202F', ' ') })
+        compose.waitForIdle()
+        captureScreenRoboImage(File(pictures, "build-menu-picked.png").path)
+        dark = true
+        compose.onNodeWithTag("build-menu-approve").performClick()
+        compose.onNodeWithTag("build-menu-usual").assertIsNotSelected()
+        captureScreenRoboImage(File(pictures, "build-menu-picked-dark.png").path)
+
+        compose.onNodeWithTag("build-menu-usual").performClick()
+        assertEquals(null, kept())
+        compose.onAllNodesWithTag("card-build-picks").assertCountEquals(0)
+        assertEquals("A pick starts nothing", emptyList<JsonElement>(), pressed)
+    }
+
+    /**
+     * The captain, on the plan that gave each choice its line: "we can have a tooltip per button that has what the "a line
+     * per button" has". TalkBack reads the approval's line after its label, and the arrow, which presses nothing, tells its picks.
+     */
+    @Test fun anApprovalWithAMenuSaysWhatFollowsItsPress() {
+        partsPlanFoot {}
+        compose.onNodeWithTag("card-action-approve")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Files both parts. The second waits for the first to merge."))
+        compose.onNodeWithTag("build-menu-approve").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Usual settings"))
+    }
+
+    /** "like how we did on critique": holding the approval's words opens its menu and never presses, and a tap still does. */
+    @Test fun aLongPressOnAnApprovalOpensItsSettingsAndATapStillPresses() {
+        val pressed = mutableListOf<JsonElement>()
+        partsPlanFoot { pressed += it }
+
+        compose.onNodeWithTag("card-action-approve").performTouchInput { longClick() }
+        compose.onNodeWithTag("build-menu-row-priority").performClick()
+        compose.onNodeWithTag("build-menu-priority:low").performClick()
+        compose.onNodeWithTag("card-build-picks").assertTextEquals("Low priority")
+        assertEquals("A long press never presses", emptyList<JsonElement>(), pressed)
+
+        compose.onNodeWithTag("card-action-approve").performClick()
+        assertEquals(listOf("approve"), pressed.map { it["id"].text })
     }
 
     /**

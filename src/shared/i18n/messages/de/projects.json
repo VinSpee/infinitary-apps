@@ -1,6 +1,20 @@
 {
   "projectsAddressDiffers": "Die App hat im Ordner dieses Projekts eine andere Adresse gefunden als die gespeicherte.",
   "projectsAddressKept": "Bis du die Änderung übernimmst, behält das Projekt seine gespeicherte Adresse.",
+  "projectsAddressKeyCopies": "Vor Version {version} hat Infinitary eine solche Adresse samt Schlüssel gespeichert, und deine Modelle konnten ihn lesen. Infinitary speichert den Schlüssel nicht mehr, aber ältere Kopien können in früheren Unterhaltungen und Sicherungen zurückbleiben.",
+  "projectsAddressKeyFolder": "Git meldet sich im Ordner mit demselben Schlüssel an, aktualisiere die Adresse also auch dort.",
+  "projectsAddressKeyFolderMany": "Enthält ein Ordner seinen Schlüssel noch, meldet sich Git dort damit an, aktualisiere die Adresse also auch dort.",
+  "projectsAddressKeyInFolder": "Die Adresse in deinem Ordner {project} enthält ein Passwort oder ein Zugriffstoken.",
+  "projectsAddressKeyMany": "Die Adressen dieser Projekte enthielten ein Passwort oder ein Zugriffstoken.",
+  "projectsAddressKeyReplace": "Ersetze den Schlüssel auf {place}, dann sind diese Kopien harmlos.",
+  "projectsAddressKeyReplaceEach": "Ersetze jeden Schlüssel dort, wo sein Projekt liegt, dann sind diese Kopien harmlos.",
+  "projectsAddressKeyTitle": "Ersetze den Schlüssel in der Adresse von {project}",
+  "projectsAddressKeyTitleMany": {
+    "plural": "count",
+    "one": "Ersetze den Schlüssel in der Adresse von {count} Projekt",
+    "other": "Ersetze die Schlüssel in den Adressen von {count} Projekten"
+  },
+  "projectsAddressKeyWasSaved": "Die für {project} gespeicherte Adresse enthielt ein Passwort oder ein Zugriffstoken.",
   "projectsContributionBuildLocally": {
     "plural": "count",
     "one": "{count} Aufgabe in {project} wird jetzt lokal erledigt, ohne Pull Request.",
@@ -21,6 +35,7 @@
   "projectsFolderNotBundled": "{path} konnte nicht gebündelt werden: {reason}.",
   "projectsForgeAccountUpdate": "{name} muss aktualisiert werden, bevor er an einem Projekt arbeiten kann, das eines von mehreren Konten auf seinem Code-Host verwendet.",
   "projectsHost": "der Host des Projekts",
+  "projectsLeftCopyStays": "Die Arbeitskopie, die diese Aufgabe unter {copy} zurückließ, gehört zu einem anderen Repository und ließ sich nicht vorher sichern und entfernen, daher startete die Aufgabe nicht: {error}",
   "projectsMoveAfterNew": "Ein eigenes Projekt ({key})",
   "projectsMoveAfterRevive": "Wieder ein eigenes Projekt ({key})",
   "projectsMoveApply": "Verschiebung anwenden",
@@ -125,7 +140,7 @@
   "projectsSetupWorkLead": "„Starten“ fügt {name} zu deinen Projekten hinzu und ein Crewmitglied beginnt mit der Arbeit. Nichts ändert sich, bis du auf „Starten“ klickst.",
   "projectsSetupWorkLeadInto": "„Starten“ fügt das Repository {name} zu {project} (Kürzel {key}) hinzu und ein Crewmitglied beginnt mit der Arbeit. Nichts ändert sich, bis du auf „Starten“ klickst.",
   "projectsSetupWorkStart": "Starten",
-  "projectsSetupWorkSuggested": "Vorgeschlagene Einstellungen · {delivery} · {autonomy} · {care}",
+  "projectsSetupWorkSuggested": "Vorgeschlagene Einstellungen\u2003{delivery}\u2003{autonomy}\u2003{care}",
   "projectsSetupWorkTitleClone": "{work} in einem Klon von {name}?",
   "projectsSetupWorkTitleFolder": "{work} in {name}?",
   "projectsSetupWorkTitleNew": "{work} in einem neuen Projekt?",

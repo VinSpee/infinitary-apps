@@ -251,10 +251,18 @@ Published timeline events and their data omit this private field, and transcript
 Older events have no original caption, which is unknown rather than reconstructed from their rendered text.
 When the line passes one of the app's holds or tells the crewmate to go on without asking, the crewmate relays it with `needs_firstmate`, and the first mate records it as the captain's override with `from` as `crewmate-tab`, the words read from that steer (`docs/delivery-rigor.md`, "The holds").
 A Pi or Claude crewmate takes it at its next step inside the running turn; an idle one takes it as a new turn.
-A refused line keeps its draft, chips and notes and says why under the prompt, in the words the core or the view gave; a draft also survives the card hiding and showing again, in memory only.
+A line sent joins the transcript at the press, marked Sending… until the home shows it, and the box empties with it (`primitives/predicted-changes.md`).
+Sent before the transcript has been read, it stands there alone until the transcript arrives under it.
+A refused line leaves the transcript,
+brings its draft,
+chips and notes back to the box and says why under the prompt,
+in the words the core or the view gave;
+a draft also survives the card hiding and showing again,
+in memory only.
 
 ⌃C with the prompt focused, or Stop in the status line, is the captain's interrupt of the running turn (`inf:task:interrupt`, `CrewSteer.interruptFromCrewmateTab`), on the path the first mate's `interrupt_crewmate` takes: the task stays active and steerable, the interrupt is an `interrupted` event with `via: "crewmate-tab"`, and the turn's end writes the feed line every interrupt does.
-With no turn running it refuses.
+The status line reads as stopping from the press.
+With no turn running it refuses, and a refusal shows below the message box.
 Esc still hides the card; every other key in the prompt but the dictation key is the prompt's own.
 The dictation key records into the prompt while it has focus, at its caret, with the mark row and microphone lines under it, and Esc while it records abandons the recording before it hides anything (`docs/composer.md`, "Where the words go").
 The prompt's limit is a card reply's 4,000 characters: from 80% the count shows under it, and past it the too-long words show and Enter sends nothing.

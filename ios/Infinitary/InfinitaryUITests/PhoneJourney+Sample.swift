@@ -81,6 +81,7 @@ extension PhoneJourney {
         // Answering a card takes it off the stack, and its task moves to Done.
         tapOnPhone(choose)
         XCTAssertTrue(photo.waitForAbsence(timeout: 10), "The answered card left the stack")
+        try await undoRunsOut()
         tab("Tasks")
         let newsletter = app.buttons["task-sample-3"]
         XCTAssertTrue(newsletter.waitForPresence(timeout: 10), app.debugDescription)

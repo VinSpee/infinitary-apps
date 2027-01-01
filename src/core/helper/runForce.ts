@@ -592,7 +592,7 @@ const WAKE_EVERY_MS = 1_000;
 /**
  * Asks `run` to end itself by force, and waits, for as long as a command
  * waits for a stopped run to let its folder go, until the run is gone, as
- * `alive` reads that one run (on Windows by its process's birth, so a later
+ * `alive` reads that one run (by its process's birth where its record keeps one, so a later
  * program under its number is not it) and, on a Mac or Linux, as its own
  * lifetime pipe (`runForceLifeFile`) shows once nobody holds it, which the
  * run holds until its process ends, so a program that took its number is

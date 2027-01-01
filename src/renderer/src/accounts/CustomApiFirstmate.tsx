@@ -1,5 +1,6 @@
 import type { CustomApiView } from "@shared/customApi";
 import { useEffect, useState } from "react";
+import { sendForAnswer } from "../app/predictedCards";
 import { useShellStore } from "../app/store";
 import { Button, useRestLabel } from "../design";
 import "./customApi.css";
@@ -34,8 +35,9 @@ export function FirstmateChoice({ view, onDone }: { view: CustomApiView; onDone:
               pending={choosing === model.id}
               onClick={() => {
                 setChoosing(model.id);
-                void window.infinitary.settings
-                  .setFirstmateModel({ provider, id: model.id })
+                void sendForAnswer(() =>
+                  window.infinitary.settings.setFirstmateModel({ provider, id: model.id }),
+                )
                   .then(() => {
                     void useShellStore.getState().loadFirstRun();
                     onDone();

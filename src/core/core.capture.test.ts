@@ -28,6 +28,7 @@ import { scratchDir } from "../../tests/helpers/scratchDirs";
 import { type Core, startCore } from "./index";
 import { catalogRefreshesSettled } from "./pi/modelRuntime";
 import type { AskRecord } from "./storage/askStore";
+import { cleanupsSettled } from "./workspace/git";
 
 // This file chains real git and is not about the utility-QoS clamp, so what
 // the product spawns runs at this run's own priority (tests/helpers/unclampedQos.ts).
@@ -81,12 +82,13 @@ describe("capture: every captain ask lands in a task", () => {
   });
 
   afterAll(async () => {
-    // Keep userData until the crew, the worktree pool's background reset,
-    // its trash deletion, and Pi's catalog writes have all finished. Removing
+    // Keep userData until the crew, the worktree pool's background reset, its
+    // trash deletion, a merge's cleanup and Pi's catalog writes have all finished. Removing
     // it while git resets a returned tree races rmSync with ENOTEMPTY on macOS.
     await core?.dispose();
     await core?.services.workspace.poolSettled();
     await core?.services.workspace.deletionsSettled();
+    await cleanupsSettled();
     await catalogRefreshesSettled();
     await mock?.close();
     rmSync(userDataDir, { recursive: true, force: true });

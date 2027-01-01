@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "language-sweep-december-clock-test",
+      "reason": "The browser tests' language sweep opens every saved home on one fixed day in December, so its saved findings, which hold the top bar's December button, match in every month. No shipped behavior changed."
+    }
+  ]
+}

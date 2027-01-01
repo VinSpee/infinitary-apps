@@ -13,7 +13,7 @@ import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowInsetsCompat
@@ -43,6 +43,7 @@ import org.junit.runner.RunWith
  */
 @RunWith(AndroidJUnit4::class)
 class StylusJourney {
+    // v2's rule: the older one can run the app's effects off the UI thread (docs/testing/android-compose-rule.md).
     @get:Rule val compose = createAndroidComposeRule<MainActivity>()
 
     private val instrumentation: Instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -113,6 +114,9 @@ class StylusJourney {
         key(KeyEvent.KEYCODE_COMMA, KeyEvent.META_CTRL_ON)
         // Settings opens on its First mate side; Appearance is on the This phone side (INF-14041).
         waitFor("Settings' side switch") { exists(hasTestTag("settings-side-phone")) }
+        // Community's row arrives once its page is built and moves the switch above it; a press under way as it lands is
+        // dropped (INF-21809).
+        waitFor("Settings' Community row") { exists(hasTestTag("settings-community")) }
         compose.onNodeWithTag("settings-side-phone").tapWhenStill(compose)
         waitFor("Settings' Appearance row") { exists(hasTestTag("settings-appearance")) }
         compose.onNodeWithTag("settings-appearance").tapWhenStill(compose)

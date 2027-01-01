@@ -115,11 +115,30 @@ describe("a held batch whose merge the host never confirmed, in Settings", () =>
         "GitHub did not confirm the merge and the pull request is still open there. Nothing was sent again: Try again sends a new merge.",
       unconfirmed: true as const,
     };
-    expect(BATCH_HOLD_WORDS.heldTitle("setting", true)).toBe(
+    expect(BATCH_HOLD_WORDS.heldTitle("setting", hold)).toBe(
       "Batch held: its merge was not confirmed",
     );
     expect(BATCH_HOLD_WORDS.summary(hold, "12:03 PM", 2)).toBe(
       "Held since 12:03 PM: its checks passed, but the merge was not confirmed where the project lives, and the pull request is still open there. Nothing was sent again: Try again sends a new merge.",
+    );
+  });
+
+  // Intent: outside issue #2971: for a merged version the app does not know, "hold the batch, say
+  // so to the person and the first mate, and offer a way out".
+  it("says it merged at a version nobody can name, and that Try again is the way out", () => {
+    const hold = {
+      at: 2_000,
+      head: HEAD,
+      reason: "merge-way" as const,
+      checks: [],
+      detail: "Its pull request merged at a version the app does not know.",
+      mergedUnknown: true as const,
+    };
+    expect(BATCH_HOLD_WORDS.heldTitle("setting", hold)).toBe(
+      "Batch held: it merged at an unknown version",
+    );
+    expect(BATCH_HOLD_WORDS.summary(hold, "12:03 PM", 2)).toBe(
+      "Held since 12:03 PM: its pull request merged where the project lives, at a version Infinitary does not know, so it cannot tell which changes went in. Nothing more is sent to it: Try again puts its changes back in line for a new pull request, without any already merged.",
     );
   });
 

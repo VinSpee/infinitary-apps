@@ -4,6 +4,7 @@ import { openDatabase } from "../../src/core/storage/db";
 import { TaskService } from "../../src/core/tasks/taskService";
 import { READING_MS } from "../../src/renderer/src/app/lastTurnFade";
 import { CONVERSATION_HEADING, PICTURE_ONLY_WORDS } from "../../src/renderer/src/app/lastTurnWords";
+import { UNDO_MS } from "../../src/renderer/src/app/pressWait";
 import { NOTE_GOT_IT_LABEL } from "../../src/shared/cardLeave";
 import * as m from "../../src/shared/i18n/messages.generated";
 import { seedReplyReading } from "../helpers/replyReading";
@@ -53,7 +54,15 @@ import {
 } from "./scenarios/lastTurnWords";
 import { manyCards, reviewAsk, reviewTitle } from "./scenarios/manyCards";
 import { REPLY_NOTE_MARKER, REPLY_NOTE_WORDS, replyNote } from "./scenarios/replyNote";
-import { cardScroller, cardSurface, noteDone, pager, shownCard, stageAtRest } from "./stack";
+import {
+  cardScroller,
+  cardSurface,
+  expectNoCard,
+  noteDone,
+  pager,
+  shownCard,
+  stageAtRest,
+} from "./stack";
 import { setThemeViaSettings } from "./theme";
 import { pressKey, runFromSearch } from "./windowKeys";
 
@@ -531,7 +540,8 @@ test("the conversation holds a card the captain answered, lists it under Cards, 
   // A first mate's note offers Got it; its words are the press the conversation keeps.
   const pressed = NOTE_GOT_IT_LABEL;
   await noteDone(page).click();
-  await expect(shownCard(page, BACKLOG_CARD_TITLE)).toHaveCount(0);
+  // The conversation keeps the press where it was sent, once its time for Undo is over.
+  await expectNoCard(page, BACKLOG_CARD_TITLE);
   await askFirstmate(page, REMINDER_ASK);
   const chose = m.shellConversationChose({ label: pressed });
 
@@ -591,6 +601,9 @@ test("the Cards view opens with Waiting on you in view, and Everything returns t
     if (n <= ANSWERED) {
       await noteDone(page).click();
       await expect(shownCard(page, reviewTitle(n))).toHaveCount(0);
+      // Each press sends the one before. The last is sent once its time for Undo is over, and
+      // before the next message, so that message stays the newest round.
+      if (n === ANSWERED) await expectNoCard(page, reviewTitle(n));
     }
   }
   const scroller = cardScroller(page);
@@ -781,6 +794,7 @@ test("once the older round has dissolved, the whole newest row lights and a pres
   await pausePageClock(page);
   await noteDone(page).click();
   await expect(shownCard(page, BACKLOG_CARD_TITLE)).toHaveCount(0);
+  await page.clock.runFor(UNDO_MS);
   const row = cardRound(page);
   await expect(row).toHaveAttribute("data-card-round", "choice");
   await page.mouse.move(0, 0);

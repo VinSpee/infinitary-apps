@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { BATCH_CHECK } from "./batches";
 import type { FactDotState } from "./factDot";
+import { FACT_GAP } from "./factGap.ts";
+import { formatList } from "./i18n/format.ts";
 import * as m from "./i18n/messages.generated.ts";
 import { englishOf, type SaidPart, saidPart, saidTally } from "./i18n/said.ts";
 
@@ -50,8 +52,12 @@ export function isRedCheckState(state: ForgeCheckState): boolean {
  * held by a concurrency group or a GitLab job waiting for a runner, since
  * `queuedAt`, the time the host created it (epoch ms). It is the host's
  * typed state, never a guess from how long the check took. `awaited` marks
- * a `pending` row for a workflow the version is expected to run and has no
- * run of yet: the app's own marker, never a check that ran.
+ * a row for a workflow the version is expected to run and has no run of yet,
+ * `pending`, or `skipped` on a draft where only marking it ready starts it:
+ * the app's own marker, never a check that ran. `onReady` marks
+ * a draft's check that marking it ready starts, once more where it ran already
+ * (docs/forge.md, "Checks that start on ready"). A `skipped` one is still to
+ * come (`startsOnReady`): it holds no card, and the reading never says passed.
  */
 export const checkItemSchema = z.object({
   name: z.string(),
@@ -62,6 +68,7 @@ export const checkItemSchema = z.object({
   queued: z.literal(true).optional(),
   queuedAt: z.number().optional(),
   awaited: z.literal(true).optional(),
+  onReady: z.literal(true).optional(),
 });
 export type CheckItem = z.infer<typeof checkItemSchema>;
 
@@ -106,6 +113,11 @@ export function waitsToStart(item: { manual?: boolean }): boolean {
 
 export function failsAllowed(item: { failureAllowed?: boolean }): boolean {
   return item.failureAllowed === true;
+}
+
+/** A draft's check that has not run and starts once it is marked ready (`checkItemSchema`'s `onReady`). */
+export function startsOnReady(item: { state: ForgeCheckState; onReady?: boolean }): boolean {
+  return item.onReady === true && item.state === "skipped";
 }
 
 export function checksWaitingToStart(items: readonly CheckItem[]): string[] {
@@ -267,7 +279,7 @@ export function checkSnapshotSummary(reading: CheckSnapshot): {
   const incomplete = reading.complete === false || Boolean(reading.problem);
   const words = tallyOf(reading)
     .map((item) => item.words)
-    .join(" · ");
+    .join(FACT_GAP);
   if (reading.items.length === 0) {
     if (reading.conflict) return { ...problem, overall: "pending", words, dot: "warn" };
     const absent = reading.absenceDeclared && !incomplete;
@@ -297,9 +309,10 @@ export function checkSnapshotSummary(reading: CheckSnapshot): {
   // A check a person must start holds, with nothing running for a wake;
   // a finished neutral one does not (`checkItemSchema`).
   if (reading.items.some(waitsToStart)) return { overall: "pending", words, dot: "warn" };
+  const later = reading.items.some(startsOnReady);
   if (noCheckRan(reading.items) && !reading.absenceDeclared)
-    return { overall: "pending", words, dot: "running" };
-  return { overall: "green", words, dot: "ok" };
+    return { overall: "pending", words, dot: later ? "idle" : "running" };
+  return { overall: "green", words, dot: later ? "idle" : "ok" };
 }
 
 /**
@@ -350,7 +363,13 @@ function tallyOf(reading: CheckSnapshot): { words: string; said: SaidPart }[] {
       // A reading of one check names its state alone.
       reading.items.length === 1
         ? { words: word, said: said.one() }
-        : { words: `${count} ${word}`, said: said.counted(count) },
+        : {
+            words:
+              said === ON_READY_SAID
+                ? m.taskChecksStartOnReadyCount({ count })
+                : `${count} ${word}`,
+            said: said.counted(count),
+          },
     ),
     ...(incomplete ? [unknown] : []),
   ];
@@ -371,11 +390,13 @@ function itemWords(check: {
   manual?: boolean;
   expected?: boolean;
   failureAllowed?: boolean;
+  onReady?: boolean;
 }): string {
   if (check.expected === true) return m.taskChecksRequiredNotReported();
   if (waitsToStart(check)) return CHECK_WAITING_TO_START_WORDS;
   if (failsAllowed(check)) return CHECK_FAILURE_ALLOWED_WORDS;
   if (waitsInQueue(check)) return checkQueuedWords();
+  if (startsOnReady(check)) return m.taskChecksStartOnReady();
   return STATE_WORDS[check.state];
 }
 
@@ -447,12 +468,18 @@ const FAILURE_ALLOWED_SAID: StateSaid = {
   counted: (count) => saidPart("taskChecksAllowedToFailCount", { count }),
 };
 
+const ON_READY_SAID: StateSaid = {
+  one: () => saidPart("taskChecksStartOnReady"),
+  counted: (count) => saidPart("taskChecksStartOnReadyCount", { count }),
+};
+
 /** `itemWords` as a fact, case for case. */
 function itemSaid(check: Parameters<typeof itemWords>[0]): StateSaid {
   if (check.expected === true) return REQUIRED_SAID;
   if (waitsToStart(check)) return WAITING_TO_START_SAID;
   if (failsAllowed(check)) return FAILURE_ALLOWED_SAID;
   if (waitsInQueue(check)) return QUEUED_SAID;
+  if (startsOnReady(check)) return ON_READY_SAID;
   return STATE_SAID[check.state];
 }
 
@@ -489,6 +516,16 @@ function stateOf(reading: CheckSnapshot): { words: string; said: SaidPart } {
     const [why] = tallyOf(reading);
     if (why) return why;
   }
+  // Checks still to come on ready never read passed, whatever passed on the draft (#3747).
+  const later = reading.items.filter(startsOnReady).length;
+  if (
+    later > 0 &&
+    (overall === "green" || (noCheckRan(reading.items) && reading.complete !== false))
+  )
+    return {
+      words: m.taskChecksStartOnReadyCount({ count: later }),
+      said: ON_READY_SAID.counted(later),
+    };
   // Only skipped checks never read passed, even once declared (INF-3915).
   if (noCheckRan(reading.items) && reading.complete !== false) return of("skipped");
   if (overall === "green") return of("success");
@@ -501,6 +538,22 @@ function stateOf(reading: CheckSnapshot): { words: string; said: SaidPart } {
   if (reading.items.every((check) => !waitsToStart(check) || check.expected === true))
     return { words: m.taskChecksRequiredNotReported(), said: REQUIRED_SAID.one() };
   return { words: CHECK_WAITING_TO_START_WORDS, said: WAITING_TO_START_SAID.one() };
+}
+
+/** The checks named in a card's strip before the rest are counted. */
+const NAMED_ON_READY = 3;
+
+/**
+ * `checkSnapshotStateSaid` for a merge card's strip, which names the checks
+ * the click starts where they are few: "lint and test start once marked ready".
+ */
+export function checkSnapshotCardSaid(reading: CheckSnapshot): SaidPart {
+  const state = checkSnapshotStateSaid(reading);
+  if (state.m !== "taskChecksStartOnReadyCount") return state;
+  const names = [...new Set(reading.items.filter(startsOnReady).map((item) => item.name))];
+  return names.length > NAMED_ON_READY
+    ? state
+    : saidPart("taskChecksNamedStartOnReady", { count: names.length, names: formatList(names) });
 }
 
 /**

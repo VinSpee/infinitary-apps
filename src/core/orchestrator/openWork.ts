@@ -10,6 +10,7 @@ import {
 import { characterBoundary, cutText } from "@shared/textCut";
 import { AttachmentUnavailableError, loadImages } from "../attachments";
 import { seatTool } from "../axi/appToolWords";
+import { keptFilePath } from "../keptFile";
 import { fieldLines } from "../pi/shortOverview";
 import type { AskRecord } from "../storage/askStore";
 import type { CardSearchInput, CardSearchRow } from "../storage/cardSearch";
@@ -18,6 +19,8 @@ import { TaskService } from "../tasks/taskService";
 import type { AskEnding, AskState, AskThread } from "./askEnding";
 import { servedCardParts, servedChoice } from "./cardReadParts";
 import type { ThreadOwed } from "./cardThreads";
+import type { ServedChoiceNotes } from "./choiceNotes";
+import type { ConsentCards } from "./consentStanding";
 import type { CrewSupervisor } from "./crewSupervisor";
 import { answersWithAuthorWordsMarked } from "./readerData";
 import { servedReplyStart } from "./readerReplies";
@@ -53,8 +56,11 @@ export type OpenWorkHost = {
   served: {
     servedLine: (card: Pick<Card, "id" | "author" | "taskId">, message: CardMessage) => string;
     servedCardWords: (card: Pick<Card, "id" | "author" | "taskId">, words: string) => string;
+    servedCardBody: (card: Pick<Card, "id" | "author" | "taskId" | "body">) => string;
+    consents: Pick<ConsentCards, "body">;
     servedReply: (card: Pick<Card, "id" | "author" | "taskId">, reply: CardMessage) => string;
     servedAsk: (ask: AskRecord) => string | undefined;
+    choiceNotes: (card: Pick<Card, "id" | "author" | "taskId">) => ServedChoiceNotes[];
   };
 };
 
@@ -542,7 +548,7 @@ function readAsk(host: OpenWorkHost, askId: string): Read {
         ? { pictures: ask.attachments.map((ref) => picture(ref, images)) }
         : {}),
       ...(ask.messageFiles?.length
-        ? { files: ask.messageFiles.map((file) => ({ name: file.name, path: file.path })) }
+        ? { files: ask.messageFiles.map((file) => ({ name: file.name, path: keptFilePath(file) })) }
         : {}),
       ...(ask.hintTaskId ? { pointed_at: ask.hintTaskId } : {}),
       work: work.map((task) => ({
@@ -596,8 +602,9 @@ function readCard(host: OpenWorkHost, cardId: string): string {
       actions: open.actions.map((action) => servedChoice(action, words)),
       ...placeOf(host, open.id, true),
       state: "open",
-      ...servedCardParts(open.body, words),
+      ...servedCardParts(host.served.consents.body(open), words),
       ...threadLines(host, open, host.thread(cardId).messages),
+      ...choiceNoteLines(host, open),
     });
   }
   const past = host.pastCard(cardId);
@@ -610,7 +617,7 @@ function readCard(host: OpenWorkHost, cardId: string): string {
     from: past.author,
     ...(past.taskId ? { task_id: past.taskId } : {}),
     title: words(past.title),
-    ...servedCardParts(past.body, words),
+    ...servedCardParts(host.served.consents.body(past), words),
     ...(past.actions.length > 0
       ? { actions: past.actions.map((action) => servedChoice(action, words)) }
       : {}),
@@ -624,13 +631,14 @@ function readCard(host: OpenWorkHost, cardId: string): string {
       ? { answers: answersWithAuthorWordsMarked(past.answers, words) }
       : {}),
     ...threadLines(host, past, past.messages),
+    ...choiceNoteLines(host, past),
   });
 }
 
-/** A card's body exactly as saved, a reader's between its marks. */
+/** A card's body as saved, a consent card's with where it stands now, a reader's between its marks. */
 function readCardMarkup(host: OpenWorkHost, cardId: string): string {
   const card = host.openCards().find((open) => open.id === cardId) ?? host.pastCard(cardId);
-  return card ? host.served.servedCardWords(card, card.body) : noCard(host, cardId);
+  return card ? host.served.servedCardBody(card) : noCard(host, cardId);
 }
 
 function noCard(host: OpenWorkHost, cardId: string): string {
@@ -644,6 +652,21 @@ function threadLines(
 ) {
   return messages.length > 0
     ? { messages: messages.map((message) => threadLine(host, card, message)) }
+    : {};
+}
+
+/** The notes the captain sent with a choice on the card, which no thread line holds. */
+function choiceNoteLines(host: OpenWorkHost, card: Pick<Card, "id" | "author" | "taskId">) {
+  const presses = host.served.choiceNotes(card);
+  return presses.length > 0
+    ? {
+        choice_notes: presses.map(({ at, choice, onCard, notes }) => ({
+          at: iso(at),
+          chose: choice,
+          ...(onCard ? { on_card: onCard } : {}),
+          notes,
+        })),
+      }
     : {};
 }
 

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "split-core-services-start-stages",
+      "reason": "Internal: five stretches of the core's start move out of src/core/services.ts into files beside it; each part is made in the same order, every service is handed back unchanged and nothing a person sees changes."
+    }
+  ]
+}

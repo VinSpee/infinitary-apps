@@ -18,7 +18,7 @@ import { writeAskStrip } from "./requestStrips";
  * The card for a place's own question about one call (docs/integrations.md,
  * "Google"): Google stopped a call Infinitary let run, to ask the captain
  * first. Its title names the service that asks (Gmail, Google Calendar,
- * Google Drive, Google Docs, Google Sheets) and the action, or, for a read
+ * Google Drive, Google Docs, Google Sheets, Google Chat) and the action, or, for a read
  * the action needs first (`step`), that read as a step of the action, with
  * a line saying the click answers only it; its body shows Google's words and
  * question line as sent, which only the captain's screens are given

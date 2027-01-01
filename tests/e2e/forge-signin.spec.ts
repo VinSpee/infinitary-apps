@@ -476,8 +476,8 @@ test("an organization that blocks the app: GitHub CLI's sign-in, chosen under th
 
   const row = page.locator('[data-forge-row="github.com"]');
   await expect(row).toHaveAttribute("data-forge-state", "ok", { timeout: 15_000 });
-  await expect(row).toContainText(`GitHub · ${STUB_LOGIN}`);
-  await expect(row).toContainText(`${m.settingsForgeDeviceRole()} · ${FORGE_CLI_WORDS.through}`);
+  await expect(row).toContainText(`GitHub\u2003${STUB_LOGIN}`);
+  await expect(row).toContainText(`${m.settingsForgeDeviceRole()}\u2003${FORGE_CLI_WORDS.through}`);
   await expect(page.locator("[data-code-step]")).toHaveCount(0);
   await regionShot(row, test.info().outputPath("forge-signin-github-cli-row.png"));
   expect(cli.calls()).toContain("auth token --hostname github.com");
@@ -519,13 +519,22 @@ test("a crewmate cannot merge or move the default branch through raw GitHub writ
       { timeout: 45_000 },
     )
     .toBe("idle");
-  const detail = await launched.page.evaluate(
-    (taskId) => window.infinitary.tasks.detail(taskId),
-    id,
-  );
-  const outcome = detail?.outcome ?? "";
   const calls = mergeWriteCases("github", "/repos/octo/meterlab");
-  expect(outcome.split("(refused)").length - 1).toBe(calls.length);
+  // The board can read idle before the task's first turn starts, so the wait is for its report.
+  let outcome = "";
+  await expect
+    .poll(
+      async () => {
+        const detail = await launched.page.evaluate(
+          (taskId) => window.infinitary.tasks.detail(taskId),
+          id,
+        );
+        outcome = detail?.outcome ?? "";
+        return outcome.split("(refused)").length - 1;
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(calls.length);
   // INF-2744: the refusal points at the merge card, in its owner's words.
   expect(outcome).toContain(MERGE_WRITE_REFUSAL.split(";")[0]);
   expect(

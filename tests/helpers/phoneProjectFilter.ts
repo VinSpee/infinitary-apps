@@ -51,6 +51,9 @@ export async function projectFilterCommand(
   switch (command) {
     case "project-filter-fixture":
       return { projects: await seedProjects(core), messages: MESSAGES };
+    // For a check on a home it shares: its projects stay, and its cards and tasks leave.
+    case "project-filter-clear":
+      return clearProjects(core);
     // The part's message as the phone sent it to this computer.
     case "project-filter-sent":
     case "project-filter-sent-all": {
@@ -161,4 +164,25 @@ async function seedProjects(core: Core) {
     projects.push({ id: projectId, name, key, tag, line });
   }
   return projects;
+}
+
+/** Closes the fixture's cards and tasks, and answers the cards still listed. */
+async function clearProjects(core: Core) {
+  const tasks = core.services.tasks;
+  const cards = core.services.supervisor.cards;
+  const ids = new Set(
+    PROJECTS.flatMap(({ key, tasks: titles }) =>
+      titles.map((_, index) => `project-filter-${key.toLowerCase()}-${index}`),
+    ),
+  );
+  const listed = async () =>
+    (await core.dispatch("inf:cards:list", [])).filter(({ taskId }) => taskId && ids.has(taskId));
+  for (const { id, taskId } of await listed()) {
+    // A withdrawn card the phone has seen stays on the stack as ended unless it was put aside first (`EndedCards.end`).
+    cards.setMinimized(id, true);
+    core.services.supervisor.closeCard(id, { kind: "crewmate", taskId: taskId ?? "" }, "crew");
+  }
+  for (const id of ids)
+    if (tasks.get(id)) tasks.close(id, { status: "dropped", reason: "cancelled", actor: "host" });
+  return { left: (await listed()).length };
 }

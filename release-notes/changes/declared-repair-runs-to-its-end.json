@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "declared-repair-runs-to-its-end",
+      "kind": "fix",
+      "area": "devices",
+      "title": "Approved changes from your other computers no longer get stuck",
+      "body": "In a large project, bringing a crewmate's repaired change home from another computer could take so long that Infinitary gave up on it, and the change you had approved kept waiting. It now arrives in seconds, and a crewmate whose repair takes longer is told how it ended.",
+      "noPicture": "No screen looks different: an approved change that would have kept waiting now goes on to merge.",
+      "noDocsSite": "No page covers how a repaired change comes home from another computer.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

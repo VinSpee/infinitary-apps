@@ -1,0 +1,7 @@
+# The record of a first mate that moved off a Windows computer
+# (docs/devices.md, "The computer it leaves"): Windows refuses to move a file
+# a program has open, so the record goes aside once its own database is
+# closed, and a file another program holds is named and tried again. It
+# writes only throwaway folders under the runner account's temporary folder.
+name: Set a moved record aside on Windows
+test: src/core/homeMove/leaveRecord.windows.integration.test.ts

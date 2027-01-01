@@ -22,11 +22,13 @@ import { DiagnosticsNotice } from "./DiagnosticsNotice";
 import { useGateUp } from "./FirstRunGate";
 import { focusTakenElsewhere } from "./focusRecovery";
 import { interruptFromField, useMessageBoxInterrupt } from "./interrupt";
+import { KeptCopyNotice } from "./KeptCopyNotice";
 import { useCommandKeys } from "./keyHints";
 import { LastTurn, useCardUp } from "./LastTurn";
 import { usePromptFoot } from "./promptFoot";
 import { lastTurnLane, lastTurnRise, promptFoldsRails, promptShellMax } from "./promptGeometry";
 import { QuietNotice } from "./QuietNotice";
+import { RecordLeftNotice } from "./RecordLeftNotice";
 import { foldRails, useShellLayout } from "./shellLayout";
 import { shownEntry } from "./stack";
 import { useShellStore } from "./store";
@@ -450,7 +452,9 @@ export const HomePrompt = memo(function HomePrompt({
         <VoiceNotice width={noticeWidth} />
         <DiagnosticsNotice width={noticeWidth} />
         <WorkSetupNotice width={noticeWidth} />
+        <RecordLeftNotice width={noticeWidth} />
         <ControlOffNotice width={noticeWidth} />
+        <KeptCopyNotice width={noticeWidth} />
         <QuietNotice width={noticeWidth} leavesFocusTo={() => inputRef.current} />
       </div>
     </div>

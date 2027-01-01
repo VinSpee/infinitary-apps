@@ -16,7 +16,7 @@ extension PhoneJourney {
         let scene = app.scrollViews["crew-scene"]
         let character = app.otherElements["phone-character"]
         let first = try await home("scene-drift-card")
-        try pressDriftCard(first)
+        try await pressDriftCard(first)
         for id in try XCTUnwrap(first["crew"] as? [String]) {
             XCTAssertTrue(app.buttons["crew-task-" + id].waitForPresence(timeout: 10), "Crewmate \(id) never reached the scene")
         }
@@ -32,7 +32,7 @@ extension PhoneJourney {
 
         var problems: [String] = []
         for round in 1...2 {
-            try pressDriftCard(try await home("scene-drift-card"))
+            try await pressDriftCard(home("scene-drift-card"))
             // The older round shows one pass after the card leaves; the stage's shorter height is the move that drifted it.
             let shorter = NSPredicate { _, _ in scene.exists && scene.frame.height < tall - 1 }
             XCTAssertEqual(waitForPhonePredicate(shorter, object: nil, timeout: 10), .completed,
@@ -63,7 +63,7 @@ extension PhoneJourney {
     }
 
     /// Presses the raised card's one choice once the card shows, then waits for the scene to take the stage again.
-    private func pressDriftCard(_ fixture: [String: Any]) throws {
+    private func pressDriftCard(_ fixture: [String: Any]) async throws {
         let title = try XCTUnwrap(fixture["title"] as? String)
         let action = try XCTUnwrap(fixture["action"] as? String)
         XCTAssertTrue(cardHeading(title).waitForPresence(timeout: 20), "The card \(title) never showed\n\(app.debugDescription)")
@@ -73,5 +73,7 @@ extension PhoneJourney {
         tapOnPhone(button)
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 20), "The card \(title) never left\n\(app.debugDescription)")
         XCTAssertTrue(app.scrollViews["crew-scene"].waitForPresence(timeout: 10), "The scene never came back\n\(app.debugDescription)")
+        // Undo stands under the scene and takes some of its height until it leaves.
+        try await undoRunsOut()
     }
 }

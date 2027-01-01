@@ -241,6 +241,19 @@ export function declaredRun(
 }
 
 /**
+ * Whether the held batch owes `fix` an early run it has not started: nothing blocks one, and
+ * neither a refused combine nor the last try at this version and the held one rules it out.
+ */
+export function owesRun(owner: TrialOwner, repoId: string, fix: ConfirmedFix): boolean {
+  const target = trialStartTarget(owner, repoId, fix);
+  if (typeof target === "string") return false;
+  const declared = target.rs?.fixes.find((each) => each.taskId === fix.taskId);
+  if (declared?.refusal?.head === fix.head) return false;
+  const last = owner.notStarted.get(trialKey(repoId, fix.taskId));
+  return !(last?.version === fix.head && last.held === target.hold.head && !last.retry);
+}
+
+/**
  * Start the early run a held batch owes a declared fix, whichever came last: the fix's story,
  * its declaration or the hold itself. Confirming a story starts one at once (`Batches.revise`),
  * and nothing else asks for it, so each pass calls here for a story confirmed before its
@@ -264,16 +277,13 @@ export async function startDeclaredTrial(
   for (const declared of (record.repairSet?.fixes ?? []).toReversed()) {
     if (taskId !== undefined && declared.taskId !== taskId) continue;
     const fix = owner.options.confirmedFix?.(repo, declared.taskId);
-    if (!fix || declared.refusal?.head === fix.head) continue;
-    if (typeof trialStartTarget(owner, repoId, fix) === "string") continue;
-    const key = trialKey(repoId, fix.taskId);
-    const last = owner.notStarted.get(key);
-    if (last?.version === fix.head && last.held === held && !last.retry) continue;
+    if (!fix || !owesRun(owner, repoId, fix)) continue;
     // Declared at another commit than its story's: only a version built on the held one is this
     // hold's fix, and any other is earlier work whose crewmate still has the fix to confirm.
     if (declared.boundCommit !== undefined && declared.boundCommit !== fix.head) {
       const on = await heldVersionUnder(owner.options, repo, fix, held);
-      if (on === undefined) owner.notStarted.set(key, { version: fix.head, held });
+      if (on === undefined)
+        owner.notStarted.set(trialKey(repoId, fix.taskId), { version: fix.head, held });
       if (!on) continue;
     }
     await startTrial(owner, repoId, fix);
@@ -314,12 +324,17 @@ async function heldVersionUnder(
  * A combine that leaves a change out records a refusal; one that leaves nothing out yet cannot
  * be the run tells the fix's task why, once for each version and reason, and a start that fails
  * tells it once for each version and held version, since each pass tries that again.
+ *
+ * `given` is the fix as it was confirmed when the start was asked. The start can wait behind a
+ * pass, so it goes by the story that counts as confirmed once its turn comes (`confirmedNow`).
  */
 export async function startTrial(
   owner: TrialOwner,
   repoId: string,
-  fix: ConfirmedFix,
+  given: ConfirmedFix,
 ): Promise<void> {
+  const fix = confirmedNow(owner, repoId, given);
+  if (!fix) return;
   const target = trialStartTarget(owner, repoId, fix);
   if (typeof target === "string") return;
   try {
@@ -329,6 +344,21 @@ export async function startTrial(
     console.warn(`[batches] ${repoId}: ${failure}`);
     notStarted(owner, target, fix, BATCH_WORDS.trialFailedToStart(failure), true);
   }
+}
+
+/**
+ * `fix` in the words its confirmed story has now, or undefined once that story no longer counts at
+ * its version: a newer one describes another version, whose own confirmation starts its run.
+ */
+function confirmedNow(
+  { options }: TrialOwner,
+  repoId: string,
+  fix: ConfirmedFix,
+): ConfirmedFix | undefined {
+  const repo = options.repos.get(repoId);
+  if (!repo || !options.confirmedFix) return fix;
+  const now = options.confirmedFix(repo, fix.taskId);
+  return now?.head === fix.head ? now : undefined;
 }
 
 /** Keep why the early run did not start, and tell the fix's crewmate and the batch's repair once. */
@@ -443,7 +473,8 @@ async function runTrial(
   if (notCarried) return notStarted(owner, target, fix, notCarried);
   const expected = (await owner.pushedHead(forge, open.branch)) ?? currentTrial?.head ?? open.head;
   const ready = await stackReady(options, repo, result.members);
-  if (!owner.stillAt(repo)) return;
+  // The story can be set aside while the combine runs, as while the start waited.
+  if (!owner.stillAt(repo) || !confirmedNow(owner, repoId, fix)) return;
   if (!ready) return notStarted(owner, target, fix, BATCH_WORDS.trialStackMoved, true);
   await (options.push ?? pushBatch)({
     repoDir: repo.path,

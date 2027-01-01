@@ -1,10 +1,11 @@
-import { existsSync, mkdtempSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import type { HostBrowserPage, InstalledBrowser } from "@core/host";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromiumTempEnv } from "../../../../tests/helpers/browserChromiumTemp";
+import { starts } from "../../../../tests/helpers/browserProgram";
 import {
   captainPress,
   engines,
@@ -133,18 +134,6 @@ const CARD = `<driconf><device><application name="Default"><option name="force_g
 /** A red dot. */
 const PICTURE =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
-
-/**
- * GitHub's Ubuntu image leaves Edge's sandbox helper without the set-uid mode
- * its package gives it, and that Edge ends at every start, with a window too.
- * `installed-browser-policy.yml` repairs the helper there first.
- */
-function starts(browser: InstalledBrowser): boolean {
-  const executable = installed(browser);
-  if (!executable || browser === "chrome") return Boolean(executable);
-  const helper = join(dirname(realpathSync(executable)), "msedge-sandbox");
-  return existsSync(helper) && (statSync(helper).mode & 0o4000) !== 0;
-}
 
 for (const browser of ["chrome", "edge"] as const satisfies readonly InstalledBrowser[]) {
   describe.skipIf(process.platform !== "linux" || !starts(browser))(

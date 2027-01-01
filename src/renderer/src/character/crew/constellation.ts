@@ -74,6 +74,11 @@ export type Program = {
    * only the parts running on one computer (`programShare` otherwise reads it).
    */
   share?: number;
+  /**
+   * Its last ring stood in a group that has left the stage: the orbit that
+   * takes it over draws its mark with no part running, or folds it if closed.
+   */
+  moved?: boolean;
 };
 
 function partState(task: TaskView): PartState | null {

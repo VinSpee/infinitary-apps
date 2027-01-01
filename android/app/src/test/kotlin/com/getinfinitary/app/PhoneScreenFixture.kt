@@ -26,6 +26,7 @@ import com.getinfinitary.kit.JoinedMac
 import com.getinfinitary.kit.PhoneReach
 import com.getinfinitary.kit.PhoneRequest
 import com.getinfinitary.kit.PhoneSession
+import com.getinfinitary.kit.PhoneSwipeDecideMotion
 import com.getinfinitary.kit.PhoneWords
 import com.getinfinitary.kit.StandInComputer
 import com.getinfinitary.kit.get
@@ -77,6 +78,9 @@ abstract class PhoneScreenFixture {
         }
         return done()
     }
+
+    /** Lets the 4 seconds a tapped choice waits with Undo run out, on the clock the hold runs on. */
+    protected fun undoRunsOut() = compose.mainClock.advanceTimeBy(PhoneSwipeDecideMotion.UNDO_HOLD_MS + 100)
 
     protected fun picture(name: String) = compose.onRoot().captureRoboImage(File(pictures, "$name.png").path)
 

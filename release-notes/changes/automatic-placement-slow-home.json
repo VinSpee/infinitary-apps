@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "automatic-placement-slow-home",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Automatic keeps starting tasks on a busy first mate's computer",
+      "body": "Tasks left on Automatic could wait for hours while your computers sat idle, when the computer your first mate lives on was very busy or slow to read its own history. They now start as soon as a computer has room. When a computer's answer really is missing or old, the wait says so. A task that keeps waiting also no longer makes that history longer.",
+      "noPicture": "Nothing on screen changes but the reason a wait gives.",
+      "noDocsSite": "The guide does not describe how long Automatic waits for a computer's answer.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

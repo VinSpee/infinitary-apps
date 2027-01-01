@@ -1,0 +1,113 @@
+name: outside-checks
+run-name: "outside-checks · #${{ inputs.number }} at ${{ inputs.commit }}"
+
+# Main's own checks of one outside pull request's version, for the crewmate who
+# reviews it (docs/outside-intake.md, "Main's checks from GitHub";
+# docs/public-ci.md, "Intake"). It runs the steps of outside-review.yml's checks
+# job (.github/actions/outside-checks), with no list, reader, limit or shared
+# line: only a second request for the same version waits.
+#
+# Its artifact, outside-checks-<commit>, says what passed, what refused the
+# version and what did not run. The run passes once it has that answer, whatever
+# the answer is, and fails when it has none.
+#
+# Fences, held by tests/outside-review-workflow.test.ts: it starts by hand
+# alone; it checks out only the branch it was started on and lays the version
+# over it as data, where scripts/intake/review/load-guard.mjs refuses to load
+# any of it as code; and it runs on GitHub's hosted Ubuntu with a token that
+# only reads, no key and no model.
+
+on:
+  workflow_dispatch:
+    inputs:
+      number:
+        description: The pull request's number, which only names the run, such as 12
+        required: true
+        type: string
+      commit:
+        description: The version to check, as its full commit id
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outside-checks-${{ inputs.commit }}
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Manual request · Main's checks of a version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Refuse a request that names no one version
+        env:
+          NUMBER: ${{ inputs.number }}
+          COMMIT: ${{ inputs.commit }}
+        run: |
+          if ! [[ "$NUMBER" =~ ^[0-9]+$ && "$COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Name the pull request by its number alone and the version by its full commit id, 40 characters."
+            exit 1
+          fi
+      - id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        continue-on-error: true
+        timeout-minutes: 5
+        with: &checkout
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - name: Wait until GitHub takes the job's token
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          # A checkout stopped at its time limit leaves its git running on Linux and
+          # a Mac, where the runner ends only the program it started. End that git
+          # first, or it writes into the folder the next checkout fills.
+          for pid in $(pgrep '^git' 2> /dev/null || true); do
+            folder="$({ readlink "/proc/$pid/cwd" || lsof -a -p "$pid" -d cwd -Fn | sed -n 's/^n//p'; } 2> /dev/null || true)"
+            if [[ "$folder/" == "$(cd "$GITHUB_WORKSPACE" && pwd -P)/"* ]]; then
+              echo "Ending git process $pid, which the stopped checkout left running"
+              kill "$pid" 2> /dev/null || true
+            fi
+          done
+          # Asks the address the checkout's fetch reads, with the job's token
+          # as the checkout sends it, every 15 seconds for up to 10 minutes,
+          # then lets the checkout try once more. A failure GitHub's token did
+          # not cause, such as a hung fetch or a missing commit, is tried again
+          # at once.
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/info/refs?service=git-upload-pack"
+          patience="${CHECKOUT_PATIENCE_SECONDS:-600}"
+          pause="${CHECKOUT_PAUSE_SECONDS:-15}"
+          started=$SECONDS
+          while :; do
+            # The token reaches curl on its input, never on its command line.
+            answer="$(printf 'user = "x-access-token:%s"\n' "$TOKEN" |
+              curl --silent --location --output /dev/null --write-out '%{http_code}' \
+                --connect-timeout 30 --max-time 60 --config - --url "$url")" || true
+            if [[ "$answer" == 2?? ]]; then exit 0; fi
+            waited=$((SECONDS - started))
+            if ((waited >= patience)); then
+              echo "::warning title=GitHub still refuses the job's token::It answered $answer after ${waited}s; the checkout tries once more."
+              exit 0
+            fi
+            echo "GitHub answered $answer to the job's token after ${waited}s; asking again in ${pause}s"
+            sleep "$pause"
+          done
+      - name: Check out again
+        if: ${{ !cancelled() && steps.checkout.outcome == 'failure' }}
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        timeout-minutes: 5
+        with: *checkout
+      - uses: ./.github/actions/outside-checks
+        with:
+          head: ${{ inputs.commit }}
+          out: ${{ runner.temp }}/out/checks.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: outside-checks-${{ inputs.commit }}
+          path: ${{ runner.temp }}/out
+          retention-days: 14

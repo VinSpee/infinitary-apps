@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "gone-clone-keeps-machine-work",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "A task’s virtual machine keeps its work when the task’s folder is deleted",
+      "body": "When a task works in a virtual machine and its folder on your computer is deleted, closing the task or opening the app now saves the commits and edits in the machine before removing it. If they cannot be saved, the machine stays and the task’s activity says why. Before, the machine was removed and any work only it held was lost.",
+      "noPicture": "The only thing to see is a line of text in the task’s activity when a machine stays.",
+      "noDocsSite": "No page describes what happens when a task’s folder is deleted outside the app.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

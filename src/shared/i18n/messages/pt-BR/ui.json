@@ -6,7 +6,7 @@
   "uiCallEnd": "Encerrar ligação",
   "uiCallMute": "Silenciar",
   "uiCallMuted": "Silenciado",
-  "uiCallMutedKey": "Silenciado · o {key} direito abre o microfone",
+  "uiCallMutedKey": "Silenciado, o {key} direito abre o microfone",
   "uiCallOtherDevice": "Há uma ligação em andamento em {device}",
   "uiCallOtherDeviceUnnamed": "Há uma ligação em andamento em outro dispositivo",
   "uiCallSpoken": "Dito em uma ligação",
@@ -45,7 +45,7 @@
   "uiCardNextQuestion": "Próxima pergunta",
   "uiCardPreviousQuestion": "Pergunta anterior",
   "uiCardPutEveryCardAside": "Deixar todos os cartões de lado",
-  "uiCardPutEveryCardAsideRest": "Deixar todos os cartões de lado · cada um aguarda em Tarefas, volta quando mudar",
+  "uiCardPutEveryCardAsideRest": "Deixar todos os cartões de lado\u2003cada um aguarda em Tarefas, volta quando mudar",
   "uiCardRestore": "Restaurar o cartão",
   "uiCardStackMarkShownRead": "Marcar este cartão como lido",
   "uiCardStackNew": {
@@ -140,9 +140,9 @@
   "uiPictureViewerCopyPicture": "Copiar imagem",
   "uiPictureViewerDemoFrom": "Demonstração de {title}",
   "uiPictureViewerFitToWindow": "Ajustar à janela",
-  "uiPictureViewerHintFitted": "{size} · ajustada · clique ou Z para 1:1",
-  "uiPictureViewerHintOne": "{size} · 1:1 · arraste ou role para mover",
-  "uiPictureViewerHintOwn": "{size} · exibida no próprio tamanho",
+  "uiPictureViewerHintFitted": "{size}\u2003ajustada\u2003clique ou Z para 1:1",
+  "uiPictureViewerHintOne": "{size}\u20031:1\u2003arraste ou role para mover",
+  "uiPictureViewerHintOwn": "{size}\u2003exibida no próprio tamanho",
   "uiPictureViewerMenu": "Ações da imagem",
   "uiPictureViewerNext": "Próxima imagem",
   "uiPictureViewerPartFrom": "{title}, tela cheia",
@@ -203,9 +203,9 @@
   "uiTaskFactsPlanDotsName": "Progresso: {done} de {total} concluídos",
   "uiTaskFactsPlanSkipped": {
     "plural": "count",
-    "one": "· {count} pulado",
-    "many": "· {count} pulados",
-    "other": "· {count} pulados"
+    "one": "{count} pulado",
+    "many": "{count} pulados",
+    "other": "{count} pulados"
   },
   "uiTaskFactsPriority": "Prioridade",
   "uiTaskFactsProgress": "Progresso",
@@ -225,7 +225,7 @@
   "uiTaskFactsReasoning": "Raciocínio",
   "uiTaskFactsResets": "renova {when}",
   "uiTaskFactsReview": "Revisão",
-  "uiTaskFactsShowEarlier": "Mostrar anteriores · {count}",
+  "uiTaskFactsShowEarlier": "Mostrar anteriores\u2003{count}",
   "uiTaskFactsSkipped": "pulado",
   "uiTaskFactsTask": "Tarefa",
   "uiTaskPriorityHigh": "Alta",
@@ -239,31 +239,31 @@
   "uiTaskResourceRunAhead": "{ahead} à frente",
   "uiTaskResourceRunDeclared": {
     "plural": "processors",
-    "one": "{processors} processador · {memory} GB declarados",
-    "many": "{processors} processadores · {memory} GB declarados",
-    "other": "{processors} processadores · {memory} GB declarados"
+    "one": "{processors} processador\u2003{memory} GB declarados",
+    "many": "{processors} processadores\u2003{memory} GB declarados",
+    "other": "{processors} processadores\u2003{memory} GB declarados"
   },
-  "uiTaskResourceRunDisk": "aguardando espaço em disco · {space} GB livres",
+  "uiTaskResourceRunDisk": "aguardando espaço em disco\u2003{space} GB livres",
   "uiTaskResourceRunFree": {
     "plural": "processors",
-    "one": "primeiro da fila · {processors} processador e {memory} GB livres",
-    "many": "primeiro da fila · {processors} processadores e {memory} GB livres",
-    "other": "primeiro da fila · {processors} processadores e {memory} GB livres"
+    "one": "primeiro da fila\u2003{processors} processador e {memory} GB livres",
+    "many": "primeiro da fila\u2003{processors} processadores e {memory} GB livres",
+    "other": "primeiro da fila\u2003{processors} processadores e {memory} GB livres"
   },
   "uiTaskResourceRunHigh": "prioridade alta",
   "uiTaskResourceRunLow": "prioridade baixa",
   "uiTaskResourceRunPressure": "pressão de memória",
   "uiTaskResourceRunProgramEnded": {
     "plural": "processes",
-    "one": "Programa encerrado em {computer} · resta {processes} processo",
-    "many": "Programa encerrado em {computer} · restam {processes} processos",
-    "other": "Programa encerrado em {computer} · restam {processes} processos"
+    "one": "Programa encerrado em {computer}\u2003resta {processes} processo",
+    "many": "Programa encerrado em {computer}\u2003restam {processes} processos",
+    "other": "Programa encerrado em {computer}\u2003restam {processes} processos"
   },
   "uiTaskResourceRunProgramEndedHere": {
     "plural": "processes",
-    "one": "Programa encerrado neste computador · resta {processes} processo",
-    "many": "Programa encerrado neste computador · restam {processes} processos",
-    "other": "Programa encerrado neste computador · restam {processes} processos"
+    "one": "Programa encerrado neste computador\u2003resta {processes} processo",
+    "many": "Programa encerrado neste computador\u2003restam {processes} processos",
+    "other": "Programa encerrado neste computador\u2003restam {processes} processos"
   },
   "uiTaskResourceRunReadingsUnavailable": "leituras indisponíveis",
   "uiTaskResourceRunRebuild": "passa na frente: refaz uma alteração aprovada",

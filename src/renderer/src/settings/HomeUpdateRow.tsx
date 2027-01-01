@@ -355,10 +355,7 @@ export function HomeFollowers({
     >
       <div
         style={{
-          fontFamily: "var(--font-mono)",
-          fontSize: "var(--text-xs)",
-          letterSpacing: "var(--tracking-label)",
-          textTransform: "uppercase",
+          fontSize: "var(--text-sm)",
           color: "var(--fg-3)",
         }}
       >
@@ -521,8 +518,8 @@ function StopsList({
                 <span
                   style={{
                     flexShrink: 0,
-                    fontFamily: "var(--font-mono)",
-                    fontSize: "var(--text-xs)",
+                    fontFamily: "var(--font-ui)",
+                    fontSize: "var(--text-sm)",
                     color: "var(--warn)",
                   }}
                 >

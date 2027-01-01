@@ -29,7 +29,7 @@ extension PhoneJourney {
         let line = app.otherElements["card-asked"]
         XCTAssertTrue(line.waitForPresence(timeout: 10), app.debugDescription)
         let label = app.staticTexts["card-asked-label"]
-        XCTAssertTrue(label.label.hasPrefix("You asked · "), label.label)
+        XCTAssertTrue(label.label.hasPrefix("You asked\u{2003}"), label.label)
         let toggle = app.buttons["card-asked-toggle"]
         XCTAssertTrue(toggle.waitForPresence(timeout: 10), app.debugDescription)
         XCTAssertFalse(app.buttons["Show all"].exists, "The bubble replaces the separate link")
@@ -58,7 +58,7 @@ extension PhoneJourney {
         showCard(replyTitle)
         let replyOrigin = app.buttons["card-asked-label"]
         XCTAssertTrue(replyOrigin.waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(replyOrigin.label.hasPrefix("You replied on “\(openSourceTitle)” · "), replyOrigin.label)
+        XCTAssertTrue(replyOrigin.label.hasPrefix("You replied on “\(openSourceTitle)”\u{2003}"), replyOrigin.label)
         waitForShownBodyRevealed()
         picture("card-asked-replied")
         tapOnPhone(replyOrigin)
@@ -74,7 +74,7 @@ extension PhoneJourney {
         showCard(choseTitle)
         let choseOrigin = app.buttons["card-asked-label"]
         XCTAssertTrue(choseOrigin.waitForPresence(timeout: 10), app.debugDescription)
-        XCTAssertTrue(choseOrigin.label.hasPrefix("You chose on “\(closedSourceTitle)” · "), choseOrigin.label)
+        XCTAssertTrue(choseOrigin.label.hasPrefix("You chose on “\(closedSourceTitle)”\u{2003}"), choseOrigin.label)
         tapOnPhone(choseOrigin)
         XCTAssertTrue(cardHeading(closedSourceTitle).waitForPresence(timeout: 10), app.debugDescription)
         waitForShownBodyRevealed()
@@ -120,6 +120,7 @@ extension PhoneJourney {
         XCTAssertTrue(app.webViews.staticTexts["The harbour survey is ready for your choice."].waitForPresence(timeout: 10), app.debugDescription)
         tapOnPhone(app.buttons["card-action-keep"])
         XCTAssertTrue(cardHeading(held).waitForAbsence(timeout: 10), app.debugDescription)
+        try await undoRunsOut(closing: held)
         XCTAssertFalse(app.staticTexts["card-error"].exists)
         let state = try await home("readiness-state", method: "GET")
         let card = try XCTUnwrap(state["card"] as? [String: Any])
@@ -233,6 +234,7 @@ extension PhoneJourney {
         picture(ended)
         reveal(close); tapOnPhone(close)
         XCTAssertTrue(cardHeading(title).waitForAbsence(timeout: 10), app.debugDescription)
+        try await undoRunsOut(closing: title)
         let state = try await home("ended-card-state", body: "{\"id\":\"\(id)\"}")
         XCTAssertEqual(state["ended"] as? Bool, false, "Close took the ended card off the stack")
         XCTAssertEqual(state["open"] as? Bool, false)

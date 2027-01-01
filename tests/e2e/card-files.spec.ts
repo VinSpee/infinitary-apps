@@ -37,7 +37,7 @@ import {
   cardFiles,
   cardFilesPack,
 } from "./scenarios/cardFiles";
-import { crewCardReady, putAwayAndRestore, showCard, shownCard } from "./stack";
+import { crewCardReady, expectNoCard, putAwayAndRestore, showCard, shownCard } from "./stack";
 import { focusOn, pressKey } from "./windowKeys";
 
 const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
@@ -241,7 +241,7 @@ test("saves and opens files from a closed past card by keys", async () => {
 
     // Close the note without saving anything; nothing has moved to Downloads.
     await card.getByRole("button", { name: /^(Done|Got it)$/ }).click();
-    await expect(card).toHaveCount(0);
+    await expectNoCard(page, CARD_FILES_PACK_TITLE);
     const before = new Set(existsSync(downloads) ? readdirSync(downloads) : []);
     expect(existsSync(join(downloads, CARD_FILE_LETTER.name))).toBe(false);
 

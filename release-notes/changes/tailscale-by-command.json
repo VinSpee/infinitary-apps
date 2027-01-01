@@ -1,0 +1,15 @@
+{
+  "entries": [
+    {
+      "id": "tailscale-by-command",
+      "kind": "feature",
+      "area": "devices",
+      "title": "Let your phone reach a server from its terminal",
+      "body": "`infinitary tailscale on` puts a computer with no screen on your Tailscale network, with a sign-in page to open or scan. `infinitary link --phone` now says what is left before your phone can reach it.",
+      "noPicture": "It is a terminal command on a computer with no screen.",
+      "docsSite": ["a-computer-with-no-screen"],
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

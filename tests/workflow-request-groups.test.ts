@@ -823,6 +823,18 @@ describe("verify.yml's request group", () => {
     expect(group({ ...older, run_attempt: "2" })).not.toBe(group(newer));
   });
 
+  // INF-24307: a request for chosen Mac unit files proves only those, so it never ends one that named others.
+  it("lets requests for chosen Mac unit files run beside each other and every other request", () => {
+    const [one, other, whole] = ["tests/a.test.ts", "tests/b.test.ts", ""].map((files, at) =>
+      group({
+        ...branch,
+        run_id: String(at + 1),
+        inputs: request("a".repeat(40), { mac_only: true, mac_unit_files: files }),
+      }),
+    );
+    expect(new Set([one, other, whole]).size).toBe(3);
+  });
+
   /**
    * INF-4178: a task branch's request reusing signed copies, as dispatched (run
    * 43625935815), which GitHub failed at creation while the group named its

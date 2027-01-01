@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "ubuntu-install-limit-test-clock",
+      "reason": "Tests only: two tests of the Ubuntu install's time limit read a clock they move themselves, so a busy computer no longer fails them; the app is unchanged."
+    }
+  ]
+}

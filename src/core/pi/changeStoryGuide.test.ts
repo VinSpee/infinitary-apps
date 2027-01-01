@@ -77,6 +77,25 @@ it.each([
   },
 );
 
+// INF-22150's approved plan, part story-limits: the command states what its story is refused for.
+it.each(["standard", "reviewed"] as const)(
+  "states the counts the story takes, for %s work",
+  (rigor) => {
+    const text = /<<'STORY'\n([\s\S]*?)\nSTORY\n/.exec(changeStoryGuide({ rigor }))?.[1] ?? "";
+    const story = JSON.parse(text);
+    for (const field of ["whatChanged", "checked"]) {
+      const [, least, most] = /(\d+)-(\d+) /.exec(JSON.stringify(story[field])) ?? [];
+      const takes = (count: number) =>
+        changePresentationDraftSchema.safeParse({
+          ...story,
+          [field]: Array(count).fill(story[field][0]),
+        }).success;
+      const taken = Array.from({ length: 30 }, (_, count) => count).filter(takes);
+      expect([taken[0], taken.at(-1)], field).toEqual([Number(least), Number(most)]);
+    }
+  },
+);
+
 // INF-21966's approved plan: "older homes keep working", and so do older computers, whose app
 // refuses the written-out story for the fields it leaves out.
 it("sends a crewmate on an older computer to that computer's own help, with what its task needs", () => {

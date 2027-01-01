@@ -215,7 +215,7 @@ test("while the other checks still run, the card says so, draws their bar and co
   );
   const bar = host.querySelector("[data-batches-details-checks]");
   expect(bar?.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe(
-    "30 passed · 1 failed · 57 running",
+    "30 passed\u20031 failed\u200357 running",
   );
   expect(bar?.textContent).toBe("");
   expect(counts(host)).toEqual(["1 failed", "30 passed", "57 running"]);

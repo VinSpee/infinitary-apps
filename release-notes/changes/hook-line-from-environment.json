@@ -1,0 +1,16 @@
+{
+  "entries": [
+    {
+      "id": "hook-line-from-environment",
+      "kind": "fix",
+      "area": "crewmates",
+      "title": "Your Claude Code hooks start from their environment",
+      "body": "On a Mac or Linux, Infinitary now hands the shell a hook’s line in its environment. Each hook runs and answers as before.",
+      "noPicture": "Nothing on screen changes; only how a hook’s line is started does.",
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

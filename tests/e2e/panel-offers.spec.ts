@@ -5,6 +5,7 @@ import { ANSWER_CHANGED } from "../../src/core/integrations/answerWatch";
 import { PANEL_FENCE } from "../../src/core/integrations/providers/panelOffers";
 import { YOUR_PANELS_WORDS } from "../../src/renderer/src/settings/generalWords";
 import { INTEGRATION_RULE_WORDS, integrationApprovalTitle } from "../../src/shared/integrations";
+import { parseServedInput } from "../../src/shared/servedFrame";
 import { scratchDir } from "../helpers/scratchDirs";
 import { askTitle, pressAllow } from "./allowMenu";
 import { cardBody, panelBody } from "./frames";
@@ -257,7 +258,12 @@ test("an Automation rule on an offered read wakes the first mate with the line a
   await allowOnce(page);
   await expect(day).toContainText("Roast", { timeout: 30_000 });
   await expect.poll(() => rule.turns.length, { timeout: 60_000 }).toBe(1);
-  expect(fencedSpans(rule.turns[0] ?? "").map(({ label, words }) => [label, words])).toEqual([
-    [PANEL_FENCE, 'Tuesday: "Roast"'],
-  ]);
+  // One turn may also carry what came of the press, since messages close together share a turn
+  // (docs/inbox.md): only the rule's own message is read.
+  const fromRule = (parseServedInput(rule.turns[0] ?? "") ?? []).filter(
+    (message) => message.origin === "scheduled",
+  );
+  expect(
+    fromRule.map(({ body }) => fencedSpans(body).map(({ label, words }) => [label, words])),
+  ).toEqual([[[PANEL_FENCE, 'Tuesday: "Roast"']]]);
 });

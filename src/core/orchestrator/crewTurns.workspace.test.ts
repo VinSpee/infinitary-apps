@@ -419,6 +419,43 @@ describe("CrewSupervisor personal workspace (Step 4)", () => {
     expect(h.ops[0]).toContain('"The clock hides the panel beside it" (high priority,');
   });
 
+  // Outside #2906, the captain on a crewmate that closes its unanswered ask for a kept yes: "Tell the
+  // first mate at once, whatever still runs."
+  it.each([
+    ["ongoing work commits quietly", true, false],
+    ["the commit fails", false, true],
+  ])("tells the first mate of a closed consent card when %s", async (_, ongoing, fails) => {
+    const crewmate = fakeCrewmate();
+    const h = liveSetup(crewmate);
+    const { taskId } = await h.supervisor.intake.commission({
+      title: "Tokyo clock",
+      intent: { goal: "g", userWords: "w", kind: "personal-ui" },
+      ...(ongoing ? { shape: { ongoing } } : {}),
+    });
+    await tick();
+    if (fails) h.personal.commitTurn.mockRejectedValueOnce(new Error("fatal: index.lock exists"));
+    await h.specs[0]?.onCard?.({
+      id: "location",
+      title: "Read your location?",
+      body: "<p>The clock could follow you.</p>",
+      allows: { action: "yes", covers: "reading your location for the clock" },
+      actions: [
+        { id: "yes", label: "Read it", default: true },
+        { id: "no", label: "Keep Tokyo" },
+      ],
+    });
+    const card = h.supervisor.cards.snapshot().find((entry) => entry.taskId === taskId);
+    if (!card) throw new Error("the card did not go up");
+    await h.specs[0]?.onCloseCard?.({ cardId: card.id, reason: "Tokyo is enough." });
+    crewmate.emit({ type: "assistant_delta", taskId, text: "The clock keeps Tokyo time." });
+    crewmate.emit({ type: "turn_end", taskId });
+    crewmate.finishPrompt();
+    const naming = () => h.ops.filter((line) => line.includes(card.id));
+    await vi.waitFor(() => expect(naming()).toHaveLength(1));
+    await tick();
+    expect(naming()).toHaveLength(1);
+  });
+
   it("keeps the task open and tells the Firstmate when the commit fails, and routes the report once a later one commits", async () => {
     const crewmate = fakeCrewmate();
     const h = liveSetup(crewmate);

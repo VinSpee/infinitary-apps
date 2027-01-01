@@ -46,6 +46,7 @@ import {
 } from "./handedPictures";
 import { isCaptainGuidance } from "./mergeAuthorization";
 import { crewmateFiles, filesRefusal, pictureHost, pictureSetRefusal } from "./messageHandover";
+import { folderGone, folderGoneText } from "./missingFolder";
 import type { CardAuthorLane } from "./namedTaskWakes";
 import { HANDOVER_UPDATE_REFUSED, handOverFiles, handOverMore } from "./pictureHandover";
 import { markNoticesRead } from "./priorityNotice";
@@ -590,6 +591,8 @@ export class CrewSteer {
       return `Task ${taskId} has no session to resume. Spawn a follow-up instead.`;
     const retired = this.core.sessions.retiredProviderOf(taskId);
     if (retired) return retiredResumeText(taskId, retired);
+    if (folderGone(record, this.core.options.tasks))
+      return folderGoneText(record, actor === "captain" ? "captain" : "tool");
     return undefined;
   }
 
@@ -1288,6 +1291,8 @@ export class CrewSteer {
     if (record?.status !== "active" || record.backlogSince == null) return;
     const once = `backlog-news:${record.backlogSince}`;
     if (this.core.options.inbox.woken(taskId, once)) return;
+    // A saved plan waits for the captain alone; its crewmate reads the news once it reopens.
+    if (this.core.cards.putOffs.savedOn(taskId).length > 0) return;
     this.core.routeCrewEvent(
       taskId,
       {

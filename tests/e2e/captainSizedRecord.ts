@@ -367,7 +367,7 @@ export async function seedCaptainSizedRecord(
     let clock = now;
     const tasks = new TaskService({ db, strict: true, now: () => clock });
     tasks.delivery.terminalComputers.set(() => [
-      { id: TERMINAL_HOME_ID, name: "Home", opens: true },
+      { id: TERMINAL_HOME_ID, name: "Home", opens: true, terminals: "here" },
     ]);
     const cards = new CardStore(db);
     const chainTasks: string[] = [];

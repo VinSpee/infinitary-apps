@@ -92,8 +92,8 @@ private fun post(title: String, description: String, picture: String) = PhoneCar
 /** The phone asks for a preview in its own language, so Arabic shows the computer's words for Sam, led by its right-to-left mark. */
 @Composable
 private fun samplePost() =
-    if (LocalLayoutDirection.current == LayoutDirection.Rtl) post("\u200FSam بانتظار رأيك", "خياران · مفتوح حتى 14 يناير", "link-preview-ar.jpg")
-    else post("Someone wants your input", "2 choices · Open until January 14", "link-preview.jpg")
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) post("\u200FSam بانتظار رأيك", "خياران\u2003مفتوح حتى 14 يناير", "link-preview-ar.jpg")
+    else post("Someone wants your input", "2 choices\u2003Open until January 14", "link-preview.jpg")
 
 /** Preview in posts and chats on a link made before previews: the switch, the picture and title, who sees them, and what Update link adds. */
 @Composable

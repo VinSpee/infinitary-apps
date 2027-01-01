@@ -1,5 +1,6 @@
 import * as m from "@shared/i18n/messages.generated";
-import type { MineItem, ShareAskKind } from "@shared/listingShare";
+import type { ShareAskKind } from "@shared/listingShare";
+import type { LinkedItem } from "@shared/sharedCopies";
 import type React from "react";
 import { useEffect, useRef } from "react";
 import { useShellStore } from "../app/store";
@@ -8,17 +9,23 @@ import { focusWithRing } from "../design/focus";
 import { changesOff, changesOffWords, isView } from "../devices/viewWords";
 import type { OpenedItem } from "./CommunityItem";
 import { CommunityNotice, LINE } from "./CommunityLists";
-import { type MinePress, mineHasPage, minePresses, mineStandsLine } from "./communityWords";
+import { CopyStory } from "./CopyStory";
+import { type MinePress, minePage } from "./communityWords";
+import { copyChanged, matchable, mineLine, mineRowPresses, unlinks } from "./copyWords";
+import { addsWords } from "./listedAddsWords";
 import { ShareSaid, useShare } from "./ShareItem";
 import { ROW_GAP, SECTION_GAP, SectionLabel, SettingRow } from "./settingRows";
+import { Unlink, UnmatchedRow, unmatchedRowId } from "./UnmatchedRow";
 import type { Community } from "./useCommunity";
 import { useFocusThroughSave } from "./useFocusThroughSave";
 
 /**
  * Community's Mine (docs/listing-share.md, "Mine"): every runbook and panel
  * the person made, with how each stands in the public list, and Share, Share
- * new version and Take back. Each press starts the item's share task, whose
- * card asks before anything is public or taken back.
+ * new version, Bring it in and Take back. A shared one also says which copy changed since
+ * (CopyStory.tsx), and a listing no item matches asks which it is
+ * (UnmatchedRow.tsx). Each press starts the item's share task, whose card asks
+ * before anything is public or taken back.
  */
 
 /** Keeps the focus ring off the letters, with the text where the other rows' text is. */
@@ -28,7 +35,7 @@ const FOCUS_ROOM: React.CSSProperties = {
   borderRadius: "var(--radius-s)",
 };
 
-const itemKey = ({ kind, id }: MineItem) => `${kind}-${id}`;
+const itemKey = ({ kind, id }: Pick<LinkedItem, "kind" | "id">) => `${kind}-${id}`;
 
 export function CommunityMine({
   community,
@@ -37,9 +44,11 @@ export function CommunityMine({
   community: Community;
   onOpen: (item: OpenedItem) => void;
 }) {
-  const { mine, mineFailed, readMine, tabsOlder } = community;
+  const { mine, unmatched, mineFailed, readMine, tabsOlder } = community;
   const sharing = useShare();
   const thisMac = useShellStore((s) => s.thisMac);
+  const keepsGitHub = !isView(thisMac) || thisMac.versionsKeepGitHub === true;
+  const brings = !isView(thisMac) || thisMac.bringsShared === true;
   const off = isView(thisMac) && changesOff(thisMac) ? changesOffWords(thisMac) : undefined;
   const keepFocus = useFocusThroughSave(sharing.busy);
   const box = useRef<HTMLDivElement>(null);
@@ -61,12 +70,24 @@ export function CommunityMine({
       </p>
     );
 
-  const press = async (item: MineItem, ask: ShareAskKind) => {
+  const press = async (item: LinkedItem, ask: ShareAskKind) => {
     pressed.current = itemKey(item);
     await sharing.share(item, ask);
     await readMine();
   };
-  const button = (item: MineItem, { ask, label, name }: MinePress) => (
+  /** A press that took its own button away leaves the focus on the line it changed. */
+  const again = async (row: string) => {
+    await readMine();
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const line = box.current?.querySelector<HTMLElement>(
+        `[data-setting="${CSS.escape(row)}"] [data-mine-stands]`,
+      );
+      if (line) focusWithRing(line);
+    });
+  };
+  const rowId = (item: Pick<LinkedItem, "kind" | "id">) => `community-mine-${itemKey(item)}`;
+  const button = (item: LinkedItem, { ask, label, name }: MinePress) => (
     <Button
       key={ask}
       size="sm"
@@ -81,48 +102,89 @@ export function CommunityMine({
       {label}
     </Button>
   );
-  const row = (item: MineItem) => {
+  /** Whether the answer was kept. */
+  const match = async (listing: string, id: string | null, row: string) => {
+    const answer = await window.infinitary.listings
+      .link({ act: "match", listing, item: id })
+      .catch(() => null);
+    await again(row);
+    return answer?.done === true;
+  };
+  const row = (item: LinkedItem) => {
     const said = sharing.line(item);
-    const presses = minePresses(item);
+    const page = minePage(item);
+    const presses = mineRowPresses(item, { brings, keepsGitHub });
+    const linked = unlinks(item);
     return (
       <SettingRow
         key={itemKey(item)}
         id={`community-mine-${itemKey(item)}`}
         title={item.name}
-        onTitle={
-          mineHasPage(item)
-            ? () => onOpen({ id: item.id, kind: item.kind, name: item.name })
-            : undefined
-        }
+        onTitle={page && (() => onOpen(page))}
         description={
-          <span
-            data-mine-stands={item.stands}
-            data-mine-open={item.open}
-            tabIndex={item.open ? -1 : undefined}
-            style={item.open && FOCUS_ROOM}
-          >
-            {mineStandsLine(item)}
+          <span className="fm-mine-line">
+            <span
+              data-mine-stands={item.stands}
+              data-mine-open={item.open}
+              tabIndex={-1}
+              style={FOCUS_ROOM}
+            >
+              {mineLine(item)}
+            </span>
+            {item.adds && item.open === undefined && copyChanged(item) && (
+              <span data-mine-adds="">{addsWords(item.adds)}</span>
+            )}
           </span>
         }
-        detail={said?.failed ? <ShareSaid line={said} /> : undefined}
+        detail={
+          <>
+            {said?.failed && <ShareSaid line={said} />}
+            {item.copy && item.open === undefined && (
+              <CopyStory item={item} copy={item.copy} off={off} kept={() => again(rowId(item))} />
+            )}
+          </>
+        }
         control={
           presses.length > 0 ? (
             <div style={{ display: "flex", alignItems: "center", gap: ROW_GAP }}>
               {presses.map((one) => button(item, one))}
+              {linked !== undefined && (
+                <Unlink
+                  name={item.name}
+                  off={off}
+                  unlink={() => match(linked, null, rowId(item))}
+                />
+              )}
             </div>
           ) : null
         }
       />
     );
   };
-  const group = (kind: MineItem["kind"], name: string, empty: string) => {
+  const group = (kind: LinkedItem["kind"], name: string, empty: string) => {
     const rows = mine?.filter((one) => one.kind === kind);
+    const asking = unmatched.filter((one) => one.kind === kind);
     return (
       <section aria-label={name} data-community-mine={kind}>
         <SectionLabel>{name}</SectionLabel>
-        {rows?.length === 0 && <p style={{ ...LINE, margin: 0 }}>{empty}</p>}
+        {rows?.length === 0 && asking.length === 0 && <p style={{ ...LINE, margin: 0 }}>{empty}</p>}
         <div style={{ display: "flex", flexDirection: "column", gap: ROW_GAP }}>
           {rows?.map(row)}
+          {asking.map((one) => (
+            <UnmatchedRow
+              key={one.listing}
+              listing={one}
+              items={matchable(mine ?? [], one)}
+              off={off}
+              match={(id) =>
+                match(
+                  one.listing,
+                  id,
+                  id === null ? unmatchedRowId(one) : rowId({ kind: one.kind, id }),
+                )
+              }
+            />
+          ))}
         </div>
       </section>
     );

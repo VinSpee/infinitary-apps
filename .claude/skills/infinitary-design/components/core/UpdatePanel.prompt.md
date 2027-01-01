@@ -28,7 +28,7 @@ Never a countdown, a progress bar or a deadline for the saved work: the panel na
 ## On a window that controls another computer
 
 Every computer runs the first mate's computer's version, so that computer's update leads, and this computer only follows it (`HomeUpdateIndicator`, `src/renderer/src/app/HomeUpdateNotice.tsx`).
-The panel's micro label is that computer's name and channel, "Mac mini · Alpha"; its line and buttons are the ones its row in Settings → General shows (`homeUpdateView`): Check for updates as a ghost button beside the primary Update Mac mini, which opens that row and asks there first, or Update later while work saves there.
+The panel's micro label is that computer's name and channel, "Mac mini Alpha"; its line and buttons are the ones its row in Settings → General shows (`homeUpdateView`): Check for updates as a ghost button beside the primary Update Mac mini, which opens that row and asks there first, or Update later while work saves there.
 Under them, only when this computer needs the person, a `--line-1` rule and this computer's own step: Restart once it has the version, or Try again after it could not get it.
 
 ## The first mate's computer's row in Settings → General

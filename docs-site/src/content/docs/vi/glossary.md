@@ -41,6 +41,7 @@ Xem [Tác vụ và thủy thủ](/vi/tasks-and-crewmates/#where-a-task-stands).
 ### Lô {#batch}
 
 Với một dự án có thay đổi đi theo **Pull request theo lô**, đó là một pull request gộp chung các thay đổi bạn đã duyệt, mỗi thay đổi một commit, và được gộp khi các kiểm tra của nó đạt.
+Trên GitHub, nó cũng mang theo các pull request đang mở mà thủy thủ đoàn của bạn đã rà soát và bạn đã duyệt, giữ nguyên các commit của chúng.
 Một thay đổi đang chờ lô của nó hiển thị “lô” trong Tác vụ.
 Xem [Dự án](/vi/projects/#how-changes-reach-your-project).
 
@@ -73,7 +74,7 @@ Xem [Bàn phím](/vi/keyboard/#command-search).
 ### Máy tính chạy công việc {#computer-that-runs-work}
 
 Một máy tính khác bạn đã thêm để làm công việc cho các dự án của bạn, không cần mở cửa sổ nào ở đó và có gói đăng ký riêng.
-**Chạy trên**, trong Cài đặt → **Dự án**, chọn máy tính cho từng dự án.
+**Chạy trên**, trong Cài đặt → **Dự án**, chọn máy tính, hoặc một sandbox đám mây, cho từng dự án.
 Xem [Các máy tính khác của bạn](/vi/your-other-computers/#a-computer-that-runs-work).
 
 ### Máy tính nơi thuyền phó hoạt động {#computer-where-your-first-mate-lives}
@@ -207,6 +208,7 @@ Xem [Kiến thức](/vi/knowledge/#tell-your-first-mate-about-yourself).
 
 Một thẻ mà thủy thủ mang đến trước khi xây dựng điều gì đó lớn hơn, chỉ hỏi những quyết định thuộc về bạn.
 **Duyệt và xây dựng** bắt đầu công việc, và **Lưu và để sau** giữ kế hoạch cho lần sau.
+Nhấn **Mở lại kế hoạch** trên một kế hoạch đã lưu, hoặc yêu cầu điều đó, và chính thẻ ấy trở lại với các câu trả lời trước đây của bạn đã được chọn.
 Xem [Những gì bạn có thể yêu cầu](/vi/what-you-can-ask-for/#a-plan-before-building).
 
 ### Trang riêng tư {#private-sites}

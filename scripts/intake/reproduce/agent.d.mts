@@ -7,7 +7,7 @@ export const PLANTED_TOKEN: string;
 export type Mode = "auto" | "bypassPermissions";
 export type Answer = { reproduced: boolean; high: "yes" | "no"; why: string; failureLine: string | null; did: string[] };
 export type Ended = "answered" | "failed" | "flagged" | "limited" | "stopped" | "time";
-export type RunResult = { ended: Ended; model?: string | null; error?: string; answer?: Answer };
+export type RunResult = { ended: Ended; model?: string | null; error?: string; answer?: Answer; notKept?: string };
 export type RunLog = CommandLog & { mode: string | null; model: string | null };
 export function settings(options?: { mode?: Mode }): {
   permissions: { defaultMode: Mode; deny: string[] };
@@ -31,4 +31,4 @@ export function checkAnswer(answer: unknown): Answer;
 export function streamLog(input: { token: string; stop?: () => void }): { log: RunLog; push(chunk: string): void; end(): unknown; readonly stopped: boolean };
 export function command(input: { claude: string; args: string[]; env: Record<string, string>; user?: string }): { file: string; args: string[] };
 export function outcome(input: { result: unknown; stopped: boolean; timedOut: boolean; stderr?: string }): RunResult;
-export function keepFolder(input: { folder: string; to: string; token: string; log: CommandLog }): void;
+export function keepFolder(input: { folder: string; to: string; token: string; log: CommandLog }): string | null;

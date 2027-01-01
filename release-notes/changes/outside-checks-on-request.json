@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "outside-checks-on-request",
+      "reason": "Internal: a crewmate reviewing an outside pull request asks GitHub for main's checks of its version instead of running them on a crew computer. Nothing in the app changes."
+    }
+  ]
+}

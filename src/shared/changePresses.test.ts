@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHANGE_PRESSES, NOT_YET_MOVED, pressOf, unclassedChanges } from "./changePresses";
+import { CHANGE_PRESSES, pressOf, unclassedChanges } from "./changePresses";
 import { invokeContract, VIEW_INVOKE_CHANNELS } from "./ipc";
 
 /**
@@ -12,22 +12,21 @@ describe("the change table", () => {
     (channel) => invokeContract[channel].effect === "change",
   );
 
-  it("classes every change a window can send, or names it as not yet moved", () => {
-    const wrong = unclassedChanges(changing, Object.keys(CHANGE_PRESSES), NOT_YET_MOVED);
+  it("classes every change a window can send", () => {
+    const wrong = unclassedChanges(changing, Object.keys(CHANGE_PRESSES));
     expect(
       wrong,
       "Give each a class in CHANGE_PRESSES (primitives/predicted-changes.md, Classing a change)",
     ).toEqual([]);
   });
 
-  it("names a change with no class, one classed twice, and a line for a change that is gone", () => {
+  it("names a change with no class and a line for a change that is gone", () => {
     expect(
       unclassedChanges(
         ["inf:cards:close", "inf:cards:act", "inf:cards:new"],
         ["inf:cards:close", "inf:cards:act", "inf:cards:gone"],
-        new Set(["inf:cards:act", "inf:cards:left"]),
       ),
-    ).toEqual(["inf:cards:act", "inf:cards:new", "inf:cards:gone", "inf:cards:left"]);
+    ).toEqual(["inf:cards:new", "inf:cards:gone"]);
   });
 
   it("reads each card press off its own request", () => {
@@ -85,7 +84,71 @@ describe("the change table", () => {
         pictures: true,
       },
     });
-    expect(pressOf("inf:converse", ["Hello"])).toBeUndefined();
+  });
+
+  it("has moved every message and task change onto the ledger", () => {
+    const talkAndTasks = changing.filter((channel) =>
+      /^inf:(converse$|conversation:|firstmate:|tasks?:)/.test(channel),
+    );
+    expect(talkAndTasks.length).toBeGreaterThan(10);
+    expect(talkAndTasks.filter((channel) => !Object.hasOwn(CHANGE_PRESSES, channel))).toEqual([]);
+  });
+
+  it("reads each message and task press off its own request", () => {
+    expect(pressOf("inf:converse", ["Hello"])).toEqual({ kind: "send", round: { you: "Hello" } });
+    expect(
+      pressOf("inf:converse", [
+        { text: "Read this", files: [{ text: "high water 09:14" }], replaces: "ask-1" },
+      ]),
+    ).toEqual({
+      kind: "send",
+      round: {
+        you: "Read this",
+        words: "Read this",
+        files: [{ name: "pasted-text.txt", bytes: 16, pasted: true }],
+      },
+      replaces: "ask-1",
+    });
+    expect(pressOf("inf:conversation:take-back", [{ askId: "ask-1" }])).toEqual({
+      kind: "takeBack",
+      ask: "ask-1",
+    });
+    expect(pressOf("inf:firstmate:interrupt", [{ turnId: "turn-1" }])).toEqual({
+      kind: "interruptTurn",
+      turn: "turn-1",
+    });
+    expect(pressOf("inf:firstmate:try-again", [{ askId: "ask-1" }])).toEqual({
+      kind: "tryAgain",
+      ask: "ask-1",
+    });
+    expect(pressOf("inf:task:steer", ["t1", " Use the spare lamps "])).toEqual({
+      kind: "steer",
+      task: "t1",
+      line: { text: "Use the spare lamps" },
+    });
+    const runs = [
+      ["start-task", { kind: "start", task: "t1", move: "start-task" }],
+      ["start-anyway", { kind: "start", task: "t1", move: "start-anyway" }],
+      ["continue-task", { kind: "start", task: "t1", move: "continue-task" }],
+      ["answer-done", { kind: "finish", task: "t1", ending: "answer-done" }],
+      ["drop-task", { kind: "drop", task: "t1" }],
+      ["stop-task", { kind: "drop", task: "t1" }],
+      ["queue-task", { kind: "queue", task: "t1" }],
+      ["unqueue-task", { kind: "unqueue", task: "t1" }],
+      // Only the home can name the task Start again files.
+      ["start-again", undefined],
+    ] as const;
+    for (const [op, press] of runs) expect(pressOf("inf:task:run", ["t1", op])).toEqual(press);
+    expect(pressOf("inf:task:switch-model", ["t1", { model: "tide-small" }])).toEqual({
+      kind: "model",
+      task: "t1",
+      to: { model: "tide-small" },
+    });
+    expect(pressOf("inf:task:switch-model", ["t1", null])).toEqual({
+      kind: "modelSwitch",
+      task: "t1",
+      now: false,
+    });
   });
 
   it("reads no card press off a change a Settings section draws over its own view", () => {
@@ -100,9 +163,11 @@ describe("the change table", () => {
    * The approved plan's Settings part: "Class every settings, sign-in, device,
    * model, secret, upkeep and knowledge change channel in the table".
    */
-  it("leaves no Settings change waiting to be moved", () => {
+  it("classes every Settings change", () => {
     const settings =
       /^inf:(settings|accounts|auth|forges|integrations|devices|standby|home-|browsers|models|decisions|live-voice|quota|secrets|retention|knowledge|repos|projects|automation|browser:(sign-ins|private-sites))/;
-    expect([...NOT_YET_MOVED].filter((channel) => settings.test(channel))).toEqual([]);
+    const asked = changing.filter((channel) => settings.test(channel));
+    expect(asked).not.toEqual([]);
+    expect(asked.filter((channel) => CHANGE_PRESSES[channel as never] === undefined)).toEqual([]);
   });
 });

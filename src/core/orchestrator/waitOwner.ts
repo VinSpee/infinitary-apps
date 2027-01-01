@@ -98,6 +98,11 @@ export function gateOwner(
   return back && back.until === gate.until ? "job" : "timer";
 }
 
+/** The first unfinished task this one waits on: a step of its chain (`chainHead`). */
+export function liveWait(graph: TaskGraph, id: string): TaskRecord | undefined {
+  return graph.waitingOn(id).find((waited) => !TaskService.isClosed(waited));
+}
+
 /**
  * The end of a task's chain of live waits: each step follows the first
  * unfinished task it waits on, until a task that waits on none. Undefined
@@ -109,7 +114,7 @@ export function chainHead(graph: TaskGraph, record: TaskRecord): TaskRecord | un
   let head: TaskRecord | undefined;
   let node = record;
   for (;;) {
-    const next = graph.waitingOn(node.id).find((waited) => !TaskService.isClosed(waited));
+    const next = liveWait(graph, node.id);
     if (!next || seen.has(next.id)) return head;
     seen.add(next.id);
     head = next;

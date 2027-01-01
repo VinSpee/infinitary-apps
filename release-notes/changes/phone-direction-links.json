@@ -1,0 +1,23 @@
+{
+  "entries": [
+    {
+      "id": "phone-direction-links",
+      "kind": "improvement",
+      "area": "cards",
+      "title": "Read a standing direction from a card on your phone",
+      "body": "When a card on your iPhone, iPad or Android phone names one of your standing directions, its id is now a link. Tap it to read the whole direction beside the link, then press Open in Knowledge to see it with its history on Home. With a keyboard, Tab reaches the link, Return shows the words and Escape closes them.",
+      "docsSite": [
+        "knowledge"
+      ],
+      "provenance": {
+        "origin": "change"
+      },
+      "picture": {
+        "dark": "phone-direction-links-dark.webp",
+        "light": "phone-direction-links-light.webp",
+        "alt": "A card on an iPad names a standing direction as a link. Beside the link, a bubble shows the direction's id, that it applies everywhere, its whole words, and an Open in Knowledge button."
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -50,7 +50,7 @@ export function resolveDirectionUntil(
   tasks: Pick<TaskService, "resolve">,
   change: KnowledgeDirectionChange,
 ): KnowledgeDirectionChange {
-  if (change.op === "retire" || !change.until) return change;
+  if ((change.op !== "add" && change.op !== "revise") || !change.until) return change;
   const ref = change.until.task;
   const task = tasks.resolve(ref);
   // i18n-exempt: a refusal served to the first mate, never shown to a person
@@ -125,13 +125,17 @@ export class DirectionsUntilTask {
     task: TaskRecord,
   ): void {
     try {
-      this.options.directions.change({
-        op: "retire",
-        id: direction.id,
-        expectedRevision: direction.revision,
-        // i18n-exempt: the reason the direction's history keeps, read by the first mate
-        reason: `${task.key} ${shipped(this.options.tasks.graph, task) ? "shipped" : "is done"}, which this direction was kept until.`,
-      });
+      this.options.directions.change(
+        {
+          op: "retire",
+          id: direction.id,
+          expectedRevision: direction.revision,
+          // i18n-exempt: the reason the direction's history keeps, read by the first mate
+          reason: `${task.key} ${shipped(this.options.tasks.graph, task) ? "shipped" : "is done"}, which this direction was kept until.`,
+        },
+        // A confirmed direction ends here with no new click: its card showed this end.
+        { host: true },
+      );
     } catch (caught) {
       // A newer revision or unreadable Knowledge: the next settle reads it again.
       console.warn("[directions] could not retire a direction at its task's close:", caught);

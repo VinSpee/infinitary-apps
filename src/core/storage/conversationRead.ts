@@ -230,7 +230,6 @@ function roundOf(
       messageFiles: askFiles(row.images_json),
     });
     const reply = replyOf(row.reply);
-    const waits = reply?.interrupted ? { askId: row.ask_id } : {};
     const sent = sentPicturesOf({ kind: "ask", id: row.ask_id }, askPictures(row.images_json));
     const files = askFiles(row.images_json).length
       ? withFiles(
@@ -242,24 +241,24 @@ function roundOf(
     if (card && row.typed_card_id && row.typed_line !== null) {
       return {
         id,
+        askId: row.ask_id,
         at,
         kind: "reply",
         card,
         you,
         answer: answerOf(db, row.typed_card_id, row.typed_line),
         reply,
-        ...waits,
         ...(sent ? { sent } : {}),
         ...files,
       };
     }
     return {
       id,
+      askId: row.ask_id,
       at,
       kind: "message",
       you,
       reply,
-      ...waits,
       ...(row.through === THROUGH_THE_COMMAND ? { through: THROUGH_THE_COMMAND } : {}),
       ...(row.spoken === 1 ? { spoken: true as const } : {}),
       ...(row.call_turn ? { callTurn: row.call_turn } : {}),

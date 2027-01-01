@@ -1,7 +1,10 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from "node:fs";
-import { access, mkdir, open, readdir, readFile } from "node:fs/promises";
+import { access, mkdir, open, readdir, readFile, rm, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { HOME_MOVE_MANIFEST, type HomeMoveManifest } from "@shared/homeMove";
+import { formatList, formatNumber } from "@shared/i18n/format";
+import * as m from "@shared/i18n/messages.generated";
+import { wordSaid } from "@shared/i18n/said";
 import {
   type StandbyTakeOver,
   standbyTakeOverSchema,
@@ -22,7 +25,9 @@ import { z } from "zod";
 import { writePrivate } from "../devices/identity";
 import { handedOver, readNames } from "../devices/pairingNames";
 import { type FolderWatcher, watchFolder } from "../folderWatch";
+import { arriveNeeds } from "../homeMove/arrivingState";
 import { hashFile, KEPT_JOBS_RECORD } from "../homeMove/record";
+import type { WorkLeft } from "../homeMove/startedWork";
 import { privateCopyApart } from "../storage/privateCopyApart";
 import { readStandbyHome, readStandbyState, STANDBY_COPY, STANDBY_DIR } from "./keeper";
 import { takeOverKept } from "./takeOverKept";
@@ -205,7 +210,7 @@ export type TakeOverHereOptions = {
     homeNumber: number;
     manifestSha256: string;
     signal?: AbortSignal;
-  }) => Promise<{ addresses: string[] }>;
+  }) => Promise<{ addresses: string[]; left?: WorkLeft }>;
   filesOf: (move: string) => string;
   /**
    * Takes up a takeover a restart cut short (`IncomingHomeMove.recover`):
@@ -215,7 +220,7 @@ export type TakeOverHereOptions = {
   recover?: (
     move: string,
     signal: AbortSignal,
-  ) => Promise<{ addresses: string[]; homeNumber: number } | null>;
+  ) => Promise<{ addresses: string[]; homeNumber: number; left?: WorkLeft } | null>;
   /**
    * The other copies reached over their links now (docs/devices.md,
    * "Copies that reach each other"), asked where each stands so a newer
@@ -334,7 +339,7 @@ export class TakeOverHere {
     const homeNumber = Math.max(home.homeNumber, this.options.homeNumber()) + 1;
     const ownCopy = join(workDir, STANDBY_DIR, STANDBY_COPY);
     try {
-      rmSync(files, { recursive: true, force: true });
+      await rm(files, { recursive: true, force: true });
       // A newer copy on another computer in reach is brought in first; the
       // copy here stays as it is: its files are cloned where the disk can,
       // copied where not.
@@ -385,9 +390,10 @@ export class TakeOverHere {
       if (!paths.includes(TAKE_OVER_RECORD)) paths.push(TAKE_OVER_RECORD);
       const listed: HomeMoveManifest["files"] = [];
       for (const path of paths) {
-        if (!existsSync(at(path))) continue;
+        const found = await stat(at(path)).catch(() => null);
         signal.throwIfAborted();
-        listed.push({ path, size: statSync(at(path)).size, sha256: await hashFile(at(path)) });
+        if (!found) continue;
+        listed.push({ path, size: found.size, sha256: await hashFile(at(path)) });
       }
       const manifest: HomeMoveManifest = {
         version: 1,
@@ -406,12 +412,15 @@ export class TakeOverHere {
       this.answer(
         ask.id,
         "started",
-        brought ? words.startedNewer(home.name, brought.name) : words.started(home.name),
+        withLeft(
+          brought ? words.startedNewer(home.name, brought.name) : words.started(home.name),
+          arrived.left,
+        ),
       );
     } catch (error) {
       if (signal.aborted) return;
       this.options.log(`could not take over: ${String(error)}`);
-      rmSync(dirname(files), { recursive: true, force: true });
+      await this.dropFiles(ask.id);
       this.answer(
         ask.id,
         "refused",
@@ -422,6 +431,15 @@ export class TakeOverHere {
     }
   }
 
+  /**
+   * Removes the takeover's folder, unless its undo is not done yet: how far
+   * that went is kept there alone, and it removes the folder itself.
+   */
+  private async dropFiles(id: string): Promise<void> {
+    if (await arriveNeeds(this.options.workDir, id)) return;
+    rmSync(dirname(this.options.filesOf(id)), { recursive: true, force: true });
+  }
+
   /** Settles or undoes a takeover a restart cut short, and answers it. */
   private async recover(ask: TakeOverAsk, signal: AbortSignal): Promise<void> {
     const words = TAKE_OVER_WORDS;
@@ -429,14 +447,14 @@ export class TakeOverHere {
       const recovered = this.options.recover ? await this.options.recover(ask.id, signal) : null;
       if (!recovered) {
         if (signal.aborted) return;
-        rmSync(dirname(this.options.filesOf(ask.id)), { recursive: true, force: true });
+        await this.dropFiles(ask.id);
         this.answer(ask.id, "refused", words.cutShort);
         return;
       }
       const { homeNumber } = recovered;
       this.options.started(recovered.addresses, homeNumber);
       this.options.log(`took over as the home after a restart, as home ${homeNumber}`);
-      this.answer(ask.id, "started", words.restarted);
+      this.answer(ask.id, "started", withLeft(words.restarted, recovered.left));
       rmSync(dirname(this.options.filesOf(ask.id)), { recursive: true, force: true });
     } catch (error) {
       if (signal.aborted) return;
@@ -551,6 +569,42 @@ export class TakeOverHere {
       await handle.close();
     }
   }
+}
+
+/**
+ * The takeover's answer with what it could not bring back: the projects that
+ * start empty, then each computer's tasks by name, as many as the answer has
+ * room for and how many more.
+ */
+export function withLeft(text: string, left: WorkLeft | undefined): string {
+  if (!left) return text;
+  const listed = (items: readonly string[], shown: number) =>
+    formatList([
+      ...items.slice(0, shown),
+      ...(items.length > shown
+        ? [m.settingsTakeOverMore({ count: formatNumber(items.length - shown) })]
+        : []),
+    ]);
+  const begun = left.projects.length
+    ? `${text} ${m.settingsTakeOverNotCloned({ projects: listed(left.projects, 3) })}`
+    : text;
+  const named = new Map<string, string[]>();
+  for (const { task, computer, why } of left.tasks)
+    named.set(computer, [
+      ...(named.get(computer) ?? []),
+      `${task} (${why.map((each) => wordSaid(each) ?? "").join(", ")})`,
+    ]);
+  const whole = (shown: number) =>
+    [
+      begun,
+      ...[...named].map(([computer, tasks]) =>
+        m.settingsTakeOverLeft({ computer, tasks: listed(tasks, shown) }),
+      ),
+    ].join(" ");
+  let shown = Math.max(1, ...[...named.values()].map((tasks) => tasks.length));
+  const fits = (text: string) => takeOverAnswerSchema.shape.text.safeParse(text).success;
+  while (shown > 1 && !fits(whole(shown))) shown--;
+  return whole(shown);
 }
 
 type Where = { stream: string | null; seq: number; at: number | null };

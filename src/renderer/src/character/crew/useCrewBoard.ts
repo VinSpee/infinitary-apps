@@ -60,20 +60,22 @@ export function useBoardTasks(): readonly TaskView[] {
   return useBoardRows() ?? NO_ROWS;
 }
 
-/** The board's open rows, or null until the board is first read. */
-export function useBoardRows(): readonly TaskView[] | null {
+/** The board's open rows, or null until the board is first read; `wanted` false reads none. */
+export function useBoardRows(wanted = true): readonly TaskView[] | null {
   const [tasks, setTasks] = useState<readonly TaskView[] | null>(null);
   useEffect(
     () =>
-      appReadExecutor().subscribe(
-        "tasks.board",
-        { closed: false },
-        {
-          onValue: (value) => setTasks((value as TaskBoard).tasks),
-          onError: () => {},
-        },
-      ),
-    [],
+      wanted
+        ? appReadExecutor().subscribe(
+            "tasks.board",
+            { closed: false },
+            {
+              onValue: (value) => setTasks((value as TaskBoard).tasks),
+              onError: () => {},
+            },
+          )
+        : undefined,
+    [wanted],
   );
   return tasks;
 }

@@ -145,6 +145,7 @@ export class CrewGate {
       tool,
       call.rawInput ?? {},
       acpPass(spec.cwd, call, appToolCall(call, new Set(spec.tools.map((each) => each.name)))),
+      { kind: call.kind },
     );
   }
 

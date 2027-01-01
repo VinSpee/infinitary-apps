@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "crew-turn-report-split",
+      "reason": "Internal: recording a crewmate's report has its own file, with no change to the report, its receipt or when it is recorded."
+    }
+  ]
+}

@@ -55,6 +55,11 @@ export type ForgeWriteAsk = {
   file?: string;
   validationEffect?: string;
   /**
+   * It asks only because its task was told to change nothing (`onlyAnswers`,
+   * src/core/yeses/outsideYeses.ts), which its strip says.
+   */
+  onlyAnswers?: true;
+  /**
    * A /feedback report's issue or comment (docs/feedback.md): the card's
    * strip draws its title and body as readable text, never JSON.
    */
@@ -82,7 +87,7 @@ export type ForgeWriteAsk = {
   /**
    * The captain's yes the crewmate named as its allowance, which still stood
    * when it was sent without a click (`docs/forge.md`, "A write that asks"):
-   * a heard direction's `d:` id the task's crew is served (its project's or
+   * a confirmed direction's `d:` id the task's crew is served (its project's or
    * an everywhere one), a card on Already allowed, or `standing`. Absent on
    * a write the captain's click sent.
    */

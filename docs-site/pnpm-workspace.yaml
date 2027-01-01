@@ -23,7 +23,11 @@ allowBuilds:
 #   css-select 6 breaks when called without an adapter. svgo, its only
 #   parent here, passes its own adapter on every call. Drop the entry once
 #   svgo asks for css-select 7, which asks for domutils ^4.0.2.
+# - ws: miniflare, under wrangler, pins 8.21.0 exactly (its 5.20261217.1 pins
+#   8.23.1), and only 8.23.4 fixes its open alerts. Nothing on the published
+#   site loads it.
 overrides:
   css-select>css-what: 8.1.0
   svgo>css-what: 8.1.0
   css-select>domutils: 4.1.0
+  miniflare>ws: 8.23.4

@@ -222,7 +222,7 @@ type Call = {
   /** The cards list the voice was last given, so it is told again only once it changed. */
   cardsList?: string;
   /** Moves sent to the window and not yet answered, each with its wait. */
-  moves: Map<string, { move: VoiceMove; timer: NodeJS.Timeout; section?: string }>;
+  moves: Map<string, { move: VoiceMove; timer: NodeJS.Timeout; section?: string; leaves?: string }>;
   bridge: CallBridge;
   trace: CallTrace;
   /**
@@ -431,9 +431,26 @@ export class Calls {
     }
     call.opened?.session.sendResult(
       moveId,
-      movedResult(pending.move, title, moved.from, moved.view, moved.column),
+      movedResult(
+        pending.move,
+        title,
+        moved.from,
+        moved.view,
+        moved.column,
+        this.putAside(pending.leaves),
+      ),
       true,
     );
+  }
+
+  /**
+   * The title of the card a put-aside took off the stack, read from the home's
+   * own card: the window answers after a wait even when nothing was saved, and
+   * no card is named then.
+   */
+  private putAside(cardId: string | undefined): string | undefined {
+    const card = cardId ? this.options.card(cardId) : undefined;
+    return card?.minimized ? card.title : undefined;
   }
 
   /**
@@ -756,6 +773,7 @@ export class Calls {
     call.moves.set(press.id, {
       move,
       ...(section ? { section: section.name } : {}),
+      ...(move === "cards.minimize" && call.cardId ? { leaves: call.cardId } : {}),
       timer: setTimeout(() => {
         if (!call.moves.delete(press.id) || call.ended) return;
         call.opened?.session.sendResult(press.id, MOVE_UNANSWERED_RESULT, true);

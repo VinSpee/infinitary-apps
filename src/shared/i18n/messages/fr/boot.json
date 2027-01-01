@@ -1,5 +1,9 @@
 {
+  "bootKeepRunning": "Pour qu’il continue et démarre avec cet ordinateur, un administrateur exécute ceci une fois :",
+  "bootMissing": "Rien n’est configuré ici pour lancer Infinitary au démarrage de cet ordinateur. Sauf si vous le lancez autrement, exécutez :",
+  "bootMissingAtLogin": "Rien n’est configuré ici pour lancer Infinitary à l’ouverture de session de {user}. Sauf si vous le lancez autrement, exécutez :",
   "bootOffRunAgain": "Relancez cette commande pour l’arrêter.",
   "bootOffStopRefusedLinux": "Infinitary ne démarre plus au démarrage en tant que {user}, mais systemd n’a pas arrêté l’exécution en cours : {reason}",
-  "bootOffStopRefusedMac": "launchd n’a pas arrêté l’exécution d’Infinitary, il démarre donc toujours au démarrage en tant que {user} : {reason}"
+  "bootOffStopRefusedMac": "launchd n’a pas arrêté l’exécution d’Infinitary, il démarre donc toujours au démarrage en tant que {user} : {reason}",
+  "bootStopsAfterLogout": "Infinitary s’arrête environ dix secondes après la fermeture de session de {user}, et rien ne le lance au démarrage de cet ordinateur."
 }

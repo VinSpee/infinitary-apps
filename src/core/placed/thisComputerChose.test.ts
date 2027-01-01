@@ -84,6 +84,7 @@ describe("Automatic's choice of this computer", () => {
         inOrder: orderPolicyOnlyRoute,
         preview: () => unnamed,
         commit: () => unnamed.result,
+        propose: () => unnamed.result,
       } as unknown as Router,
     });
     try {

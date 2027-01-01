@@ -26,6 +26,40 @@ All three use `PhoneScreenFixture` for their Compose rule and stand-in session.
 `./gradlew :app:connectedDebugAndroidTest` runs the emulator journeys on a running emulator or a connected phone.
 `./gradlew :app:fetchJourneyInputs` builds and downloads every file those journeys read with no device, which the Android check's fill on `main` runs after a passing build, with `:app:bundleRelease`, so its Gradle cache holds what the journeys and the release launch check's build read (`docs/testing.md`, "The Android check on request").
 
+## The tools on a Mac
+
+Crew tasks on one Mac share one read-only copy of the Android tools, the JDK and NDK included, and none installs its own.
+From the repository's root, each shell that needs them runs:
+
+```sh
+eval "$(node scripts/android-tools.ts --own "<your task's temporary folder>/android")"
+```
+
+- The first task to ask makes the copy under `~/Library/Caches/infinitary/android-tools/`, about 3 GB to download; others that ask meanwhile wait for it.
+- The folder after `--own` is the task's own: `ANDROID_USER_HOME` and `ANDROID_AVD_HOME` point into it, so its virtual devices, their data and its keys for `adb` are never shared.
+  It also says who uses the copy, so it belongs in the task's temporary folder, which goes when the task closes.
+- A copy never changes.
+  Raising the compile SDK,
+  the NDK,
+  the system image,
+  or a version or `EDITION` in `scripts/android-tools.ts` makes the next task a new copy beside the old one,
+  and a task goes on with the copy it was given until it runs the command again.
+- An old copy goes when a task asks for tools, once no folder that used it is left, no program runs from it and nobody asked for it for three days.
+- `sdkmanager --install` fails on a copy.
+  A package it lacks goes into `toolPackages` in the script.
+
+Every task's emulators show in the same `adb devices`, and Gradle's connected tests run on each one listed unless `ANDROID_SERIAL` names one.
+So give yours a port of its own, an even number from 5554 to 5682 that `adb devices` does not list, and stop only that one:
+
+```sh
+avdmanager create avd -n lab -k "system-images;android-36;google_apis;arm64-v8a"
+export ANDROID_SERIAL=emulator-5580
+emulator -avd lab -port 5580 -no-window -no-audio &
+adb emu kill
+```
+
+`scripts/android-emulator-stop.ts`, which a journeys job runs, kills every emulator of its SDK, so it refuses the shared copy.
+
 ## Tailscale
 
 The app links a Go library, `libinfinitary_tailscale.so`, that wraps Tailscale's `tsnet` at the version the desktop's `tailscale-helper` pins (`android/tailscale`; `docs/android.md`, "Tailscale in this app").
@@ -35,6 +69,8 @@ Gradle's `tailscaleLibrary` task runs the script into `android/tailscale/build/j
 ```sh
 sdkmanager "ndk;$(bash scripts/build-android-tailscale.sh --print-ndk-version)"
 ```
+
+The shared copy on a Mac already holds that NDK ("The tools on a Mac").
 
 Its notice, every module it links with each one's license and the Go runtime's, ships in the app as `assets/licenses/tailscale-NOTICE.txt`; `node scripts/generate-tailscale-licenses.ts` writes it beside the desktop helper's, and the desktop's code checks run it with `--check`.
 The Android check restores main's build of the library or makes its own (`.github/actions/android-tailscale`), and `node scripts/android-alignment.ts <apk>` refuses an APK whose native library has a LOAD segment aligned below 16 KB, is not stored at a 16 KB boundary (`zipalign -c -P 16`), or lacks the Tailscale library for an ABI.

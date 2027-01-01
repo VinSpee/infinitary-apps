@@ -90,6 +90,7 @@ export function startCorrections(options: {
   });
   supervisor.cards.setDirectionRetention((...args) => cases.retains(...args));
   supervisor.cards.setKeepReach((cardId, actionId) => cases.keepReach(cardId, actionId));
+  supervisor.cards.setKeptWords((cardId, actionId) => cases.keptWords(cardId, actionId));
   const stops = [
     cards.onCaptainInteraction((id) => {
       const input = cards.captainInput(id);
@@ -144,6 +145,7 @@ export function startCorrections(options: {
       for (const stop of stops) stop();
       supervisor.cards.setDirectionRetention();
       supervisor.cards.setKeepReach();
+      supervisor.cards.setKeptWords();
       consumer.dispose();
     },
   };

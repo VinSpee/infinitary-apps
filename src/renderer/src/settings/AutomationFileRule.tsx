@@ -139,8 +139,8 @@ function Side({
         style={{
           whiteSpace: "pre-wrap",
           overflowWrap: "anywhere",
-          fontFamily: "var(--font-mono)",
-          fontSize: "var(--text-xs)",
+          fontFamily: "var(--font-ui)",
+          fontSize: "var(--text-sm)",
           color: "var(--fg-1)",
         }}
       >

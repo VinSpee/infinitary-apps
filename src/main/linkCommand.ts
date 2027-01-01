@@ -1,12 +1,22 @@
 import { existsSync, readFileSync } from "node:fs";
 import { request } from "node:http";
 import { join } from "node:path";
+import { isLoopback, reachedNetwork } from "@core/connection/addresses";
 import { firewallKeepsOut, windowsFirewallKeepsOut } from "@core/devices/firewall";
 import { minutesWords } from "@core/helper/words";
 import { hostPlatform } from "@core/platform";
 import { CONNECTION_PORT } from "@shared/connection";
 import { COMPUTER } from "@shared/deviceNames";
-import { firewallWords, type HomeFirewall, LINK_SAY, phoneRouteWords } from "@shared/devices";
+import {
+  dialNetwork,
+  firewallWords,
+  type HomeFirewall,
+  LINK_SAY,
+  linkAddresses,
+  parsePairingLink,
+  phoneRouteWords,
+} from "@shared/devices";
+import { splitDialAddress } from "@shared/dialAddress";
 import * as m from "@shared/i18n/messages.generated";
 import { REMOTE_ACCESS_DISABLED, REMOTE_ACCESS_DISABLED_REASON } from "@shared/managedPolicy";
 import { PHONE_CODE_QUIET, phoneCodeModules } from "@shared/phoneCode";
@@ -21,7 +31,7 @@ import {
 import { NETWORK_KINDS, type RemotePolicy, someRemoteAllowed } from "@shared/remoteAccess";
 import { remotePolicyLine } from "@shared/remoteAccessWords";
 import { GET_APP_PAGE } from "@shared/sitePages";
-import { lockHolder, processAlive } from "./runCommand";
+import { lockHolder } from "./runCommand";
 import { commandWords } from "./workCommand";
 
 /**
@@ -34,7 +44,9 @@ import { commandWords } from "./workCommand";
  * window and takes no lock. The link reaches this command's output alone.
  * Under the link it prints what Settings -> Devices says of this computer's
  * own firewall, when one may keep the other computer out (docs/devices.md,
- * "A home's firewall"), so a server with no window says it too.
+ * "A home's firewall"), so a server with no window says it too. A phone's
+ * code also says what else is left before a phone away from here can use it:
+ * an address it can reach, above the code, and a start at boot, under it.
  */
 
 export const LINK_WORDS = {
@@ -77,7 +89,10 @@ export type LinkAnswer =
   | { kind: "refused"; reason: string }
   /** Refused before asking: the organization's policy leaves no kind open that reaches this computer over a network. */
   | { kind: "closed"; policy: RemotePolicy }
-  | { kind: "not-running" | "no-answer" | "controls" };
+  | { kind: NoDoor };
+
+/** Why no app answers a command on a data folder (`noDoorAnswers`). */
+export type NoDoor = "not-running" | "no-answer" | "controls";
 
 /**
  * Asks the app running on this data folder for a link at its door. With no
@@ -90,7 +105,7 @@ export type LinkAnswer =
 export async function askForLink(
   dataDir: string,
   asked: LinkCommandFor,
-  alive: (pid: number) => boolean = processAlive,
+  alive?: (pid: number) => boolean,
   platform: string = hostPlatform(),
 ): Promise<LinkAnswer> {
   const door = readDoor(join(dataDir, PHONE_DOOR_FOLDER));
@@ -98,11 +113,17 @@ export async function askForLink(
     const answered = await askDoor(door, asked).catch(() => null);
     if (answered) return answered;
   }
-  if (existsSync(join(dataDir, "joined", "home.json"))) return { kind: "controls" };
-  const holder = lockHolder(dataDir, platform);
-  return holder === undefined || (holder !== null && alive(holder))
-    ? { kind: "no-answer" }
-    : { kind: "not-running" };
+  return { kind: noDoorAnswers(dataDir, alive, platform) };
+}
+
+/** What a data folder whose door gave no answer says of its app, for every command that asks one. */
+export function noDoorAnswers(
+  dataDir: string,
+  alive?: (pid: number) => boolean,
+  platform: string = hostPlatform(),
+): NoDoor {
+  if (existsSync(join(dataDir, "joined", "home.json"))) return "controls";
+  return lockHolder(dataDir, platform, alive) === null ? "not-running" : "no-answer";
 }
 
 type Door = { address: string; key: string };
@@ -185,18 +206,38 @@ export function terminalCode(modules: readonly (readonly boolean[])[]): string[]
   return lines;
 }
 
+/**
+ * How far a phone's link reaches: `away`, from another network; `near`, only
+ * on this computer's own network; `nowhere`, only this computer itself. An
+ * address a window gave (docs/devices.md) may lead here from anywhere, so any
+ * that is not plainly of this network counts as away.
+ */
+export function phoneReach(link: string): "away" | "near" | "nowhere" {
+  const reaches = linkAddresses(parsePairingLink(link)).map((at) => {
+    const host = splitDialAddress(at)?.host ?? at;
+    if (reachedNetwork(host) === "local" || dialNetwork(at) === "name") return "near";
+    return host === "localhost" || isLoopback(host) ? "nowhere" : "away";
+  });
+  return reaches.includes("away") ? "away" : reaches.includes("near") ? "near" : "nowhere";
+}
+
+/** What a phone's code prints beyond the code: the command that runs `tailscale on`, and the start at boot left to do. */
+export type PhoneLeft = { turnOn: string; start: readonly string[] };
+
 export type LinkOutput = { code: number; out: string; error: string };
 
 /**
  * What the command prints for what the door answered, and how it ends: 0 a
  * link, 1 none. `firewall` is this computer's own firewall that may keep the
  * other computer out, printed under the link as Settings -> Devices says it.
+ * `left` is what a phone's code still needs of this computer.
  */
 export function linkOutput(
   asked: LinkAsked,
   answer: LinkAnswer,
   now: number,
   firewall: HomeFirewall | null = null,
+  left: PhoneLeft | null = null,
 ): LinkOutput {
   const fail = (lines: readonly string[]): LinkOutput => ({
     code: 1,
@@ -231,9 +272,17 @@ export function linkOutput(
       error: "",
     };
   const lasts = LINK_WORDS.lasts(answer.expiresAt - now);
+  const reach = left && asked.for === "phone" ? phoneReach(answer.link) : "away";
   const lines =
     asked.for === "phone"
       ? [
+          ...(left && reach !== "away"
+            ? [
+                reach === "near" ? m.tailscaleCodeNotAway() : m.tailscaleCodeNowhere(),
+                `  ${left.turnOn}`,
+                "",
+              ]
+            : []),
           ...LINK_SAY.phone,
           `${m.settingsDevicesPanelPhoneGetApp()} ${GET_APP_PAGE}`,
           "",
@@ -241,13 +290,15 @@ export function linkOutput(
           "",
           answer.link,
           "",
-          `${lasts} ${phoneRouteWords(answer.link)}`,
+          // With no address but this computer's own, no network of the phone's helps.
+          reach === "nowhere" ? lasts : `${lasts} ${phoneRouteWords(answer.link)}`,
         ]
       : [...LINK_SAY.computer, "", answer.link, "", lasts];
   if (firewall) {
     const said = firewallWords(firewall);
     lines.push("", ...said.lines, "", `  ${said.way}`);
   }
+  if (left && left.start.length > 0) lines.push("", ...left.start);
   return { code: 0, out: `${lines.join("\n")}\n`, error: "" };
 }
 
@@ -269,6 +320,7 @@ export async function runLinkCommand(
   dataDir: string,
   firewall: () => Promise<HomeFirewall | null> = ownFirewall,
   remotePolicy?: () => Promise<RemotePolicy>,
+  phoneLeft?: () => Promise<PhoneLeft>,
 ): Promise<LinkOutput> {
   const asked = linkAsked(words);
   if (!asked) return { code: 2, out: "", error: `${LINK_WORDS.usage.join("\n")}\n` };
@@ -280,5 +332,9 @@ export async function runLinkCommand(
   // The JSON is for a program, which reads the link alone.
   const keepsOut =
     answer.kind === "link" && !asked.json ? await firewall().catch(() => null) : null;
-  return linkOutput(asked, answer, Date.now(), keepsOut);
+  const left =
+    answer.kind === "link" && asked.for === "phone" && !asked.json
+      ? await phoneLeft?.().catch(() => null)
+      : null;
+  return linkOutput(asked, answer, Date.now(), keepsOut, left);
 }

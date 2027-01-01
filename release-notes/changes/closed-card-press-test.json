@@ -1,0 +1,8 @@
+{
+  "exclusions": [
+    {
+      "id": "closed-card-press-test",
+      "reason": "The test of a cancelled or failed task's cards expects a late press on one to be refused, as the app now does, instead of dropped without a word. No shipped behavior changed."
+    }
+  ]
+}

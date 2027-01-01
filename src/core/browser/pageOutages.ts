@@ -4,6 +4,7 @@ import {
   bareAddress,
   loadWithinBound,
   pageAddress,
+  shown,
   siteOf,
 } from "./browserRecord";
 import { type AnswerTarget, answerProbeOf, answerTarget } from "./pageAnswers";
@@ -76,7 +77,7 @@ export class PageOutages {
     else {
       this.core.options.onUnanswered?.(taskId, {
         site: siteOf(address),
-        url: bareAddress(address),
+        url: shown(browser, bareAddress(address)),
         once: current.once,
       });
     }
@@ -119,7 +120,7 @@ export class PageOutages {
       this.core.options.onChange?.(taskId);
       this.core.options.onUnanswered?.(taskId, {
         site: siteOf(address),
-        url: bareAddress(address),
+        url: shown(browser, bareAddress(address)),
         once: outage.once,
         start: {
           command: start.command,

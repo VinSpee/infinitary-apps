@@ -266,6 +266,7 @@ describe("declaration-aware phone selection", () => {
       named(
         "testCardForm",
         "testCardsSwipeToDecide",
+        "testCardPressWaits",
         "testLayoutFollowsTheFold",
         "testCharacterAndPastChoices",
       ),

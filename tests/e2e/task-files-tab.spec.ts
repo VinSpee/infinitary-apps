@@ -25,7 +25,7 @@ import {
   TASK_FILES_SOUND_CAPTION,
   taskFiles,
 } from "./scenarios/taskFiles";
-import { noteDone, showCard, shownCard, shownEntry } from "./stack";
+import { expectNoCard, noteDone, showCard, shownCard, shownEntry } from "./stack";
 import { commandSearch, pressKey, pressWindowKey, runFromSearch } from "./windowKeys";
 
 const sha256 = (data: Buffer) => createHash("sha256").update(data).digest("hex");
@@ -71,7 +71,7 @@ test("a task's Files tab gathers what its cards hold, open and past, and opens, 
     await test.step("the older card is closed: it becomes a past card", async () => {
       await showCard(page, TASK_FILES_FIRST_TITLE);
       await pressKey(noteDone(page, shownCard(page, TASK_FILES_FIRST_TITLE)), "Enter");
-      await expect(shownCard(page, TASK_FILES_FIRST_TITLE)).toHaveCount(0);
+      await expectNoCard(page, TASK_FILES_FIRST_TITLE);
     });
 
     await test.step("Show Files from a card about the task opens its Files tab after Cards", async () => {
@@ -240,7 +240,7 @@ test("a task's Files tab gathers what its cards hold, open and past, and opens, 
       await runFromSearch(app, page, "cards.show-files");
       await expect(filesView(page)).toBeVisible();
       await pressKey(groups.nth(1).locator("[data-task-files-card-link]"), "Enter");
-      await expect(shownEntry(page).locator("[data-past-title]")).toHaveText(
+      await expect(shownEntry(page).locator("[data-card-title]")).toHaveText(
         TASK_FILES_FIRST_TITLE,
       );
     });

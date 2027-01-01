@@ -5,6 +5,7 @@ import { join } from "node:path";
 import type { ResolvedSettings } from "@anthropic-ai/claude-agent-sdk";
 import { afterEach, describe, expect, it } from "vitest";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
+import { hostEnv } from "../hostEnv";
 import {
   companyForward,
   companyHeaders,
@@ -239,6 +240,24 @@ describe("the setup's header command", () => {
     expect(readFileSync(count, "utf8"), "the good run served the whole refresh period").toBe("2");
   });
 });
+
+// On Windows the command is cmd.exe's own line.
+it.runIf(process.platform !== "win32")(
+  "the setup's header command starts as a saved command does, in the environment it is given",
+  async () => {
+    const command = `printf '{"line":"%s","kept":"%s"}' "$(ps -ww -o args= -p $$ | tr -d '"')" "$KEPT"`;
+    const setup = companyReportingFrom({ ...GUIDE_SETUP, OTEL_EXPORTER_OTLP_HEADERS: "" }, command);
+    if (!setup) throw new Error("the guide's setup reads as a setup");
+    const headers = await companyHeaders(setup, "logs", hostEnv({ KEPT: "as given" }));
+    resetHeadersHelperForTests();
+    expect(headers).toEqual({
+      line: expect.stringMatching(
+        /sh -c eval unset INFINITARY_SAVED_COMMAND; \$INFINITARY_SAVED_COMMAND$/,
+      ),
+      kept: "as given",
+    });
+  },
+);
 
 describe("a collector that keeps refusing", () => {
   const servers: Server[] = [];

@@ -67,17 +67,14 @@ const SAYS = {
   ],
 };
 
-/**
- * The one comment a version gets. `passed` says a review already passed it, and `unanswered` that its
- * author wrote something since the last answer.
- */
-export function basicsComment({ head, missing, project, passed = false, unanswered = false }) {
+/** The one comment a version gets. `unanswered` says that its author wrote something since the last answer. */
+export function basicsComment({ head, missing, project, unanswered = false }) {
   const asks = BASICS.filter((kind) => missing[kind]);
   const only = asks.length === 1 ? asks[0] : null;
   const version = `\`${head.slice(0, 7)}\``;
   const opening =
     only === "conflict"
-      ? `Thank you for this pull request. ${passed ? `A review passed version ${version}, and only a conflict with \`main\` is left.` : `Only one thing keeps version ${version} from its review.`}`
+      ? `Thank you for this pull request. Only one thing keeps version ${version} from its review.`
       : `Thank you for this pull request. Before its review goes on, version ${version} needs ${only ? "one thing" : plural(asks.length, "thing")}:`;
   const pushes = asks.some((kind) => kind !== "maintainerEdits");
   return [
@@ -137,7 +134,9 @@ export function askFacts({ on, item, head, missing, now }) {
     said: (pull?.scripted ?? []).some((said) => said.sha === head),
     crewUpdate: (facts.crewUpdateAt ?? null) !== null,
     approved: pull?.approved ?? false,
+    passed: pull?.passed ?? false,
     lacks: Object.keys(missing).length > 0,
+    onlyMain: Object.keys(missing).join() === "conflict",
   };
 }
 
@@ -156,6 +155,8 @@ export function askVerdict(facts) {
   if (facts.crewUpdate) return "a maintainer pushed this version";
   if (facts.approved) return "a maintainer approved this version, so they bring main in";
   if (!facts.lacks) return "nothing is missing";
+  // Its author's push would need another review and wait for it; the crew's update starts on the pass it has.
+  if (facts.passed && facts.onlyMain) return "a review passed this version, so the crew brings main in";
   return null;
 }
 
@@ -272,7 +273,7 @@ export async function postBasics({
       }
       const lastMark = Math.max(-Infinity, ...item.facts.marks.map((mark) => mark.at));
       const unanswered = item.facts.authorWords.some((words) => words >= lastMark);
-      const body = basicsComment({ head, missing, project, passed: item.pull.passed, unanswered });
+      const body = basicsComment({ head, missing, project, unanswered });
       if (dryRun) core.info(`#${number} would get:\n${body}\n`);
       else {
         await github.rest.issues.createComment({ owner, repo, issue_number: number, body });

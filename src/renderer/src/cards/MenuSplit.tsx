@@ -9,8 +9,18 @@ import { useRestLabelWith } from "../design/core/restLabel";
 const CHEVRON_WIDTH = 30;
 const HAIRLINE_INSET = 8;
 
-/** The attribute `cards.review-model` finds the shown card's chevron by, whichever menu it opens. */
+/** The attribute a command finds the shown card's chevron by; its value is that command (`MENU_COMMANDS`). */
 export const MENU_CHEVRON = "data-card-menu-chevron";
+
+/**
+ * Which command opens each menu. A ready plan card carries two, on Critique
+ * and on its approval, so each needs a key of its own.
+ */
+const MENU_COMMANDS = {
+  "review-model": "cards.review-model",
+  allow: "cards.review-model",
+  build: "cards.build-settings",
+} as const;
 
 /** The card's footer button, given the words and the style that make it the pill's first half. */
 export type SplitHalf = (half: {
@@ -23,9 +33,10 @@ export type SplitHalf = (half: {
  * button"), drawn as one pill whose border wraps the words and a chevron
  * segment, parted by a hairline. The words half is the card's own footer
  * button and presses as it always has; the chevron is its own Tab stop that
- * opens the menu, which ↓ on it and `cards.review-model` open too, and Delete
+ * opens the menu, which ↓ on it and its command open too, and Delete
  * or Backspace on it clears a pick. A pick only sets what the press will use.
- * `ReviewModelSplit` picks a model, `AllowSplit` a kind of yes.
+ * `ReviewModelSplit` picks a model, `AllowSplit` a kind of yes, `BuildSplit`
+ * settings for the builds an approval files.
  */
 export function MenuSplit({
   mark,
@@ -38,10 +49,11 @@ export function MenuSplit({
   picked,
   onClear,
   onOpen,
+  onPointed,
   children,
 }: {
   /** Names this menu's parts in the page: `data-<mark>-split`, `-hairline` and `-menu`. */
-  mark: "review-model" | "allow";
+  mark: keyof typeof MENU_COMMANDS;
   variant: NonNullable<CardAction["variant"]>;
   /** The card's press is in flight: the chevron waits with the button. */
   busy: boolean;
@@ -53,12 +65,13 @@ export function MenuSplit({
   picked: boolean;
   onClear: () => void;
   onOpen?: () => void;
+  onPointed?: () => void;
   children: SplitHalf;
 }) {
   const [open, setOpen] = useState(false);
   const [lit, setLit] = useState<"words" | "chevron" | null>(null);
   const trigger: RefObject<HTMLButtonElement | null> = useRef<HTMLButtonElement>(null);
-  const { keys, "aria-keyshortcuts": shortcuts } = useCommandKeys("cards.review-model");
+  const { keys, "aria-keyshortcuts": shortcuts } = useCommandKeys(MENU_COMMANDS[mark]);
 
   const show = () => {
     setOpen(true);
@@ -145,7 +158,7 @@ export function MenuSplit({
       <button
         {...rest}
         type="button"
-        {...{ [`data-${mark}-menu`]: "", [MENU_CHEVRON]: "" }}
+        {...{ [`data-${mark}-menu`]: "", [MENU_CHEVRON]: MENU_COMMANDS[mark] }}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={chevronLabel}
@@ -183,7 +196,14 @@ export function MenuSplit({
           <path d="m6 9 6 6 6-6" />
         </svg>
       </button>
-      <MenuCascade open={open} label={menuLabel} items={items} trigger={trigger} onClose={close} />
+      <MenuCascade
+        open={open}
+        label={menuLabel}
+        items={items}
+        trigger={trigger}
+        onClose={close}
+        onPointed={onPointed}
+      />
     </span>
   );
 }

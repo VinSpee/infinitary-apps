@@ -104,7 +104,7 @@ private struct PhoneAskTask: View {
                             .foregroundStyle(task.group == .waiting ? PhoneTheme.text : PhoneTheme.secondary))
                             .lineLimit(titleLines(task))
                     }
-                    Text(line.note).font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted)
+                    Text(line.note).font(PhoneFont.caption).foregroundStyle(PhoneTheme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }.padding(.vertical, PhoneTheme.space2).frame(minHeight: 44).contentShape(Rectangle())
@@ -122,7 +122,7 @@ private struct PhoneAskFold: View {
     var body: some View {
         Button { toggle(id) } label: {
             HStack(alignment: .firstTextBaseline, spacing: PhoneTheme.space2) {
-                Text(PhoneMessages.nowPanelBoardAskFold(count: fold.count)).font(PhoneFont.mono)
+                Text(PhoneMessages.nowPanelBoardAskFold(count: fold.count)).font(PhoneFont.caption)
                     .foregroundStyle(PhoneTheme.secondary).fixedSize()
                 if !fold.open { Text(fold.keys).font(PhoneFont.mono).foregroundStyle(PhoneTheme.muted).lineLimit(1) }
                 Spacer(minLength: PhoneTheme.space2)

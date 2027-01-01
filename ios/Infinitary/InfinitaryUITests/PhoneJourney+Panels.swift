@@ -44,7 +44,7 @@ extension PhoneJourney {
         reach("Live", timeout: 20)
         tab("Panels", repeatDiscarded: false)
         XCTAssertTrue(header.waitForPresence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(header.label.contains("TALLY"), "Its title: \(header.label)")
+        XCTAssertTrue(header.label.contains("Tally"), "Its title: \(header.label)")
         // The owner word would sit in its own fold button beside the title, so look for it in any element.
         XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label ==[c] %@", "yours")).firstMatch.exists,
                        "The captain's own panel names no owner")
@@ -203,7 +203,7 @@ extension PhoneJourney {
         try await pressPhoneKey("4", modifiers: .command, in: app)
         let automation = app.buttons["panel-header-automation"]
         XCTAssertTrue(automation.waitForPresence(timeout: 20), app.debugDescription)
-        XCTAssertTrue(automation.label.contains("AUTOMATION"), "Its title: \(automation.label)")
+        XCTAssertTrue(automation.label.contains("Automation"), "Its title: \(automation.label)")
         XCTAssertFalse(automation.label.contains("yours"), "No owner word: \(automation.label)")
         // The panel draws each rule as one row button whose label leads with the rule's name.
         let rule = app.webViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Morning summary")).firstMatch

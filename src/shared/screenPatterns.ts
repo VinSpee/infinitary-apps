@@ -92,4 +92,4 @@ export const ON_SCREEN_PATTERNS: ReadonlyArray<{
  * and every other on-screen kind to hold it to `ON_SCREEN_PATTERNS`.
  */
 export const ON_SCREEN_HINT =
-  /@|\d\.\d|[0-9A-Fa-f]:[0-9A-Fa-f:]|sk-|xai-|gh[opusr]_|github_pat_|glpat-|ATATT|-----BEGIN|AKIA|xox[abprs]-|GOCSPX-|AIza/;
+  /@|\d\.\d|[0-9A-Fa-f]:[0-9A-Fa-f:]|sk-|xai-|gh[opusr]_|github_pat_|glpat-|ATATT|-----BEGIN|AKIA|xox[abprs]-|GOCSPX-|AIza|hc-ping\.com/;

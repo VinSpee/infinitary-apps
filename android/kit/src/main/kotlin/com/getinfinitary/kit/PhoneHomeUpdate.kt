@@ -35,8 +35,16 @@ data class PhoneHomeUpdate(
     /** Every computer that follows this computer's version; absent from a computer without `home-update-check`. */
     val followers: List<Follower> = emptyList(),
 ) {
-    /** `jobsBy` is whose background jobs the restart stops, by task title; empty from an older computer, which says only the count. */
-    data class Stops(val tasks: List<String>, val jobs: Int, val jobsBy: List<JobsBy> = emptyList())
+    /**
+     * `jobsBy` is whose background jobs the restart stops, by task title; empty from an older computer, which says only the
+     * count. `terminals` is the steps whose open terminals the update ends, by title; empty from an older computer.
+     */
+    data class Stops(
+        val tasks: List<String>,
+        val jobs: Int,
+        val jobsBy: List<JobsBy> = emptyList(),
+        val terminals: List<String> = emptyList(),
+    )
 
     data class JobsBy(val task: String, val jobs: Int)
 
@@ -120,8 +128,8 @@ data class PhoneHomeUpdate(
 
     /**
      * What Update confirms against (the captain: "this gigantic text blob is bad UX that needs improvement"): the open
-     * lines say only how many tasks finish first and how many background jobs stop, the computers that follow, and that
-     * nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
+     * lines say only how many tasks finish first and how many background jobs stop, the computers that follow, the open
+     * terminals it ends, and that nothing undoes it from afar; the names wait in `tasks` and `jobsBy`, which the confirmation lists closed.
      */
     fun confirm(name: String): Confirm {
         val lines = buildList {
@@ -137,6 +145,7 @@ data class PhoneHomeUpdate(
             if (following.isNotEmpty()) {
                 add(PhoneMessages.`settingsHomeUpdateConfirmFollowers`(`count` = following.size, `names` = PhoneFormats.list(following)))
             }
+            if (stops.terminals.isNotEmpty()) add(PhoneMessages.`updateEndsTerminals`(`names` = PhoneFormats.list(stops.terminals)))
             add(PhoneMessages.`viewHomeUpdateConfirmNoUndo`(`name` = name))
         }
         return Confirm(
@@ -171,6 +180,7 @@ data class PhoneHomeUpdate(
                         val task = by["task"].text ?: return@mapNotNull null
                         JobsBy(task, by["jobs"].whole ?: 0)
                     },
+                    stops["terminals"].list.mapNotNull { it.text },
                 ),
                 problem = value["problem"].text,
                 checkedAt = value["checkedAt"].numeric,

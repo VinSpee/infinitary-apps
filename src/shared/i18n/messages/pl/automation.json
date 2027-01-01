@@ -30,7 +30,7 @@
     "other": "{count} nadal działa"
   },
   "automationPanelKeptHeading": "Nadal działają",
-  "automationPanelKeptRow": "{label} · {computer} · Otwórz w Ustawieniach",
+  "automationPanelKeptRow": "{label}, {computer}, Otwórz w Ustawieniach",
   "automationPanelListLabel": "Automatyzacje",
   "automationPanelPausedCount": {
     "plural": "count",

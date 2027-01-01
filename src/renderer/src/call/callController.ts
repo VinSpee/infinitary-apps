@@ -2,6 +2,7 @@ import type { CallAsk, DrawnTurn, SharedCall } from "@shared/callShare";
 import type { CallEnd, CallLive, CallState } from "@shared/liveVoice";
 import { create } from "zustand";
 import { fadeDurationMs, READING_MS } from "../app/lastTurnFade";
+import { homeTurnOf } from "../app/predictedCards";
 import { isHeldEntry, shownEntry } from "../app/stack";
 import { useShellStore } from "../app/store";
 import { setCallLevels } from "../voice/callLevels";
@@ -353,7 +354,9 @@ function tellEnd(callId: string): void {
 
 /** The newest moment the record holds, as far as this page knows: what a turn that opens now stands after. */
 function recorded(): number {
-  const { lastTurn, stripPage } = useShellStore.getState();
+  const state = useShellStore.getState();
+  const { stripPage } = state;
+  const { turn: lastTurn } = homeTurnOf(state);
   return Math.max(
     0,
     lastTurn?.sentAt ?? 0,
@@ -576,16 +579,16 @@ function finish(call: Attempt, reason: CallEnd): void {
 /** Names the card in front to the call whenever it changes. */
 function follow(call: Attempt, cardAtStart: string | undefined): void {
   let lastCard = cardAtStart;
-  let lastRound = useShellStore.getState().lastTurnSeq;
+  let lastRound = homeTurnOf(useShellStore.getState()).seq;
   const look = () => {
     const card = cardInFront();
     if (card !== lastCard) {
       lastCard = card;
       if (call.id) void window.infinitary.voice.callCard(call.id, card ?? null).catch(() => {});
     }
-    const { lastTurnSeq, lastTurn } = useShellStore.getState();
-    if (lastTurnSeq === lastRound) return;
-    lastRound = lastTurnSeq;
+    const { turn: lastTurn, seq } = homeTurnOf(useShellStore.getState());
+    if (seq === lastRound) return;
+    lastRound = seq;
     if (call.sendsTurns) {
       const { turns } = useCallStore.getState();
       const next = turnsAfterRecord(turns, recorded());

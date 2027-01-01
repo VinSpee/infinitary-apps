@@ -1,7 +1,7 @@
 import { showsStageGreeting } from "@shared/firstRun";
 import * as m from "@shared/i18n/messages.generated";
 import { type StageGreetingStarterId, stageGreetingStarters } from "@shared/stageGreeting";
-import { useState } from "react";
+import { type RefObject, useLayoutEffect, useRef, useState } from "react";
 import { isView } from "../devices/viewWords";
 import { startFirstmateMove } from "../settings/firstmateMove";
 import { mainMessageRefusal } from "./composer";
@@ -25,8 +25,12 @@ export function StageGreeting() {
   const showCards = useCardUp();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const shown = showsStageGreeting(firstRun, showCards);
+  const bandRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+  useLiftToFit(shown, bandRef, innerRef);
 
-  if (!showsStageGreeting(firstRun, showCards)) return null;
+  if (!shown) return null;
 
   const starters = stageGreetingStarters();
 
@@ -67,8 +71,8 @@ export function StageGreeting() {
   };
 
   return (
-    <div className="fm-gate fm-stage-greeting" data-stage-greeting="">
-      <div className="fm-gate-inner fm-stage-greeting-inner">
+    <div ref={bandRef} className="fm-gate fm-stage-greeting" data-stage-greeting="">
+      <div ref={innerRef} className="fm-gate-inner fm-stage-greeting-inner">
         <p className="fm-gate-display" data-stage-greeting-title="">
           {m.welcomeGreetingTitle()}
         </p>
@@ -112,4 +116,46 @@ export function StageGreeting() {
       </div>
     </div>
   );
+}
+
+/** Written on the document while the greeting needs it; HomeMate and firstRunGate.css read it. */
+const STAGE_GREETING_LIFT = "--stage-greeting-lift";
+
+/**
+ * Lifts the first mate and the greeting together by what the greeting's band
+ * lacks, so every row shows instead of scrolling (docs/first-launch.md, "The
+ * stage greeting"): the Diagnostics notice under the input raises the band's
+ * foot until it is answered. The band's top moves up by the lift and its foot
+ * stays, so the band is its unlifted height plus the lift, and the next lift
+ * is the current one plus what still overflows, or less what is spare. The
+ * greeting's top must never ease: a band measured mid-motion would ask for
+ * more, and the lift would run away.
+ */
+function useLiftToFit(
+  shown: boolean,
+  bandRef: RefObject<HTMLDivElement | null>,
+  innerRef: RefObject<HTMLDivElement | null>,
+) {
+  useLayoutEffect(() => {
+    const band = bandRef.current;
+    const inner = innerRef.current;
+    if (!shown || !band || !inner) return;
+    const root = document.documentElement;
+    let lift = 0;
+    const settle = () => {
+      const next = Math.max(0, lift + inner.offsetHeight - band.clientHeight);
+      if (next === lift) return;
+      lift = next;
+      if (lift === 0) root.style.removeProperty(STAGE_GREETING_LIFT);
+      else root.style.setProperty(STAGE_GREETING_LIFT, `${lift}px`);
+    };
+    const observer = new ResizeObserver(settle);
+    observer.observe(band);
+    observer.observe(inner);
+    settle();
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty(STAGE_GREETING_LIFT);
+    };
+  }, [shown, bandRef, innerRef]);
 }

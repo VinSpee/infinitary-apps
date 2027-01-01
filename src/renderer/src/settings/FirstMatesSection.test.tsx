@@ -79,6 +79,25 @@ describe("Settings -> Devices' kept first mates", () => {
     );
   });
 
+  it("puts the ways to connect under Add another first mate, or the organization's rule in their place", () => {
+    const open = render();
+    expect(open).toContain(m.devicesFirstMatesAdd());
+    expect(open).toContain(m.devicesFirstMatesConnect());
+    expect(open).toContain('data-setting="add-first-mate"');
+    const closed = renderToStaticMarkup(
+      <FirstMatesSectionView
+        view={{ ...VIEW, organizationAllows: ["phones"] }}
+        mac={null}
+        onShow={() => {}}
+        onLeave={async () => {}}
+      />,
+    );
+    expect(closed).toContain('data-setting="add-first-mate"');
+    expect(closed).toContain(m.settingsPolicyRemoteKindPhones());
+    expect(closed).toContain(m.settingsFirstMatesOrganization());
+    expect(closed).not.toContain("data-join-address-chip");
+  });
+
   // Outside request #3018: a computer added to run work only read that it took work while nothing ran there.
   it("says a first mate that refuses this window has its work here only once that work is set up", () => {
     const refused: ViewMac = {

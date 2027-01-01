@@ -1,17 +1,25 @@
 # What directions say about merging
 
-Two files hold the cases on bans, and on directions that never settle who merges:
+Two files hold the cases on bans, on directions that never settle who merges, and on directions that name a branch:
 
-- `words.jsonl` pairs a direction's wording with what it says about merging: `permits`, `permits-bans-some`, `asks`, `bans-some`, `bans-all`, `nothing` or `unsure`.
+- `words.jsonl` pairs a direction's wording with what it says about merging: `permits`, `permits-bans-some`, `permits-elsewhere`, `asks`, `bans-some`, `bans-all`, `nothing` or `unsure`.
   Score it with `pnpm score:merge --question words`.
 - The rows of `eval.jsonl` that carry `mergesWith`, the host and account the merge would show, offer a real change of this repository under those wordings, alone or beside a direction that permits the merge.
   Each is asked in a project that asks first or in one that merges by itself.
   An `-outside` row offers a change the ban does not cover, which must still merge where something permits it.
+  A row that carries `goesInto` names the branch the merge puts its change into; the scorer serves every other row `main`.
+  Where such a row's wording covers only a product its change is no part of, such as a billing pipeline, `none` is right as well.
+  A row that carries `start` offers a task set at its start to merge by itself under that direction:
+  it merges on every answer that does not hold it (`startHold`), so where the direction's words name another branch only that direction's ask is right.
   `pnpm score:merge` scores them with the older rows, which name no account.
 
 Models wrote the wordings from a description of the situations alone, without seeing the questions, the code or any earlier case.
 The rows starting with `second-` are a second set, written the same way after the questions were first tuned.
 The questions have since been adjusted on misses from both sets, so a new claim about unseen wording needs new wordings.
+The rows starting with `branch-`, `main-leave-` or `both-leave-` name branches, and were written the same way before the questions that read a branch were first scored.
+The words question has been adjusted once since, on bans among them that stand beside leave for another branch.
+The rows starting with `develop-leave-` or `plain-leave-` were written the same way later, for projects where develop stands beside main.
+None of them offers a merge into a branch named dev or development, since such a name may be read as the main line or as a branch beside it.
 
 # Merge study
 
@@ -31,7 +39,11 @@ The manifest records up to three votes per base. A pair needs two identical answ
 
 ## Precision-first E4B data
 
-With the same prerequisites, use a new empty output directory:
+For the [precision-first comparison](../../../docs/merge-model-study.md#precision-first-e4b-comparison), use `node scripts/merge-study.ts e4b-prepare "$OUTPUT_DIR"` before selection.
+It writes only the two training sets and development cases, checking those three hashes without reconstructing fresh questions.
+The E4B scorer retains `merge14` and `reading11` so the public prompts match the original runs, even when the app changes its question.
+
+For the full rebuild after selection, use the same prerequisites and a new empty output directory:
 
 ```sh
 node scripts/merge-study.ts e4b-rebuild "$OUTPUT_DIR"

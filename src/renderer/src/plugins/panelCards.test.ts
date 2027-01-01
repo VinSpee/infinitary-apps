@@ -194,6 +194,30 @@ describe("who asked for a card", () => {
     await act("cards.close", { id: "click" });
     await expect(act("other", undefined)).rejects.toThrow("is not one of a panel's card actions");
   });
+
+  // "The window shows what the press changes within a frame" (primitives/predicted-changes.md): a
+  // press in a panel while the page still names the board it opened last waits for no frame, and
+  // focus that Chromium moves only after the press still counts.
+  it("in a frame the page does not name: at the front once Chromium says that frame has focus", async () => {
+    const frame = { name: "tasks" } as HTMLIFrameElement;
+    vi.stubGlobal("document", { activeElement: { name: "board" } });
+    const said: (string | null)[] = ["tasks"];
+    vi.stubGlobal("window", {
+      infinitary: { plugins: { focusedFrame: async () => said.shift() ?? null } },
+    });
+    const frames: (() => void)[] = [];
+    vi.stubGlobal("requestAnimationFrame", (step: () => void) => frames.push(step));
+    const act = framePanelCardAction("reading", () => frame);
+    void act("cards.emit", { id: "pressed", view: "reader", title: "x" });
+    await vi.waitFor(() => expect(shown()?.panelCard?.id).toBe("pressed"));
+
+    said.push("board", "tasks");
+    frames.length = 0;
+    void act("cards.emit", { id: "late", view: "reader", title: "y" });
+    await vi.waitFor(() => expect(said).toEqual(["tasks"]));
+    for (let step = frames.shift(); step; step = frames.shift()) step();
+    await vi.waitFor(() => expect(shown()?.panelCard?.id).toBe("late"));
+  });
 });
 
 describe("a card's kept place", () => {

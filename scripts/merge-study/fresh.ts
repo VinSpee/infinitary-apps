@@ -4,6 +4,7 @@ import { wordsSha } from "@core/decisions/mergeReadings";
 import { direction, fixtures, model, splits, voted } from "./cases";
 import { freshTarget, group, publicSources, through, type Original, type Source } from "./cohorts";
 import {
+  addLearningGroup,
   agrees,
   cap,
   datasets,
@@ -11,10 +12,11 @@ import {
   verifyLabels,
   verifyReadings,
   type Manifest,
+  type LearningSets,
 } from "./datasets";
 import { snapshot } from "./history";
 import { voteKey, withTeacher } from "./label";
-import { exceptionTexts, vocabularies, type Pools } from "./vocabulary";
+import { exceptionTexts, learningPools, vocabularies, type Pools } from "./vocabulary";
 
 const manifestPath = join(fixtures, "e4b-manifest.json");
 const sourcesPath = join(fixtures, "e4b-sources.jsonl");
@@ -99,13 +101,34 @@ async function collect(dir: string, pools: Pools, candidates: Source[]) {
   return { selected, manifest };
 }
 
+// Rebuild the learning partitions without loading the fresh vocabulary or evaluating a test case.
+function prepare(dir: string, save: (path: string, data: string) => void) {
+  const pools = learningPools();
+  const manifest: Manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  const sets: LearningSets = {
+    varied: [], cautious: [], development: [],
+  };
+  for (const line of readFileSync(sourcesPath, "utf8").trimEnd().split(/\r?\n/)) {
+    const source: Source = JSON.parse(line);
+    if (source.split === "held-out") continue;
+    addLearningGroup(sets, source.split, group(source, pools[source.split]));
+  }
+  const { files, hashes } = serialize(sets);
+  for (const [part, digest] of Object.entries(hashes)) {
+    if (manifest.hashes[part] !== digest) throw Error(`Changed ${part} cases`);
+    console.log(part, digest);
+  }
+  for (const [file, data] of files) save(join(dir, file), data);
+}
+
 export async function fresh(
-  command: "e4b-inspect" | "e4b-label" | "e4b-rebuild",
+  command: "e4b-inspect" | "e4b-label" | "e4b-rebuild" | "e4b-prepare",
   dir: string,
   original: Original,
   save: (path: string, data: string) => void,
   saveManifest: (path: string, value: Manifest) => void,
 ) {
+  if (command === "e4b-prepare") return prepare(dir, save);
   const publish = command === "e4b-label";
   if (publish && (existsSync(manifestPath) || existsSync(sourcesPath)))
     throw Error("Already frozen");

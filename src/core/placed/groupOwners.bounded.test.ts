@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { RESOURCE_REFRESH_MS, type ResourceObservation } from "@shared/resources";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { closeLoadLines } from "../../../tests/helpers/closeLoadLines";
 import { readLoadJournal } from "../../../tests/helpers/loadJournal";
 import { scratchDir } from "../../../tests/helpers/scratchDirs";
 import { NEVER_A_TASKS_WHY, NOT_SIGNALLED, NOT_THE_TASKS } from "./groupOwners";
@@ -82,9 +83,14 @@ function table(): ProcessReading[] {
   return rows;
 }
 
+const lines: LoadLine[] = [];
 const cleanups: (() => void)[] = [];
-afterEach(() => {
+async function close(): Promise<void> {
+  await closeLoadLines(lines);
   for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+}
+afterEach(async () => {
+  await close();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -131,7 +137,7 @@ function open(saved: Held[] = [], rows = table(), jobs?: LoadJobs) {
       living.delete(group);
     },
   });
-  cleanups.push(() => line.dispose());
+  lines.push(line);
   return {
     line,
     clock,
@@ -200,7 +206,7 @@ describe("whose process group a run is", () => {
             expect(signals, named).toEqual([[pid, "SIGTERM"]]);
             expect(holds(), named).toEqual([]);
           }
-          for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+          await close();
         }
     expect(cases).toBe(102);
   });
@@ -311,7 +317,7 @@ describe("whose process group a run is", () => {
             );
             expect(signals, named).toEqual([]);
           }
-          for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+          await close();
         }
     expect(cases).toBe(28);
   });
@@ -356,7 +362,7 @@ describe("whose process group a run is", () => {
           rows.filter((each) => each.group !== pid),
         );
         expect(holds(), named).toEqual([]);
-        for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+        await close();
       }
     expect(cases).toBe(14);
   });
@@ -404,7 +410,7 @@ describe("whose process group a run is", () => {
           else await expect(cancel, named).rejects.toThrow(NOT_SIGNALLED);
           expect(signals, named).toEqual(owned ? [[4160, "SIGTERM"]] : []);
           expect(holds(), named).toEqual(owned ? [] : [4160]);
-          for (const cleanup of cleanups.splice(0).reverse()) cleanup();
+          await close();
         }
     expect(cases).toBe(8);
   });

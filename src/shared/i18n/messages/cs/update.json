@@ -25,6 +25,7 @@
   "updateDownloadUnreachable": "Aplikace Infinitary se nemohla ke stahování připojit. Zkontrolujte připojení a zkuste to znovu.",
   "updateDownloading": "Stahuje se verze {version}",
   "updateDownloadingButton": "Stahuje se…",
+  "updateEndsTerminals": "Terminál skončí, když se jeho počítač aktualizuje nebo restartuje. Teď otevřené: {names}.",
   "updateFromTerminal": "Tato instalace se aktualizuje z terminálu.",
   "updateInstallAsksPassword": "„Nainstalovat“ si vyžádá vaše heslo a potom se aplikace Infinitary znovu spustí.",
   "updateInstallReplaces": "„Nainstalovat“ nahradí tuto kopii a potom se aplikace Infinitary znovu spustí.",

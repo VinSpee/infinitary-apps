@@ -3,6 +3,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { HOSTED_PARTS, LINUX_PLACES } from "../scripts/journey-budget.ts";
 import { journeyArguments } from "../scripts/journey-runs.ts";
 import { hostEnv } from "../src/core/hostEnv";
 import { ENGINE_SWITCH, installedEngineOrder } from "../src/main/host/engineChoice";
@@ -54,19 +55,28 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
           .filter(([, each]) => each.uses === "./.github/workflows/journeys.yml")
           .map(([id]) => `${file}:${id}`),
       );
-    expect(callers).toEqual(["ci.yml:journeys", "contributors.yml:journeys"]);
-    const contributors = loadYamlFile(".github/workflows/contributors.yml") as {
-      jobs: Record<string, { if?: string }>;
-    };
-    const outside = (headRepo: string) =>
-      workflowValue(contributors.jobs.paths?.if ?? "", {
+    expect(callers).toEqual([
+      "ci.yml:journeys",
+      "contributors-mac.yml:journeys",
+      "contributors.yml:journeys",
+    ]);
+    const pathsOf = (file: string) =>
+      (
+        loadYamlFile(`.github/workflows/${file}`) as {
+          jobs: Record<string, { if?: string }>;
+        }
+      ).jobs.paths?.if ?? "";
+    const outside = (file: string, headRepo: string) =>
+      workflowValue(pathsOf(file), {
         github: {
           repository: "infinitary-labs/infinitary",
           event: { pull_request: { head: { repo: { full_name: headRepo } } } },
         },
       });
-    expect(outside("infinitary-labs/infinitary")).toBe(false);
-    expect(outside("someone/infinitary")).toBe(true);
+    for (const file of ["contributors.yml", "contributors-mac.yml"]) {
+      expect(outside(file, "infinitary-labs/infinitary"), file).toBe(false);
+      expect(outside(file, "someone/infinitary"), file).toBe(true);
+    }
     const job = journeys.jobs["affected-journeys"];
     // INF-2259: queued Linux proof keeps the chooser's exact source, not a
     // mutable branch that may advance before the job receives a runner.
@@ -726,8 +736,10 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
    * The chooser's own steps, from finding the newest passing batch's hosted
    * Linux timings to choosing, against GitHub's record of a passing batch that
    * ran every journey on hosted Ubuntu (hosted-batch-run.json), for the request
-   * named in hosted-request.json. `jobLists` answers each attempt's job list:
-   * the recorded jobs, or the error GitHub's client throws.
+   * named in hosted-request.json. `newer` puts a passing batch before that one
+   * in GitHub's list, and answers each of its attempts' job lists by the page
+   * size asked for: jobs, or the error GitHub's client throws. `alone` leaves
+   * the recorded batch out, so `newer` is the only passing one.
    */
   const recordedHosted = () =>
     JSON.parse(read("tests/fixtures/journey-timing/hosted-batch-run.json")) as {
@@ -741,7 +753,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       .files;
   const chooseHosted = async (
     vars: Record<string, string>,
-    jobLists?: Record<number, unknown[] | Error>,
+    newer?: { attempts: ((perPage: number) => unknown[] | Error)[]; alone?: boolean },
   ) => {
     const journeys = loadYamlFile(".github/workflows/journeys.yml") as {
       jobs: Record<string, { steps: Step[] }>;
@@ -760,10 +772,12 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       vars,
     });
     const passingId = 47123185073;
-    const attempts = jobLists ?? { 1: recorded.jobs };
-    const runs = recorded.runs.map((run) =>
-      run.id === passingId ? { ...run, run_attempt: Object.keys(attempts).length } : run,
-    );
+    const newerId = 47224689116;
+    const runs = recorded.runs.flatMap((run) => {
+      if (run.id !== passingId || !newer) return [run];
+      const first = { ...run, id: newerId, run_attempt: newer.attempts.length };
+      return newer.alone ? [first] : [first, run];
+    });
     const github = {
       rest: {
         actions: {
@@ -772,12 +786,15 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
             return { data: { total_count: runs.length, workflow_runs: runs } };
           },
           listWorkflowRunArtifacts: async ({ run_id }: Record<string, unknown>) => {
-            expect(run_id).toBe(passingId);
+            expect([passingId, newerId]).toContain(run_id);
             return recorded.artifacts;
           },
           listJobsForWorkflowRunAttempt: async (parameters: Record<string, unknown>) => {
-            expect(parameters).toMatchObject({ run_id: passingId });
-            const answer = attempts[Number(parameters.attempt_number)];
+            if (parameters.run_id === passingId) return recorded.jobs;
+            expect(parameters.run_id).toBe(newerId);
+            const answer = newer?.attempts[Number(parameters.attempt_number) - 1]?.(
+              Number(parameters.per_page),
+            );
             if (answer instanceof Error) throw answer;
             return answer;
           },
@@ -795,6 +812,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
     const temp = scratchDir("hosted-chooser-");
     const done: Record<string, { outcome: string; outputs: Record<string, string> }> = {};
     const downloads: string[] = [];
+    const runIds: string[] = [];
     const first = steps.findIndex((step) => step.id === "hosted-timing-run");
     const last = steps.findIndex((step) => step.id === "select");
     for (const step of steps.slice(first, last + 1)) {
@@ -839,6 +857,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
           );
         }
         downloads.push(into);
+        runIds.push(workflowString(String(step.with?.["run-id"]), { steps: done }));
       } else if (step.id === "select") {
         const env = Object.fromEntries(
           Object.entries(step.env ?? {}).map(([name, value]) => [
@@ -861,7 +880,7 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
       linux: { lane: string; files: string }[];
       timingSource: string;
     };
-    return { placement, warnings, downloads };
+    return { placement, warnings, downloads, runIds };
   };
   const placedFiles = (placement: { linux: { files: string }[] }) =>
     placement.linux.flatMap((part) => part.files.split(" ")).toSorted();
@@ -887,29 +906,48 @@ describe("local packaging identity (electron-builder.dev.yml)", () => {
   });
 
   /**
-   * Run 47240112184, a journeys request, ran no journey on either attempt:
-   * the newest passing batch, run 47224689116, passed on its second attempt,
-   * and GitHub answered that attempt's job list 502 Server Error past the
-   * step's retries while its first attempt's list read. Here the recorded
-   * batch passes on a second attempt whose list answers the same way. The
-   * request must still run every journey it named, placed as on the PC, as
-   * when the batch's archive is missing.
+   * Run 47240112184, a journeys request, ran no journey, and branch check run
+   * 53042515234 cut 603 journeys into the PC's five parts, one of which ran
+   * past its time limits: each time the newest passing batch had passed on its
+   * second attempt, and GitHub answered that attempt's job list 502 Server
+   * Error past the step's retries while its first attempt's list read. Asked
+   * again for run 53011739068, GitHub answered 502 for 100 jobs to a page and
+   * served the same 94 jobs 50 or 30 to a page.
    */
-  it("places a hosted request as on the PC when GitHub cannot list the passing batch's jobs", async () => {
-    const recorded = recordedHosted();
-    // GitHub's client throws this for a 502 whose body is {"message":"Server Error"}.
-    const serverError = Object.assign(new Error("Server Error"), {
-      name: "HttpError",
-      status: 502,
-    });
-    const unlisted = await chooseHosted({}, { 1: recorded.jobs, 2: serverError });
+  // GitHub's client throws this for a 502 whose body is {"message":"Server Error"}.
+  const serverError = Object.assign(new Error("Server Error"), { name: "HttpError", status: 502 });
+  it("reads a batch that passed on its second attempt, whose jobs GitHub serves only in small pages", async () => {
+    const { jobs } = recordedHosted();
+    const ofNewer = jobs.map((job) => ({ ...(job as object), run_id: 47224689116 }));
+    const reruns = await chooseHosted(
+      {},
+      { attempts: [() => ofNewer, (perPage) => (perPage > 50 ? serverError : ofNewer)] },
+    );
+    expect(reruns.warnings).toEqual([]);
+    expect(reruns.runIds).toEqual(["47224689116"]);
+  });
+
+  it("places a hosted request by the batch before one whose jobs GitHub cannot list", async () => {
+    const { jobs } = recordedHosted();
+    const unlisted = await chooseHosted({}, { attempts: [() => jobs, () => serverError] });
+    expect(unlisted.warnings).toEqual([
+      "GitHub could not list batch run 47224689116's jobs: Server Error",
+    ]);
+    expect(unlisted.runIds).toEqual(["47123185073"]);
+    expect(unlisted.placement).toEqual((await chooseHosted({})).placement);
+  });
+
+  it("starts more than the PC's five parts for a hosted request with no batch's times", async () => {
+    const { jobs } = recordedHosted();
+    const unlisted = await chooseHosted(
+      {},
+      { attempts: [() => jobs, () => serverError], alone: true },
+    );
     const pc = (await chooseHosted({ LINUX_RUNNER: "shell-pc-linux" })).placement;
     expect(unlisted.downloads).toEqual([]);
-    expect(unlisted.warnings).toEqual([
-      "GitHub could not list batch run 47123185073's jobs: Server Error",
-    ]);
     expect(unlisted.placement.timingSource).toBe("conservative");
-    expect(unlisted.placement.linux).toEqual(pc.linux);
+    expect(pc.linux).toHaveLength(LINUX_PLACES);
+    expect(unlisted.placement.linux).toHaveLength(HOSTED_PARTS);
     expect(placedFiles(unlisted.placement)).toEqual(hostedRequest().toSorted());
   });
 

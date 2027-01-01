@@ -22,6 +22,7 @@ import type { CarriedPicks } from "./carriedPicks";
 import type { AnswerClose, NewerMessages } from "./keepsOpen";
 import type { ReworkVerdict } from "./reworkHold";
 import type { MergeBehind, SettleFactsTarget } from "./settleCardFacts";
+import type { UnsentWords } from "./unsentWords";
 
 /** Who resolved a card: `host` is the app's own choice under a Decision cards setting. */
 export type CardActor = "captain" | "firstmate" | "crewmate" | "host";
@@ -53,6 +54,8 @@ export type CardServiceHost = {
   cardStore: CardStore;
   /** Reads the card search off this thread; absent, `cardStore` reads it here. */
   cardSlices?: CardSliceRead | undefined;
+  /** A reply saved the task's plan to the backlog; its crewmate's own turn is left to end. */
+  planSaved?(taskId: string): void;
   /** A card placed, revised or gone on a task: the ladder's captain gate follows. */
   syncCaptainGate(taskId: string, now: number): void;
   /** An answer task closes on its card's resolution (Task B), unless something on it still asks (`CardService.holdingAnswer`). */
@@ -69,6 +72,8 @@ export type CardServiceHost = {
   settleFacts(taskId: string, part: TaskFactsPart, target?: SettleFactsTarget): string | undefined;
   /** Someone else's pull request a card is about, for the mark in its head (`SettleFacts.theirMark`). */
   theirMark?: (card: Card) => Card["theirs"];
+  /** The new versions a card offers of what its own work changed (`NewVersionOffers.of`). */
+  newVersions?: (card: Card) => Card["newVersions"];
   /** The card with its author's own story in a fold, for the views alone (`TheirStories.draw`). */
   withTheirStory?: (card: Card) => Card;
   /** The words a settle card's merge reads now, when the host names it; undefined leaves it. */
@@ -76,6 +81,8 @@ export type CardServiceHost = {
   sendOnlyRound?(card: Card): string | null | undefined;
   /** The action ID for the exception the card offers now, absent when its checks cannot be passed. */
   mergeAnyway?(card: Card): string | undefined;
+  /** The action ID for merging without the approval the project asks for, absent when the click needs none. */
+  mergeWithoutApproval?(card: Card): string | undefined;
   /** Why a merge card no longer shows its task's current change (INF-4031, `CardActions.mergeBehind`). */
   mergeBehind?(card: Card): MergeBehind | null | undefined;
   /**
@@ -90,6 +97,8 @@ export type CardServiceHost = {
    * has not merged. Read from typed facts, never the card's words.
    */
   holdsUntilMerge?(card: Card): boolean;
+  /** Whether a card shows its task's own change with the app merging it (`StoryNoteReads.mergesAlone`). */
+  mergesAlone?(card: Card): boolean;
   /**
    * Whether a story note never yet shown closes unshown, since its work
    * merged on its own while its repository's merge notes were off
@@ -99,9 +108,10 @@ export type CardServiceHost = {
   /**
    * What keeps a reworked merge card in its close-out wait (INF-6241,
    * `reworkHold`), or undefined when it returns as every card does. Read
-   * from typed facts, never the card's words.
+   * from typed facts, never the card's words. `waitedAt` is the last
+   * verdict's own.
    */
-  reworkHold?(card: Card): ReworkVerdict | undefined;
+  reworkHold?(card: Card, waitedAt?: number): ReworkVerdict | undefined;
   /**
    * Whether a card the Critique or Advise press sent away still waits for its
    * critique or advice (`secondReadHolds` in `critiqueHold.ts`); `closeOut` says its
@@ -163,6 +173,8 @@ export type CardServiceHost = {
    * is kept.
    */
   keptDraft?: (cardId: string) => KeptCardDraft | undefined;
+  /** Which fields of an open card hold words the captain has not sent (`CardDrafts.unsentWords`). */
+  unsentWords?: (cardId: string) => UnsentWords;
   /** A put-off card came back: what the captain left on it becomes its new opening's draft (`CardDrafts.giveBack`). */
   giveBackDraft?: (cardId: string, lifecycle: string | undefined, draft: KeptCardDraft) => void;
   /** The drafts' one writer, which keeps what the captain left unsent on a card that ends in front of them (`EndedCards`). */

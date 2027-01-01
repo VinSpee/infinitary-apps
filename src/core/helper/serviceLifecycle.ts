@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { writePrivate } from "../devices/identity";
 import { linuxStartup, type SystemdRuntime } from "./linuxStartup";
@@ -626,7 +626,6 @@ export function systemdLifecycle(
       mkdirSync(dirname(wants), { recursive: true });
       symlinkSync(file, wants);
     },
-    startsAtLogin: (file: string) => existsSync(wantedBy(file)),
     /** Takes the unit's link and file away, so no login starts it, and has systemd read that. */
     async remove(file: string): Promise<void> {
       rmSync(wantedBy(file), { force: true });

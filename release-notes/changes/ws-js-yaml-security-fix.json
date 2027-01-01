@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "ws-js-yaml-security-fix",
+      "reason": "Library upgrade: ws, which carries the app's own connections, and js-yaml, which the updater reads its feed with, move to patch releases that fix their open security alerts, and the docs site's publishing tool gets the same ws; nothing a person does in the app or reads on the docs site changes."
+    }
+  ]
+}

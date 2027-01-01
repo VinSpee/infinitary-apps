@@ -20,7 +20,7 @@ import {
 import { writeDiscordMark } from "../scripts/intake/discord-mark.mjs";
 import { handBackMark } from "../scripts/intake/outside.mjs";
 import { SETTING_FILE } from "../scripts/intake/sending.mjs";
-import { FROM_DISCORD } from "../scripts/intake-labels.mjs";
+import { FROM_DISCORD, passMark } from "../scripts/intake-labels.mjs";
 import { applyMark } from "../scripts/triage-mark.mjs";
 import { tick } from "../scripts/waiting-on-author.mjs";
 import { firstTry, loadYamlFile, workflowValue } from "./helpers/releaseWorkflows";
@@ -131,6 +131,35 @@ describe("asking for missing basics", () => {
       "**Bring `main` in.** This version conflicts with it in `src/core/a.ts`.",
     );
     expect(body!.match(/^\d+\. /gm)).toEqual(["1. "]);
+  });
+
+  // The ask: a passed version that lacks only main "keeps its place in the line", which its author's
+  // push would lose, so the crew brings main in. What else it lacks only its author can add.
+  it("asks for nothing on a version a review passed when a conflict is all that is left", async () => {
+    const world = await accepted();
+    await says(world, MAINTAINER, `${CREWMATE_LINE}\n\n${passMark(world.head.sha)}`);
+    world.tick();
+    expect(await post(world, conflict)).toMatchObject({
+      asked: [],
+      passedOver: [
+        { number: NUMBER, why: "a review passed this version, so the crew brings main in" },
+      ],
+    });
+    expect([...world.labels]).toEqual(["accepted"]);
+    // The reading job still hands it to the check of git, which alone finds what else it lacks.
+    expect(await listed(world)).toMatchObject({ askable: true, reviewable: false });
+    await post(world, { ...conflict, releaseNote: { problems: [] } });
+    const [body] = byGitHub(world);
+    expect(body).toContain("**Bring `main` in.**");
+    expect(body).toContain("**Add a release note.**");
+  });
+
+  it("asks a passed version's author for main when they allow no edits by maintainers", async () => {
+    const world = await accepted();
+    await says(world, MAINTAINER, `${CREWMATE_LINE}\n\n${passMark(world.head.sha)}`);
+    world.tick();
+    const missing = { ...conflict, maintainerEdits: { organization: false } };
+    expect(await post(world, missing)).toMatchObject({ asked: [NUMBER] });
   });
 
   it("says that it leaves the author's newest words to a maintainer", async () => {
@@ -449,13 +478,10 @@ describe("the silence timer", () => {
 
   it("gives a version that passed its review back to the maintainers instead of closing it over a conflict", async () => {
     const world = await accepted();
-    await says(
-      world,
-      MAINTAINER,
-      `${CREWMATE_LINE}\n\n<!-- infinitary-review-pass v1 sha=${world.head.sha} -->`,
-    );
-    world.tick();
+    // Only a version asked about before its pass waits on its author for main.
     await post(world, conflict);
+    await says(world, MAINTAINER, `${CREWMATE_LINE}\n\n${passMark(world.head.sha)}`);
+    world.tick();
     expect(await silence(world, 14)).toMatchObject({ reminded: [], handedBack: [NUMBER] });
     expect(world.labels.has("waiting on author")).toBe(false);
     expect(await silence(world, 60)).toMatchObject({ reminded: [], closed: [], handedBack: [] });

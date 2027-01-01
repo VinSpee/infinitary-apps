@@ -14,6 +14,22 @@ Its optional `envelopeHeight` supplies that stage-only envelope.
 In the card overlay (`docs/card-overlay.md`) the pager instead hangs 10px under the card and moves with it, on the overlay's pill surface (`--bg-1`, `--line-1`, `--radius-pill`, `--shadow-2`) with its dots ringed in `--bg-1` and the badge on an opaque ground beside it; the envelope stays, as the card's cap.
 A replacement uses its final width immediately, with no width easing.
 
+## Undo
+
+After a press that closes a card, Undo stands in the page number's place for 4 seconds (`undo`, `UndoPill`), between the two arrows, and alone in the pager's place once fewer than two cards are left.
+It is a 28 px pill on `--bg-2` with a `--line-1` hairline: the undo icon, "Undo Merge now" in `--text-sm` with the pressed button's own words, and a 16 px ring in `--accent` that empties until the choice is sent.
+A long choice ends in an ellipsis at 320 px, and its label says it whole with ⌘Z. The pointer moved onto it, or the keyboard on it, stops the ring and the time; coming up under a still pointer does not.
+The arrows, their dots and their keys page on, since moving to another card is a likely next step; paging neither sends the choice nor ends the wait.
+On the resting list and the conversation, which show a count and no arrows, it stands in the count's place alone.
+Undo is wider than the number, so the arrows, the view switch and the New badge move outward while it stands, and back when it goes.
+While the pointer is on the pager they hold their places until it leaves, so an arrow never slides from under a pointer that pages with it.
+In the card overlay it stands inside the pager's pill without a hairline of its own, and on its own ground when it stands alone.
+On a phone's screen it is 44 px high, says only "Undo" and stands between the chevrons in the row beside the message box; "N new" waits until it goes, and the arrow's dot marks a new card after the shown one.
+Under reduced motion the ring stands still.
+Nothing else announces the wait: no toast, no dimmed card and no sound, and nothing moves before the press.
+
+## New cards
+
 A new card never steals the shown one - it lands on the stack unseen, and the pager says so: an `--accent` dot (6px, `--radius-pill`, ringed in `--bg-0`) on the arrow that leads to it, and one accent mono Badge "1 new" beside the pager, positioned outside the centred arrow group so the arrows never move under the pointer.
 While a new card other than the shown one is on the pager, the badge is a button (`onNew`, `newKeys`: `⌥⇧⌘]`): a press shows the first of them in the pager's order, most important first, and each later press the next, passing over the cards earlier presses left or showed, whether or not those sightings came back, and never going round to them again; once it has shown each, it comes back once to a card it passed before that card's body drew, and then the badge goes away (`newLeft` false), leaving the arrows' dots; it is a jump, one crossfade, and the page number changes at once.
 A card the window reported seen reads as read at once, before the owner's mark comes back (the intent table's `seen`, `src/shared/intents.ts`), so quick presses walk on rather than back to a card already shown; a sighting the owner refuses makes the card new again.
@@ -117,7 +133,7 @@ The view switch ("The view switch" below) changes it.
 On the resting list the pager's arrows and number give way to the count of cards in mono `--text-xs` `--fg-3`, drawn in the same cell so the switch and the New badge never move, and the New badge is a plain count.
 With one entry waiting both views show it open, and the switch offers no List segment.
 The list is one acrylic surface, the card's own (`--acrylic-bg`, `--acrylic-border`, `--radius-l`, `--acrylic-shadow`), 800 px wide, 1,040 px when cards open full or maximized, giving way to the docks as a lone card does.
-At its top sits a fixed 48 px head (`20 px` inline-start, `12 px` inline-end, matching `ResponseCard`'s head) over a 1 px `--line-1` hairline: "Open cards" on the left (`--text-md`, weight 500, `--fg-1`, `--tracking-display`, single line with ellipsis) and a 32 px neutral `IconButton` minus on the right (the card corner's 16 px Lucide minus, labelled "Put every card aside" with rest words "Put every card aside · each waits in Tasks, back when it changes" and the installed `cards.minimize-all` key).
+At its top sits a fixed 48 px head (`20 px` inline-start, `12 px` inline-end, matching `ResponseCard`'s head) over a 1 px `--line-1` hairline: "Open cards" on the left (`--text-md`, weight 500, `--fg-1`, `--tracking-display`, single line with ellipsis) and a 32 px neutral `IconButton` minus on the right (the card corner's 16 px Lucide minus, labelled "Put every card aside" with rest words "Put every card aside each waits in Tasks, back when it changes" and the installed `cards.minimize-all` key).
 The whole surface, its put-aside line included, grows no taller than 528 px, 60% of the window, or the room the stage gives a card, so on a short window it never reaches the pager under it; the rows scroll under the head.
 A row is 44 px: a 6 px dot (`StatusDot` tone `busy` in `--hot` while its task's crewmate is working, else `--accent` while new; resting on the orange dot shows "Crewmate working"), the kind chip as the card head draws it (in a column as wide as the widest chip, so keys and titles line up), the task key in mono `--fg-3` or "first mate" (in a column at least 72 px wide and as wide as the widest key drawn, so a first mate row's projects stay whole and every title starts in line; a card put aside draws no row while folded, so it widens nothing), the card's title (`--fg-1` and weight 500 when new, `--fg-2` once read, even while the orange dot replaces the blue one), and the time it arrived.
 The card's title is the row's one title: the task's stays out, so the row's width goes to the words the captain picks by, and the key still names the task.

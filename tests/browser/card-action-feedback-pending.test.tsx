@@ -2,6 +2,7 @@ import type { CardAction } from "@shared/cards";
 import type { InvokeChannel, InvokeResponse } from "@shared/ipc";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { pressesGoAtOnce } from "../../src/renderer/src/app/storeTestKit";
 import { PENDING_LABEL } from "../../src/renderer/src/design/core/Button";
 import { type FakeBridge, fakeBridge } from "./bridge";
 import { seededHome, subscribed } from "./freshHome";
@@ -114,6 +115,7 @@ test("pending card actions acknowledge at the first frame without shifting the r
   const act = hold(bridge, "inf:cards:act", {});
   await openSize();
   await openWindow(bridge);
+  pressesGoAtOnce();
   await expect.poll(() => document.body.dataset.theme).toBe("dark");
   await expect.element(footerAction(CHOOSE)).toBeVisible();
   await bodyDrawn(CHOOSE_TITLE);

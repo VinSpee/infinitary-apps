@@ -21,6 +21,11 @@ A task held on another computer (`docs/helper.md`) receives its everywhere and p
 The owners beside it borrow that one store and never open their own: who may read and write and how much one call carries (`access.ts`), the full-text words (`search.ts`), an entry as both read sides show it (`entries.ts`), kept evidence (`sources.ts`), each write's checks (`writes.ts`), the standing directions (`StandingDirections` in `directions.ts`) and the captain's window (`KnowledgeWindow` in `windowReads.ts`).
 The store has its own schema history and inspects a private snapshot before any writable connection touches it (`readDatabaseSnapshot`, `src/core/storage/db.ts`).
 An unreadable or newer collection stays unchanged; new agent work pauses because its standing directions cannot be read.
+A collection that could not be checked,
+because the snapshot could not be made,
+stays unchanged too,
+says the folder or file and the system's reason,
+and is tried again at its next use with no restart (`KnowledgeUnavailableError`'s `unchecked`).
 Startup carries the remaining active directions before agents start, as described below; otherwise the collection stays lazy.
 The main database's compatibility boundary refuses earlier builds that could still write notes.
 Rows keep entries, revisions, sources, assessments, relations, uses and answered requests; edges and full-text search are projections rebuilt when an entry changes.
@@ -66,7 +71,12 @@ A crewmate cannot retire an entry or change a direction.
 Task tools offer no saving grant, and a task shape an older build saved with its `knowledge_access` grant reads without it (`docs/saved-data-compatibility.md`, "Retired task fields").
 Every reference stays inside its collection, and an unreadable entry is indistinguishable from a missing one.
 Project directions follow exact identifiers, never a matching project name.
-Only that project's directions and the Everywhere ones reach a crewmate, including fresh, resumed and placed turns; a crewmate on a task with no project reads the Everywhere ones alone, and a heard one is its yes too; First mate only directions stay with the first mate.
+Only that project's directions and the Everywhere ones reach a crewmate,
+including fresh,
+resumed and placed turns;
+a crewmate on a task with no project reads the Everywhere ones alone,
+and a confirmed one is its yes too;
+First mate only directions stay with the first mate.
 A direction is saved for one repository, and reaches a crewmate in every repository of the same project (`KnowledgeDeps.projects.together`).
 A development practice the captain states for a project, such as how its tests, style, structure or commits work, is never a direction: it is how that project works, so the first mate has a crewmate write it into the project's own `AGENTS.md`, or the `CLAUDE.md` it keeps instead.
 How the first mate runs a project's work, such as who merges, when work starts and which models it uses, stays a direction.
@@ -143,18 +153,43 @@ A computer on a contract older than `KNOWLEDGE_THERE_SINCE` (`src/shared/contrac
 
 ### Directions are the first mate's to keep
 
-The first mate adds, revises and retires the captain's standing directions on its own judgment of what the captain wants, whatever began the turn: the captain's words, the captain's choice on a card, a confirmation click and a message the captain sends while it works all count, and the host checks only where it says it heard them ("Heard from the captain" below) (INF-638, the captain: "why not just give first mate a tool to freely read and write standing directions, and then rely on the agent's judgment on when/how to do it?").
+The first mate adds,
+revises and retires the captain's standing directions on its own judgment of what the captain wants,
+whatever began the turn:
+the captain's words,
+the captain's choice on a card,
+a confirmation click and a message the captain sends while it works all count,
+and the host checks where it says it heard them ("Where a direction was heard" below);
+none of them but a click on the exact words makes a direction the captain's yes ("Confirmed by a click" below) (INF-638,
+the captain:
+"why not just give first mate a tool to freely read and write standing directions,
+and then rely on the agent's judgment on when/how to do it?").
 It does so through the app action catalog, as it changes any setting: `app_change` with the `direction` line, whose `judgment` tier lets it act at any wake and keeps its evidence as the change's reason (`docs/orchestrator-contract.md`, "App action catalog").
 The line's channel, `inf:knowledge:direction:set`, runs `StandingDirections.change` through the dispatcher, the same path a captain's own control takes, so each change leaves one feed line and one operation; Knowledge has no such control yet.
+The feed line quotes the direction's words, the old and the new ones of a reword, and says whether the captain confirmed it, whether it is guidance or whether it waits for their click.
 Every direction it writes is stamped `captain-turn`, the captain's instruction, and its history keeps the reason the first mate gave.
 `record_knowledge` refuses a direction, pointing the first mate at `app_change`.
 A crewmate never writes a direction; it reports the captain's words or choice with `needs_firstmate`.
 The first mate reviews directions against facts each turn carries, including reports and updates: evidence that a condition ended or a built-in rule fully covers a direction prompts a retirement offer, not silent removal.
-The offer names the direction and evidence and offers Retire and Keep; unresolved offers stay on their existing cards, and Keep stands unless new evidence changes the question.
+For a direction the captain confirmed, the app's own card is that offer: it shows the words and the evidence, with Retire it and Keep as it is.
+For one they never confirmed,
+the first mate's offer names the direction and evidence and offers Retire and Keep;
+unresolved offers stay on their existing cards,
+and Keep stands unless new evidence changes the question.
 Unmet or unknown conditions remain in direction text and are reconsidered when relevant facts arrive, never dispatched as tasks to wait for or check the trigger; a direction's typed `until` ("Kept until a task is done" below) is the one exception.
 Unknown is not expired, and a fulfilled condition applies to authorized work rather than authorizing new work.
-When the same wording is kept as a direction for several projects, the first mate offers once, on a card, to keep it as one Everywhere direction and retire the copies; the captain's click there is the words a widening needs.
-A revise may move a direction to another scope with the `direction` line's `scope`, keeping its id and history; widening one to Everywhere needs the captain's own words or click cited with `from`, and the host refuses one without, saving nothing (`StandingDirections.change`).
+When the same wording is kept as a direction for several projects,
+the first mate offers once,
+on a card,
+to keep it as one Everywhere direction and retire the copies;
+the captain's click there is the words a widening needs,
+and it confirms the Everywhere direction only as "Confirmed by a click" says.
+A revise may move a direction to another scope with the `direction` line's `scope`,
+keeping its id and history;
+widening one they never confirmed to Everywhere needs the captain's own words or click cited with `from`,
+and the host refuses one without,
+saving nothing (`StandingDirections.change`);
+moving a confirmed one waits for their click like any other change to it.
 A correction's Keep card offers the reach itself:
 its question and default Keep name the proposed reach,
 a project,
@@ -167,7 +202,11 @@ and who follows it;
 the Keep pressed is the click a save at that reach cites,
 and while the correction's case is open the only reach it hears (`docs/decision-models.md`,
 "Optional reply checks").
-To widen a rule kept earlier, the captain asks the first mate in their own words, such as "keep that rule everywhere"; those words cited with `from` are what the widening needs.
+To widen a rule kept earlier,
+the captain asks the first mate in their own words,
+such as "keep that rule everywhere";
+those words cited with `from` are what the widening needs,
+and the app's card asks for the click that makes the wider rule their yes.
 No host parser, trigger store or polling schedule decides these judgments.
 
 ### Kept until a task is done
@@ -189,14 +228,112 @@ since the first mate does not read a project's documents as its own instructions
 The flagged-correction wake tells the first mate to offer a rule this way when the captain wants it now and also asked for work that makes it permanent: naming the build when its merge is when its effect reaches the captain, and otherwise first filing a side-effect task assigned to the first mate, with `start_policy` when-ready so it starts once its waits clear, that waits on the build with the tag moment or an outside event, dropped again if the captain declines.
 Served directions name the task as `"until": "<key> is done"`, with one line saying what done means when any direction carries one.
 
-### Heard from the captain
+### Confirmed by a click
 
-Each revision of a direction records whether the captain's own words for it were heard, and from where (`direction_heard` in the knowledge store, kept by `StandingDirections.change`).
-The first mate says where with the `direction` line's `from`: `turn` for words the captain typed this turn, a card's id for the captain's reply or click there (a turn that carries only a click cites its card, never `turn`; words spoken on a voice call are never `turn`, so a change from them saves unheard or cites a card the captain answered), or `crewmate-tab` or `standing` with `task` naming the task (INF-6987, the captain's plan).
+A standing direction is the captain's yes only once they clicked a card showing its exact words and reach,
+or made the change in the window themselves (INF-22659's approved plan;
+the captain's choice:
+"Only your click on a card showing its exact words").
+Until then it is guidance: the agents that read it weigh it, and it approves nothing, passes no hold and never overrules a confirmed direction.
+One function answers whether a direction stands as a yes,
+and every reader calls it (`standsAsYes`,
+`src/shared/knowledge.ts`):
+it is the captain's instruction,
+its current revision is confirmed,
+and its yes is not paused.
+The confirmation belongs to one revision and is kept in `direction_confirmed`, written only by `StandingDirections`; no later revision inherits it.
+
+The app builds the card that asks (`DirectionCards`, `src/core/orchestrator/directionCards.ts`), and the first mate writes none:
+
+| What happens | What is saved at once | The app's card |
+| --- | --- | --- |
+| The first mate adds or rewords a direction the captain never confirmed, citing where they asked for it (`from`) | The new words, as guidance | Asks the captain to confirm the exact words, reach and end; the rules of one turn share a card with a tick each, none ticked |
+| The first mate does the same with no citation | The new words, as guidance | None; the answer and the Activity line say it approves nothing |
+| The first mate rewords, moves or gives another end to a confirmed direction | Nothing | The old and the new words, with Change it and Keep as it is |
+| The first mate retires a confirmed direction | Nothing | The words, with Retire it and Keep as it is |
+| The first mate pauses a confirmed direction (`pause`) | The pause: it is no yes and passes no hold | None for a pause alone; one sent with a change or a retirement goes with that card |
+| The first mate resumes a paused one (`resume`) | Nothing | The words, with the button that resumes it |
+
+A newer proposal replaces the one on the card, and the words in force stay in force until the click.
+A paused direction still forbids and still asks first; only its permission stops, and an override resting on it ends with it.
+Leaving a rule as guidance is remembered for exactly those words, reach and end, whatever their spacing, so the same ones are not asked again.
+The host's own retirement of a direction kept until a task is done needs no click ("Kept until a task is done").
+
+A press saves exactly what its card showed, or nothing.
+The card carries a digest of each direction's id,
+revision,
+words,
+reach,
+end and ask,
+read again when the press arrives and once more in the write's own step;
+a direction that moved draws the card again and saves nothing,
+and so does an end whose task has closed since.
+Only the captain's own press on the app's window counts: a card's script, a call's voice and an agent cannot press it.
+A window from before this card shows it with Not now alone.
+
+A click on a card an agent wrote confirms a direction too,
+when the app can tell the captain saw the words (`src/core/orchestrator/directionClicks.ts`;
+`docs/card-authoring.md`,
+"Old and new wording"):
+
+- The card holds the words in a wording figure that names their reach with `data-inf-reach` (`everywhere`,
+  `first-mate` or a project's name) and,
+  where the card has more than one yes,
+  the choice that accepts them with `data-inf-accept`.
+- The app draws its own line under the figure saying what that choice does, and takes out any such line the author wrote.
+- The click counts when it took that choice,
+  wrote nothing in beside it,
+  and the figure's words and reach are the saved ones;
+  for a direction already confirmed,
+  the words in force are shown beside them too.
+- Only spacing is evened out before the comparison; nothing else about the words is read.
+
+Keep on a correction offer and Yes,
+and make it standing on a write's card already show the exact words,
+so their click confirms the direction they save (`docs/decision-models.md`,
+"Optional reply checks";
+`docs/forge.md`,
+"A write that asks").
+A click counts only while it is the newest thing said of those words at that reach:
+once they were confirmed, paused, turned down or ended after it, in this direction or another, citing it confirms nothing (`answeredAt`, `src/core/knowledge/directions.ts`).
+A change that also drops the task a confirmed direction ends with waits for the app's own card, since no other card says that the end goes.
+A message the captain types, a line in a task's Crewmate tab, a standing reply and any other click say where the rule came from and confirm nothing.
+
+A standing direction never lifts the rule that a command needing an administrator runs in the captain's own terminal, confirmed or not.
+
+Only a direction that stands as a yes is consent:
+`keptYeses` (`src/core/tasks/alreadyAllowed.ts`) lists a direction the task's crew reads,
+its project's or an Everywhere one (the captain's pick for #395:
+"a yes in every project,
+like a project direction"),
+for a check approval,
+a visible validation effect or a kept write (`docs/forge.md`,
+"A write that asks") only then,
+so an approval that rests on one waits for a click once the direction is changed,
+paused or retired.
+It can also pass a task's soft holds,
+when the first mate cites it by its `d:` id for that task's override;
+the host ends the override once the direction is revised,
+paused or retired (`docs/delivery-rigor.md`,
+"The override").
+`renderDirections` and `directionsTable` serve each direction's `confirmed`: true, false or paused, with `waiting` when a card asks about it.
+Knowledge's inspector says Confirmed by you with the card, Not confirmed or Paused, shows a waiting change with the old and new words, and marks the old and new words of each rewording in the history.
+A card that both heard and confirmed a revision is named once, as the one that confirmed it.
+
+### Where a direction was heard
+
+Each revision of a direction also records where the captain's own words about it were heard (`direction_heard` in the knowledge store, kept by `StandingDirections.change`).
+It is a record of where a rule came from, never a yes.
+The first mate says where with the `direction` line's `from`:
+`turn` for words the captain typed this turn,
+a card's id for the captain's reply or click there (a turn that carries only a click cites its card,
+never `turn`;
+words spoken on a voice call are never `turn`),
+or `crewmate-tab` or `standing` with `task` naming the task (INF-6987,
+the captain's plan).
 The host checks the citation by the rule an override's citation keeps (`heardDirection`, `src/core/orchestrator/captainOverrides.ts`, beside `captainWordsIn`), on the source the action names (`docs/task-capture.md`, "Mechanics"): that source is words the captain typed, the card holds their reply or click, the task's Crewmate tab holds a line they typed, or the task's standing reply stands.
 An action on a scheduled wake carries none of the captain's words and cites none, and a citation the record does not hold is refused, so nothing is saved.
 A click whose answers name directions by `d:` id heard only the ones it names, and a click on a merge is consent to that merge, never words about a direction.
-Yes, and make it standing on a crewmate's write card is such a click: its wake hands the first mate the words the card showed, to keep as the project's direction citing that card (`docs/forge.md`, "A write that asks").
 The mark keeps when the captain gave those words,
 not only when the revision was saved:
 the message's time (the earliest,
@@ -204,27 +341,37 @@ where the action names several),
 the reply's or click's,
 the Crewmate tab line's,
 or when the standing reply was recorded.
-A mark saved before that time was kept counts from its save.
+A direction's yes keeps the time of the click that made it,
+so a cited click saved later still counts from the click,
+and a paused one counts from the click that resumed it.
 A change the captain makes in the window is heard from the window; the dispatcher drops any `heard` a request carries, so only the core sets it.
-A change with no `from` still saves, on the first mate's own judgment: it guides work as an instruction, but it is no yes and passes no hold.
 Passing the read-side `heard` field instead of `from` is refused without saving, naming `from` and its four citations (`turn`, a card's id, `crewmate-tab` or `standing` with `task`).
-An uncited save or revision answers the first mate in words that it is not heard and passes no hold (and says when it dropped `heard` from an earlier heard revision), and the direction's Activity line notes when a save is not heard or when `heard` changed.
-A correction offer's Keep wakes tell the first mate to cite the offer card as `from`, at the reach of the Keep the captain pressed, and `correction_case` `recover` confirms an offer as kept only once the saved revision is heard from the captain at that reach.
-When an uncited add or revise names a source that is words the captain typed or their click on a card, its answer opens with a `notice` field before the list of directions (`unheardDirectionNotice`, `src/core/orchestrator/unheardDirection.ts`; INF-9366 finding 1): the new revision is not heard, so no crewmate can use it as the captain's yes; when it replaced a heard revision, the yes that revision gave has ended; and the citation this turn would pass, checked by the same rule a cited change meets, or that none would.
+A correction offer's Keep wakes tell the first mate to cite the offer card as `from`,
+at the reach of the Keep the captain pressed,
+and `correction_case` `recover` confirms an offer as kept only once the captain's click confirmed the saved revision at that reach.
+When an uncited add,
+revise or retire names a source that is words the captain typed or their click on a card,
+its answer opens with a `notice` field before the list of directions (`unheardDirectionNotice`,
+`src/core/orchestrator/unheardDirection.ts`;
+INF-9366 finding 1):
+the change is on the first mate's judgment alone and approves nothing,
+with the click that showed these exact words,
+checked by the same rule a cited change meets,
+or that none did.
 The notice refuses and decides nothing, and an action that names none of the captain's words, such as one on a report or a scheduled check, gets none.
-A revision is heard only from what its own change carried, so a later revision with no cited words is not heard, even when an earlier one was.
-Only a heard current revision is consent: `keptYeses` (`src/core/tasks/alreadyAllowed.ts`) lists a direction the task's crew reads, its project's or an Everywhere one (the captain's pick for #395: "a yes in every project, like a project direction"), for a check approval, a visible validation effect or a kept write (`docs/forge.md`, "A write that asks") only then, so an approval that rests on one waits for a click once its current revision is not heard.
-`renderDirections` serves each direction's `heard`,
-where it was heard or `false`;
-after a fold `directionsTable` serves the first mate the same as `heard`,
-with the card or task in `heard_card` and `heard_task`;
-and Knowledge's inspector says it for the current revision and for each one in the history.
-A heard current direction of the task's project or Everywhere can also pass a task's soft holds, when the first mate cites it by its `d:` id for that task's override; the host ends the override once the direction is revised or retired (`docs/delivery-rigor.md`, "The override").
 
-A direction whose current revision was saved before Infinitary kept these marks has none, and reads as not heard (`docs/saved-data-compatibility.md`, "The knowledge collection").
-At the first start that finds any, the first mate is asked once to raise one card listing them, each a checkbox whose value is its `d:` id with none ticked (`askToConfirmDirections`, `src/core/orchestrator/directionsToConfirm.ts`; the captain's pick: "Confirm today's directions once, on one card").
-It revises each ticked one with its unchanged wording, citing that card, so the new revision is heard from it; the rest stay instructions that are not heard.
-The inbox keeps the ask with no task, so it is never asked again, and a start that finds none records the ask as made.
+### Directions from before a click confirmed them
+
+At the first start that finds directions saved before confirmation was kept,
+the app judges each one once,
+before anything reads it as a yes (`confirmEarlierDirections`,
+`src/core/orchestrator/directionsUpgrade.ts`).
+One the captain made in the window keeps its yes.
+One heard from a card keeps it when the kept copy of that card shows, in plain sight, exactly the direction's words, and the captain took its one yes with nothing written beside it.
+One on a card that listed directions with a tick each keeps it when they ticked the line with its exact words, whatever else they wrote on the card.
+Every other one that was heard, and any the app is unsure of, becomes guidance and goes on one card, once, with a tick for each and none ticked.
+One the first mate had saved on its own judgment stays guidance and is not asked about.
+The pass is recorded in the inbox with no task, so no later start repeats it.
 
 ## Knowledge as needed
 
@@ -238,7 +385,7 @@ Knowledge is the only source for personal context, saved references and standing
   The brief holds none of its own, so a brief served again to a new conversation carries no stale copy.
 - Rendering never truncates directions to a character budget or a search page.
 - Captain-origin directions are instructions, other origins are labeled advice, and neither grants permission beyond the task.
-  A captain-origin direction that a step needs no consent is that consent, so a crewmate does not ask again for it, while its current revision was heard from the captain ("Heard from the captain").
+  A captain-origin direction that a step needs no consent is that consent, so a crewmate does not ask again for it, while it stands as the captain's yes ("Confirmed by a click").
 - Nothing saved enters an agent's instructions on its own: no entry, title or id is matched to a message or a task and put in front of the agent (INF-4008, the captain: "saved knowledge should be discoverable by the agent but not automatically injected").
   The agent searches with the `knowledge` tool when its work may depend on the captain's situation or a source they saved, and its description says so.
 - The first mate's context carries `saved_knowledge`: how many personal entries, saved sources and their findings the captain's collection holds (`KnowledgeService.savedCounts`), sent once per conversation and again when a count changes.
@@ -289,7 +436,7 @@ It takes its place on that rail however many panels the rail already holds.
 The core lists the panel among the first mate's surfaces on the same gate (`listSurfaces`).
 The panel lists up to four active directions in their own words, captain instructions before advice and each group newest first, with project names as quiet tags and a First mate only tag on a captain-scope direction; an Everywhere direction carries no tag, since everyone reads it.
 Cut words appear whole in the app’s rest label for pointer and keyboard alike.
-Under a hairline, conditional All N directions and Graph · N concepts links open the corresponding browser tab.
+Under a hairline, conditional All N directions and Graph N concepts links open the corresponding browser tab.
 Collapsed, its header keeps the Knowledge title and says one total beside it as a short summary part (`rail.summarize`), never as a line in the title's place: its directions, or its concepts while there are no directions, since the title and two counts overflow the rail.
 While the collection cannot be read it says so instead.
 That total stays current while the panel is collapsed or the screen is off: a missed ping in that time does not stop the page, and a page the watchdog does stop no longer shows its last total as current.
@@ -350,9 +497,22 @@ Directions leads the Directions, Graph, Concepts and Findings tabs, not a factua
 There is one captain-owned graph, with no Collection picker or Older notes.
 Directions lists the Everywhere scope, the captain scope, named "First mate only" because no crewmate reads it, and all registered projects, with a Project filter listing them in that order after All projects; the filter, each row and the inspector's Applies to word the two reserved scopes' names from the catalog in the window's language, while the core's `scopeName` stays the English name the first mate reads; removed projects are excluded by identifier, so a same-name replacement cannot inherit their directions.
 Find and keyboard navigation remain; the Project filter never changes the graph.
-The inspector shows wording, applicability, origin, where the captain's words for it were heard and lifecycle, plus paged edit history, each revision with where it was heard or that it was not.
+The inspector shows wording,
+whether the captain confirmed it,
+a change that waits for their click,
+applicability,
+origin,
+where the captain's words for it were heard and lifecycle,
+plus paged edit history,
+each revision with its old and new words,
+whether it was confirmed and where it was heard.
 Ask about this drafts a question naming `d:<id>` for the Knowledge tool.
-The first mate's `app_change` `direction` adds one with `text` and `scope`, or revises or retires one by `d:` identifier, with an optional `expectedRevision` and the `from` it heard the captain's words at; its evidence is the reason the history keeps.
+The first mate's `app_change` `direction` adds one with `text` and `scope`,
+or revises,
+retires,
+pauses or resumes one by `d:` identifier,
+with an optional `expectedRevision` and the `from` it heard the captain's words at;
+its evidence is the reason the history keeps.
 Retiring removes active influence while retaining edits made in Knowledge; it is not secure erasure.
 
 ### Carrying the active directions
@@ -375,6 +535,59 @@ A click or Enter puts the browser up at the front with its inspector on that ent
 Opening one records no use, checks nothing and runs no card effect: it is navigation, on a past card too.
 
 The window links only while it has the Knowledge browser - the Knowledge panel is registered, so the build keeps knowledge and has some to show (`useKnowledgeHere`) - so a view of a first mate too old to answer it and a profile with nothing recorded ask nothing, link nothing and show every answer as its author wrote it.
+
+### Directions a card names
+
+A standing direction's id in a card body is a link to it, on a past card too, so no card needs to quote one: resting on the id shows the direction's words, and a click opens it.
+The window finds each `d:` and a direction's whole id,
+or a start of it of eight characters or more,
+where a body writes one as text (`directionAsksIn`,
+`src/shared/knowledgeReadArgs.ts`),
+under the skip rules a finding's id has.
+It asks `knowledge.refs` for them in its `directions` list, apart from the findings (`useKnowledgeLinks`), so a first mate too old to answer leaves the ids as text and keeps the findings' links.
+`StandingDirections.refs` matches each id as `resolveId` does, among only the directions its reader may see; an id that names none, or more than one, stays text.
+
+The host's own merge lines name the direction and quote nothing: "Under your direction d:release-review." and "Your direction d:release-review leaves this merge to you."
+(`src/core/orchestrator/settleWords.ts`, `mergeDirections.ts`).
+Each marks its run with the revision the host read (`DIRECTION_REVISION_MARK`), so once the direction is revised its link still shows the words the merge went by, and says they were revised since.
+So does the line that says why the app's approval of a merge ended (`approvalEndedLine`), when one direction ended it.
+A line that says the direction changed or was retired since the task started carries no mark,
+as do a reason read again at the same version,
+which can name several directions (`recheckEnd`),
+a line saved before the mark and an id an author writes: each shows the direction's current words.
+
+The pointer or the keyboard resting on the id opens a summary beside the card,
+in the layer a task key's summary uses (`DirectionSummary`,
+`src/renderer/src/plugins/point/`):
+the id,
+the project or Everywhere,
+Instruction or Advice,
+the revision,
+Retired or Revised since this card where that holds,
+and the direction's whole words.
+Only past the room the window leaves (`keySummaryHeight`) are the words cut at a line, with an ellipsis and "The rest is in Knowledge".
+A click or Enter puts the browser up on its Directions tab with that direction in the inspector (`openKnowledgeDirection`),
+from the captain's own gesture only;
+Hide returns to that card, a past card included, while it is still up,
+and nothing is recorded or changed.
+
+A card's page is told a direction's id and never its words: the card's author scripts that page, and a crewmate may not read a First mate only direction.
+So the link's accessible name is the id alone, and the window says the whole summary to assistive technology itself, in a live line (`PeekSummary`).
+The window acts only on an id, and a revision, it told that page.
+
+On an iPhone, an iPad and Android the same ids link in the card body, past cards included, and one tap shows the words, since a finger cannot rest.
+The card's page asks the computer for them itself with the panels' own read (`CardDirections`,
+`ios/Infinitary/CardRuntime/cardDirections.ts`,
+the page both apps load),
+whatever the card declares,
+and stops when the card closes.
+A tap opens a native popover by the link with the summary's head, the whole words, which scroll inside it when long, and Open in Knowledge.
+That button puts the Knowledge browser up on Home at the direction, and is there only while the computer serves the Knowledge panel.
+With a keyboard, Tab reaches the link, Return or Enter shows the popover, a second one presses Open in Knowledge, and Escape closes it.
+The words reach native code only right after the captain's own press in the card, on a link or elsewhere in it, and only for an id the computer answered; the body never holds them.
+An id the computer does not answer stays text, and so does every id on a computer too old to answer.
+Findings and concepts stay text on the phones, and so do the ids in Activity and on a card's fact strip.
+A card opened over a task's browser shows the words without the button, since Home is behind it.
 
 ### Knowledge used on a task
 
@@ -403,7 +616,31 @@ Proactive correction notices, cross-project reads, binary evidence, automatic ex
 - `src/core/knowledge/knowledgeReads.test.ts`: a claim's concepts named as its subject and object, the finding that contradicts it, its relations in the captain's window, a revision or source the reader cannot read refused as absent, and a file an older build kept checked against the reader's working copy.
 - `src/core/knowledge/knowledgeRetireMany.test.ts`: `retire_many` retires only what the captain's resolved card names, keeps the exceptions, lists what it left alone, keeps each entry's history and says the list in one feed line.
 - `src/core/knowledge/directions.test.ts`: the older record's active directions carried once, a retry after a quit and a conflicting destination, and the browser's pages and one direction read only where its project remains and the reader may see it.
-- `src/core/orchestrator/directionsHeard.test.ts`: through the first mate's own `app_change`, a revision heard from this turn, a card and the Crewmate tab, a citation the record does not hold refused with nothing saved, none on a scheduled wake or a later revision with no cited words, only heard revisions as kept yeses, and the confirm-once ask with only its ticked directions heard; `directions.test.ts` the `heard` each served direction carries, `src/core/core.settings.test.ts` a change in the window heard from the window whatever a request claims, and `src/core/core.boot.test.ts` the real boot asking once on a home with older directions and not again after a restart.
+- `src/core/orchestrator/directionsHeard.test.ts`:
+  through the first mate's own `app_change`,
+  where a revision was heard - this turn,
+  a card and the Crewmate tab - a citation the record does not hold refused with nothing saved,
+  none on a scheduled wake or a later revision with no cited words,
+  and only confirmed revisions as kept yeses;
+  `src/core/core.settings.test.ts` a change in the window heard from the window whatever a request claims.
+- `src/core/orchestrator/directionCards.bounded.test.ts`:
+  every order of adds,
+  rewords,
+  retirements,
+  pauses,
+  clicks,
+  declines,
+  redraws and restarts up to a bound,
+  on the real store and cards:
+  no yes without a click on the current words and reach,
+  nothing the first mate does alone makes the app ask less,
+  and a press saves exactly what its card showed or nothing.
+- `src/core/orchestrator/directionClicks.bounded.test.ts`: every shape of an agent's card and click up to a bound, and only a click on the shown words and reach counting.
+- `src/core/core.directionCards.integration.test.ts`: the app's own cards on a booted core, through a stale press, a card's script, a call's voice and a restart.
+- `src/core/orchestrator/directionsUpgrade.test.ts` and `src/core/core.boot.test.ts`:
+  the directions from before confirmation,
+  judged once from their kept cards,
+  the rest asked about once on one card and not again after a restart.
 - `tests/e2e/knowledge.spec.ts`: a crewmate's knowledge outlives its discarded task and a restart, and the next crewmate finds it in other words through its brief; a stated fact goes to knowledge, not notes.
 - `tests/e2e/knowledge-gate.spec.ts`: stable and alpha share tools, browsing and linked references; unreadable directions pause new work without replacing the collection.
 - `src/core/knowledge/knowledgeBrowse.test.ts`, `browse.test.ts` and `src/core/core.boot.test.ts`: counts, bounded graph, pages, standings, filters, entry reads and unavailability in every build.
@@ -412,9 +649,21 @@ Proactive correction notices, cross-project reads, binary evidence, automatic ex
 - `src/core/knowledge/knowledgeBrowse.test.ts` also covers `knowledge.refs` and `knowledge.uses`: the order asked, standings, a removed project's entries left out, a task's uses each revision once beside the current one, and that reading records nothing; `src/shared/knowledge.test.ts` the ids a body writes; `src/panels/knowledge/place.test.ts` a revision kept and asked for, and Ask about this's words; `src/renderer/src/plugins/builtin/record/record.frame.test.ts` the Knowledge used row; `src/renderer/src/plugins/panelPoint.test.ts` `point.draft`.
 - `tests/e2e/knowledge-references.spec.ts` (application lane): an answer links only the findings it names, each marked as it stands, and a click opens the inspector on that finding; a task record's Knowledge used row opens the revision its work used, compared with the current one, and History goes between them; Ask about this starts a message naming the entry and revision, by keys, and nothing is sent, written or filed.
   `tests/e2e/knowledge-gate.spec.ts` checks the same linked answer in stable and alpha.
+- Directions a card names:
+  `src/core/knowledge/directionRefs.bounded.test.ts` which direction an id names for each reader and the revision it shows,
+  `src/renderer/src/plugins/frames/frameEntryPoint.bounded.test.ts` that a card's page reaches only what it was told,
+  `src/renderer/src/plugins/reads/cardDirections.bounded.test.ts` that a phone shows only what the computer answered for that card, on a press,
+  `src/core/orchestrator/settleWords.directions.test.ts` the merge lines' words,
+  `tests/browser/card-direction-links.test.ts` the bridge's links and gestures,
+  `tests/browser/phone-card-directions.test.ts` the phones' card page from its read to the tap,
+  each kit's `PhoneCardDirection` tests the message native code takes and refuses,
+  the phones' `cards-directions` part the popover, its keys and Open in Knowledge,
+  `tests/browser/direction-summary.test.tsx` the summary's words and room,
+  and `tests/e2e/knowledge-direction-links.spec.ts` a card's link to the inspector,
+  by pointer and by keys.
 - `tests/e2e/knowledge-browser.spec.ts` (application lane): Open Knowledge by name and from the panel, the graph, its camera and a claim's evidence by keys, the pointer's orbit with either button, the wheel, the lists, Find and the filters, the inspector's sections, the kept place, the narrow card's Back, and Esc in its order, with no knowledge written and no task filed; its seed records through the real owner with pinned ids, so the graph lays out the same on every run (`tests/e2e/knowledgeSeed.ts`).
 - `tests/e2e/knowledge-directions.spec.ts`: directions stay distinct from personal facts in browsing and the first mate's served context; forty rendered directions arrive on an unrelated ask.
   A direction the captain chose on a crewmate's card is saved by the first mate on that crewmate's report, as the captain's instruction, through `app_change` with one Activity line, and the captain never types it.
-  The inspector says of the current revision and each one in its history whether it was heard from the captain and where.
+  The inspector says of the current revision and each one in its history whether the captain confirmed it, and where their words for it were heard.
   Eight active directions, five for one project, survive carryover and a stable restart; forget and purge remove influence without a notes fallback.
   This is scripted transport/use evidence, not a claim about live-model obedience.

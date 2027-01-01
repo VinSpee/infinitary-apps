@@ -36,7 +36,7 @@ function toolset() {
  */
 describe("update_task override", () => {
   /** The first mate's call through each runtime's own check of its arguments, then the tool. */
-  async function onBothRuntimes(override: { holds: string[]; until: string }) {
+  async function onBothRuntimes(override: { holds: string[]; until: string; quote?: string }) {
     const call = { id: "call-1", name: "update_task", arguments: { task: "SCR-3", override } };
     const pi = toolset();
     const piTool = piToolsOf(createTaskTools(pi.delegate)).find(
@@ -88,12 +88,14 @@ describe("update_task override", () => {
     for (const { runtime, text, delegate } of await onBothRuntimes({
       holds: ["waits", "checks"],
       until: "task",
+      quote: "Merge it as it is.",
     })) {
       expect(text, runtime).toBe("Recorded the captain's override on SCR-3.");
       expect(delegate.override, runtime).toHaveBeenCalledWith({
         task: "SCR-3",
         holds: ["waits", "checks"],
         until: "task",
+        quote: "Merge it as it is.",
       });
     }
   });

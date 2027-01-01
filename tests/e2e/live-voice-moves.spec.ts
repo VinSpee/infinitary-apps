@@ -96,6 +96,10 @@ async function goTo(voice: VoiceStandIn, title: string): Promise<string> {
   return voice.press("cards.go-to", handle);
 }
 
+/** What the voice hears once `aside` went off the stack and `front` came up. */
+const putAsideResult = (aside: string, front: string) =>
+  movedResult("cards.minimize", front, undefined, undefined, undefined, aside);
+
 const minimizedOf = (userDataDir: string, id: string) =>
   readSavedData(userDataDir, (db) => new CardStore(db).get(id)?.minimized === true);
 
@@ -172,10 +176,11 @@ test("a call's voice moves through the cards, puts one aside and brings it back,
     const press = voice.press("cards.minimize");
     await expect(shownCard(page, NAME)).toBeVisible();
     await expect.poll(() => minimizedOf(userDataDir, "card-first")).toBe(true);
-    await expect.poll(() => resultOf(voice, press)).toBe(movedResult("cards.minimize", NAME));
+    const result = putAsideResult(LAUNCH, NAME);
+    await expect.poll(() => resultOf(voice, press)).toBe(result);
     await expect.poll(() => voice.instructions()).toContain(cardInFront(NAME));
     // The stand-in speaks the result as given, where a real voice says it in its own words.
-    await expect(bubbleWords(mateBubble(page))).toContainText(movedResult("cards.minimize", NAME));
+    await expect(bubbleWords(mateBubble(page))).toContainText(result);
     await stagePrepared(page);
     await picture("after-call-stack-aside.png");
   });
@@ -395,7 +400,7 @@ test("a call's voice goes to a row by its handle, bringing the automation card t
       holderPlace: { place: "aside" },
     });
     expect(minimizedOf(userDataDir, row)).toBe(false);
-    await expect.poll(() => resultOf(voice, aside)).toBe(movedResult("cards.minimize", LAUNCH));
+    await expect.poll(() => resultOf(voice, aside)).toBe(putAsideResult(runTitle, LAUNCH));
   });
 
   await test.step("going to the row again brings its automation card forward and says it was aside", async () => {

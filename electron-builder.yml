@@ -36,6 +36,15 @@ asarUnpack:
   # (src/core/storage/sqliteThread.ts) loads it by its path on disk, since a
   # thread's require cannot load a native module from inside the archive.
   - node_modules/better-sqlite3/**
+  # node-pty, which runs a terminal's shell (docs/architecture.md section 10):
+  # the Mac starts its spawn-helper as a program, and Windows starts a worker
+  # thread from its JS and OpenConsole.exe from beside its addon.
+  - node_modules/node-pty/{lib,prebuilds}/**
+
+# No rebuild of native modules for Electron. Both the app ships with a
+# binding.gyp, better-sqlite3 and node-pty, carry Node-API builds that Electron
+# loads as they are; a rebuild would compile a second node-pty for each chip.
+npmRebuild: false
 
 files:
   - out/**/*
@@ -56,6 +65,11 @@ files:
   # same copy and the merge aborted. Leave it in node_modules for dev.
   - "!node_modules/esbuild/**"
   - "!node_modules/@esbuild/**"
+  # node-pty's sources and its Windows symbol files, and the C++ headers it
+  # compiles against.
+  - "!node_modules/node-pty/{src,deps,third_party,scripts,build}/**"
+  - "!node_modules/node-pty/prebuilds/**/*.{pdb,source}"
+  - "!node_modules/node-addon-api/**"
 
 # Electron fuses per docs/architecture.md section 4: no node-mode escape
 # hatches in the packaged binary, and the asar is integrity-checked and the
@@ -144,15 +158,18 @@ extraResources:
   # it ships here, outside the archive, with its links and executable mode.
   - from: resources/axi-bin
     to: axi-bin
-  # The container and Tart drivers' exec faces and the helpers it passes inside
-  # (docs/worker-environments.md): a shell reads them by path, so they ship
-  # outside the archive.
+  # The drivers' exec faces, the helpers they pass inside, and what the Windows
+  # driver runs in each task's Linux (docs/worker-environments.md): a shell
+  # reads the first by path, so they all ship outside the archive.
   - from: worker-environments
     to: worker-environments
     filter:
+      - drivers/exec-arguments.sh
       - drivers/exec-face.sh
       - drivers/container/exec.sh
+      - drivers/cloud/exec.sh
       - drivers/tart/exec.sh
+      - drivers/windows/guest/*
       - helpers/*
 
 mac:
@@ -171,6 +188,7 @@ mac:
     - "!**/*.map"
     - "!**/*.md"
     - "!node_modules/onnxruntime-node/bin/napi-v6/{linux,win32}/**"
+    - "!node_modules/node-pty/prebuilds/{linux,win32}-*/**"
   # Apple's iconutil icns of packaging/build/icon.png, the 1024px transparent
   # png with an inset, rounded body rendered from the design skill's
   # app-icon.svg (scripts/render-app-icon.mjs, scripts/render-app-icns.mjs).
@@ -252,13 +270,13 @@ mac:
   # already carries both copies of every per-arch package: covering them
   # here keeps those copies, it does not substitute the wrong arch. The
   # pattern is koffi's @koromix darwin addons (CD-5=B), pi-tui, the pi
-  # clipboard helpers, better-sqlite3 prebuilds, and the voice helper's
+  # clipboard helpers, better-sqlite3 and node-pty prebuilds, and the voice helper's
   # Apple silicon ONNX Runtime (the same copy in both slices). The Claude
   # SDK's platform binaries are excluded from `files` and never reach the
   # merge.
   # The app's own git ships both architectures' trees side by side in each
   # slice (Contents/Resources/git/darwin-{arm64,x64}), the same shape.
-  x64ArchFiles: "Contents/Resources/{app.asar.unpacked/node_modules/{koffi,@koromix/koffi-darwin-arm64,@koromix/koffi-darwin-x64,@earendil-works/pi-tui/native,@mariozechner/clipboard-darwin-arm64,@mariozechner/clipboard-darwin-x64,better-sqlite3/prebuilds,onnxruntime-node/bin},git/darwin-arm64,git/darwin-x64,tailscale/darwin-arm64,tailscale/darwin-x64}/**"
+  x64ArchFiles: "Contents/Resources/{app.asar.unpacked/node_modules/{koffi,@koromix/koffi-darwin-arm64,@koromix/koffi-darwin-x64,@earendil-works/pi-tui/native,@mariozechner/clipboard-darwin-arm64,@mariozechner/clipboard-darwin-x64,better-sqlite3/prebuilds,node-pty/prebuilds,onnxruntime-node/bin},git/darwin-arm64,git/darwin-x64,tailscale/darwin-arm64,tailscale/darwin-x64}/**"
 
 dmg:
   writeUpdateInfo: false

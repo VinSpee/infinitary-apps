@@ -1,4 +1,5 @@
 import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
+import { cleanupsSettled } from "../../src/core/workspace/git";
 
 /** What each placed case started, stopped in reverse order after it. */
 export const stops: (() => Promise<void> | void)[] = [];
@@ -15,6 +16,8 @@ export async function stopPlacedWorld(): Promise<void> {
   // A catalog refresh can write Pi's sign-in or overlay files back, recreating
   // the computer's work folder. Drain it after stopping every refresh starter.
   await catalogRefreshesSettled();
+  // The cleanup a merge or a fetch left running warns once its folder is gone.
+  await cleanupsSettled();
   if (failures.length === 1) throw failures[0];
   if (failures.length > 1) throw new AggregateError(failures, "The placed world failed to stop");
 }

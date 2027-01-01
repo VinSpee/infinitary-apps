@@ -1,0 +1,24 @@
+{
+  "entries": [
+    {
+      "id": "direction-needs-your-click",
+      "kind": "improvement",
+      "area": "firstmate",
+      "title": "A standing direction is your yes only after your click on its exact words",
+      "body": "When your first mate saves a rule you gave it, a card now shows the exact words and where they apply, and asks whether they are your yes. Until you click, the rule only guides your crew and approves nothing. Changing or retiring a direction you confirmed waits for your click on the old and new words, and your first mate can pause one at once while only you resume it. Knowledge and Activity show the old and new words and whether you confirmed them. After the update, one card lists the earlier directions that still need your click.",
+      "picture": {
+        "dark": "direction-needs-your-click-dark.webp",
+        "light": "direction-needs-your-click-light.webp",
+        "alt": "A card asking Change this standing direction?, with the current and proposed wording side by side, where the direction applies, and the buttons Keep as it is and Change it."
+      },
+      "docsSite": [
+        "knowledge",
+        "an-intake-round"
+      ],
+      "provenance": {
+        "origin": "change"
+      }
+    }
+  ],
+  "exclusions": []
+}

@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "real-shell-tests-slow-shell",
+      "reason": "Test-only: tests that run a real shell no longer fail on a busy computer when that shell starts late and runs out of a command's 3-second limit; no app behavior changes."
+    }
+  ]
+}

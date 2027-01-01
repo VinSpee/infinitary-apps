@@ -38,6 +38,8 @@ import {
   crewmateSessionsDir,
 } from "../paths";
 import { crewmateComputersNote } from "../pi/piResources";
+import { parseTaskEntries } from "../pi/taskEntryPages";
+import { parseTasksQueryText } from "../pi/taskQueryReads";
 import { Runbooks } from "../runbooks/runbooks";
 import { forkChildProcess } from "../sql/forkChildProcess";
 import { CrewTranscripts } from "../tasks/crewTranscript";
@@ -521,17 +523,18 @@ describe("a task that runs on a computer that runs work", () => {
     )
       .trim()
       .split("\n")
-      .map(
-        (line) =>
-          JSON.parse(line) as { channel: string; answer?: { rows: Record<string, unknown>[] } },
-      );
+      .map((line) => JSON.parse(line) as { channel: string; answer?: { text: string } });
     const replies = calls
-      .filter((call) => call.channel === "inf:work:tasks")
-      .map((call) => call.answer);
+      .filter((call) => call.channel === "inf:work:read-tasks")
+      .map((call) => call.answer?.text ?? "");
+    // The home keeps and sends the words each read shows, never the whole rows (INF-24861).
     expect(replies).toHaveLength(2);
-    expect(replies[0]?.rows[0]).toMatchObject({ task_id: target.id, key: target.key });
-    expect(replies[0]?.rows[0]).not.toHaveProperty("timeline");
-    expect(replies[1]?.rows[0]?.timeline).toEqual(expected);
+    const ordinary = parseTasksQueryText(replies[0] ?? "");
+    expect(ordinary.rows[0]).toMatchObject({ task_id: target.id, key: target.key });
+    expect(ordinary.rows[0]).not.toHaveProperty("timeline");
+    expect(ordinary.omitted.map(({ field }) => field)).not.toContain("timeline");
+    expect(parseTaskEntries(replies[1] ?? "")?.entries).toEqual(expected.toReversed());
+    expect(calls.map((call) => call.channel)).not.toContain("inf:work:tasks");
     console.info("Placed on-ask history replies", JSON.stringify({ task: target.key, replies }));
   });
 
@@ -953,7 +956,7 @@ describe("a task that runs on a computer that runs work", () => {
     });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+1 added · −0 deleted");
+      .toContain("+1 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: first,
       base: project.main,
@@ -986,7 +989,7 @@ describe("a task that runs on a computer that runs work", () => {
     seedDelivery(home.tasks, "t-lines", { headSha: second, ci: "green", ciAt: Date.now() });
     await expect
       .poll(() => home.cards().find((card) => card.taskId === "t-lines")?.body)
-      .toContain("+2 added · −0 deleted");
+      .toContain("+2 added\u2003−0 deleted");
     expect(home.tasks.get("t-lines")?.delivery?.changeLines).toMatchObject({
       head: second,
       base: first,
@@ -1008,8 +1011,18 @@ describe("a task that runs on a computer that runs work", () => {
               title: "The batch did not pass",
               body: "<p>One test group failed, and the batch repair owns the fix.</p>",
               actions: [
-                { id: "look-deeper", label: "Look deeper", default: true },
-                { id: "leave-it", label: "Leave it here", declines: true },
+                {
+                  id: "look-deeper",
+                  label: "Look deeper",
+                  follows: "Its author takes it from here.",
+                  default: true,
+                },
+                {
+                  id: "leave-it",
+                  label: "Leave it here",
+                  follows: "Its author takes it from here.",
+                  declines: true,
+                },
               ],
             },
           },

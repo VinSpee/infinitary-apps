@@ -1,0 +1,9 @@
+{
+  "entries": [],
+  "exclusions": [
+    {
+      "id": "worker-environment-protocol-package",
+      "reason": "Standalone Worker Environment Protocol documentation, licence and conformance timing; no app behavior or settings change."
+    }
+  ]
+}

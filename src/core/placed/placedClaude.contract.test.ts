@@ -19,6 +19,7 @@ import {
   describeSessionContract,
   startContractApi,
 } from "../../../tests/helpers/sessionContract";
+import { outboxOnThisThread } from "../../../tests/helpers/steppedOutbox";
 import { runningCalls } from "../../renderer/src/cards/crewmateState";
 import { PROTOCOL_VERSION } from "../../shared/ipc";
 import {
@@ -92,10 +93,15 @@ function homeCopies() {
  * by the path it was opened at, with the bytes it took.
  *
  * A sync to disk returns at once, written but not flushed. No case here can
- * see a flush, and the home flushes its mark of a begun change
- * (`PlacedLedger.begin`) once for each call it answers: a case of 200 calls
- * waited on 200 flushes, which a loaded runner's disk stretched past its
- * time limit.
+ * see a flush, and every call a turn ends waits on some: the home's mark of
+ * a begun change (`PlacedLedger.begin`) and its kept answer
+ * (`PlacedLedger.keep`), both synced through an open file's `sync`, and the
+ * computer's outbox, whose events are sent only once synced
+ * (`PlacedTasks.keepEvents`).
+ * On macOS each sync flushes the drive's own cache (libuv's `F_FULLFSYNC`),
+ * and a case of 200 calls ran past its time limit waiting on them. The
+ * outbox's writer thread loads a `node:fs` this mock never reaches, so the
+ * cases that end many calls run that writer here (`outboxOnThisThread`).
  */
 type FsRead = "list" | "stat" | "exists" | "open" | "read" | "link";
 const fsReads = vi.hoisted(() => {
@@ -743,6 +749,7 @@ it("reads a placed Claude record's own files once per check however many calls i
     now: () => now,
     schedule,
     changes: BEFORE_1997,
+    outbox: outboxOnThisThread(),
   });
   const { tasks, paths, devices } = world.placement;
   // The working copy's own skills, which the session stages beside its record there.
@@ -874,6 +881,7 @@ async function homeReadsOverOneStep(calls: number) {
     now: () => now,
     schedule,
     changes: BEFORE_1997,
+    outbox: outboxOnThisThread(),
   });
   const { tasks, paths, devices } = world.placement;
   // The working copy's own skills, which the session stages beside its record there.

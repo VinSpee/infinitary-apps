@@ -8,6 +8,7 @@ import type { CoreServices } from "../coreServices";
 import type { CoreDispatcherOptions } from "../dispatcher";
 import { TICK_PERIOD_MS } from "../orchestrator/ticker";
 import type { OwnWindow } from "../ownWindow";
+import { openTerminalOf } from "../tasks/stepWaits";
 import { createHomeUpdates } from "./homeUpdate";
 
 type UpdateAsk = Extract<OwnWindowAsk, { kind: "update" }>;
@@ -104,6 +105,11 @@ export function dispatcherHomeUpdates({ services, host, emit, ownWindow }: CoreD
         task: services.tasks.get(owner)?.title ?? m.settingsHomeUpdateFirstMate(),
         jobs,
       })),
+      terminals: services.tasks
+        .listOpen()
+        .filter(openTerminalOf)
+        .slice(0, HOME_STOPS_MAX)
+        .map(({ title }) => title),
     }),
     asked: (from) => emit("inf:update:asked", { from }),
     followers: (asker) => homeFollowersOf(services.computers.list(), asker),

@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "id": "remote-branches-not-listed",
+      "kind": "fix",
+      "area": "tasks",
+      "title": "Less waiting in projects with many remote branches",
+      "body": "To tell whether a task holds work of its own, Infinitary listed every remote branch the project's folder knows. In a project with tens of thousands of them, on a busy computer, that could take more than a minute, and a crewmate's report or a closing task waited for it. It now looks up each remote's default branch directly.",
+      "noPicture": "Nothing on screen changes: the same answer arrives sooner.",
+      "provenance": { "origin": "change" }
+    }
+  ],
+  "exclusions": []
+}

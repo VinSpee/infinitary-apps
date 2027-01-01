@@ -893,14 +893,22 @@ export async function driveChromePage(input: ChromePageInput): Promise<ChromePag
       await drawn();
       await commands.hover(point);
     },
-    drag: async (source, destination) => {
+    clearPoint: async (target) => {
+      await drawn();
+      return commands.clearPoint(target);
+    },
+    drag: async (source, destination, options) => {
       await drawn();
       inputCame();
-      return commands.drag(source, destination);
+      return commands.drag(source, destination, options);
     },
     insertText: async (text) => {
       inputCame();
       await commands.insertText(text);
+    },
+    typeKeys: async (target, text, withinMs) => {
+      inputCame();
+      return commands.typeKeys(target, text, withinMs);
     },
     press: async (key) => {
       inputCame();

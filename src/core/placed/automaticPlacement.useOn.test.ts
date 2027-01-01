@@ -60,6 +60,7 @@ it("weighs a computer's limited account for its own project alone, though the st
         return opus;
       },
       commit: (_taskId: string, preview: RoutePreview) => preview.result,
+      propose: (_taskId: string, preview: RoutePreview) => preview.result,
     } as unknown as Router,
   });
   await Promise.all([
@@ -107,6 +108,7 @@ it("never chooses this computer while Use on leaves it no model, and blames Use 
       preview: (_prompt: string, _shape: unknown, options: { pool?: RoutingPool }) =>
         options.pool ? there : here,
       commit: (_taskId: string, preview: RoutePreview) => preview.result,
+      propose: (_taskId: string, preview: RoutePreview) => preview.result,
     } as unknown as Router,
   });
   try {

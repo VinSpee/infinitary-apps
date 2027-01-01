@@ -671,9 +671,11 @@ describe("CrewSupervisor", () => {
             "Absence evidence stored for this version",
           );
         });
-        await vi.waitFor(() => expect(h.forge.merges).toEqual([NO_CI]));
+        await vi.waitFor(() =>
+          expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" }),
+        );
+        expect(h.forge.merges).toEqual([NO_CI]);
         expect(h.forge.sends).toBe(1);
-        expect(h.tasks.get(h.taskId)).toMatchObject({ status: "done", closedReason: "merged" });
         expect(h.authorization()?.status).toBe("consumed");
         expect(h.tasks.get(h.taskId)?.delivery?.override).toBeUndefined();
       });
@@ -698,6 +700,8 @@ describe("CrewSupervisor", () => {
         expect(h.supervisor.overrides.citedCaptainWords(h.taskId, h.card.id)).toEqual({
           ok: true,
           words: clicked,
+          said: [MERGE_WORDS.whenChecksPass, ""],
+          cardWords: [{ text: MERGE_WORDS.whenChecksPass, card: h.card.id, typed: [] }],
           mergeClick: true,
         });
         expect(
@@ -762,7 +766,7 @@ describe("CrewSupervisor", () => {
           holds: ["waits", "checks"],
           until: "version",
         });
-        await vi.waitFor(() => expect(strip()).toContain("the waits · the checks"));
+        await vi.waitFor(() => expect(strip()).toContain("the waits\u2003the checks"));
         expect(strip()).toContain(
           'title="Your words pass the waits and the checks for this version: &quot;Merge it past the waits; I tried it myself.&quot;"',
         );

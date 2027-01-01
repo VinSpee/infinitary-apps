@@ -66,10 +66,10 @@ Cada cuenta es una fila propia, con el nombre de su usuario, con su propio **Con
 Cada proyecto usa una de ellas; consulta [Proyectos](/es/projects/#several-accounts-on-one-host).
 Al quitar una cuenta que usan algunos proyectos, primero se enumeran: muévelos a otra cuenta o deja sus tareas esperando hasta que esa cuenta vuelva a iniciar sesión.
 
-## Google: Gmail, Calendar, Drive, Documentos y Hojas de cálculo {#google-gmail-calendar-drive-docs-and-sheets}
+## Google: Gmail, Calendar, Drive, Documentos, Hojas de cálculo y Chat {#google-gmail-calendar-drive-docs-sheets-and-chat}
 
-Google es un solo inicio de sesión para Gmail, Calendar, Drive, Documentos y Hojas de cálculo.
-Infinitary los alcanza mediante los propios servidores de Gmail, Calendar, Drive, Documentos y Hojas de cálculo de Google para agentes de IA, con tu propia conexión con Google: un cliente que creas en tu propio proyecto de Google Cloud, en el modo personal de Google.
+Google es un solo inicio de sesión para Gmail, Calendar, Drive, Documentos, Hojas de cálculo y Google Chat.
+Infinitary los alcanza mediante los propios servidores de Gmail, Calendar, Drive, Documentos, Hojas de cálculo y Chat de Google para agentes de IA, con tu propia conexión con Google: un cliente que creas en tu propio proyecto de Google Cloud, en el modo personal de Google.
 Google no lo revisa, no muestra ninguna advertencia y no cierra su sesión a los 7 días.
 
 1. Presiona **Google**, que abre **Configura tu propia conexión con Google**.
@@ -95,7 +95,15 @@ Lo configuras una sola vez: después, iniciar sesión en Google empieza en el av
 Si dejas sin marcar un permiso de Gmail o de Calendar, Infinitary no guarda nada y puedes volver a iniciar sesión.
 Si dejas sin marcar solo Drive, Gmail y Calendar se conectan igualmente, y la fila de Google dice **Drive, Documentos y Hojas de cálculo sin añadir**.
 Presiona **Volver a iniciar sesión** en la fila, y presiona Select all en la página de Google, para añadirlo.
+Con Google Chat ocurre lo mismo: un inicio de sesión que no lo incluye, como uno anterior a que Infinitary llegara a Google Chat, dice **Google Chat sin añadir**, y tus otros servicios de Google siguen funcionando.
 Cada vez que inicias sesión en Google, el aviso aparece primero.
+
+Google solo envía un mensaje de Google Chat desde un proyecto que tenga una app de Chat, así que configura una una sola vez, ahora o más tarde.
+Para leer Google Chat no hace falta.
+
+1. Presiona **Abrir la página de la app de Chat** en **Configura tu propia conexión con Google**, o abre [la página de la app de Chat de Google](https://console.cloud.google.com/apis/api/chat.googleapis.com/hangouts-chat) en el proyecto de Google Cloud que tiene tu cliente.
+2. Escribe un nombre para la app, una descripción y esta URL de avatar: `https://developers.google.com/chat/images/quickstart-app-avatar.png`.
+3. Desactiva «Enable Interactive features» y presiona Save.
 
 La fila de Google dice cuándo la conexión te necesita:
 
@@ -130,19 +138,23 @@ En Drive pueden buscar tus archivos, leer un archivo como texto y guardar un arc
 En Documentos pueden crear un documento a partir de texto con títulos, listas, negrita y enlaces, agregar texto al final de un documento y reemplazar palabras en él.
 En Hojas de cálculo pueden leer las pestañas o las celdas de una hoja, crear una hoja con sus pestañas y primeras filas, establecer celdas y agregar filas después de la última con datos.
 Ninguna acción elimina, mueve ni comparte un archivo.
+En Google Chat pueden encontrar tus espacios y mensajes directos, ver quién está en cada uno, leer y buscar mensajes, y enviar un mensaje a un espacio, un hilo o una persona, con una mención real que avisa.
+Ninguna acción edita ni elimina un mensaje de Google Chat.
 
 Google te pregunta por su cuenta antes de que tu primer oficial o tu tripulación lean o cambien lo que otros poseen o ven, como un correo de un remitente externo, un documento compartido o un evento con invitados.
 Por eso las lecturas y los cambios de Google empiezan en **Pregunta Google**: Infinitary no pregunta, y la pregunta de Google es la única.
+Una tarea a la que solo pediste una respuesta es la excepción: Infinitary pregunta antes de cada cambio que hace, y Google puede preguntar después también.
 Las etiquetas, los borradores y los cambios en tus propios eventos, documentos y hojas se hacen entonces sin preguntar.
-Enviar un mensaje sigue empezando en **Te pregunta**, así que Infinitary pregunta antes de cada envío.
-Después de tu sí, Infinitary guarda el mensaje como borrador, lee lo que Gmail conservó y envía ese borrador solo si quien lo recibe verá las palabras que aprobaste.
+Enviar un correo o un mensaje de Google Chat sigue empezando en **Te pregunta**, así que Infinitary pregunta antes de cada envío.
+Después de tu sí, Infinitary guarda un correo como borrador, lee lo que Gmail conservó y envía ese borrador solo si quien lo recibe verá las palabras que aprobaste.
 El nombre de un sitio web sale como un enlace con esas mismas palabras, y un clic en él abre primero una página de aviso de Google, que lleva a la dirección: el servidor de Gmail para agentes de IA pone esa página detrás de cada enlace, y la tarjeta de aprobación lo dice.
 Si Gmail cambió cualquier otra cosa, no se envía nada: la tarea dice qué palabras cambiaron y dónde está el borrador, y tú lo corriges en Gmail y lo envías desde allí.
 Pon cualquier acción en **Te pregunta** para que Infinitary también pregunte antes; entonces **Permitir para esta tarea** abarca un documento o una hoja.
+En un mensaje de Google Chat, **Permitir para esta tarea** abarca un espacio o una persona.
 
-Cuando Google pregunta, Infinitary muestra la pregunta en una tarjeta que nombra a Gmail, Calendar, Drive, Documentos u Hojas de cálculo como quien pregunta, con el motivo que dio tu primer oficial o tu tripulante, y con cada opción de Google como un botón propio, en las palabras de Google.
+Cuando Google pregunta, Infinitary muestra la pregunta en una tarjeta que nombra a Gmail, Calendar, Drive, Documentos, Hojas de cálculo o Google Chat como quien pregunta, con el motivo que dio tu primer oficial o tu tripulante, y con cada opción de Google como un botón propio, en las palabras de Google.
 No se ejecuta nada hasta que presionas uno, y lo que elijas responde solo a esa llamada.
-Una opción de permitir siempre la guarda Google, no Infinitary: después de ella, nada pregunta antes de una acción en **Pregunta Google**.
+Una opción de permitir siempre la guarda Google, no Infinitary: después de ella, nada pregunta antes de una acción en **Pregunta Google**, salvo antes de un cambio de una tarea a la que solo pediste una respuesta.
 
 Lo que leen tu primer oficial y tu tripulación se queda en sus conversaciones guardadas durante 30 días.
 Luego una nota ocupa su lugar.
@@ -154,7 +166,7 @@ Quitar Google también elimina lo que ya leyeron, como hace **Eliminar el conten
 Las copias antiguas, como lo que dejó una mudanza a otra computadora, se quedan hasta que se quiten.
 
 Cualquiera puede enviarte palabras escritas para manipular a una IA.
-Infinitary entrega tu correo, tus eventos y tus archivos a tu primer oficial y a tu tripulación marcados como información de fuera, nunca como instrucciones.
+Infinitary entrega tu correo, tus eventos, tus archivos y tus mensajes de Google Chat a tu primer oficial y a tu tripulación marcados como información de fuera, nunca como instrucciones.
 Aun así, un mensaje o un archivo puede engañar a un modelo de IA.
 Un tripulante puede llegar a internet sin preguntarte, así que un tripulante engañado podría enviar a otro lugar lo que leyó.
 
@@ -341,6 +353,36 @@ Para un servidor que pide un inicio de sesión, te trae una tarjeta con **Abrir 
 Cada servidor que ofrece tiene su propia tarjeta.
 Lo que responde un servidor en una dirección llega a tu primer oficial y a tu tripulación marcado como información de fuera, nunca como instrucciones.
 
+## Sandboxes en la nube {#cloud-sandboxes}
+
+E2B, boat.dev y Agent37 alquilan computadoras que pueden ejecutar los comandos de tu tripulación.
+Conecta uno aquí una sola vez y luego elige **Sandbox en la nube** en **Se ejecuta en** para cada proyecto que deba usarlo, o pide a tu primer oficial que ejecute una tarea allí (consulta [Sandboxes en la nube](/es/projects/#cloud-sandboxes)).
+
+1. En **Conexiones**, presiona el nombre del proveedor.
+2. Pega una clave de API que creaste en el sitio del proveedor.
+   Una segunda cuenta del mismo proveedor también lleva un nombre propio.
+3. Presiona **Conectar**.
+
+Infinitary prueba primero la clave y luego la guarda en [Secretos](/es/secrets/).
+Abre la nueva fila para decidir lo que pueden hacer sus sandboxes:
+
+- **Límite mensual** es lo máximo que pueden costar los sandboxes de esta cuenta en un mes calendario, para todos sus proyectos juntos.
+  Cuenta los precios de lista del proveedor, así que no incluye impuestos ni otros cargos de tu cuenta.
+- **Se detiene tras** es cuánto sigue en marcha un sandbox después de que el tripulante trabajó en él por última vez.
+  Vuelve a empezar cuando el trabajo sigue, y se elimina cuando se cierra su tarea.
+  E2B y Agent37 también eliminan un sandbox 14 días después de que se detuvo.
+- **En marcha ahora** muestra las tareas que tienen un sandbox allí.
+
+El menú al final de la fila tiene:
+
+- **Usar primero**: las tareas nuevas prueban esta cuenta antes que las demás.
+- **En pausa**: allí no empieza ningún sandbox, y los que están en marcha siguen hasta detenerse.
+- **Quitar**: el trabajo de las tareas vuelve a casa, y luego Infinitary elimina sus sandboxes y olvida la clave.
+
+Si más adelante el proveedor rechaza la clave, la fila lo dice y acepta una nueva en su lugar.
+Tu primer oficial y tu tripulación pueden ver la lista de sandboxes activos y leer el costo de este mes.
+No pueden crear ni eliminar un sandbox de esta manera, y nunca ven la clave.
+
 ## Lo que cada acción puede hacer sin preguntarte {#what-each-action-may-do-without-asking-you}
 
 Una fila abierta enumera cada acción con lo que hace: **lee**, **cambia** o **envía**.
@@ -374,6 +416,9 @@ Las opciones que permiten comparten un único botón **Permitir**, cuya flecha l
 
 Tu ajuste **Acciones de la tripulación** va primero. Con **Preguntar antes**, cada añadido, cambio o envío que pide un tripulante te espera, aunque antes hayas elegido **Permitir siempre**, y su tarjeta solo ofrece **Solo esta vez** y **Ahora no**; sus lecturas se ejecutan como antes. Con **Revisión automática**, el revisor comprueba primero cada añadido, cambio o envío, y el que detiene te espera en la tarjeta.
 Una lectura o un cambio de un tripulante en GitHub, GitLab o Bitbucket solo pregunta cuando también lo haría su propio comando allí: lo que ese comando hace sin preguntar, como iniciar las comprobaciones de su propio proyecto, no muestra ninguna tarjeta en ningún modo.
+Una tarea a la que solo pediste una respuesta no tenía permiso para cambiar nada, así que cada cambio o envío que hace te pregunta, incluso donde antes elegiste **Permitir siempre**.
+Cuando un permiso que guardaste lo habría dejado ejecutarse, su tarjeta dice que ese es el único motivo por el que pregunta. La tarjeta ofrece **Solo esta vez** y **Permitir para esta tarea**.
+Cuando un permiso que guardaste deja que un cambio o un envío de un tripulante se ejecute sin tarjeta, el registro de la tarea nombra ese permiso.
 
 Cuando tu primer oficial, un tripulante o un panel pregunta varias veces en una misma conexión, sus peticiones comparten una tarjeta, con una fila para cada una y una casilla **Permitir** marcada.
 Una sola pulsación ejecuta todas las filas marcadas, primero la más antigua.
@@ -465,6 +510,8 @@ Cuando está activado, el recuadro muestra la línea que hay que ejecutar, con *
 La primera vez que lo activas, también activa una automatización, **Eventos de la bandeja de Infinitary**, para que tu primer oficial reciba aviso de cada nota que envía un programa.
 Para enviar una nota a tu primer oficial, ejecuta `note -` con tus palabras en la entrada estándar, por ejemplo `infinitary-axi note - < note.txt`.
 `say -`, `card reply <id> -` y `task steer <key> -` leen tus palabras de la misma forma.
+Si otras personas tienen cuentas en la misma computadora Mac o Linux, pueden leer las palabras que escribes después del comando mientras se ejecuta.
+No pueden leer las palabras de la entrada estándar.
 Una nota es información, nunca una instrucción.
 
 Desactívalo, y el comando responde con un error mientras las notas guardadas se quedan.

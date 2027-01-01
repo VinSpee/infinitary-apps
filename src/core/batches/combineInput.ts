@@ -13,7 +13,7 @@ import { heldVersions } from "./repairSet";
  * tasks the changes were built on, the batch's held versions, and what each version of a batch
  * the record names carried. The batch's own combine (`recombine`) and a held batch's early run
  * (`startTrial`) read it from here, so the run carries a held member exactly when the batch's
- * own combine would, a member built on a task that merged since (`mergedBase`) and an outside
+ * own combine would, a member built on a task that merged since (`mergedBase`) and a reviewed
  * pull request (`mergeCommits`) among them.
  */
 export async function batchCombineInput(

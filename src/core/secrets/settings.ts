@@ -11,6 +11,7 @@ import {
   type PairedCopyAnswer,
   type PairedCopyInput,
   SAVED_DECISION_WORDS,
+  SECRET_ASK_CARD_WORDS,
   SECRET_COPY_SECONDS,
   SECRET_COPY_WORDS,
   SECRET_QUESTION_WORDS,
@@ -34,6 +35,8 @@ import {
   secretsCrewOff,
   secretsRestartWords,
 } from "@shared/secrets";
+import type { SecretsUnlock } from "@shared/secretsUnlock";
+import { DOWNLOADS_PAGE } from "@shared/sitePages";
 import type {
   PlacedSecretAskAnswer,
   PlacedSecretAskInput,
@@ -121,7 +124,7 @@ export type SecretsSettingsOptions = {
   /** Waited on before a secret is used, which cannot be taken back (docs/devices.md). */
   beforeUse?: () => Promise<void>;
   open?: (initialize: boolean) => Promise<ProtectedSecrets>;
-  unlock?: () => Promise<boolean>;
+  unlock?: () => Promise<SecretsUnlock>;
   /** GNOME Keyring's password methods, for a password typed in another window (./keyringFromAWindow.ts). */
   keyringPassword?: KeyringPassword;
   /** Whether the store's prompt has a screen to show on now (`HostCapabilities["secrets"].screen`). */
@@ -134,6 +137,8 @@ export type SecretsSettingsOptions = {
   clipboard?: SecretClipboard;
   /** How this app was installed, which Settings names as the way out when it cannot confirm the person. */
   install?: SecretsInstall;
+  /** Where a person gets a whole copy of this app (`macAppDownload`); the downloads page unless said. */
+  appDownload?: string;
   /**
    * Whether the administrator's policy turns Always allowed off
    * (`disableSecretsWithoutAsking`, docs/managed-policy.md): no secret can be
@@ -161,6 +166,11 @@ export type SecretsSettingsOptions = {
   started?: (task: string, request: string, consent?: SecretUseConsent) => void;
   /** A task's title, so the approval card says which task asks and the page which task last used a secret. */
   taskTitle?: (task: string) => string | undefined;
+  /**
+   * The name of a project that can hold a yes (docs/secrets.md, "For this
+   * project"), by its id; undefined once it was removed, which ends its yeses.
+   */
+  projectName?: (project: string) => string | undefined;
   /** The same task as a card's title and its Task row name it. */
   askingTask?: (task: string) => AskingTask | undefined;
   /** Where the asks waiting for the captain are kept across a restart (`SecretAskBook`); none keeps them in memory. */
@@ -457,9 +467,12 @@ export class SecretsSettings {
       for (const { task, receipt } of cutOffTasks(opened.protected.cutOff(), open))
         this.options.settled?.(task, receipt, true);
       if (opened.protected.availability === "available")
-        await opened.protected.endClosedTaskAllowances(
-          (task, since) => !open(task) || this.options.taskClosedSince?.(task, since) === true,
-        );
+        await Promise.all([
+          opened.protected.endClosedTaskAllowances(
+            (task, since) => !open(task) || this.options.taskClosedSince?.(task, since) === true,
+          ),
+          opened.protected.endRemovedProjects((project) => this.projectRemoved(project)),
+        ]);
       this.gives.cutOff(opened.protected.cutOff());
       await this.appServices.sweepUnnamed(opened);
       return this.owner;
@@ -616,6 +629,9 @@ export class SecretsSettings {
     const snapshot: SecretsView = {
       ...empty,
       message: this.message,
+      ...(this.message === SECRET_ASK_CARD_WORDS.stillLocked("app-damaged", there)
+        ? { appDownload: this.options.appDownload ?? DOWNLOADS_PAGE }
+        : {}),
       availability,
       home: authority?.home ?? null,
       recoveryAvailable: this.recovery.available(owner.protected),
@@ -665,6 +681,12 @@ export class SecretsSettings {
         secrets: kept.secrets.map((secret) => secret.ref),
         task: this.options.taskTitle?.(kept.task) ?? kept.task,
         ...(kept.computer ? { computer: kept.computer.label } : {}),
+      })),
+      projectAllowances: owner.protected.projectYeses().map((kept) => ({
+        id: kept.id,
+        secret: kept.secret.ref,
+        project: this.options.projectName?.(kept.project) ?? kept.project,
+        usedOn: kept.usedOn,
       })),
       devices: (authority?.devices ?? []).map(
         ({ device, label, generation, publicKey, paired }) => ({
@@ -997,15 +1019,13 @@ export class SecretsSettings {
       }
       case "end-allowance": {
         const kept = owner.protected.taskAllowances().find((one) => one.id === action.id);
-        const { ended, saved } = await owner.protected.endTaskAllowance({ id: action.id });
+        const yes = owner.protected.projectYeses().find((one) => one.id === action.id);
+        const { ended, saved } = yes
+          ? await owner.protected.endProjectYes(action.id)
+          : await owner.protected.endTaskAllowance({ id: action.id });
         if (!saved) this.message = m.settingsSecretsEndNotSaved();
-        if (ended && kept)
-          await this.changedHere("ended", () =>
-            this.namesOf(
-              owner,
-              kept.secrets.map((secret) => secret.ref),
-            ),
-          );
+        const refs = yes ? [yes.secret.ref] : kept?.secrets.map((secret) => secret.ref);
+        if (ended && refs) await this.changedHere("ended", () => this.namesOf(owner, refs));
         break;
       }
       case "forget": {
@@ -1150,6 +1170,10 @@ export class SecretsSettings {
     return this.recovery.standbyLocks();
   }
 
+  trustStandbyLocks(file: readonly StandbyLockEntry[]): Promise<StandbyLockEntry[] | undefined> {
+    return this.recovery.trustStandbyLocks(file);
+  }
+
   saveStandbyLocks(locks: readonly StandbyLockEntry[]): Promise<boolean> {
     return this.recovery.saveStandbyLocks(locks);
   }
@@ -1291,6 +1315,21 @@ export class SecretsSettings {
     if (ended) this.options.changed();
   }
 
+  private projectRemoved(project: string): boolean {
+    return (
+      this.options.projectName !== undefined && this.options.projectName(project) === undefined
+    );
+  }
+
+  /** A project was removed, renamed or emptied by a move: a removed or emptied one's yeses end, and Settings names the rest as they are now. */
+  async projectsChanged(): Promise<void> {
+    const owner = this.owner;
+    if (!owner) return;
+    const held = owner.protected.projectYeses().length > 0;
+    await owner.protected.endRemovedProjects((project) => this.projectRemoved(project));
+    if (held) this.options.changed();
+  }
+
   /** One question of the app's own on a host card, each answer run when the captain picks it. */
   offer(
     group: string,
@@ -1350,7 +1389,7 @@ export class SecretsSettings {
         const use = owner.protected.describe(receipt.request);
         const allowedBy = owner.requests.allowedBy(receipt.request);
         const answer = allowedBy ? { ...receipt, allowedBy } : receipt;
-        return use && use.allowance === undefined && !allowedBy && runsFromPrivateCopy(use.facts)
+        return use && use.covered === undefined && !allowedBy && runsFromPrivateCopy(use.facts)
           ? { ...answer, privateCopy: true as const }
           : answer;
       },

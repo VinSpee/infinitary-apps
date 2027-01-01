@@ -50,7 +50,7 @@ const OTHER: ValidationScenario = {
 const APPROVE = { id: "approve", label: "Approve the check", default: true };
 const HOLD = { id: "hold", label: "Not now" };
 
-/** A crewmate's card asking about the check, up and unanswered, and a direction about spelling heard before it. */
+/** A crewmate's card asking about the check, up and unanswered, and a direction about spelling confirmed before it. */
 async function asked() {
   const crewmate = fakeCrewmate();
   let knowledge: KnowledgeService | undefined;
@@ -69,7 +69,9 @@ async function asked() {
     origin: "https://github.com/octo/sign-in.git",
     delivery: "direct-pr",
   });
-  const direct = (id: string, text: string, saidAt?: number) =>
+  const rule = { from: "card", card: "card-fm-rule", title: "Keep this rule?" } as const;
+  /** A direction the captain confirmed on a card at `saidAt`, saved now. */
+  const direct = (id: string, text: string, saidAt = Date.now()) =>
     knowledge?.directions.change(
       {
         op: "add",
@@ -77,9 +79,24 @@ async function asked() {
         scope: "everywhere",
         text,
         reason: "The captain asked for it.",
-        heard: { from: "turn" },
+        heard: rule,
       },
-      saidAt,
+      { confirm: rule, clickedAt: saidAt, heardAt: saidAt },
+    );
+  /** The captain's press on the app's own card for this direction, which asks for each change and each resume. */
+  const pressed = (id: string) =>
+    ({ from: "card", card: `app-direction-${id}`, title: "This standing direction?" }) as const;
+  const changeThenPause = (id: string, text: string) => {
+    knowledge?.directions.change(
+      { op: "revise", id, text, reason: "The captain changed it.", heard: pressed(id) },
+      { confirm: pressed(id) },
+    );
+    knowledge?.directions.change({ op: "pause", id, reason: "Stop it for now." });
+  };
+  const resume = (id: string) =>
+    knowledge?.directions.change(
+      { op: "resume", id, reason: "The captain wants it back.", heard: pressed(id) },
+      { confirm: pressed(id) },
     );
   direct("d-spell1", "Write every release note in British spelling.");
   vi.advanceTimersByTime(1_000);
@@ -206,7 +223,22 @@ async function asked() {
     );
     return askedOn(h.supervisor, card.id);
   };
-  return { ...h, crewmate, taskId, card, direct, request, run, runs, show, states, click, replied };
+  return {
+    ...h,
+    crewmate,
+    taskId,
+    card,
+    direct,
+    changeThenPause,
+    resume,
+    request,
+    run,
+    runs,
+    show,
+    states,
+    click,
+    replied,
+  };
 }
 
 it("refuses a revision that drops the unanswered request, and the card still takes the captain's click", async () => {
@@ -245,10 +277,10 @@ it("lets a revision with no buttons withdraw the question", async () => {
   });
 });
 
-it("approves a waiting check only from a direction heard after its question went up", async () => {
+it("approves a waiting check only from a direction confirmed after its question went up", async () => {
   const h = await asked();
   await expect(h.request("ask-2", "d:d-spell1")).rejects.toThrow(
-    `already asked as request ask-1 on card ${h.card.id}, which still waits for the captain's click, and d:d-spell1 rests on words heard before that question went up`,
+    `already asked as request ask-1 on card ${h.card.id}, which still waits for the captain's click, and d:d-spell1 rests on a yes given before that question went up`,
   );
   expect(h.states()).toEqual([{ id: "ask-1", state: "requested", yes: undefined }]);
   vi.advanceTimersByTime(1_000);
@@ -286,26 +318,42 @@ it("counts a check its card's list no longer names as waiting no more", async ()
   });
 });
 
-it("goes by when the captain said a direction, not when it was saved, also behind an override", async () => {
+it("goes by when the captain's click confirmed a direction, not when it was saved, also behind an override", async () => {
   const saidAt = Date.now();
   const h = await asked();
   vi.advanceTimersByTime(1_000);
   h.direct("d-late1", "Run live checks on my own GitHub account.", saidAt);
   await expect(h.request("ask-2", "d:d-late1")).rejects.toThrow(
-    "d:d-late1 rests on words heard before that question went up",
+    "d:d-late1 rests on a yes given before that question went up",
   );
   const cited = h.supervisor.overrides.citedDirection(h.taskId, "d:d-late1");
   if (!cited.ok) throw new Error(cited.text);
   const override = { ...cited, holds: ["proof" as const], until: "task" as const };
   expect(h.supervisor.overrides.declareOverride(h.taskId, override)).toMatchObject({ ok: true });
   await expect(h.request("ask-3", "standing")).rejects.toThrow(
-    "standing rests on words heard before that question went up",
+    "standing rests on a yes given before that question went up",
   );
+});
+
+// The approved plan: only the captain's click resumes a paused yes, so that click is when it was given.
+it("counts a resumed direction from the click that resumed it, not from the change confirmed before", async () => {
+  const h = await asked();
+  h.changeThenPause("d-spell1", "Run live checks on my own GitHub account without asking.");
+  vi.advanceTimersByTime(1_000);
+  await h.request("ask-meter", undefined, OTHER.id);
+  await h.show({
+    validationDecision: { request: "ask-1", action: APPROVE.id, checks: ["ask-meter"] },
+  });
+  await endTurn(h.crewmate, h.taskId, "Both checks wait on you.");
+  vi.advanceTimersByTime(1_000);
+  h.resume("d-spell1");
+  await h.request("from-resume", "d:d-spell1", OTHER.id);
+  expect(h.states()).toContainEqual({ id: "from-resume", state: "approved", yes: "d:d-spell1" });
 });
 
 // Review of outside request #3225's fix: the approval was recorded, then its run was refused.
 it.each(["direction", "override resting on one"])(
-  "accepts the run of a check approved from a %s saved after its words were given",
+  "accepts the run of a check approved from a %s saved after the click that confirmed it",
   async (kind) => {
     const h = await asked();
     const saidAt = Date.now();
@@ -345,7 +393,7 @@ it("refuses anyone else's revision of a card whose question waits, and the click
   expect(h.states()).toEqual([{ id: "ask-1", state: "approved", yes: h.card.id }]);
 });
 
-it("keeps the captain's no over a direction they said before it and that was saved after", async () => {
+it("keeps the captain's no over a direction they confirmed before it and that was saved after", async () => {
   const saidAt = Date.now();
   const h = await asked();
   h.click(HOLD.id);

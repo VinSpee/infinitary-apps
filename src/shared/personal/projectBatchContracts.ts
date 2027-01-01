@@ -100,6 +100,11 @@ export type PanelBatchRepo = {
        * not confirmed, never refused. Absent otherwise, and from an older home.
        */
       unconfirmed?: true;
+      /**
+       * Its pull request merged at a version the app does not know, so which changes went in is not
+       * known: Try again puts them back in line. Absent otherwise, and from an older home.
+       */
+      mergedUnknown?: true;
     } | null;
     /** In the host's own merge queue. */
     queued: boolean;
@@ -154,7 +159,7 @@ export type PanelBatchRepo = {
     review: PanelBatchTask | null;
     /** Its kept approval covers a newer version, which goes in line once its checks pass. */
     rejoins: boolean;
-    /** An outside pull request its kept approval merges alone. */
+    /** A reviewed pull request its kept approval merges alone. */
     alone: boolean;
   })[];
   /** The batches that ended in the last day, oldest first. */

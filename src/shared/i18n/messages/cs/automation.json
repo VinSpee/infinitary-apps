@@ -30,7 +30,7 @@
     "other": "{count} běží dál"
   },
   "automationPanelKeptHeading": "Běží dál",
-  "automationPanelKeptRow": "{label} · {computer} · Otevřít v Nastavení",
+  "automationPanelKeptRow": "{label}, {computer}, Otevřít v Nastavení",
   "automationPanelListLabel": "Automatizace",
   "automationPanelPausedCount": {
     "plural": "count",

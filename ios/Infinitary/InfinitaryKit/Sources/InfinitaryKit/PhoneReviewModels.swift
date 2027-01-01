@@ -151,7 +151,7 @@ public enum PhoneReviewModels {
     }
 
     /// Why a model cannot take the run (`SWITCH_MISS_MESSAGES`, src/shared/modelSwitch.ts).
-    private static func missWords(_ miss: String) -> String? {
+    static func missWords(_ miss: String) -> String? {
         switch miss {
         case "provider": PhoneMessages.recordModelMenuMissProvider()
         case "unserved": PhoneMessages.recordModelMenuMissUnserved()

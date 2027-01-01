@@ -10,14 +10,15 @@ Contiene tres tipos de cosas:
 - Contexto personal: lo que le cuentas a tu primer oficial sobre ti.
 - Fuentes guardadas: artículos y páginas que pediste a tu tripulación que guarde, con lo que dicen.
 
-<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="La tarjeta de Conocimiento en su pestaña Directions: cuatro directrices con tus propias palabras, una para En todas partes, una solo para tu primer oficial y una para cada uno de los proyectos harbor y website, con la directriz de publicación de Harbor seleccionada." width="876" height="493" />
-<img class="picture-light" src="/pictures/knowledge-light.webp" alt="La tarjeta de Conocimiento en su pestaña Directions: cuatro directrices con tus propias palabras, una para En todas partes, una solo para tu primer oficial y una para cada uno de los proyectos harbor y website, con la directriz de publicación de Harbor seleccionada." width="876" height="493" />
+<img class="picture-dark" src="/pictures/knowledge-dark.webp" alt="La tarjeta de Conocimiento en su pestaña Directions: cuatro directrices con tus propias palabras, una para En todas partes, una solo para tu primer oficial y una para cada uno de los proyectos harbor y website, con la directriz de publicación de Harbor seleccionada." width="1047" height="589" />
+<img class="picture-light" src="/pictures/knowledge-light.webp" alt="La tarjeta de Conocimiento en su pestaña Directions: cuatro directrices con tus propias palabras, una para En todas partes, una solo para tu primer oficial y una para cada uno de los proyectos harbor y website, con la directriz de publicación de Harbor seleccionada." width="1047" height="589" />
 
 ## Dar una directriz permanente {#give-a-standing-direction}
 
 Dile a tu primer oficial, con tus propias palabras, cómo quieres que se haga algo de ahora en adelante.
 Por ejemplo, «de ahora en adelante, pregúntame antes de fusionar cualquier cosa en website», o «usa Claude para cada tarea del proyecto docs».
 Tu primer oficial decide cuándo tus palabras deben perdurar, y las guarda como una directriz.
+Después, una tarjeta te muestra sus palabras exactas y te pregunta si la regla es tu sí.
 También puede guardar una a partir de una elección que haces en una tarjeta, cuando esa elección debe valer para el trabajo posterior.
 Cuando corriges a tu tripulación en una respuesta, tu primer oficial puede ofrecerte, en una tarjeta titulada **¿Guardar esto para trabajos futuros?**, guardar tu corrección donde encaje: para un proyecto, en todas partes o solo para tu primer oficial.
 La tarjeta pregunta por el lugar que propone tu primer oficial, como **Guardar para Harbor**, y puede ofrecer otro, como **Guardar en todas partes**; la regla se guarda donde dice el botón que pulses.
@@ -51,10 +52,10 @@ Tu primer oficial pide a un tripulante que la escriba en los documentos propios 
 Una directriz con tus propias palabras se marca como **Instrucción**, y tu tripulación la sigue como una instrucción tuya.
 Una guardada desde cualquier otro lugar se marca como **Consejo**, que tu tripulación sopesa.
 Ninguna directriz permite más de lo que dicen sus propias palabras.
-Una directriz permite algo, como un paso que no necesita preguntarte, solo mientras su redacción actual se te haya oído a ti: en tus palabras a tu primer oficial, en una tarjeta o en la pestaña **Tripulante** de una tarea.
-Una que tu primer oficial guardó o reformuló sin tus palabras guía a tu tripulación, pero por sí sola no permite nada.
-Tu primer oficial también puede dejar que una tarea siga sin preguntarte, hasta donde llegue una directriz que dijiste para su proyecto o para **En todas partes**; en cuanto cambies o retires esa directriz, la tarea vuelve a preguntarte.
-Tras actualizar desde una versión que no anotaba esto, tu primer oficial te pregunta una sola vez, en una tarjeta, cuáles de tus directrices dijiste tú, y las que marques cuentan como oídas.
+Una directriz permite algo, como un paso que no necesita preguntarte, solo cuando has hecho clic en una tarjeta que muestra sus palabras exactas y para quién es.
+Hasta entonces guía a tu tripulación, pero por sí sola no permite nada.
+Tu primer oficial también puede dejar que una tarea siga sin preguntarte, hasta donde llegue una directriz que confirmaste para su proyecto o para **En todas partes**; en cuanto cambies, pauses o retires esa directriz, la tarea vuelve a preguntarte.
+Tras actualizar desde una versión que no pedía ese clic, una tarjeta enumera, una sola vez, las directrices que aún lo necesitan, y cuentan las que marques.
 
 ## Ver, cambiar o retirar una directriz {#see-change-or-retire-a-direction}
 
@@ -64,7 +65,12 @@ Junto a cada una indica para quién es la directriz, como el nombre de un proyec
 Una directriz de **En todas partes** no lleva ningún nombre al lado, ya que todos la leen.
 Haz clic en una directriz para leerla, o en el enlace que las cuenta, como **Todas las directrices (6)**, para ver todas.
 
+Una tarjeta que nombra una directriz muestra su identificador, como `d:release-review`, como enlace: pon el puntero o el teclado sobre él para leer la directriz, o haz clic en él para abrirla en **Conocimiento**.
+En tu iPhone, iPad o teléfono Android, toca el identificador para leer la directriz y luego **Abrir en Conocimiento** para abrirla en **Inicio**.
+
 Para cambiar o retirar una directriz, díselo a tu primer oficial, como «deja de preguntarme antes de fusionar en website».
+Si confirmaste esa directriz, una tarjeta muestra sus palabras antiguas y nuevas, y las antiguas siguen en vigor hasta que hagas clic.
+También puedes pedirle a tu primer oficial que la pause: desde ese momento no permite nada, y solo tu clic la reanuda.
 Conocimiento no tiene ningún botón que cambie una directriz por sí mismo.
 Cuando tu primer oficial se entera de que una directriz quizá ya no se aplica, puede ofrecerte retirarla en una tarjeta, y tú eliges.
 Cuando diste la misma directriz para varios proyectos, te ofrece una vez, en una tarjeta, guardarla en su lugar como una sola directriz de **En todas partes**.
@@ -133,7 +139,9 @@ Conocimiento se abre en su propia tarjeta, con cuatro pestañas:
 **Buscar** busca en la pestaña en la que estás.
 Elige cualquier cosa para leerla junto a la lista, en **Resumen**, **Evidencias**, **Historial** y **Usado en**.
 Una directriz muestra **Resumen** e **Historial**, que guarda cada redacción anterior.
+En **Tu sí**, una directriz dice si confirmaste su redacción actual, e **Historial** dice lo mismo de cada redacción anterior.
 En **Dónde lo dijiste**, una directriz dice si su redacción actual se te oyó a ti y dónde, e **Historial** dice lo mismo de cada redacción anterior.
+Si es la misma tarjeta en la que la confirmaste, solo **Tu sí** la nombra.
 
 **Preguntar sobre esto**, debajo de cada sección, empieza tu próximo mensaje a tu primer oficial con una pregunta sobre lo que estás leyendo.
 No se envía nada hasta que lo envíes.

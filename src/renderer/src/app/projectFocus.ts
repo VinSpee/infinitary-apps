@@ -11,6 +11,7 @@ import { useSyncExternalStore } from "react";
 import { railStore } from "../plugins/railStore";
 import { appReadExecutor } from "../plugins/reads/appExecutor";
 import { namesOf } from "../settings/projectGroups";
+import { firstReads } from "./firstReads";
 
 /**
  * The window's project focus (docs/project-focus.md), as every surface
@@ -96,6 +97,8 @@ function start(): void {
           .map(({ id, name }) => ({ id, name }));
         taskProjects = new Map(board.tasks.map((task) => [task.id, task.projectId]));
         notify();
+        // After `notify`: cards that waited for the board are held back by it as they land.
+        firstReads.boardSettled();
       },
       onError: () => {},
     },

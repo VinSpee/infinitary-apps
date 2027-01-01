@@ -3,7 +3,8 @@
  * docs/delivery-rigor.md, "Check approval"). The rule:
  *
  * - A direction approves a check unless a question about that same check
- *   waits on a card and the direction was heard no later than it went up.
+ *   waits on a card and the click that confirmed the direction came no later
+ *   than it went up.
  * - An approval a direction gave counts for the check's run while that
  *   direction stands as it was saved.
  *
@@ -12,7 +13,7 @@
  * back; asked about the same check, the same check planned under another id,
  * or another check; on a card shown once, asked again under the same id,
  * moved to another card, or asked as a second request on a second card; with
- * the direction's words given at every moment around those, the moments
+ * the direction confirmed at every moment around those, the moments
  * themselves included, and the direction named itself, saved then or later,
  * or through an override resting on it.
  */
@@ -40,7 +41,7 @@ const REQUESTED_AT = 10;
 const FIRST_SHOWN_AT = 20;
 const SHOWN_AGAIN_AT = 30;
 const NAMED_AT = 40;
-const HEARD = [5, 10, 15, 20, 21, 25, 30, 31, 35];
+const CONFIRMED = [5, 10, 15, 20, 21, 25, 30, 31, 35];
 
 const NAMED = ["at-once", "saved-later", "override"] as const;
 
@@ -48,13 +49,15 @@ type Case = {
   about: keyof typeof ASKED;
   question: (typeof QUESTIONS)[number];
   shown: (typeof SHOWN)[number];
-  heard: number;
+  confirmed: number;
   named: (typeof NAMED)[number];
 };
 const CASES: Case[] = (Object.keys(ASKED) as (keyof typeof ASKED)[]).flatMap((about) =>
   QUESTIONS.flatMap((question) =>
     SHOWN.flatMap((shown) =>
-      HEARD.flatMap((heard) => NAMED.map((named) => ({ about, question, shown, heard, named }))),
+      CONFIRMED.flatMap((confirmed) =>
+        NAMED.map((named) => ({ about, question, shown, confirmed, named })),
+      ),
     ),
   ),
 );
@@ -120,14 +123,14 @@ it("tries every question, card and moment", () => {
 it("approves from a direction except one no newer than the waiting question", () => {
   for (const one of CASES) {
     const up = one.shown === "moved" || one.shown === "twice" ? SHOWN_AGAIN_AT : FIRST_SHOWN_AT;
-    const refused = one.question === "waiting" && one.about !== "other" && one.heard <= up;
+    const refused = one.question === "waiting" && one.about !== "other" && one.confirmed <= up;
     const state = asked(one);
     const card = one.named === "override" ? "standing" : "d:d-accounts";
     const kept: ValidationAllowance & { words: string } = {
       card,
       words: "Use my account.",
-      at: one.named === "at-once" ? one.heard : NAMED_AT - 1,
-      heardAt: one.heard,
+      at: one.named === "at-once" ? one.confirmed : NAMED_AT - 1,
+      heardAt: one.confirmed,
     };
     const name = () => {
       const named = recordValidation(
@@ -157,7 +160,7 @@ it("approves from a direction except one no newer than the waiting question", ()
     try {
       answer = name();
     } catch (error) {
-      answer = String(error).includes("rests on words heard before that question went up")
+      answer = String(error).includes("rests on a yes given before that question went up")
         ? "refused"
         : String(error);
     }

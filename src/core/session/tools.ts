@@ -30,6 +30,7 @@ import type {
   PlacedSecretUseAnswer,
   PlacedSecretUseInput,
 } from "@shared/workSecrets";
+import type { TasksRead } from "@shared/workTools";
 import { parseWithZodRefusal, zodRefusal } from "@shared/zodRefusal";
 import { type Static, type TObject, type TUnsafe, Type } from "typebox";
 import { z } from "zod";
@@ -93,6 +94,8 @@ import type { PersistentAsk, PersistentSelection } from "./session";
 export type EmittedAction = {
   id: string;
   label: string;
+  /** What follows the press, in the author's words (`CardAction.follows`). */
+  follows?: string;
   default?: boolean;
   effect?: CardEffect;
   danger?: boolean;
@@ -104,6 +107,8 @@ export type EmittedAction = {
   critique?: true;
   /** Advise on a reviewer's own Review finding card; the host's own, never declared. */
   advise?: true;
+  /** The approval of a plan that files builds; the host's own, never declared. */
+  builds?: true;
   /** A put-off choice ("Not until…"): the host keeps the card and raises it again then. */
   until?: PutOffUntil;
 };
@@ -250,7 +255,10 @@ export type EmittedCardInput = {
  * is told to declare no labels and its schema asks for none (FI3-249); the
  * host refuses any action it keeps that has no words.
  */
-export type DeclaredAction = Omit<EmittedAction, "label" | "care" | "critique" | "advise"> & {
+export type DeclaredAction = Omit<
+  EmittedAction,
+  "label" | "care" | "critique" | "advise" | "builds"
+> & {
   label?: string;
 };
 
@@ -440,9 +448,10 @@ export type CrewmateToolDelegate = {
   /**
    * Its prompt names the crewmate's guides and leaves their text to the
    * `guide` command (`crewGuides.ts`). Absent, the prompt carries each text
-   * whole and the command is not bound.
+   * whole and the command is not bound. `"builder"` answers them for a
+   * builder, whose short prompt leaves more to them (`builderText.ts`).
    */
-  guides?: true;
+  guides?: true | "builder";
   /** The task's temporary folder, where a tool may write a file the crewmate asked for (`sql`'s `out`). */
   tempDir?: string;
   /**
@@ -565,6 +574,12 @@ export type CrewmateToolDelegate = {
    * choices and thread with message ids. Reads only.
    */
   onReadCard?: (cardId: string, signal?: AbortSignal) => Awaitable<string>;
+  /**
+   * A `tasks` read answered in the words it shows, so whole rows never cross
+   * to a computer that runs work (`read-tasks.md`). Undefined from a home
+   * that cannot, and the read is shortened here from `onQueryTasks`.
+   */
+  onReadTasks?: (read: TasksRead, signal?: AbortSignal) => Awaitable<string | undefined>;
   /**
    * The read-only tasks query (cards/tasks/agents P0, WI-4): every crewmate
    * can search the backlog before filing, the way every engineer can read

@@ -1,3 +1,4 @@
+import { FACT_GAP } from "@shared/factGap";
 import * as m from "@shared/i18n/messages.generated";
 import type React from "react";
 import { useEffect, useRef } from "react";
@@ -157,7 +158,7 @@ export function HomeUpdateIndicator({ mac }: { mac: ViewMac }) {
         >
           {homeWaits && (
             <>
-              <MicroLabel>{`${name} · ${homeChannelName(update.channel)}`}</MicroLabel>
+              <MicroLabel>{`${name}${FACT_GAP}${homeChannelName(update.channel)}`}</MicroLabel>
               <div
                 role="status"
                 style={{

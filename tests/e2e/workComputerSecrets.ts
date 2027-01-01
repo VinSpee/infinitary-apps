@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
-import { type ElectronApplication, expect } from "@playwright/test";
+import { type ElectronApplication, expect, type Page } from "@playwright/test";
 import { joinHome } from "../../src/core/helper/join";
 import { captainTurn, renderWake } from "../../src/core/orchestrator/wakes";
 import { catalogRefreshesSettled } from "../../src/core/pi/modelRuntime";
@@ -68,10 +68,22 @@ export function projectWithOrigin(files: Record<string, string> = {}): string {
   return website;
 }
 
+/** Adds a small project named `name` in an app, as the captain adds a folder; answers its registered id. */
+export async function adoptProject(page: Page, name: string): Promise<string> {
+  const { repo } = await page.evaluate(
+    (input) => window.infinitary.repos.setup({ kind: "adopt", ...input }),
+    { path: projectWithOrigin(), name },
+  );
+  return repo.id;
+}
+
 /**
  * A Grok key, the crew's one account, in an app's data folder: its model answers at the stand-in.
  *
  * @journey-area src/core/pi/accountVault.ts
+ * @journey-area src/core/pi/accountVaultCutOffs.ts
+ * @journey-area src/core/pi/accountVaultModelPool.ts
+ * @journey-area src/core/pi/accountVaultSettings.ts
  */
 export function seedGrokKey(dir: string): void {
   seedAccountStore(dir, "xai", "acct_crew");

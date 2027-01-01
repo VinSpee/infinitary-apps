@@ -1,9 +1,10 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type Locator, test } from "@playwright/test";
 import { eventsWords } from "@shared/automation";
 import { automationEventWords } from "@shared/automationWords";
 import {
+  GOOGLE_CHAT_APP_PAGE,
   GOOGLE_CLIENT_SETUP_PAGE,
   GOOGLE_CLIENTS_PAGE,
   GOOGLE_DATA_KEPT,
@@ -22,6 +23,7 @@ import {
   GOOGLE_DATA_FENCE,
   gmailNewMail,
 } from "../../src/core/integrations";
+import { GOOGLE_SIGN_IN_PROBE_WAIT_MS } from "../../src/core/integrations/providers/google/googleIntegration";
 import { NOTICE_WORDS } from "../../src/core/orchestrator/noticeWakes";
 import type { CustodySlot } from "../../src/core/secrets/custody";
 import * as m from "../../src/shared/i18n/messages.generated";
@@ -31,6 +33,8 @@ import {
   type GoogleStandIn,
   OWN_CLIENT_ID,
   OWN_CLIENT_SECRET,
+  SECOND_CLIENT_ID,
+  SECOND_CLIENT_SECRET,
   STAND_IN_ACCOUNT,
   STAND_IN_CLIENT_ID,
   STAND_IN_CLIENT_SECRET,
@@ -90,6 +94,12 @@ const NOTICE = (() => {
   return notice;
 })();
 
+/**
+ * A sign-in may hold its row for the app's whole wait on Google's first reads, so a wait of the
+ * same length fails on one slow read: the first wait after each sign-in outlasts it.
+ */
+const SIGNED_IN = { timeout: 2 * GOOGLE_SIGN_IN_PROBE_WAIT_MS };
+
 async function acceptGoogleNotice(tab: Locator): Promise<void> {
   const notice = tab.locator('[data-integration-notice="google"]');
   await pressKey(notice.getByRole("button", { name: NOTICE.accept, exact: true }), "Enter");
@@ -137,7 +147,7 @@ async function keepClientFile(setup: Locator, file: string): Promise<void> {
  * Cloud gives it, with the stand-in's own-client id.
  * Completion: development and packaged Settings offer Google's setup from its chip; keys
  * open the setup, whose Cancel opens nothing, then its first step opens
- * Google's Personal mode page, the file pasted by keys is kept, Google's
+ * Google's Personal mode page and its last the Chat app's (issue #1071), the file pasted by keys is kept, Google's
  * notice comes next, and its accept opens Google's real consent page for the
  * person's own client, cancelled without saving a connection; the chip then
  * signs in with the kept client. No external browser is opened.
@@ -194,6 +204,13 @@ test("development and released builds set up the person's own Google client by k
             "Enter",
           );
           await expect.poll(opening).toEqual([GOOGLE_CLIENT_SETUP_PAGE]);
+          // Google sends a Chat message only from a project with a Chat app, so the last step opens its page.
+          await pressKey(
+            setup.getByRole("button", { name: m.integrationsGoogleSetupOpenChat(), exact: true }),
+            "Enter",
+          );
+          const pages = [GOOGLE_CLIENT_SETUP_PAGE, GOOGLE_CHAT_APP_PAGE];
+          await expect.poll(opening).toEqual(pages);
           if (packaged) {
             // The packaged launcher has no disposable Secrets, so keeping the file stays with the development step.
             await expect(setup).toBeVisible();
@@ -207,14 +224,14 @@ test("development and released builds set up the person's own Google client by k
           await pressKey(notice.getByRole("button", { name: NOTICE.cancel, exact: true }), "Enter");
           await expect(chip).toHaveText(INTEGRATION_KIND_NAMES.google);
           await expect(chip).toBeFocused();
-          expect(await opening()).toEqual([GOOGLE_CLIENT_SETUP_PAGE]);
+          expect(await opening()).toEqual(pages);
           await pressKey(chip, "Enter");
           await expect(notice).toBeFocused();
           await acceptGoogleNotice(tab);
           const waiting = tab.locator('[data-integration-signing-in="google"]');
           await expect(waiting).toContainText(m.integrationsGoogleSignInHint());
-          await expect.poll(async () => (await opening()).length).toBe(2);
-          const consent = new URL((await opening())[1] ?? "");
+          await expect.poll(async () => (await opening()).length).toBe(3);
+          const consent = new URL((await opening())[2] ?? "");
           expect(consent.origin).toBe("https://accounts.google.com");
           // Google's page names the person's own client.
           expect(consent.searchParams.get("client_id") === OWN_CLIENT_ID).toBe(true);
@@ -239,6 +256,124 @@ test("development and released builds set up the person's own Google client by k
       },
     );
   }
+});
+
+/**
+ * Issue 2439: "A control to replace or remove the added file while the
+ * integration is not connected, for example if the wrong file was chosen."
+ * Data: a fresh isolated home, no account; two client files as Google Cloud
+ * gives them.
+ * Completion: by keys, Google's notice offers Replace client file, whose
+ * Cancel keeps the first file and whose new file is the client Google's page
+ * names, with one client secret left in Secrets; Remove client file then
+ * leaves neither file nor secret and opens the setup, whose Cancel returns to
+ * the chip. No external browser is opened. The follow-up to that fix: a person
+ * who has not connected cannot tell what a client file is, so a line under both
+ * buttons says it and describes them.
+ * Prerequisites: the hermetic launcher with disposable Secrets.
+ * Shared resources: none.
+ */
+test("a client file kept before connecting is replaced and removed by keys", async () => {
+  const userDataDir = scratchDir("infinitary-google-replace-");
+  launched = await launchSecrets({ userDataDir, withMockProvider: true });
+  const { app, page } = launched;
+  await app.evaluate(({ shell }) => {
+    (globalThis as { googleOpened?: string[] }).googleOpened = [];
+    shell.openExternal = async (url) => {
+      (globalThis as { googleOpened?: string[] }).googleOpened?.push(url);
+    };
+  });
+  const opening = () =>
+    app.evaluate(() => (globalThis as { googleOpened?: string[] }).googleOpened ?? []);
+  const kept = join(userDataDir, "integrations", "google-client.json");
+  const secrets = () =>
+    app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(async (core) => {
+        const { entries } = await core.services.secrets.view();
+        return entries.filter((entry) => entry.label === "Google client").length;
+      }),
+    );
+  await runFromSearch(app, page, "settings.integrations");
+  const tab = settingsSection(page, "integrations");
+  const chip = tab.locator('[data-integration-add="google"] button');
+  const setup = tab.locator('[data-integration-setup="google"]');
+  const notice = tab.locator('[data-integration-notice="google"]');
+  const press = (within: Locator, words: string) =>
+    pressKey(within.getByRole("button", { name: words, exact: true }), "Enter");
+
+  await test.step("Cancel on Replace client file keeps the file and returns to the chip", async () => {
+    await pressKey(chip, "Enter");
+    await keepClientFile(setup, OWN_CLIENT_FILE);
+    await expect(notice).toBeFocused();
+    await expect(
+      notice.getByText(m.integrationsGoogleClientAbout(), { exact: true }),
+    ).toBeVisible();
+    for (const words of [m.integrationsGoogleClientReplace(), m.integrationsGoogleClientRemove()])
+      await expect(
+        notice.getByRole("button", { name: words, exact: true }),
+      ).toHaveAccessibleDescription(m.integrationsGoogleClientAbout());
+    await press(notice, m.integrationsGoogleClientReplace());
+    await expect(setup).toBeFocused();
+    await expect(notice).toHaveCount(0);
+    await press(setup, m.integrationsSignInCancel());
+    await expect(chip).toBeFocused();
+    expect(JSON.parse(readFileSync(kept, "utf8")).id).toBe(OWN_CLIENT_ID);
+    await pressKey(chip, "Enter");
+    await expect(notice).toBeFocused();
+  });
+
+  await test.step("the file kept in its place is the client Google's page names", async () => {
+    await press(notice, m.integrationsGoogleClientReplace());
+    await keepClientFile(
+      setup,
+      JSON.stringify({
+        installed: { client_id: SECOND_CLIENT_ID, client_secret: SECOND_CLIENT_SECRET },
+      }),
+    );
+    await expect(notice).toBeFocused();
+    expect(await secrets()).toBe(1);
+    await acceptGoogleNotice(tab);
+    await expect.poll(async () => (await opening()).length).toBe(1);
+    const consent = new URL((await opening())[0] ?? "");
+    expect(consent.searchParams.get("client_id") === SECOND_CLIENT_ID).toBe(true);
+    await press(
+      tab.locator('[data-integration-signing-in="google"]'),
+      INTEGRATIONS_BROWSER_SIGN_IN_WORDS.cancel,
+    );
+  });
+
+  await test.step("Remove client file forgets the file and its secret and opens the setup", async () => {
+    await pressKey(chip, "Enter");
+    // The maintainers' review, point 4: "Hold the notice's buttons while the file is being removed."
+    await app.evaluate(() =>
+      (globalThis as SecretsJourneyGlobal).secretsJourney.onTurn(({ services }) => {
+        const forget = services.integrations.forgetClient.bind(services.integrations);
+        services.integrations.forgetClient = async (kind) => {
+          await new Promise<void>((go) => {
+            (globalThis as { finishRemove?: () => void }).finishRemove = go;
+          });
+          return forget(kind);
+        };
+      }),
+    );
+    await press(notice, m.integrationsGoogleClientRemove());
+    for (const words of [
+      NOTICE.accept,
+      NOTICE.cancel,
+      m.integrationsGoogleClientReplace(),
+      m.integrationsGoogleClientRemoving(),
+    ])
+      await expect(notice.getByRole("button", { name: words, exact: true })).toBeDisabled();
+    await app.evaluate(() => (globalThis as { finishRemove?: () => void }).finishRemove?.());
+    await expect(setup).toBeFocused();
+    await expect(notice).toHaveCount(0);
+    expect(existsSync(kept)).toBe(false);
+    expect(await secrets()).toBe(0);
+    await press(setup, m.integrationsSignInCancel());
+    await expect(chip).toBeFocused();
+    await pressKey(chip, "Enter");
+    await expect(setup).toBeFocused();
+  });
 });
 
 /**
@@ -294,7 +429,10 @@ test("the Google row moves a sign-in to the person's own client by keys", async 
     await acceptGoogleNotice(tab);
     await expect.poll(async () => (await opening(app)).length).toBe(1);
     await fetch((await opening(app))[0] ?? "");
-    await expect(tab.locator('[data-integration-row="google"]')).toContainText(STAND_IN_ACCOUNT);
+    await expect(tab.locator('[data-integration-row="google"]')).toContainText(
+      STAND_IN_ACCOUNT,
+      SIGNED_IN,
+    );
     // The computer's custody outlives the app, so the relaunch opens the same Secrets.
     const slots = await app.evaluate(() =>
       [...(globalThis as SecretsJourneyGlobal).secretsJourney.custody.slots].map(
@@ -359,7 +497,7 @@ test("the Google row moves a sign-in to the person's own client by keys", async 
     const consent = (await opening(app))[0] ?? "";
     expect(new URL(consent).searchParams.get("client_id") === OWN_CLIENT_ID).toBe(true);
     await fetch(consent);
-    await expect(tab.locator('[data-integration-signing-in="google"]')).toHaveCount(0);
+    await expect(tab.locator('[data-integration-signing-in="google"]')).toHaveCount(0, SIGNED_IN);
   });
 
   await test.step("a client Google ends after seven days says so", async () => {
@@ -406,7 +544,10 @@ test("the Google row moves a sign-in to the person's own client by keys", async 
     await expect(state).toHaveText(m.integrationsGoogleTurnOn({ services: "Calendar" }));
     await expect(detail).toHaveText(
       [
-        m.integrationsGoogleServiceWorks({ count: 4, services: "Gmail, Drive, Docs and Sheets" }),
+        m.integrationsGoogleServiceWorks({
+          count: 5,
+          services: "Gmail, Drive, Docs, Sheets and Google Chat",
+        }),
         m.integrationsGoogleServiceOffDetail({ count: 1, services: "Calendar" }),
         m.integrationsGoogleTurnOnSteps(),
       ].join(" "),
@@ -454,6 +595,25 @@ test("the Google row moves a sign-in to the person's own client by keys", async 
     );
     await expect(setup).toHaveCount(0);
     const notice = tab.locator('[data-integration-notice="google"]');
+    await expect(notice).toBeFocused();
+    // Issue 2439: the wrong file kept for a row that is not connected is replaced from its notice;
+    // removing it is the row's own Sign out and remove.
+    await expect(
+      notice.getByRole("button", { name: m.integrationsGoogleClientRemove(), exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      notice.getByText(m.integrationsGoogleClientAbout(), { exact: true }),
+    ).toBeVisible();
+    await pressKey(
+      notice.getByRole("button", { name: m.integrationsGoogleClientReplace(), exact: true }),
+      "Enter",
+    );
+    await expect(setup).toBeFocused();
+    await pressKey(
+      setup.getByRole("button", { name: m.integrationsSignInCancel(), exact: true }),
+      "Enter",
+    );
+    await pressKey(signInAgain, "Enter");
     await expect(notice).toBeFocused();
     await pressKey(notice.getByRole("button", { name: NOTICE.cancel, exact: true }), "Enter");
     await expect(row).toHaveAttribute("data-integration-state", "needs_reauth");
@@ -505,6 +665,8 @@ test("one Google sign-in from Settings by keys, and a message arriving fires a r
     await expect(notice).toHaveAccessibleName(NOTICE.title);
     // The line that says to sign in on the first mate's computer is a view's alone.
     await expect(notice.locator("[data-integration-notice-there]")).toHaveCount(0);
+    // With no client file kept there is no button for one, so no line about it either.
+    await expect(notice.locator("[data-integration-notice-client]")).toHaveCount(0);
     // What it uses and where it goes: the AI provider, other computers, saved task records.
     for (const item of NOTICE.groups.flatMap((group) => group.items))
       await expect(notice).toContainText(item.text);
@@ -527,7 +689,7 @@ test("one Google sign-in from Settings by keys, and a message arriving fires a r
     expect(await back.text()).toContain("Signed in to Google");
 
     const row = tab.locator('[data-integration-row="google"]');
-    await expect(row).toContainText(`as ${STAND_IN_ACCOUNT}`);
+    await expect(row).toContainText(`as ${STAND_IN_ACCOUNT}`, SIGNED_IN);
     await expect(tab.locator('[data-integration-signing-in="google"]')).toHaveCount(0);
     const actions = tab.locator('[data-integration-actions="google"]');
     // INF-10361, the captain's answer "Reads and changes: Infinitary asks only before sends":
@@ -715,11 +877,12 @@ test("one Google sign-in from Settings by keys, and a message arriving fires a r
  *   kept; the row says quietly that Drive, Docs and Sheets were not added,
  *   with Sign in again, and lists Drive's, Docs' and Sheets' actions at
  *   Google asks; Sign in
- *   again by keys shows Google's notice, and a sign-in with every box
- *   ticked clears the line.
+ *   again by keys shows Google's notice, and a sign-in with Drive but not
+ *   Google Chat (issue #1071: "one Google sign-in covers Chat too") says the
+ *   same of Chat, whose send asks the person, until every box is ticked.
  * - Data: the stand-in Google, whose consent page grants what the test ticks.
  * - Completion signal: the row's line, then the second consent page's
- *   address, then the row without the line.
+ *   address, then Chat's line, then the row without a line.
  * - Platform prerequisites: none beyond the hermetic launcher with
  *   disposable Secrets; the system browser is a recorder.
  * - Shared resources: none; its own userData, HOME and stand-in Google.
@@ -767,7 +930,7 @@ test("a sign-in that leaves Drive out keeps the row, says so quietly, and Sign i
     await acceptGoogleNotice(tab);
     await expect.poll(async () => (await opening()).length).toBe(1);
     await fetch((await opening())[0] ?? "");
-    await expect(row).toContainText(STAND_IN_ACCOUNT);
+    await expect(row).toContainText(STAND_IN_ACCOUNT, SIGNED_IN);
     await expect(row).toHaveAttribute("data-integration-state", "ok");
     await expect(state).toHaveText(m.integrationsGoogleWithoutDrive());
     await expect(state).toHaveAttribute("data-tone", "quiet");
@@ -792,8 +955,8 @@ test("a sign-in that leaves Drive out keeps the row, says so quietly, and Sign i
       ).toHaveText(m.settingsIntegrationsRuleAsker({ asker: "Google" }));
   });
 
-  await test.step("Sign in again by keys shows Google's notice, and every box ticked clears the line", async () => {
-    stand.knobs.consent.grant = everything;
+  await test.step("Sign in again by keys shows Google's notice, and adds Drive", async () => {
+    stand.knobs.consent.grant = everything.filter((scope) => !scope.includes("/auth/chat."));
     await pressKey(signInAgain, "Enter");
     await acceptGoogleNotice(tab);
     await expect.poll(async () => (await opening()).length).toBe(2);
@@ -802,7 +965,23 @@ test("a sign-in that leaves Drive out keeps the row, says so quietly, and Sign i
       "https://www.googleapis.com/auth/drive",
     );
     await fetch(consent);
-    await expect(state).toHaveCount(0);
+    // Issue #1071: "one Google sign-in covers Chat too"; one without Chat keeps the rest.
+    await expect(state).toHaveText(m.integrationsGoogleWithoutChat(), SIGNED_IN);
+    await expect(state).toHaveAttribute("data-tone", "quiet");
+    await expect(detail).toHaveText(m.integrationsGoogleWithoutChatDetail());
+    await expect(row).toHaveAttribute("data-integration-state", "ok");
+    await expect(
+      tab.locator('[data-integration-action="send_chat_message"] [data-integration-rule]'),
+    ).toHaveText(INTEGRATION_RULE_WORDS.ask);
+  });
+
+  await test.step("Sign in again by keys with every box ticked adds Google Chat and clears the line", async () => {
+    stand.knobs.consent.grant = everything;
+    await pressKey(signInAgain, "Enter");
+    await acceptGoogleNotice(tab);
+    await expect.poll(async () => (await opening()).length).toBe(3);
+    await fetch((await opening())[2] ?? "");
+    await expect(state).toHaveCount(0, SIGNED_IN);
     await expect(detail).toHaveCount(0);
     await expect(row).toContainText(STAND_IN_ACCOUNT);
   });
@@ -847,7 +1026,7 @@ test("Calendar shares the Google row and a calendar selected by keys fires Autom
   const connections = settingsSection(page, "integrations");
   await pressKey(connections.locator('[data-integration-add="google"] button'), "Enter");
   await acceptGoogleNotice(connections);
-  await expect(connections.locator('[data-integration-row="google"]')).toHaveCount(1);
+  await expect(connections.locator('[data-integration-row="google"]')).toHaveCount(1, SIGNED_IN);
   const actions = connections.locator('[data-integration-actions="google"]');
   for (const action of CALENDAR_ACTIONS) {
     await expect(
